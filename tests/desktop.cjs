@@ -32,7 +32,7 @@ const focusTerminal=async()=>{
   w.focus();w.webContents.focus();
   const rect=await ui('document.querySelector("#terminal").getBoundingClientRect().toJSON()');
   const b=w.getContentBounds();
-  execFileSync('xdotool',['mousemove','--sync',String(Math.round(b.x+rect.x+30)),String(Math.round(b.y+rect.y+20)),'click','1'],{timeout:3000});
+  execFileSync('xdotool',['mousemove',String(Math.round(b.x+rect.x+30)),String(Math.round(b.y+rect.y+20)),'click','1'],{timeout:3000});
   await ui('document.querySelector("#terminal textarea").focus()');
   await until(()=>w.webContents.isFocused()&&ui('document.activeElement===document.querySelector("#terminal textarea")'));
 };
@@ -115,7 +115,7 @@ await ui(`document.querySelector('[title="Browser"]').click()`);await until(view
 await screenshot('zero-light');
 await ui(`document.querySelector('[title="Settings"]').click()`);
 await until(()=>ui('Boolean(document.querySelector("[aria-label=Theme]"))'));
-await ui(`(()=>{const s=document.querySelector('[aria-label=Theme]');s.value='dark';s.dispatchEvent(new Event('change',{bubbles:true}));s.closest('form').requestSubmit()})()`);
+await ui(`(()=>{const s=document.querySelector('[aria-label=Theme]');s.value='dark';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
 await ui('document.querySelector("[aria-label=Theme]").closest("form").requestSubmit()');
 await until(()=>ui('document.documentElement.dataset.theme==="dark"'));
 await ui(`document.querySelector('[title="Browser"]').click()`);await until(viewMatches);
