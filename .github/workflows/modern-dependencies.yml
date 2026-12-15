@@ -1,0 +1,32 @@
+name: Modern renderer dependency candidate
+on:
+  push:
+    branches: [phase-2.2/modern-ui-architecture]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve exact compatible package versions
+        run: |
+          npm install --package-lock-only --ignore-scripts --save-dev --save-exact react@19 react-dom@19 @types/react@19 @types/react-dom@19 typescript@5.9 vite@8 tailwindcss@4 @tailwindcss/vite@4 @xterm/xterm@6 @xterm/addon-fit @xterm/addon-search vitest@4
+          npm install --package-lock-only --ignore-scripts --save-exact zod@4
+          npm ci
+          npm ls --depth=0
+          sha256sum package.json package-lock.json
+          npm audit --json > audit.json || test "$?" -eq 1
+          npm audit --omit=dev --json > audit-production.json || test "$?" -eq 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modern-dependencies
+          path: |
+            package.json
+            package-lock.json
+            audit.json
+            audit-production.json
