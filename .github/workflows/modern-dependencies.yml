@@ -19,9 +19,11 @@ jobs:
           const fs=require('node:fs');
           const p=require('./package.json');
           Object.assign(p.devDependencies,{'react':'^19','react-dom':'^19','@types/react':'^19','@types/react-dom':'^19','typescript':'~5.9.3','vite':'^8','tailwindcss':'^4','@tailwindcss/vite':'^4','@xterm/xterm':'^6','@xterm/addon-fit':'^0.11','@xterm/addon-search':'^0.16','vitest':'^4'});
-          p.dependencies={zod:'^4'};
+          p.devDependencies.electron='45.7.0'; p.devDependencies['electron-builder']='26.18.0'; p.dependencies={zod:'^4'};
           fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
           NODE
+          cp package-lock.json /tmp/phase21-lock.json
+          rm package-lock.json
           npm install --package-lock-only --ignore-scripts
           node - <<'NODE'
           const fs=require('node:fs'),p=require('./package.json'),l=require('./package-lock.json');
