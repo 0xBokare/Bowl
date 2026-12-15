@@ -25,41 +25,60 @@ const recovery=require('./core/recovery.cjs');
 let win,store,active=0,next=1,revision=0,closing=false;const tabs=new Map();let bounds={x:0,y:110,width:1000,height:500};
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
-function snapshot(){return {revision,active,tabs:[...tabs].filter(([,t])=>!t.view.webContents.isDestroyed()).map(([id,t])=>({id,title:t.view.webContents.getTitle()||'New tab',url:t.view.webContents.getURL(),document:t.refs.document,scanGeneration:t.refs.generation,loading:t.view.webContents.isLoading(),private:t.private,crashed:t.view.webContents.isCrashed(),busy:executor.jobs.has(id)||executor.recoveries.has(id),blocked:!!t.retiring||!!executor.jobs.get(id)?.controller.signal.aborted,watch:monitoring.status(t),frameOrigin:t.frameSelection?.origin||null}))};}
+function snapshot(){
+  return {revision,active,tabs:[...tabs].filter(([,t])=>t.retiring||!t.contents.isDestroyed()).map(([id,t])=>{
+    const identity={id,document:t.refs.document,scanGeneration:t.refs.generation,private:t.private,busy:executor.jobs.has(id)||executor.recoveries.has(id),blocked:!!t.retiring||!!executor.jobs.get(id)?.controller.signal.aborted,watch:monitoring.status(t),frameOrigin:t.frameSelection?.origin||null};
+    // Electron callbacks can be reentrant during close. Never query a native
+    // WebContents or its view while destruction is in progress.
+    if(t.retiring)return {...identity,title:'Recovering browser target',url:'',loading:false,crashed:!!t.recoveryWasCrashed};
+    const w=t.contents;
+    return {...identity,title:w.getTitle()||'New tab',url:w.getURL(),loading:w.isLoading(),crashed:w.isCrashed()};
+  })};
+}
 function state(){revision++;if(!closing&&win&&!win.isDestroyed()&&!win.webContents.isDestroyed())win.webContents.send('zero:state',snapshot());}
 function show(id){if(tabs.get(active)?.retiring||tabs.get(id)?.retiring)throw new CommandError('RECOVERY_BLOCKED','Tab topology locked during target disposal; close the application if blocked');if(!tabs.has(id))throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(tabs.has(active)){if(active!==id)recovery.revokeChallenge(current());if(active!==id&&!['tab new','tab private','tab switch','tab close'].includes(executor.jobs.get(active)?.name))executor.abort(current());win.contentView.removeChildView(current().view);}active=id;win.contentView.addChildView(current().view);current().view.setBounds(bounds);current().view.setVisible(bounds.width>0&&bounds.height>0);state();}
-function add(isPrivate=false){if(closing||tabs.get(active)?.retiring)throw new CommandError('RECOVERY_BLOCKED','Cannot create tab while disposing target');const id=next++,partition=isPrivate?'zero-private-'+id:'persist:zero';secureSession(session.fromPartition(partition));const view=new WebContentsView({webPreferences:{partition,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});const t={id,view,refs:new References(id),private:isPrivate,dataset:new Dataset(),isInteractive:()=>!closing&&!t.retiring&&active===id&&bounds.width>0&&bounds.height>0,screenOrigin:()=>{const b=win.getContentBounds(),v=view.getBounds();return {x:b.x+v.x,y:b.y+v.y};}};tabs.set(id,t);const w=view.webContents;
+function add(isPrivate=false){if(closing||tabs.get(active)?.retiring)throw new CommandError('RECOVERY_BLOCKED','Cannot create tab while disposing target');const id=next++,partition=isPrivate?'zero-private-'+id:'persist:zero';secureSession(session.fromPartition(partition));const view=new WebContentsView({webPreferences:{partition,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});const t={id,view,contents:view.webContents,refs:new References(id),private:isPrivate,dataset:new Dataset(),isInteractive:()=>!closing&&!t.retiring&&active===id&&bounds.width>0&&bounds.height>0,screenOrigin:()=>{const b=win.getContentBounds(),v=view.getBounds();return {x:b.x+v.x,y:b.y+v.y};}};tabs.set(id,t);const w=view.webContents;
 w.setZoomFactor(store.settings().defaultZoom);
-w.on('did-navigate',(_event,url)=>{try{store.record({private:t.private,url,title:w.getTitle()});}catch{console.warn('Browsing history write failed');}});
+w.on('did-navigate',(_event,url)=>{if(t.retiring||closing)return;try{store.record({private:t.private,url,title:w.getTitle()});}catch{console.warn('Browsing history write failed');}});
 w.setWindowOpenHandler(()=>({action:'deny'}));w.on('will-navigate',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});w.on('will-redirect',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});
-for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,()=>{monitoring.invalidate(t);recovery.revokeChallenge(t);t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:event!=='render-process-gone'});state();});
-w.debugger.on('message',(_event,method,params)=>{monitoring.event(t,method,params,state);if(method==='Page.frameDetached'){monitoring.invalidate(t);recovery.revokeChallenge(t);t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:true});state();}});
-w.debugger.on('detach',()=>{monitoring.invalidate(t);recovery.revokeChallenge(t);t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t);state();});
-for(const event of ['did-navigate','page-title-updated','did-start-loading','did-stop-loading','did-fail-load'])w.on(event,state);
+for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,()=>{if(t.retiring||closing)return;monitoring.invalidate(t);recovery.revokeChallenge(t);t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:event!=='render-process-gone'});state();});
+w.debugger.on('message',(_event,method,params)=>{if(t.retiring||closing)return;monitoring.event(t,method,params,state);if(method==='Page.frameDetached'){monitoring.invalidate(t);recovery.revokeChallenge(t);t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:true});state();}});
+w.debugger.on('detach',()=>{if(t.retiring||closing)return;monitoring.invalidate(t);recovery.revokeChallenge(t);t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t);state();});
+for(const event of ['did-navigate','page-title-updated','did-start-loading','did-stop-loading','did-fail-load'])w.on(event,()=>{if(!t.retiring&&!closing)state();});
 show(id);return id;}
 function close(id){const old=tabs.get(id);if(!old)throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(old.retiring||executor.recoveries.has(id))throw new CommandError('BUSY','Target recovery is in progress');if(executor.jobs.has(id)&&executor.jobs.get(id).name!=='tab close')throw new CommandError('BUSY','Tab has pending operation; cancel and wait for it to drain before closing');if(id===active)win.contentView.removeChildView(old.view);monitoring.invalidate(old);tabs.delete(id);old.view.webContents.close();if(id===active){active=0;if(tabs.size)show(tabs.keys().next().value);else add();}state();return 'Closed';}
 async function recoverTarget(t,signal,confirmation){
-  const w=t.view.webContents,job=executor.jobs.get(t.id);
+  const w=t.contents,job=executor.jobs.get(t.id);
   guard(signal);
   if(closing||active!==t.id||tabs.get(t.id)!==t||w.isDestroyed())throw new CommandError('CANCELLED','Recovery target changed');
   // Consume first so stale/replayed confirmation is denied even after a reload.
   if(confirmation)recovery.consumeChallenge(t,confirmation);
-  if(!w.isCrashed()&&!job?.controller.signal.aborted)throw new CommandError('UNAVAILABLE','Recovery requires a crashed target or cancelled operation still draining');
+  const crashed=w.isCrashed();
+  if(!crashed&&!job?.controller.signal.aborted)throw new CommandError('UNAVAILABLE','Recovery requires a crashed target or cancelled operation still draining');
   if(!confirmation)return recovery.issueChallenge(t);
+  t.recoveryWasCrashed=crashed;
   const discardedSession=t.private?w.session:null;
+  // Leave the IPC dispatch stack before initiating native teardown.
+  await new Promise(resolve=>setImmediate(resolve));
+  guard(signal);
+  if(active!==t.id||tabs.get(t.id)!==t||closing)throw new CommandError('CANCELLED','Recovery target changed');
   const result=await recovery.retireTarget(t,signal,{
     owns:target=>tabs.get(target.id)===target,
     isActive:target=>active===target.id,
     windowOpen:()=>!closing&&!!win&&!win.isDestroyed(),
     dispatchClose:target=>{
-      executor.abort(target);
-      monitoring.invalidate(target);target.refs.invalidate();target.dataset.clear();
+      // The old job is already aborted or absent; do not send additional
+      // browser/CDP requests into a target being retired.
+      target.watch=null;target.refs.invalidate();target.dataset.clear();
+      console.info('RECOVERY_STAGE',target.id,'detach-view');
       win.contentView.removeChildView(target.view);
-      target.view.webContents.close({waitForBeforeUnload:false});
+      console.info('RECOVERY_STAGE',target.id,'close-contents');
+      w.close({waitForBeforeUnload:false});
+      console.info('RECOVERY_STAGE',target.id,'close-returned');
     },
-    cleanup:async()=>{if(discardedSession){if(discardedSession.isPersistent())throw Error('Refusing to clear persistent session');await discardedSession.clearData();await discardedSession.clearAuthCache();await discardedSession.closeAllConnections();}},
+    cleanup:async()=>{console.info('RECOVERY_STAGE',t.id,'destroyed-confirmed');if(discardedSession){if(discardedSession.isPersistent())throw Error('Refusing to clear persistent session');await discardedSession.clearData();await discardedSession.clearAuthCache();await discardedSession.closeAllConnections();}},
     remove:target=>{tabs.delete(target.id);if(active===target.id)active=0;},
-    replace:(privateSession)=>add(privateSession)
+    replace:(privateSession)=>{console.info('RECOVERY_STAGE',t.id,'create-replacement');return add(privateSession);}
   });
   state();
   return result;
@@ -123,5 +142,5 @@ const granted=new Set(['page.read','data.read','tab.manage','browser.navigate','
 const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
 app.whenReady().then(()=>{store=createStore(app.getPath('userData'));Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
-registerIpc({ipcMain,win,clipboard,store,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),applyBounds:value=>{if(!value.width||!value.height)executor.abort(current());bounds=value;if(current().retiring||current().view.webContents.isDestroyed())return;const view=current().view;view.setBounds(bounds);view.setVisible(bounds.width>0&&bounds.height>0);}});
-win.loadFile(path.join(__dirname,'renderer-dist','index.html'));win.webContents.once('did-finish-load',()=>{add();});win.on('close',()=>{closing=true;for(const t of tabs.values()){monitoring.invalidate(t);executor.recoveries.get(t.id)?.abort();executor.abort(t);}});win.on('closed',()=>{for(const t of tabs.values())if(!t.view.webContents.isDestroyed())t.view.webContents.close();tabs.clear();});});app.on('window-all-closed',()=>app.quit());
+registerIpc({ipcMain,win,clipboard,store,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),applyBounds:value=>{if(!value.width||!value.height)executor.abort(current());bounds=value;if(current().retiring||current().contents.isDestroyed())return;const view=current().view;view.setBounds(bounds);view.setVisible(bounds.width>0&&bounds.height>0);}});
+win.loadFile(path.join(__dirname,'renderer-dist','index.html'));win.webContents.once('did-finish-load',()=>{add();});win.on('close',()=>{closing=true;for(const t of tabs.values()){executor.recoveries.get(t.id)?.abort();if(!t.retiring){monitoring.invalidate(t);executor.abort(t);}}});win.on('closed',()=>{for(const t of tabs.values())if(!t.retiring&&!t.contents.isDestroyed())t.contents.close();tabs.clear();});});app.on('window-all-closed',()=>app.quit());

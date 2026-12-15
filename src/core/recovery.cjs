@@ -37,7 +37,7 @@ async function retireTarget(tab,signal,host){
   guard(signal);
   if(!host.owns(tab)||!host.isActive(tab)||!host.windowOpen())throw new CommandError('CANCELLED','Recovery target changed');
   tab.retiring=true;
-  const contents=tab.view.webContents;
+  const contents=tab.contents||tab.view.webContents;
   try{
     const destroyed=await awaitDestruction(contents,()=>host.dispatchClose(tab),host.timeoutMs);
     if(!destroyed)throw new CommandError('RECOVERY_BLOCKED','Target destruction was not confirmed; target quarantined. Close the application.');

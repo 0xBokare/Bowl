@@ -253,7 +253,7 @@ await until(()=>ui('window.zero.getState().then(s=>{const t=s.tabs.find(t=>t.id=
 assert.equal((await run(navRecovery.command)).code,'DENIED','Navigation revokes recovery confirmation');
 page.forcefullyCrashRenderer();await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active)?.crashed)'));
 const confirmed=await ok('tab recover');console.log('RECOVERY_TEST: confirming disposal');
-const recovered=await run(confirmed.command);assert.equal(recovered.ok,true,JSON.stringify(recovered));assert.equal(recovered.data.discardedTabId,crashedId);assert.notEqual(recovered.data.newTabId,crashedId);
+const recovered=await run(confirmed.command);console.log('RECOVERY_TEST: disposal result received');assert.equal(recovered.ok,true,JSON.stringify(recovered));assert.equal(recovered.data.discardedTabId,crashedId);assert.notEqual(recovered.data.newTabId,crashedId);
 await until(()=>page.isDestroyed());assert.equal(await ui('window.zero.getState().then(s=>s.active)'),recovered.data.newTabId);
 assert.equal((await ok('data list')).rowCount,0,'Fresh recovery target has no prior dataset');
 assert.equal((await run(confirmed.command)).ok,false,'Confirmation cannot be replayed on a different tab');
