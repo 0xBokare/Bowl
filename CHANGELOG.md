@@ -16,4 +16,4 @@
 - React desktop workspace, dark/light palettes, original Zero icon, browser tabs/navigation and adjustable terminal/inspector.
 - xterm.js terminal with registry completion, scoped argument completion, safe history, output sanitization, search and keyboard shortcuts.
 - Zod IPC contracts, trusted-process atomic settings and persistent-session history/bookmarks; no private history persistence.
-- Initial React integration, strict typecheck and Linux packaging passed in CI 49524740004; expanded regression suite remains the final gate.
+- Initial React integration, strict typecheck and Linux packaging passed in CI 49524740004; final expanded regression suite, screenshot restoration check, 20 unit tests and sandboxed Linux packaging passed in CI 49526785548.
