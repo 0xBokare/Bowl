@@ -15,14 +15,27 @@ jobs:
           node-version: 22
       - name: Resolve exact compatible package versions
         run: |
-          npm install --package-lock-only --ignore-scripts --save-dev --save-exact react@19 react-dom@19 @types/react@19 @types/react-dom@19 typescript@5.9 vite@8 tailwindcss@4 @tailwindcss/vite@4 @xterm/xterm@6 @xterm/addon-fit @xterm/addon-search vitest@4
-          npm install --package-lock-only --ignore-scripts --save-exact zod@4
+          node - <<'NODE'
+          const fs=require('node:fs');
+          const p=require('./package.json');
+          Object.assign(p.devDependencies,{'react':'^19','react-dom':'^19','@types/react':'^19','@types/react-dom':'^19','typescript':'~5.9.3','vite':'^8','tailwindcss':'^4','@tailwindcss/vite':'^4','@xterm/xterm':'^6','@xterm/addon-fit':'^0.11','@xterm/addon-search':'^0.16','vitest':'^4'});
+          p.dependencies={zod:'^4'};
+          fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
+          NODE
+          npm install --package-lock-only --ignore-scripts
+          node - <<'NODE'
+          const fs=require('node:fs'),p=require('./package.json'),l=require('./package-lock.json');
+          for(const section of ['dependencies','devDependencies'])for(const name of Object.keys(p[section]))if(!['electron','electron-builder'].includes(name)){p[section][name]=l.packages['node_modules/'+name].version;l.packages[''][section][name]=p[section][name];}
+          fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
+          fs.writeFileSync('package-lock.json',JSON.stringify(l,null,2)+'\n');
+          NODE
           npm ci
           npm ls --depth=0
           sha256sum package.json package-lock.json
           npm audit --json > audit.json || test "$?" -eq 1
           npm audit --omit=dev --json > audit-production.json || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: modern-dependencies
           path: |
@@ -30,3 +43,4 @@ jobs:
             package-lock.json
             audit.json
             audit-production.json
+            ~/.npm/_logs/*debug*.log
