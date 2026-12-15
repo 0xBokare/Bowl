@@ -4,3 +4,6 @@ contextBridge.exposeInMainWorld('attemptUnauthorized',async()=>{
   try{await ipcRenderer.invoke('zero:command','tab new');return 'Unexpectedly permitted';}
   catch(error){return error.message;}
 });
+
+contextBridge.exposeInMainWorld('attemptUnauthorizedSettings',async()=>{try{await ipcRenderer.invoke('zero:get-settings');return 'Unexpectedly permitted';}catch(e){return e.message;}});
+contextBridge.exposeInMainWorld('attemptUnauthorizedClipboard',async()=>{try{await ipcRenderer.invoke('zero:paste');return 'Unexpectedly permitted';}catch(e){return e.message;}});

@@ -5,6 +5,8 @@ import {FitAddon} from '@xterm/addon-fit';
 import {SearchAddon} from '@xterm/addon-search';
 import {sanitize,mayRemember,displayInput,completions} from '../../shared/terminal.mjs';
 import type {BrowserTab,CommandResult,CommandSpec,ElementReference,Settings} from '../../shared/contracts';
+import {commandSchema,scanSchema} from '../../shared/contracts';
+import {z} from 'zod';
 export interface TerminalHandle{report(r:CommandResult):void;message(text:string,error?:boolean):void;prefill(line:string):void;focus():void}
 type Props={apiRef:RefObject<TerminalHandle|null>;settings:Settings;commands:CommandSpec[];rows:ElementReference[];tabs:BrowserTab[];busy:boolean;run:(line:string)=>Promise<void>};
 const prompt='\x1b[38;5;48musername@zero[~]>\x1b[0m ';
@@ -15,7 +17,7 @@ export function TerminalPanel(props:Props){
   const [query,setQuery]=useState(''),[status,setStatus]=useState(''),[length,setLength]=useState(0);
   function redraw(){const t=term.current;if(!t)return;const text=displayInput(input.current,current.current.commands),available=Math.max(4,t.cols-22);t.write('\r\x1b[2K'+prompt+(text.length>available?'…'+text.slice(-(available-1)):text));setLength(input.current.length);}
   function message(text:string,error=false){const t=term.current;if(!t)return;t.write('\r\x1b[2K'+(error?'\x1b[31m':'\x1b[36m')+sanitize(text).slice(0,100000).replace(/\n/g,'\r\n')+'\x1b[0m\r\n');redraw();}
-  function report(r:CommandResult){const data=r.data===undefined?'':typeof r.data==='string'?r.data:JSON.stringify(r.data,null,2);message((r.ok?'OK ':'ERROR ')+(r.command||'invalid command')+' · '+r.durationMs+' ms'+(r.code?' · '+r.code:'')+'\n'+r.message+(data?'\n'+data:''),!r.ok);}
+  function report(r:CommandResult){let data=r.data===undefined?'':typeof r.data==='string'?r.data:JSON.stringify(r.data,null,2);if(r.ok&&r.command==='page scan'){const parsed=scanSchema.safeParse(r.data);if(parsed.success)data=parsed.data.elements.length+' elements discovered. Inspect or complete their scoped references.';}if(r.ok&&r.command==='help'){const parsed=z.array(commandSchema).safeParse(r.data);if(parsed.success)data=parsed.data.map(c=>c.name+' — '+c.description+'\n  '+(c.example||c.name)).join('\n');}message((r.ok?'OK ':'ERROR ')+(r.command||'invalid command')+' · '+r.durationMs+' ms'+(r.code?' · '+r.code:'')+'\n'+r.message+(data?'\n'+data:''),!r.ok);}
   function insert(s:string){input.current=(input.current+sanitize(s).replace(/\n/g,' ')).slice(0,4096);redraw();}
   async function paste(){try{insert(await window.zero.paste());}catch{message('Clipboard unavailable',true);}}
   async function copy(){const selection=term.current?.getSelection();if(selection)try{await window.zero.copy(sanitize(selection));}catch{message('Copy failed',true);}}
