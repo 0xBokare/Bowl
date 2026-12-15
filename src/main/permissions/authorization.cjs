@@ -10,14 +10,14 @@ function createAuthorization({dialog,getWindow,isActive}){
   }
   async function approve(tab,verb,signal){
     guard(signal);
-    if(!isActive(tab.id))throw new CommandError('DENIED','Active tab changed');
+    if(!isActive(tab.id)||tab.isInteractive&&!tab.isInteractive())throw new CommandError('DENIED','Active tab changed');
     if(verb==='highlight')return;
     const url=new URL(tab.view.webContents.getURL());
     if(fixtureScopes.has(url.origin))return;
     const doc=tab.refs.document;
     const result=await dialog.showMessageBox(getWindow(),{signal,type:'warning',buttons:['Cancel','Allow once'],defaultId:0,cancelId:0,message:'Allow automation action on '+url.origin+'?',detail:verb+' may change webpage state, including through focus or hover events.'});
     guard(signal);
-    if(result.response!==1||doc!==tab.refs.document||!isActive(tab.id))throw new CommandError('DENIED','Action not approved or page changed');
+    if(result.response!==1||doc!==tab.refs.document||!isActive(tab.id)||tab.isInteractive&&!tab.isInteractive())throw new CommandError('DENIED','Action not approved or page changed');
   }
   return {authorizeFixture,approve};
 }

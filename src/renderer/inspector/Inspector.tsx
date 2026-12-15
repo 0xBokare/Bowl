@@ -1,10 +1,11 @@
 import {useState} from 'react';
+import {filterElements} from '../../shared/element-filter.mjs';
 import type {ElementReference} from '../../shared/contracts';
 type Props={rows:ElementReference[];scanning:boolean;stale:boolean;run:(line:string)=>Promise<void>;prefill:(line:string)=>void;notify:(text:string,error?:boolean)=>void;close:()=>void};
 export function Inspector({rows,scanning,stale,run,prefill,notify,close}:Props){
  const [query,setQuery]=useState(''),[type,setType]=useState('all'),[visible,setVisible]=useState(false),[enabled,setEnabled]=useState(false);
  const types=[...new Set(rows.map(r=>r.type))].sort();
- const filtered=rows.filter(r=>(type==='all'||r.type===type)&&(!visible||r.visible)&&(!enabled||r.enabled)&&(r.name+' '+r.type+' '+r.id).toLowerCase().includes(query.toLowerCase()));
+ const filtered=filterElements(rows,{query,role:type==='all'?undefined:type,visible:visible?true:undefined,enabled:enabled?true:undefined});
  async function copy(id:string){try{await window.zero.copy(id);notify('Reference copied');}catch{notify('Copy failed',true);}}
  return <aside id="inspector" className="inspector" aria-label="Element inspector">
  <div className="panel-header"><strong>ELEMENT INSPECTOR</strong><button title="Hide inspector" onClick={close}>×</button></div>

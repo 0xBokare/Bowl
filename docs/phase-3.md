@@ -1,0 +1,2 @@
+# Phase 3 candidate
+Baseline a048f52f29069f521be45622d7fa2f76393c, green CI 49527201022. Stage 1 adds bounded per-tab datasets, in-memory transformations, explicit native-save JSON/CSV exports, shared filters and hidden-workspace/active-tab operation guards. No dependencies changed. Further engine and integration validation pending. Data may contain confidential page text; no automatic persistence. CSV formulas are prefixed with apostrophes; spreadsheet interpretation varies. Exports are not reversible after writing.

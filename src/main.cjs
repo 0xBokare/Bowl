@@ -15,13 +15,15 @@ const {safeURL}=require('./core.cjs');
 const {Registry,Executor,CommandError,guard}=require('./core/commands.cjs');
 const {References}=require('./core/references.cjs');
 const elements=require('./core/elements.cjs');
+const {Dataset}=require('./core/datasets.cjs');
+const fs=require('node:fs/promises');
 let win,store,active=0,next=1,revision=0;const tabs=new Map();let bounds={x:0,y:110,width:1000,height:500};
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
 function snapshot(){return {revision,active,tabs:[...tabs].filter(([,t])=>!t.view.webContents.isDestroyed()).map(([id,t])=>({id,title:t.view.webContents.getTitle()||'New tab',url:t.view.webContents.getURL(),document:t.refs.document,scanGeneration:t.refs.generation,loading:t.view.webContents.isLoading(),private:t.private,crashed:t.view.webContents.isCrashed(),busy:executor.jobs.has(id)}))};}
 function state(){revision++;if(win&&!win.isDestroyed())win.webContents.send('zero:state',snapshot());}
-function show(id){if(!tabs.has(id))throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(tabs.has(active))win.contentView.removeChildView(current().view);active=id;win.contentView.addChildView(current().view);current().view.setBounds(bounds);current().view.setVisible(bounds.width>0&&bounds.height>0);state();}
-function add(isPrivate=false){const id=next++,partition=isPrivate?'zero-private-'+id:'persist:zero';secureSession(session.fromPartition(partition));const view=new WebContentsView({webPreferences:{partition,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});const t={id,view,refs:new References(id),private:isPrivate,screenOrigin:()=>{const b=win.getContentBounds(),v=view.getBounds();return {x:b.x+v.x,y:b.y+v.y};}};tabs.set(id,t);const w=view.webContents;
+function show(id){if(!tabs.has(id))throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(tabs.has(active)){if(active!==id)executor.abort(current());win.contentView.removeChildView(current().view);}active=id;win.contentView.addChildView(current().view);current().view.setBounds(bounds);current().view.setVisible(bounds.width>0&&bounds.height>0);state();}
+function add(isPrivate=false){const id=next++,partition=isPrivate?'zero-private-'+id:'persist:zero';secureSession(session.fromPartition(partition));const view=new WebContentsView({webPreferences:{partition,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});const t={id,view,refs:new References(id),private:isPrivate,dataset:new Dataset(),isInteractive:()=>active===id&&bounds.width>0&&bounds.height>0,screenOrigin:()=>{const b=win.getContentBounds(),v=view.getBounds();return {x:b.x+v.x,y:b.y+v.y};}};tabs.set(id,t);const w=view.webContents;
 w.setZoomFactor(store.settings().defaultZoom);
 w.on('did-navigate',(_event,url)=>{try{store.record({private:t.private,url,title:w.getTitle()});}catch{console.warn('Browsing history write failed');}});
 w.setWindowOpenHandler(()=>({action:'deny'}));w.on('will-navigate',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});w.on('will-redirect',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});
@@ -51,13 +53,32 @@ cmd('wait',1,1,(t,[target],s)=>elements.wait(t,target,s),{timeout:10000,sensitiv
 cmd('fill',2,2,(t,[target,value],s)=>elements.action(t,'fill',target,value,s,approve),{sensitive:true});
 cmd('tab new',0,0,()=>add());cmd('tab private',0,0,()=>add(true));cmd('tab list',0,0,()=>[...tabs.keys()]);cmd('tab switch',1,1,(_t,[id])=>{show(tabId(id));return 'Switched';});cmd('tab close',1,1,(_t,[id])=>close(tabId(id)));
 async function extract(t,s,expression){const doc=t.refs.document,{contextId}=await elements.world(t,doc,s);const r=await elements.send(t,doc,s,'Runtime.evaluate',{expression,contextId,returnByValue:true});if(r.exceptionDetails)throw new CommandError('BROWSER_ERROR','Extraction failed');return r.result.value;}
-cmd('extract text',0,0,(t,_,s)=>extract(t,s,'document.body?.innerText.slice(0,100000)||""'));
-cmd('extract links',0,0,(t,_,s)=>extract(t,s,'Array.from(document.querySelectorAll("a[href]")).slice(0,500).map(a=>({text:a.innerText,href:new URL(a.href).origin}))'));
-cmd('extract images',0,0,(t,_,s)=>extract(t,s,'Array.from(document.images).slice(0,500).map(a=>({alt:a.alt,width:a.naturalWidth,height:a.naturalHeight}))'));
-cmd('extract table',0,0,(t,_,s)=>extract(t,s,'Array.from(document.querySelectorAll("table")).slice(0,20).map(t=>Array.from(t.rows).slice(0,200).map(r=>Array.from(r.cells).slice(0,50).map(c=>c.innerText.slice(0,1000))))'));
-const granted=new Set(['page.read','data.read','tab.manage','browser.navigate','page.interact']);
+cmd('extract text',0,0,(t,_,s)=>collect(t,s,'text','document.body?.innerText.slice(0,100000)||""'));
+cmd('extract links',0,0,(t,_,s)=>collect(t,s,'links','Array.from(document.querySelectorAll("a[href]")).slice(0,500).map(a=>({text:a.innerText,href:new URL(a.href).origin}))'));
+cmd('extract images',0,0,(t,_,s)=>collect(t,s,'images','Array.from(document.images).slice(0,500).map(a=>({alt:a.alt,width:a.naturalWidth,height:a.naturalHeight}))'));
+cmd('extract table',0,0,(t,_,s)=>collect(t,s,'table','Array.from(document.querySelectorAll("table")).slice(0,20).map(t=>Array.from(t.rows).slice(0,200).map(r=>Array.from(r.cells).slice(0,50).map(c=>c.innerText.slice(0,1000))))'));
+// Per-tab bounded data, never stored automatically (including private tabs).
+async function collect(t,s,kind,expression){const value=await extract(t,s,expression);guard(s);t.dataset.load(kind,value,t.view.webContents.getURL());return value;}
+cmd('data list',0,0,t=>t.dataset.summary(),{capabilities:['data.read']});
+cmd('data preview',0,2,(t,[offset='0',limit='20'])=>t.dataset.preview(Number(offset),Number(limit)),{capabilities:['data.read']});
+cmd('data filter',2,2,(t,[key,value])=>t.dataset.filter(key,value),{capabilities:['data.read'],sensitive:true});
+cmd('data sort',1,2,(t,[key,direction])=>t.dataset.sort(key,direction),{capabilities:['data.read']});
+cmd('data deduplicate',0,0,t=>t.dataset.deduplicate(),{capabilities:['data.read']});
+cmd('data columns',1,10,(t,args)=>t.dataset.select(args),{capabilities:['data.read']});
+cmd('data clear',0,0,t=>t.dataset.clear(),{capabilities:['data.read']});
+for(const format of ['json','csv'])cmd('export '+format,0,0,async(t,_,signal)=>{
+  const payload=t.dataset.serialize(format);
+  const response=await dialog.showSaveDialog(win,{title:'Export '+(t.private?'private ':'')+'dataset ('+t.dataset.rows.length+' rows)',defaultPath:'zero-data.'+format,filters:[{name:format.toUpperCase(),extensions:[format]}]});
+  guard(signal);if(response.canceled||!response.filePath)throw new CommandError('CANCELLED','Export cancelled');
+  if(active!==t.id)throw new CommandError('CANCELLED','Tab changed during export');
+  await fs.writeFile(response.filePath,payload,{encoding:'utf8',mode:0o600});
+  return {exported:true,format,rows:t.dataset.rows.length,bytes:Buffer.byteLength(payload)};
+},{capabilities:['data.export'],timeout:120000,sensitive:true});
+cmd('element search',1,1,async(t,[query])=>{const {filterElements}=await import('./shared/element-filter.mjs');return filterElements(t.refs.list(),{query});},{capabilities:['page.read'],sensitive:true});
+cmd('element filter',1,8,async(t,args)=>{const {filterElements,parseFilters}=await import('./shared/element-filter.mjs');let opts;try{opts=parseFilters(args);}catch(e){throw new CommandError('INVALID_ARGUMENTS',e.message);}const rows=filterElements(t.refs.list(),opts.filters);return {total:rows.length,offset:opts.offset,elements:rows.slice(opts.offset,opts.offset+opts.limit)};},{capabilities:['page.read'],sensitive:true});
+const granted=new Set(['page.read','data.read','tab.manage','browser.navigate','page.interact','data.export']);
 const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
 app.whenReady().then(()=>{store=createStore(app.getPath('userData'));Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
-registerIpc({ipcMain,win,clipboard,store,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),applyBounds:value=>{bounds=value;const view=current().view;view.setBounds(bounds);view.setVisible(bounds.width>0&&bounds.height>0);}});
+registerIpc({ipcMain,win,clipboard,store,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),applyBounds:value=>{if(!value.width||!value.height)executor.abort(current());bounds=value;const view=current().view;view.setBounds(bounds);view.setVisible(bounds.width>0&&bounds.height>0);}});
 win.loadFile(path.join(__dirname,'renderer-dist','index.html'));win.webContents.once('did-finish-load',()=>{add();});win.on('close',()=>{for(const t of tabs.values())executor.abort(t);});win.on('closed',()=>{for(const t of tabs.values())if(!t.view.webContents.isDestroyed())t.view.webContents.close();tabs.clear();});});app.on('window-all-closed',()=>app.quit());
