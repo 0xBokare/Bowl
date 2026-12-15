@@ -24,12 +24,15 @@ const fs=require('node:fs/promises');
 const recovery=require('./core/recovery.cjs');
 const {shutdownTargets}=require('./main/browser/shutdown.cjs');
 const workflows=require('./core/workflows.cjs');
+const {syntaxCheck}=require('./core/script-drafts.cjs');
+const {createScriptStore}=require('./main/settings/script-store.cjs');
+const {registerScriptLibrary}=require('./main/ipc/script-library.cjs');
 const recorder=require('./core/recorder.cjs');
 const {createWorkflowStore}=require('./main/settings/workflow-store.cjs');
 const {createGateway}=require('./main/permissions/workflow-gateway.cjs');
 const {registerWorkflowLibrary}=require('./main/ipc/workflow-library.cjs');
 const {isTrustedSender}=require('./main/ipc/handlers.cjs');
-let win,store,workflowStore,gateway,active=0,next=1,revision=0,closing=false;const tabs=new Map();let bounds={x:0,y:110,width:1000,height:500};
+let win,store,workflowStore,scriptStore,gateway,active=0,next=1,revision=0,closing=false;const tabs=new Map();let bounds={x:0,y:110,width:1000,height:500};
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
 function snapshot(){
@@ -129,6 +132,11 @@ cmd('record resume',0,0,(t,_,s)=>recorder.resume(t,s),{capabilities:['page.read'
 cmd('record pause',0,0,t=>recorder.pause(t),{capabilities:['page.read']});
 cmd('record stop',0,0,t=>recorder.stop(t),{capabilities:['page.read']});
 cmd('record discard',0,0,t=>recorder.discard(t),{capabilities:['page.read']});
+cmd('script list',0,0,t=>{if(t.private)throw new CommandError('DENIED','Script library unavailable in private tabs');return scriptStore.summary();},{capabilities:['page.read'],description:'List saved JavaScript drafts (execution disabled)'});
+cmd('script validate',1,1,(t,[id])=>{if(t.private)throw new CommandError('DENIED','Script library unavailable in private tabs');return syntaxCheck(scriptStore.get(id));},{capabilities:['page.read'],description:'Compile-only syntax validation; no execution'});
+for(const name of ['script prepare','script run'])cmd(name,1,1,()=>{throw new CommandError('UNAVAILABLE','Executable JavaScript disabled pending verified isolation');},{capabilities:['page.read'],description:'Unavailable until runtime isolation is verified'});
+cmd('script stop',0,0,()=>({requested:false,status:'disabled',message:'No executable script runtime'}),{capabilities:['page.read'],observation:true,description:'Report that no script is running'});
+cmd('script status',0,0,()=>({status:'disabled',executionEnabled:false}),{capabilities:['page.read'],observation:true,description:'Report script runtime availability'});
 cmd('workflow list',0,0,t=>{if(t.private)throw new CommandError('DENIED','Workflow library unavailable in private tabs');return workflowStore.summary();},{capabilities:['page.read']});
 cmd('workflow validate',1,1,(t,[id])=>{if(t.private)throw new CommandError('DENIED','Workflow library unavailable in private tabs');const p=workflows.plan(workflowStore.get(id));return {name:p.workflow.name,origin:p.workflow.origin,steps:p.workflow.steps.length,operationCount:p.operationCount,capabilities:p.capabilities,parameters:p.parameters};},{capabilities:['page.read']});
 cmd('workflow prepare',1,2,(t,[id,raw='{}'])=>{let params;try{params=JSON.parse(raw);}catch{throw new CommandError('INVALID_ARGUMENTS','Invalid runtime parameter JSON');}return gateway.prepare(t,id,params);},{capabilities:['page.read'],sensitive:true,description:'Review and request a one-use execution approval'});
@@ -160,10 +168,11 @@ cmd('element search',1,1,async(t,[query])=>{const {filterElements}=await import(
 cmd('element filter',1,8,async(t,args)=>{const {filterElements,parseFilters}=await import('./shared/element-filter.mjs');let opts;try{opts=parseFilters(args);}catch(e){throw new CommandError('INVALID_ARGUMENTS',e.message);}const rows=filterElements(t.refs.list(),opts.filters);return {total:rows.length,offset:opts.offset,elements:rows.slice(opts.offset,opts.offset+opts.limit)};},{capabilities:['page.read'],sensitive:true});
 const granted=new Set(['page.read','data.read','tab.manage','browser.navigate','page.interact','data.export']);
 const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
-app.whenReady().then(()=>{store=createStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));gateway=createGateway({executor,store:workflowStore,isActive:id=>!closing&&id===active&&tabs.has(id),state});Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
+app.whenReady().then(()=>{store=createStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));scriptStore=createScriptStore(app.getPath('userData'));gateway=createGateway({executor,store:workflowStore,isActive:id=>!closing&&id===active&&tabs.has(id),state});Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
 registerIpc({ipcMain,win,clipboard,store,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),isClosing:()=>closing,applyBounds:value=>{if(!value.width||!value.height){current().workflowChallenge=null;executor.abort(current());void recorder.pause(current());}bounds=value;if(current().retiring||current().contents.isDestroyed())return;const view=current().view;view.setBounds(bounds);view.setVisible(bounds.width>0&&bounds.height>0);}});
 registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>!closing&&isTrustedSender(win.webContents,e)});
+registerScriptLibrary({ipcMain,win,dialog,executor,current,store:scriptStore,isTrusted:e=>!closing&&isTrustedSender(win.webContents,e)});
 win.loadFile(path.join(__dirname,'renderer-dist','index.html'));win.webContents.once('did-finish-load',()=>{add();});let shutdownComplete=false;
 win.on('close',e=>{
  if(shutdownComplete)return;

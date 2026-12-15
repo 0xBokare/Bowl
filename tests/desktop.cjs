@@ -405,6 +405,18 @@ for(const [name,content] of [['malformed.json','{"broken":'],['oversized.json','
 const reopened=execFileSync('node',['-e','const s=require("./src/main/settings/workflow-store.cjs").createWorkflowStore(process.argv[1]);process.stdout.write(JSON.stringify(s.get(process.argv[2])))',profile,importedWorkflow.id],{cwd:process.cwd(),timeout:5000}).toString();
 assert.deepEqual(JSON.parse(reopened),dataFlow,'Fresh process must reopen imported definition');
 console.log('Native malformed/oversized import rejection and fresh-process persistence verified');
+const scriptDraft={version:1,name:'Desktop script draft',origin:url,source:'process.exit(42); while(true){}'};
+const savedScript=await ui('window.zero.scriptLibrary('+JSON.stringify({action:'save',id:null,script:scriptDraft})+')');
+assert((await ok('script list')).some(x=>x.id===savedScript.id));assert.equal((await ok('script validate '+savedScript.id)).valid,true);
+assert.equal((await run('script run '+savedScript.id)).code,'UNAVAILABLE');
+assert.equal((await ok('script status')).executionEnabled,false);
+await ui('document.querySelector("[title=Scripts]").click()');
+await until(()=>ui('Boolean(document.querySelector(".workflow-editor"))'));
+await until(()=>ui('Array.from(document.querySelectorAll(".workflow-workspace .library-row")).some(b=>b.textContent.includes("Desktop script draft"))'));
+await screenshot('zero-phase41-script-drafts');
+await ui('document.querySelector("[title=Browser]").click()');
+await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
+console.log('Script draft library, compile-only validation and disabled execution verified');
 await ok('page watch start');
 const pendingAtShutdown=run('wait text "Never appears during shutdown" 15000').catch(()=>null);
 await until(async()=> (await run('page title')).code==='BUSY');
