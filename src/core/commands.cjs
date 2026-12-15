@@ -16,7 +16,7 @@ class Registry {
   add(name,min,max,handler,options={}) {
     const item={name,min,max,handler,description:options.description||name,example:options.example||name,
       capabilities:options.capabilities||['browser.control'],timeout:options.timeout||15000,
-      output:'json',sensitive:options.sensitive||false,aliases:options.aliases||[]};
+      output:'json',sensitive:options.sensitive||false,aliases:options.aliases||[],recovery:options.recovery===true};
     for(const key of [name,...item.aliases]){
       if(this.commands.has(key))throw Error('Duplicate command');
       this.commands.set(key,item);
@@ -27,7 +27,7 @@ class Registry {
     if(typeof line!=='string'||line.length>4096)throw new CommandError('INVALID_INPUT','Invalid command');
     let words;
     try{words=parse(line);}catch{throw new CommandError('INVALID_INPUT','Invalid quoting');}
-    for(let n=Math.min(words.length,2);n>0;n--){
+    for(let n=Math.min(words.length,3);n>0;n--){
       const entry=this.commands.get(words.slice(0,n).join(' '));
       if(!entry)continue;
       const args=words.slice(n);
@@ -46,19 +46,20 @@ function publicError(e) {
 }
 
 class Executor {
-  constructor(registry,authorize=()=>true){this.registry=registry;this.authorize=authorize;this.jobs=new Map();}
+  constructor(registry,authorize=()=>true){this.registry=registry;this.authorize=authorize;this.jobs=new Map();this.recoveries=new Map();}
   abort(tab,{navigation=false}={}) {
     const job=this.jobs.get(tab.id);
     if(!job||navigation&&['open','back','forward','reload'].includes(job.name))return false;
     job.controller.abort();
-    if(job.name==='open'&&tab.view?.webContents&&!tab.view.webContents.isDestroyed?.())tab.view.webContents.stop();
+    if(job.name==='open'&&tab.view?.webContents&&!tab.view.webContents.isDestroyed?.()&&!tab.view.webContents.isCrashed?.())tab.view.webContents.stop();
     return true;
   }
   stop(tab) {
+    tab.recoveryChallenge=null;const recovery=this.recoveries.get(tab.id);if(recovery)recovery.abort();
     const job=this.jobs.get(tab.id);
     if(job)this.abort(tab);
-    else if(tab.view?.webContents?.isLoading())tab.view.webContents.stop();
-    return {requested:Boolean(job),message:job?'Cancellation requested; tab remains locked until pending calls drain':'No active operation'};
+    else if(!recovery&&!tab.retiring&&tab.view?.webContents&&!tab.view.webContents.isDestroyed?.()&&!tab.view.webContents.isCrashed?.()&&tab.view.webContents.isLoading())tab.view.webContents.stop();
+    return {requested:Boolean(job||recovery),message:recovery?'Recovery cancellation requested; dispatched destruction cannot be reversed':job?'Cancellation requested; tab remains locked until pending calls drain':'No active operation'};
   }
   async run(tab,line) {
     const start=Date.now(),operationId=randomUUID(),documentId=tab.refs?.document;
@@ -69,7 +70,16 @@ class Executor {
       if(!this.authorize(entry.capabilities,tab))throw new CommandError('DENIED','Capability denied');
       if(entry.name==='stop')return result({ok:true,data:this.stop(tab),message:'Stop request processed'});
       const existing=this.jobs.get(tab.id);
-      if(existing)throw new CommandError('BUSY',existing.controller.signal.aborted?'Cancellation pending; browser call still draining':'An operation is already running on this tab');
+      if(this.recoveries.has(tab.id))throw new CommandError('BUSY','Target recovery is in progress');
+      if(tab.retiring)throw new CommandError('RECOVERY_BLOCKED','Target quarantined; close the application');
+      if(entry.recovery){
+        if(existing&&!existing.controller.signal.aborted)throw new CommandError('BUSY','Cancel the active operation before recovery');
+        const recovery=new AbortController();this.recoveries.set(tab.id,recovery);
+        const expiry=setTimeout(()=>recovery.abort(),entry.timeout);
+        try{const data=await entry.handler(tab,args,recovery.signal);return result({ok:true,data,message:data?.confirmationRequired?'Explicit confirmation required':'Target recovery completed'});}
+        finally{clearTimeout(expiry);this.recoveries.delete(tab.id);}
+      }
+      if(existing)throw new CommandError('BUSY',existing.controller.signal.aborted?'Cancellation pending; browser call still draining (tab recover can discard the target)':'An operation is already running on this tab');
       const controller=new AbortController();
       job={controller,name:entry.name,timedOut:false};
       this.jobs.set(tab.id,job);

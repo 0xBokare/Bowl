@@ -17,3 +17,10 @@
 - xterm.js terminal with registry completion, scoped argument completion, safe history, output sanitization, search and keyboard shortcuts.
 - Zod IPC contracts, trusted-process atomic settings and persistent-session history/bookmarks; no private history persistence.
 - Initial React integration, strict typecheck and Linux packaging passed in CI 49524740004; final expanded regression suite, screenshot restoration check, 20 unit tests and sandboxed Linux packaging passed in CI 49526785548.
+
+## Unreleased — Phase 3 candidate
+- Bounded isolated-world discovery of open shadow trees and selected same-origin frames, accessibility roles and shorter non-reused reference aliases.
+- DOM watch, explicit refresh and optional inspector auto-refresh; condition-based wait, native select/keyboard and bounded scroll operations.
+- Shared filters, frame chooser, paginated inspector, editable terminal buffer and frame/key completion.
+- Per-tab bounded data transforms, native JSON/CSV save dialogs and CSV formula mitigation.
+- New controlled local advanced fixtures and regression tests. Final CI evidence tracked in docs/phase-3.md.

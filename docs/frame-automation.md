@@ -1,0 +1,3 @@
+# Frame automation
+
+Run `frame list`, then `frame select <reference>`, then `page scan`. `frame reset` returns to the main document. Each catalog is bound to the tab document; a selected same-origin frame is additionally checked by CDP frame ID and loader ID. Frame changes invalidate snapshots. Same-origin ancestry and a non-opaque HTTP(S) origin are required. Unsupported cross-origin/OOPIF entries are shown for diagnosis, not attached or automated. Ordinary frame borders/offsets are included in native hit testing; transformed frames, deep nesting and inaccessible frame geometry are refused. No web-security or sandbox bypass. Frame-aware approval retains the external origin prompt. Stop monitoring before switching frame.

@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Zero advanced local fixture</title><style>body{font:16px system-ui;margin:20px}section{margin:12px 0}iframe{display:block;width:340px;height:110px;border:1px solid #555}#edit{border:1px solid #555;width:200px;padding:5px}table{border-collapse:collapse}td,th{border:1px solid #777;padding:4px}</style><h1>Universal element fixture</h1>
+<section><label>Advanced country <select id="country"><option>India</option><option>Japan</option><option>France</option></select></label><button id="key">Keyboard target</button><span id="key-result"></span></section>
+<section><div id="edit" contenteditable="true" role="textbox" aria-label="Editable note">Original</div><button id="delay">Insert delayed</button><button id="replace">Replace shadow</button><div id="delayed"></div></section>
+<section id="shadow-host"></section><iframe id="same" src="/advanced-frame.html" title="Same origin frame"></iframe><iframe id="cross" title="Cross origin fixture"></iframe>
+<table><tr><th>Item</th><th>Value</th></tr><tr><td>Unicode café</td><td>=1+1</td></tr><tr><td>Comma, "quote"</td><td>42</td></tr></table><a href="/one">Alpha</a><a href="/one">Alpha</a><a href="/two">Beta</a><div style="height:900px"></div><button id="bottom">Bottom target</button>
+<script>
+const root=document.getElementById('shadow-host').attachShadow({mode:'open'});
+function build(){root.innerHTML='<button id="single">Single shadow</button><span id="nested"></span><button disabled>Disabled shadow</button><button hidden>Hidden shadow</button><button>Duplicate shadow</button>';const nested=root.querySelector('#nested').attachShadow({mode:'open'});nested.innerHTML='<button id="deep">Nested shadow</button><button>Duplicate shadow</button>';for(const b of [root.querySelector('#single'),nested.querySelector('#deep')])b.onclick=e=>{b.dataset.clicked=String(e.isTrusted);};}
+build();document.getElementById('replace').onclick=build;document.getElementById('delay').onclick=()=>setTimeout(()=>{const b=document.createElement('button');b.textContent='Delayed control';document.getElementById('delayed').append(b);},450);
+document.getElementById('key').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('key-result').textContent=String(e.isTrusted);});
+document.getElementById('cross').src='http://localhost:'+location.port+'/advanced-frame.html';
+</script></html>
