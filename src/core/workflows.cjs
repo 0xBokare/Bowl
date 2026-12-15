@@ -28,7 +28,7 @@ const rowStep=z.strictObject({action:z.literal('forEachRow'),column:bounded(80),
 const step=z.union([basicStep,conditionalStep,rowStep]);
 const allSteps=steps=>steps.flatMap(s=>s.action==='ifText'?[s,...s.then,...(s.otherwise||[])]:[s]);
 const schema=z.strictObject({version:z.literal(1),name:bounded(100),origin,steps:z.array(step).min(1).max(MAX_STEPS)}).superRefine((w,ctx)=>{
- for(const [i,s] of allSteps(w.steps).entries())if(s.action==='open'&&new URL(s.url).origin!==w.origin)ctx.addIssue({code:'custom',path:['steps',i,'url'],message:'Navigation outside approved origin'});
+ for(const [i,s] of allSteps(w.steps).entries())if(s.action==='open'){try{if(new URL(s.url).origin!==w.origin)ctx.addIssue({code:'custom',path:['steps',i,'url'],message:'Navigation outside approved origin'});}catch{ctx.addIssue({code:'custom',path:['steps',i,'url'],message:'Invalid navigation URL'});}}
 });
 function validate(input){
  let serialized;try{serialized=JSON.stringify(input);}catch{throw new CommandError('INVALID_WORKFLOW','Workflow must be JSON');}

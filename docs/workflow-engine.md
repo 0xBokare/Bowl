@@ -1,0 +1,5 @@
+# Workflow engine
+
+Prepare validates and compiles the saved definition, shows origin, actions, capabilities, count and deadline. Approval is one-use and expires after 60 seconds, bound to workflow digest/tab/document. Run consumes approval then executes the plan under the existing per-tab executor lock. Child operations use the same command handlers; semantic resolution rejects ambiguous/incomplete matches. Deadline 90 seconds, max 100 operations, at least 100 ms between dispatched registry operations. Cancellation and navigation checks occur around every operation. No retries or rollback of dispatched actions.
+
+Operations monitor reports tab, origin, workflow name, operation ID, elapsed time, completed/total steps, current step, operation count, state and bounded action/status events. Values, extracted records and raw errors are omitted. Local library is fixed-path, atomically rewritten, up to 50 definitions / 2 MB; invalid files fail closed. Import/export uses native file selection and validates JSON; imports never execute. Storage is not encrypted. Avoid secrets.

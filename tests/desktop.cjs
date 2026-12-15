@@ -49,6 +49,7 @@ async function viewMatches(){
 const run=line=>w.webContents.executeJavaScript('window.zero.command('+JSON.stringify(line)+')');const ok=async line=>{const r=await run(line);assert.equal(r.ok,true,JSON.stringify(r));return r.data;};const url='http://127.0.0.1:'+server.address().port;
 await ok('open '+url);assert.equal(await ok('page title'),'Zero local demo');const page=await until(()=>webContents.getAllWebContents().find(c=>c.getURL().startsWith(url)));assert.equal(await page.executeJavaScript('typeof require'),'undefined');assert.equal(await page.executeJavaScript('typeof window.zero'),'undefined');const prefs=page.getLastWebPreferences();assert.equal(prefs.sandbox,true);assert.equal(prefs.nodeIntegration,false);assert.equal(prefs.contextIsolation,true);assert.equal(prefs.webSecurity,true);
 const outsider=new BrowserWindow({show:false,webPreferences:{preload:path.join(__dirname,'unauthorized-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}});await outsider.loadURL('data:text/html,<title>IPC negative test</title>');assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorized()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedSettings()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedClipboard()'),/Untrusted IPC sender/);outsider.destroy();
+assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedWorkflowLibrary()'),/Untrusted IPC sender/);
 diagnosticPage=page;diagnosticWindow=w;
 await w.webContents.executeJavaScript(`window.uiPointerTrace=[];for(const type of ['pointerdown','pointerup','click'])document.addEventListener(type,e=>window.uiPointerTrace.push({type,x:e.clientX,y:e.clientY,target:e.target.id||e.target.tagName}),true)`);
 w.show();w.focus();page.focus();await until(()=>w.isFocused()&&page.isFocused());
@@ -339,6 +340,37 @@ const dataSaved=await ui('window.zero.workflowLibrary('+JSON.stringify({action:'
 const dataPrepared=await ok('workflow prepare '+dataSaved.id),dataResult=await run(dataPrepared.command);
 assert.equal(dataResult.ok,true,JSON.stringify(dataResult));assert.equal(dataResult.data.completedSteps,4);assert(dataResult.data.events.some(e=>e.status==='then'));
 console.log('Native workflow conditional branch and bounded dataset assertion verified');
+const revokedApproval=await ok('workflow prepare '+dataSaved.id);
+await ui('document.querySelector("[title=Settings]").click()');
+await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width===0);
+await ui('document.querySelector("[title=Browser]").click()');
+await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
+assert.equal((await run(revokedApproval.command)).code,'DENIED','Hidden workspace revokes approval');
+const workflowFile=path.join(profile,'phase4-workflow.json');
+async function workflowDialog(title,file,save){
+ await until(()=>{try{return title.test(execFileSync('xdotool',['getactivewindow','getwindowname'],{timeout:1000}).toString());}catch{return false;}});
+ nativeKey('ctrl+l','ctrl+a');
+ execFileSync('xdotool',['type','--clearmodifiers',file],{timeout:3000});
+ if(save){
+  const id=execFileSync('xdotool',['getactivewindow'],{timeout:1000}).toString().trim();
+  const geometry=execFileSync('xdotool',['getwindowgeometry','--shell',id],{timeout:1000}).toString();
+  const width=Number(/WIDTH=(\d+)/.exec(geometry)?.[1]),height=Number(/HEIGHT=(\d+)/.exec(geometry)?.[1]);
+  assert(width>100&&height>100);
+  execFileSync('xdotool',['mousemove','--window',id,String(width-50),String(height-25),'click','1'],{timeout:3000});
+ }else nativeKey('Return');
+}
+const exportWorkflow=ui('window.zero.workflowLibrary('+JSON.stringify({action:'export',id:dataSaved.id})+')');
+try{await workflowDialog(/Export workflow definition/i,workflowFile,true);await until(()=>fs.existsSync(workflowFile));assert.equal(await exportWorkflow,true);}catch(e){nativeKey('Escape');await exportWorkflow.catch(()=>{});throw e;}
+assert.deepEqual(JSON.parse(fs.readFileSync(workflowFile,'utf8')),dataFlow);
+const priorWorkflowStatus=await ok('workflow status');
+const importWorkflow=ui('window.zero.workflowLibrary({action:"import"})');
+let importedWorkflow;
+try{await workflowDialog(/Import workflow JSON/i,workflowFile,false);importedWorkflow=await importWorkflow;}catch(e){nativeKey('Escape');await importWorkflow.catch(()=>{});throw e;}
+assert(importedWorkflow?.id&&importedWorkflow.id!==dataSaved.id);
+assert.deepEqual(importedWorkflow.workflow,dataFlow);
+assert.equal((await ok('workflow status')).operationId,priorWorkflowStatus.operationId,'Import must not execute');
+console.log('Native workflow export/import round trip and hidden approval revocation verified');
+
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
 console.log('Desktop integration assertions passed');}
 main().then(()=>{clearTimeout(watchdog);server.close();app.exit(0);},async e=>{console.error(e);await diagnostics().catch(console.error);await physicalProbe().catch(console.error);clearTimeout(watchdog);server.close();app.exit(1);});

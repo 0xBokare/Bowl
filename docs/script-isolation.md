@@ -1,0 +1,3 @@
+# Script isolation decision
+
+Do not execute imported or user-authored JavaScript in Electron, Node vm, renderer, worker or CDP. A separate process alone would not establish an adequate boundary. A future embedded runtime must establish memory/fuel/deadline limits, termination, restricted host bindings, IPC validation, no ambient filesystem/network/environment access, no browser credentials, no raw CDP, and independent adversarial tests. No runtime dependency or CSP exception was added here. The current bounded data-only interpreter is not a JS sandbox; infinite-loop and arbitrary-script memory-isolation tests are not applicable because executable scripts are disabled. Chromium remains sandboxed separately.
