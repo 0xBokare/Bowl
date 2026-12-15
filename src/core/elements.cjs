@@ -65,7 +65,7 @@ async function candidates(t,doc,signal,limit){
   return rows;
  }finally{await t.view.webContents.debugger.sendCommand('Runtime.releaseObjectGroup',{objectGroup:group}).catch(()=>{});}
 }
-async function scan(t,limit,signal){const token=t.refs.begin(),doc=token.document;if(t.watch)t.watch.dirty=false;const rows=await candidates(t,doc,signal,limit);return {elements:t.refs.commit(token,rows),totalCandidates:rows.length,limit,possiblyTruncated:rows.truncated};}
+async function scan(t,limit,signal){const token=t.refs.begin(),doc=token.document;if(t.watch)t.watch.dirty=false;const rows=await candidates(t,doc,signal,limit);return {elements:t.refs.commit(token,rows,{truncated:rows.truncated}),totalCandidates:rows.length,limit,possiblyTruncated:rows.truncated};}
 function interactive(t){if(t.isInteractive&&!t.isInteractive())throw new CommandError('DENIED','Browser target is inactive or hidden');}
 const focused=function(){let active=document.activeElement;while(active?.shadowRoot?.activeElement)active=active.shadowRoot.activeElement;if(!this.isConnected||active!==this||this.disabled)return false;try{for(let win=window;win!==win.top;win=win.parent){let owner=win.parent.document.activeElement;while(owner?.shadowRoot?.activeElement)owner=owner.shadowRoot.activeElement;if(owner!==win.frameElement)return false;}}catch{return false;}return true;}.toString();
 const verifyField=function(expected){

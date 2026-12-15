@@ -16,7 +16,7 @@ class Registry {
   add(name,min,max,handler,options={}) {
     const item={name,min,max,handler,description:options.description||name,example:options.example||name,
       capabilities:options.capabilities||['browser.control'],timeout:options.timeout||15000,
-      output:'json',sensitive:options.sensitive||false,aliases:options.aliases||[]};
+      output:'json',sensitive:options.sensitive||false,aliases:options.aliases||[],recovery:options.recovery===true};
     for(const key of [name,...item.aliases]){
       if(this.commands.has(key))throw Error('Duplicate command');
       this.commands.set(key,item);
@@ -46,7 +46,7 @@ function publicError(e) {
 }
 
 class Executor {
-  constructor(registry,authorize=()=>true){this.registry=registry;this.authorize=authorize;this.jobs=new Map();}
+  constructor(registry,authorize=()=>true){this.registry=registry;this.authorize=authorize;this.jobs=new Map();this.recoveries=new Map();}
   abort(tab,{navigation=false}={}) {
     const job=this.jobs.get(tab.id);
     if(!job||navigation&&['open','back','forward','reload'].includes(job.name))return false;
@@ -55,6 +55,7 @@ class Executor {
     return true;
   }
   stop(tab) {
+    const recovery=this.recoveries.get(tab.id);if(recovery)recovery.abort();
     const job=this.jobs.get(tab.id);
     if(job)this.abort(tab);
     else if(tab.view?.webContents?.isLoading())tab.view.webContents.stop();
@@ -69,7 +70,15 @@ class Executor {
       if(!this.authorize(entry.capabilities,tab))throw new CommandError('DENIED','Capability denied');
       if(entry.name==='stop')return result({ok:true,data:this.stop(tab),message:'Stop request processed'});
       const existing=this.jobs.get(tab.id);
-      if(existing)throw new CommandError('BUSY',existing.controller.signal.aborted?'Cancellation pending; browser call still draining':'An operation is already running on this tab');
+      if(this.recoveries.has(tab.id))throw new CommandError('BUSY','Target recovery is in progress');
+      if(entry.recovery){
+        if(existing&&!existing.controller.signal.aborted)throw new CommandError('BUSY','Cancel the active operation before recovery');
+        const recovery=new AbortController();this.recoveries.set(tab.id,recovery);
+        const expiry=setTimeout(()=>recovery.abort(),entry.timeout);
+        try{const data=await entry.handler(tab,args,recovery.signal);return result({ok:true,data,message:'Target recovery completed'});}
+        finally{clearTimeout(expiry);this.recoveries.delete(tab.id);}
+      }
+      if(existing)throw new CommandError('BUSY',existing.controller.signal.aborted?'Cancellation pending; browser call still draining (tab recover can discard the target)':'An operation is already running on this tab');
       const controller=new AbortController();
       job={controller,name:entry.name,timedOut:false};
       this.jobs.set(tab.id,job);
