@@ -37,7 +37,7 @@ function registerExtensions({cmd,store,executor,tabs,isActive,getWindow,dialog,s
  cmd('extension stop',0,0,()=>null,{...readOpts,interrupt:true});
  cmd('extension status',0,0,t=>{check(t);return t.workflowStatus?.executionType==='extension'?t.workflowStatus:{status:'idle'};},{...readOpts,observation:true});
  cmd('extension result',1,1,(t,[id])=>result(t,id).r,{...readOpts,observation:true});
- cmd('extension preview',1,1,(t,[id])=>{dataScope(t,id);return t.dataset.preview();},readOpts);
+ cmd('extension preview',1,3,(t,[id,offset='0',limit='20'])=>{dataScope(t,id);return t.dataset.preview(Number(offset),Number(limit));},{...readOpts,description:'Preview the unchanged reviewed extension dataset (offset, limit)'});
  for(const [verb,command] of [['filter','data filter'],['sort','data sort']])cmd('extension '+verb,3,3,async(t,[id,...args],s)=>{const {r}=dataScope(t,id);const value=await executor.invoke(t,command,args,s,['data.read']);r.datasetDigest=datasetDigest(t);return value;},{...opts,capabilities:['extension.manage','data.read']});
  cmd('extension export',2,2,async(t,[id,format],s)=>{const {row}=dataScope(t,id);if(!row.manifest.permissions.includes('data.export')||!['csv','json'].includes(format))fail('Export capability or format denied');
  return executor.invoke(t,'export '+format,[],s,['data.export']);},{...opts,capabilities:['extension.manage','data.export'],timeout:120000,description:'Export reviewed unchanged extension dataset through native save dialog'});

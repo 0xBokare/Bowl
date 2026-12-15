@@ -28,3 +28,18 @@ test('extension cancellation uses shared interpreter and stops dispatching after
  const executor={jobs:new Map([[1,{name:'extension run',controller}]]),invoke:async(_t,name)=>{calls.push(name);controller.abort();}};
  await assert.rejects(e.execute(t,row,p.command.split(' ')[3],controller.signal,{store:{get:()=>row},executor,isActive:active,progress:()=>{}}),{code:'CANCELLED'});assert.deepEqual(calls,['extract table']);
 });
+
+test('install review cannot silently replace a package or modify the old version after validation failure',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zero-ext-'));try{
+ const store=createExtensionStore(root);store.install(store.candidate(sample,'local'));
+ assert.throws(()=>store.candidate({...sample,version:'1.0.0'},'local',true));
+ assert.throws(()=>store.candidate({...sample,version:'1.1.0',permissions:['data.read','data.export','page.interact']},'local',true));
+ assert.equal(store.get(sample.id).manifest.version,'1.0.0');
+ const good={...sample,version:'1.1.0'},review=store.candidate(good,'local',true);
+ store.install(store.candidate({...sample,version:'2.0.0'},'local',true));assert.throws(()=>store.install(review));assert.equal(store.get(sample.id).manifest.version,'2.0.0');
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test('extension origin change and foreign tab cannot consume approval',()=>{
+ const t=tab();let k=e.prepare(t,row,active,0).command.split(' ')[3];const foreign={...t,id:2};assert.throws(()=>e.consume(foreign,row,k,()=>true,1));
+ k=e.prepare(t,row,active,0).command.split(' ')[3];t.contents.getURL=()=> 'https://outside.test/';assert.throws(()=>e.consume(t,row,k,active,1),{code:'STALE'});
+});
