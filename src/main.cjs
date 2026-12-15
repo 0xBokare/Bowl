@@ -1,28 +1,62 @@
 'use strict';
-const {app,BrowserWindow,WebContentsView,ipcMain,session}=require('electron');
+const {app,BrowserWindow,WebContentsView,ipcMain,session,dialog,Menu}=require('electron');
+// Fail closed if an external launcher attempts to disable Chromium's sandbox.
+if(['no-sandbox','disable-setuid-sandbox'].some(flag=>app.commandLine.hasSwitch(flag)||process.argv.includes('--'+flag))){
+  console.error('Zero Brouser refuses to run without Chromium sandboxing.');
+  app.exit(1);
+}
+app.enableSandbox();
 const path=require('node:path');
-const {parse,safeURL,resolve}=require('./core.cjs');
+const {safeURL}=require('./core.cjs');
+const {Registry,Executor,CommandError,guard}=require('./core/commands.cjs');
+const {References}=require('./core/references.cjs');
+const elements=require('./core/elements.cjs');
 let win,active=0,next=1;const tabs=new Map();let bounds={x:0,y:110,width:1000,height:500};
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
-function state(){if(win&&!win.isDestroyed())win.webContents.send('zero:state',{active,tabs:[...tabs].map(([id,t])=>({id,title:t.view.webContents.getTitle()||'New tab',url:t.view.webContents.getURL()}))});}
-function show(id){if(!tabs.has(id))throw Error('Unknown tab');if(tabs.has(active))win.contentView.removeChildView(current().view);active=id;win.contentView.addChildView(current().view);current().view.setBounds(bounds);state();}
-function navigate(t,url){return t.view.webContents.loadURL(safeURL(url));}
-function add(){const id=next++;const view=new WebContentsView({webPreferences:{partition:'persist:zero',sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});const t={view,rows:[],generation:0};tabs.set(id,t);const w=view.webContents;
+function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
+function state(){if(win&&!win.isDestroyed())win.webContents.send('zero:state',{active,tabs:[...tabs].filter(([,t])=>!t.view.webContents.isDestroyed()).map(([id,t])=>({id,title:t.view.webContents.getTitle()||'New tab',url:t.view.webContents.getURL(),document:t.refs.document,scanGeneration:t.refs.generation,loading:t.view.webContents.isLoading(),private:t.private}))});}
+function show(id){if(!tabs.has(id))throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(tabs.has(active))win.contentView.removeChildView(current().view);active=id;win.contentView.addChildView(current().view);current().view.setBounds(bounds);state();}
+const sessions=new WeakSet();
+function secureSession(s){if(sessions.has(s))return;sessions.add(s);s.setPermissionRequestHandler((_w,_p,cb)=>cb(false));s.setPermissionCheckHandler(()=>false);s.on('will-download',e=>e.preventDefault());}
+function add(isPrivate=false){const id=next++,partition=isPrivate?'zero-private-'+id:'persist:zero';secureSession(session.fromPartition(partition));const view=new WebContentsView({webPreferences:{partition,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});const t={id,view,refs:new References(id),private:isPrivate,screenOrigin:()=>{const b=win.getContentBounds(),v=view.getBounds();return {x:b.x+v.x,y:b.y+v.y};}};tabs.set(id,t);const w=view.webContents;
 w.setWindowOpenHandler(()=>({action:'deny'}));w.on('will-navigate',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});w.on('will-redirect',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});
-for(const event of ['did-start-navigation','render-process-gone'])w.on(event,()=>{t.rows=[];t.generation++;state();});
-for(const event of ['did-navigate','did-navigate-in-page','page-title-updated','did-stop-loading'])w.on(event,state);
+for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,()=>{t.refs.invalidate();executor.abort(t,{navigation:event!=='render-process-gone'});state();});
+w.debugger.on('detach',()=>{t.refs.invalidate();executor.abort(t);state();});
+for(const event of ['did-navigate','page-title-updated','did-start-loading','did-stop-loading','did-fail-load'])w.on(event,state);
 show(id);return id;}
-async function scan(t){const generation=t.generation;const w=t.view.webContents;const d=w.debugger;if(!d.isAttached())d.attach('1.3');await d.sendCommand('DOM.enable');const root=await d.sendCommand('DOM.getDocument',{depth:0});const result=await d.sendCommand('DOM.querySelectorAll',{nodeId:root.root.nodeId,selector:'input:not([type=hidden]),textarea,button,a[href],select,[contenteditable=true],[role=button],[role=checkbox],[role=textbox],[role=radio]'});const rows=[];for(const nodeId of result.nodeIds.slice(0,200)){const desc=await d.sendCommand('DOM.describeNode',{nodeId});const ax=await d.sendCommand('Accessibility.getPartialAXTree',{nodeId,fetchRelatives:false});const a=ax.nodes[0];if(!a||a.ignored)continue;rows.push({id:'@e'+(rows.length+1),name:a.name?.value||'',type:a.role?.value||desc.node.nodeName,backendNodeId:desc.node.backendNodeId});}if(t.generation!==generation)throw Error('Page changed during scan');t.rows=rows;return rows.map(({backendNodeId,...r})=>r);}
-async function act(t,verb,target,value){const r=resolve(t.rows,target);const d=t.view.webContents.debugger;const generation=t.generation;const obj=await d.sendCommand('DOM.resolveNode',{backendNodeId:r.backendNodeId});const objectId=obj.object.objectId;if(!objectId)throw Error('Stale reference');try{if(generation!==t.generation)throw Error('Page changed');const result=await d.sendCommand('Runtime.callFunctionOn',{objectId,functionDeclaration:`function(verb,value){if(!this.isConnected||this.disabled||!this.getClientRects().length)throw Error('Element unavailable');if(verb==='click'){this.click();return true;}if(this.matches('input[type=password],input[type=file],input[autocomplete*=password],input[autocomplete=one-time-code]'))throw Error('Sensitive field not supported');if(!this.matches('input:not([type=checkbox]):not([type=radio]),textarea')||this.readOnly)throw Error('Not editable');this.focus();const p=this instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(p,'value').set.call(this,value);this.dispatchEvent(new Event('input',{bubbles:true}));this.dispatchEvent(new Event('change',{bubbles:true}));return true;}`,arguments:[{value:verb},{value:value||''}],returnByValue:true});if(result.exceptionDetails)throw Error('Element action rejected or stale');return 'Action completed';}finally{await d.sendCommand('Runtime.releaseObject',{objectId}).catch(()=>{});}}
-const help='open <url> | back | forward | reload | stop | page scan | page info | page title | page url | click <ref/name> | fill <ref/name> <value> | clear <ref/name> | tab new/list/switch/close | extract text/links | help';
-async function command(line){if(typeof line!=='string'||line.length>4096)throw Error('Invalid command');const [a,b,c]=parse(line);const t=current(),w=t.view.webContents;
-switch(a){case 'help':return help;case 'open':await navigate(t,b);return 'Loaded';case 'back':if(w.navigationHistory.canGoBack())w.navigationHistory.goBack();return 'Back';case 'forward':if(w.navigationHistory.canGoForward())w.navigationHistory.goForward();return 'Forward';case 'reload':w.reload();return 'Reloading';case 'stop':w.stop();return 'Stopped';case 'page':if(b==='scan')return scan(t);if(b==='title')return w.getTitle();if(b==='url')return w.getURL();if(b==='info')return {title:w.getTitle(),url:w.getURL()};break;case 'click':case 'fill':case 'clear':if(!b||a==='fill'&&c===undefined)throw Error('Missing argument');return act(t,a,b,c);case 'tab':if(b==='new')return add();if(b==='list')return [...tabs.keys()];if(b==='switch'){show(Number(c));return 'Switched';}if(b==='close'){const id=Number(c);const old=tabs.get(id);if(!old)throw Error('Unknown tab');if(id===active)win.contentView.removeChildView(old.view);old.view.webContents.close();tabs.delete(id);if(id===active){active=0;if(tabs.size)show(tabs.keys().next().value);else add();}state();return 'Closed';}break;case 'extract':if(b==='text')return w.executeJavaScript('document.body?.innerText.slice(0,100000)||""');if(b==='links')return w.executeJavaScript('Array.from(document.querySelectorAll("a[href]")).slice(0,500).map(a=>({text:a.innerText,href:a.href}))');}
-throw Error('Unknown command. Type help.');}
-let busy=false;
-app.whenReady().then(()=>{const s=session.fromPartition('persist:zero');s.setPermissionRequestHandler((_w,_p,cb)=>cb(false));s.setPermissionCheckHandler(()=>false);s.on('will-download',e=>e.preventDefault());
-win=new BrowserWindow({width:1200,height:850,webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
+function close(id){const old=tabs.get(id);if(!old)throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(executor.jobs.has(id)&&executor.jobs.get(id).name!=='tab close')throw new CommandError('BUSY','Tab has pending operation; cancel and wait for it to drain before closing');if(id===active)win.contentView.removeChildView(old.view);tabs.delete(id);old.view.webContents.close();if(id===active){active=0;if(tabs.size)show(tabs.keys().next().value);else add();}state();return 'Closed';}
+function tabId(value){if(!/^[1-9]\d*$/.test(value)||!Number.isSafeInteger(Number(value)))throw new CommandError('INVALID_ARGUMENTS','Invalid tab ID');return Number(value);}
+const fixtureScopes=new Set();
+// Main-process-only test harness capability; never exposed over IPC.
+function authorizeFixture(origin){const u=new URL(origin);if(u.protocol!=='http:'||u.hostname!=='127.0.0.1'||u.origin!==origin)throw Error('Invalid test scope');fixtureScopes.add(origin);}
+module.exports={authorizeFixture};
+async function approve(t,verb,signal){guard(signal);if(verb==='highlight')return;const u=new URL(t.view.webContents.getURL());if(fixtureScopes.has(u.origin))return;const doc=t.refs.document;const r=await dialog.showMessageBox(win,{signal,type:'warning',buttons:['Cancel','Allow once'],defaultId:0,cancelId:0,message:'Allow automation action on '+u.origin+'?',detail:verb+' may change webpage state, including through focus or hover events.'});guard(signal);if(r.response!==1||doc!==t.refs.document||active!==t.id)throw new CommandError('DENIED','Action not approved or page changed');}
+const registry=new Registry();
+const readOnly=new Set(['help','version','page title','page url','page info','page scan','element list','element info','element highlight','wait','tab list']);
+const cmd=(name,min,max,fn,opts={})=>registry.add(name,min,max,fn,{capabilities:[readOnly.has(name)?'page.read':name.startsWith('extract ')?'data.read':name.startsWith('tab ')?'tab.manage':['open','back','forward','reload','stop'].includes(name)?'browser.navigate':'page.interact'],...opts});
+cmd('help',0,0,()=>registry.help());cmd('stop',0,0,()=>null);cmd('version',0,0,()=>require('../package.json').version);
+cmd('open',1,1,async(t,[url],s)=>{guard(s);await t.view.webContents.loadURL(safeURL(url));return 'Loaded';},{timeout:30000,sensitive:true});
+cmd('back',0,0,t=>{const n=t.view.webContents.navigationHistory;if(n.canGoBack())n.goBack();return 'Back requested';});
+cmd('forward',0,0,t=>{const n=t.view.webContents.navigationHistory;if(n.canGoForward())n.goForward();return 'Forward requested';});
+cmd('reload',0,0,t=>{t.view.webContents.reload();return 'Reload requested';});
+cmd('page title',0,0,t=>t.view.webContents.getTitle());cmd('page url',0,0,t=>redactedURL(t.view.webContents.getURL()));cmd('page info',0,0,t=>({title:t.view.webContents.getTitle(),url:redactedURL(t.view.webContents.getURL())}));
+cmd('page scan',0,1,(t,[limit='200'],s)=>{if(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>500)throw new CommandError('INVALID_ARGUMENTS','Scan limit must be 1–500');const pending=elements.scan(t,Number(limit),s);state();return pending;},{timeout:60000});
+cmd('element list',0,2,(t,[offset='0',limit='50'])=>{if(!/^\d+$/.test(offset)||!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>500)throw new CommandError('INVALID_ARGUMENTS','Use offset and limit (1–500)');return t.refs.list().slice(Number(offset),Number(offset)+Number(limit));});
+cmd('element info',1,1,(t,[target])=>{const {backendNodeId,contextId,...r}=t.refs.resolve(target);return r;},{sensitive:true});
+for(const name of ['click','double-click','clear','check','uncheck','hover','focus','element highlight'])cmd(name,1,1,(t,[target],s)=>elements.action(t,name==='element highlight'?'highlight':name,target,undefined,s,approve),{sensitive:true});
+cmd('wait',1,1,(t,[target],s)=>elements.wait(t,target,s),{timeout:10000,sensitive:true});
+cmd('fill',2,2,(t,[target,value],s)=>elements.action(t,'fill',target,value,s,approve),{sensitive:true});
+cmd('tab new',0,0,()=>add());cmd('tab private',0,0,()=>add(true));cmd('tab list',0,0,()=>[...tabs.keys()]);cmd('tab switch',1,1,(_t,[id])=>{show(tabId(id));return 'Switched';});cmd('tab close',1,1,(_t,[id])=>close(tabId(id)));
+async function extract(t,s,expression){const doc=t.refs.document,{contextId}=await elements.world(t,doc,s);const r=await elements.send(t,doc,s,'Runtime.evaluate',{expression,contextId,returnByValue:true});if(r.exceptionDetails)throw new CommandError('BROWSER_ERROR','Extraction failed');return r.result.value;}
+cmd('extract text',0,0,(t,_,s)=>extract(t,s,'document.body?.innerText.slice(0,100000)||""'));
+cmd('extract links',0,0,(t,_,s)=>extract(t,s,'Array.from(document.querySelectorAll("a[href]")).slice(0,500).map(a=>({text:a.innerText,href:new URL(a.href).origin}))'));
+cmd('extract images',0,0,(t,_,s)=>extract(t,s,'Array.from(document.images).slice(0,500).map(a=>({alt:a.alt,width:a.naturalWidth,height:a.naturalHeight}))'));
+cmd('extract table',0,0,(t,_,s)=>extract(t,s,'Array.from(document.querySelectorAll("table")).slice(0,20).map(t=>Array.from(t.rows).slice(0,200).map(r=>Array.from(r.cells).slice(0,50).map(c=>c.innerText.slice(0,1000))))'));
+const granted=new Set(['page.read','data.read','tab.manage','browser.navigate','page.interact']);
+const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
+app.whenReady().then(()=>{Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
-function trusted(e){if(e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame)throw Error('Untrusted IPC sender');}
-ipcMain.handle('zero:command',async(e,line)=>{trusted(e);if(busy)throw Error('Another command is running');busy=true;try{return await command(line);}finally{busy=false;}});
-ipcMain.on('zero:bounds',(e,b)=>{trusted(e);if(!b||!['x','y','width','height'].every(k=>Number.isInteger(b[k])&&b[k]>=0&&b[k]<10000))return;const [width,height]=win.getContentSize();bounds={x:Math.min(b.x,width),y:Math.min(b.y,height),width:Math.max(0,Math.min(b.width,width-b.x)),height:Math.max(0,Math.min(b.height,height-b.y))};current().view.setBounds(bounds);});
-win.loadFile(path.join(__dirname,'index.html'));win.webContents.once('did-finish-load',()=>{add();});win.on('closed',()=>{for(const t of tabs.values())if(!t.view.webContents.isDestroyed())t.view.webContents.close();tabs.clear();});});app.on('window-all-closed',()=>app.quit());
+function trusted(e){return e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame;}
+ipcMain.handle('zero:command',async(e,line)=>{if(!trusted(e))throw Error('Untrusted IPC sender');const t=current();return executor.run(t,line);});
+ipcMain.on('zero:bounds',(e,b)=>{if(!trusted(e)||!tabs.has(active)||!b||!['x','y','width','height'].every(k=>Number.isInteger(b[k])&&b[k]>=0&&b[k]<10000))return;const [width,height]=win.getContentSize();bounds={x:Math.min(b.x,width),y:Math.min(b.y,height),width:Math.max(0,Math.min(b.width,width-b.x)),height:Math.max(0,Math.min(b.height,height-b.y))};current().view.setBounds(bounds);});
+win.loadFile(path.join(__dirname,'index.html'));win.webContents.once('did-finish-load',()=>{add();});win.on('close',()=>{for(const t of tabs.values())executor.abort(t);});win.on('closed',()=>{for(const t of tabs.values())if(!t.view.webContents.isDestroyed())t.view.webContents.close();tabs.clear();});});app.on('window-all-closed',()=>app.quit());

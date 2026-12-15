@@ -2,15 +2,77 @@ name: CI
 on: [push, pull_request]
 permissions:
   contents: read
+  actions: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
+      - name: Collect full dependency audit
+        run: |
+          mkdir -p test-diagnostics
+          npm audit --json > test-diagnostics/npm-audit.json || test "$?" -eq 1
+          node -e 'const a=require("./test-diagnostics/npm-audit.json"); if(!a.metadata)process.exit(1); console.log(JSON.stringify(a,null,2))'
+          npm audit --omit=dev --json > test-diagnostics/npm-audit-production.json || test "$?" -eq 1
+          node -e 'console.log(JSON.stringify(require("./test-diagnostics/npm-audit-production.json"),null,2))'
+      - name: Preserve generated dependency lock for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lock-candidate
+          path: package-lock.json
+          if-no-files-found: error
       - run: npm run lint
       - run: npm test
+      - name: Prepare Electron Linux sandbox helper
+        run: |
+          node node_modules/electron/install.js
+          test -f node_modules/electron/dist/chrome-sandbox
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - name: Install Linux window manager for native input tests
+        run: sudo apt-get update && sudo apt-get install -y openbox wmctrl xdotool squashfs-tools
+      - name: Run desktop test with a focused X11 window
+        run: |
+          xvfb-run -a bash -e -c 'openbox > /tmp/zero-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; npm run test:desktop'
+      - name: Upload desktop and audit diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stabilization-diagnostics
+          path: test-diagnostics/
       - run: npm run build
+      - name: Launch unpacked application with sandbox enabled
+        run: |
+          sudo chown root:root dist/linux-unpacked/chrome-sandbox
+          sudo chmod 4755 dist/linux-unpacked/chrome-sandbox
+          xvfb-run -a bash tests/packaged-smoke.sh "$PWD/dist/linux-unpacked/zero-brouser"
+      - run: npm run package:linux
+      - name: Check packaged AppImage launcher for disabled sandbox
+        run: |
+          image=$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)
+          test -n "$image"
+          chmod +x "$image"
+          "$image" --appimage-extract >/dev/null
+          if grep -R --include='AppRun' --include='*.sh' --include='*.desktop' -n -- '--no-sandbox' squashfs-root; then echo 'Unsafe launcher: refusing to distribute'; exit 1; fi
+      - name: Launch extracted AppImage with sandbox enabled
+        run: |
+          sudo chown root:root squashfs-root/chrome-sandbox
+          sudo chmod 4755 squashfs-root/chrome-sandbox
+          xvfb-run -a bash tests/packaged-smoke.sh "$PWD/squashfs-root/AppRun"
+      - name: Preserve packaging diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: packaging-diagnostics
+          path: test-diagnostics/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zero-brouser-linux
+          path: dist/*.AppImage
+          if-no-files-found: error
+

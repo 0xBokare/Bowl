@@ -7,11 +7,13 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/*.test.cjs",
-    "lint": "node --check src/main.cjs && node --check src/ui.js && node --check src/core.cjs && node --check src/preload.cjs",
-    "build": "electron-builder --dir"
+    "lint": "node --check src/main.cjs && node --check src/ui.js && node --check src/core.cjs && node --check src/preload.cjs && node --check src/core/commands.cjs && node --check src/core/references.cjs && node --check src/core/elements.cjs && node --check src/inspector-state.js && node --check tests/desktop.cjs",
+    "build": "electron-builder --dir --publish never",
+    "test:desktop": "electron tests/desktop.cjs",
+    "package:linux": "bash scripts/package-linux.sh"
   },
   "devDependencies": {
-    "electron": "^42.0.0",
+    "electron": "45.7.0",
     "electron-builder": "^26.0.0"
   },
   "build": {

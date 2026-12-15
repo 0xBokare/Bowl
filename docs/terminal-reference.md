@@ -1,0 +1,5 @@
+# Terminal reference
+
+Use `help` to see registry. Supported: open, back, forward, reload, stop, page scan [limit], page title/url/info, element list [offset] [limit], element info/highlight, click, double-click, fill, clear (element), check, uncheck, hover, focus, tab new/private/list/switch/close, extract text/links/images/table, version. UI-only clear (without argument), history; Ctrl+C requests cancellation while UI focused. Link extraction returns origins, image extraction returns metadata only. No unrestricted shell. `wait <target>` waits up to 10 seconds for an existing scanned element to become enabled and visible. It can be cancelled using stop. No exports, select, press or scrolling commands yet.
+
+Results now contain operationId, tabId, documentId, scanGeneration and canonical command name. UI logs command names, not raw arguments. Field fills and checkbox changes verify observed values/state; click reports dispatch, not business success. Existing references stay long for safety; inspector has a filter and a reference-to-input control. All non-test mutating actions require approval, including loopback sites. No shell.
