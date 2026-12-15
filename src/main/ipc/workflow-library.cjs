@@ -8,6 +8,7 @@ const id=z.string().uuid();
 const request=z.discriminatedUnion('action',[
  z.strictObject({action:z.literal('list')}),
  z.strictObject({action:z.literal('recording')}),
+ z.strictObject({action:z.literal('validate'),workflow:z.unknown()}),
  z.strictObject({action:z.literal('save'),id:id.nullable(),workflow:z.unknown()}),
  z.strictObject({action:z.literal('delete'),id}),
  z.strictObject({action:z.literal('import')}),
@@ -21,6 +22,7 @@ function registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store,reco
   if(tab.private||tab.retiring)throw Error('Workflow library unavailable in private or recovering tab');
   if(req.action==='list')return store.list();
   if(req.action==='recording')return recording(tab);
+  if(req.action==='validate'){try{const checked=validate(req.workflow);return {ok:true,parameters:require('../../core/workflows.cjs').parameterNames(checked)};}catch(e){return {ok:false,message:e.message};}}
   if(executor.jobs.size||executor.recoveries.size)throw Error('Finish active browser operations before changing workflow library');
   if(req.action==='save')return store.save(req.id,req.workflow);
   if(req.action==='delete')return store.remove(req.id);

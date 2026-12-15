@@ -9,7 +9,7 @@ function checkTarget(tab,origin,document,allowInitialNavigation,isActive){
  if(!allowInitialNavigation&&currentOrigin(tab)!==origin)throw new CommandError('DENIED','Workflow origin scope changed');
 }
 function createGateway({executor,store,isActive,state}){
- function prepare(tab,id){const input=store.get(id);checkTarget(tab,input.origin,tab.refs.document,input.steps[0].action==='open',isActive);return workflow.prepare(tab,id,input);}
+ function prepare(tab,id,params={}){const input=store.get(id);checkTarget(tab,input.origin,tab.refs.document,input.steps[0].action==='open',isActive);return workflow.prepare(tab,id,input,Date.now(),params);}
  async function run(tab,id,token,signal){
   const input=store.get(id),p=workflow.consume(tab,id,token,input);
   checkTarget(tab,p.workflow.origin,tab.refs.document,p.workflow.steps[0].action==='open',isActive);

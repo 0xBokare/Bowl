@@ -384,6 +384,17 @@ const cancelledImport=ui('window.zero.workflowLibrary({action:"import"})');
 await until(()=>/Import workflow JSON/i.test(execFileSync('xdotool',['getactivewindow','getwindowname'],{timeout:1000}).toString()));
 nativeKey('Escape');assert.equal(await cancelledImport,null);assert.deepEqual(await ok('workflow list'),beforeImport);
 console.log('Native workflow export/import round trip, persistence reopen, cancellation and hidden approval revocation verified');
+const paramDefinition={version:1,name:'Parameter fixture',origin:url,steps:[{action:'fill',target:{role:'textbox',name:'Name'},valueFrom:'customerName'}]};
+const paramRow=await ui('window.zero.workflowLibrary('+JSON.stringify({action:'save',id:null,workflow:paramDefinition})+')');
+assert.equal((await run('workflow prepare '+paramRow.id)).code,'INVALID_ARGUMENTS');
+const parameterValue='Runtime sample "quoted"';
+const paramApproval=await ok('workflow prepare '+paramRow.id+' '+JSON.stringify(JSON.stringify({customerName:parameterValue})));
+assert(!JSON.stringify(paramApproval).includes(parameterValue));assert(paramApproval.steps[0].includes('textbox / Name'));
+await ok(paramApproval.command);
+assert.equal(await workflowPage.executeJavaScript('document.querySelector("#name").value'),parameterValue);
+assert(!JSON.stringify(await ok('workflow status')).includes(parameterValue));
+assert(!fs.readFileSync(path.join(profile,'zero-workflows.json'),'utf8').includes(parameterValue));
+console.log('Native runtime parameter substitution and redaction verified');
 
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
 console.log('Desktop integration assertions passed');}

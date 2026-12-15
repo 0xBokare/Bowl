@@ -67,3 +67,19 @@ test('condition and bounded dataset iteration choose only one branch and fail cl
  const invalid={...definition,steps:[{...definition.steps[0],then:[{action:'open',url:'https://outside.test/'}]}]};assert.throws(()=>validate(invalid),{code:'INVALID_WORKFLOW'});
  assert.throws(()=>plan({...definition,steps:Array(30).fill({action:'ifText',value:'x',then:Array(5).fill({action:'scan'})})}),{code:'INVALID_WORKFLOW'});
 });
+
+test('runtime parameters are bounded, ephemeral, exact and cannot change targets or actions',async()=>{
+ const def={...workflow,steps:[{action:'fill',target:{role:'textbox',name:'Name'},valueFrom:'customerName'}]};
+ assert.deepEqual(plan(def).parameters,['customerName']);
+ const tab={id:1,refs:{document:'doc'}};
+ for(const params of [{},{customerName:'x',extra:'y'},{customerName:'x'.repeat(513)},{customerName:42}])assert.throws(()=>prepare(tab,'id',def,0,params),{code:'INVALID_ARGUMENTS'});
+ assert.throws(()=>validate({...def,steps:[{...def.steps[0],value:'bad'}]}),{code:'INVALID_WORKFLOW'});
+ const value='literal "quoted" ; process.exit()';
+ const preview=prepare(tab,'id',def,0,{customerName:value});
+ assert(preview.steps[0].includes('textbox / Name'));assert(!JSON.stringify(preview).includes(value));assert(!JSON.stringify(def).includes(value));
+ const planBound=consume(tab,'id',preview.command.split(' ')[3],def,1);
+ const calls=[],states=[];
+ await execute(planBound,tab,new AbortController().signal,{check:()=>{},progress:s=>states.push(s),invoke:async op=>calls.push(op)});
+ assert.deepEqual(calls[1].args,['role=textbox;name=Name',value]);assert(!JSON.stringify(states).includes(value));
+ assert.equal(tab.workflowChallenge,null);
+});
