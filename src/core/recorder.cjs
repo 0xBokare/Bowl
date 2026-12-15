@@ -65,7 +65,7 @@ function acceptStep(tab,input){
  if(!input||!['click','fill','select','check','uncheck','press','scroll'].includes(input.action))return false;
  if(input.target&&/password|passcode|credit card|debit card|security code|payment|secret|token|otp|authentication code/i.test(String(input.target.name||'')))return false;
  if(['fill','select'].includes(input.action)&&input.value!==PLACEHOLDER)return false;
- try{const checked=validate({version:1,name:'Draft',origin:r.origin,steps:[input]}).steps[0];r.steps.push(checked);return true;}catch{return false;}
+ try{const checked=validate({version:1,name:'Draft',origin:r.origin,steps:[input]}).steps[0];if(['fill','select','check','uncheck'].includes(checked.action)&&JSON.stringify(r.steps.at(-1))===JSON.stringify(checked))return false;r.steps.push(checked);return true;}catch{return false;}
 }
 function event(tab,method,p,allowed,notify){const r=tab.recorder;if(!r||r.status!=='recording'||!allowed||method!=='Runtime.bindingCalled'||p.name!==r.binding||p.executionContextId!==r.contextId||r.document!==tab.refs.document||typeof p.payload!=='string'||Buffer.byteLength(p.payload)>2048)return;try{if(acceptStep(tab,JSON.parse(p.payload))){if(r.steps.length>=LIMIT)void pause(tab);notify();}}catch{}}
 function navigation(tab,url){const r=tab.recorder;if(!r||!['recording','paused'].includes(r.status))return;void pause(tab);const safe=safeLocation(url);if(safe&&new URL(safe).origin===r.origin&&r.steps.length<LIMIT){const last=r.steps.at(-1);if(last?.action!=='open'||last.url!==safe)r.steps.push({action:'open',url:safe});}}

@@ -102,7 +102,7 @@ function prepare(tab,id,input,now=Date.now(),params={}){
  const p=plan(input),bound=bindParameters(p.workflow,params),token=randomUUID();
  const challenge={token,id,tabId:tab.id,document:tab.refs.document,digest:fingerprint(p.workflow),bound,expiresAt:now+60000};
  tab.workflowChallenge=challenge;
- const expiry=setTimeout(()=>{if(tab.workflowChallenge===challenge)tab.workflowChallenge=null;},60000);expiry.unref?.();
+ const expiry=setTimeout(()=>{if(tab.workflowChallenge?.token===token)tab.workflowChallenge=null;},60000);expiry.unref?.();
  return {approvalRequired:true,command:'workflow run '+id+' '+token,origin:p.workflow.origin,workflowName:p.workflow.name,capabilities:p.capabilities,steps:describe(p.workflow.steps),operationCount:p.operationCount,deadlineMs:MAX_DURATION,warning:'Review every action and destination. Input values are redacted; confirm the values you supplied. Clicks and other native input may have irreversible effects. No automatic retries.'};
 }
 function consume(tab,id,token,input,now=Date.now()){
@@ -113,6 +113,7 @@ function consume(tab,id,token,input,now=Date.now()){
 }
 function pause(signal,ms){guard(signal);return new Promise((resolve,reject)=>{const done=()=>{clearTimeout(timer);signal.removeEventListener('abort',abort);resolve();};const abort=()=>{clearTimeout(timer);signal.removeEventListener('abort',abort);reject(new CommandError('CANCELLED','Workflow interrupted; prior effects cannot be reversed'));};const timer=setTimeout(done,ms);signal.addEventListener('abort',abort,{once:true});});}
 async function execute(p,tab,signal,host){
+ if(allSteps(p.workflow.steps).some(s=>s.valueFrom))throw new CommandError('INVALID_ARGUMENTS','Runtime parameters not bound');
  const start=Date.now(),state={operationId:randomUUID(),workflowName:p.workflow.name,origin:p.workflow.origin,tabId:tab.id,executionType:'workflow',capabilities:p.capabilities,status:'running',currentStep:0,completedSteps:0,totalSteps:p.workflow.steps.length,operations:0,elapsedMs:0,events:[]};
  let document=tab.refs.document;
  const publish=()=>{state.elapsedMs=Date.now()-start;host.progress(structuredClone(state));};

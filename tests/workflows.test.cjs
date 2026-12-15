@@ -83,3 +83,12 @@ test('runtime parameters are bounded, ephemeral, exact and cannot change targets
  assert.deepEqual(calls[1].args,['role=textbox;name=Name',value]);assert(!JSON.stringify(states).includes(value));
  assert.equal(tab.workflowChallenge,null);
 });
+
+test('unresolved parameters cannot be directly executed, and duplicate recorder changes are suppressed',async()=>{
+ const def={...workflow,steps:[{action:'fill',target:{role:'textbox',name:'Name'},valueFrom:'customerName'}]};
+ await assert.rejects(execute(plan(def),{id:1,refs:{document:'doc'}},new AbortController().signal,{check:()=>{},progress:()=>{},invoke:()=>{throw Error('unexpected dispatch')}}),{code:'INVALID_ARGUMENTS'});
+ const recorder=require('../src/core/recorder.cjs'),tab={recorder:{origin,status:'recording',steps:[]}};
+ const change={action:'fill',target:{role:'textbox',name:'Name'},value:recorder.PLACEHOLDER};
+ assert(recorder.acceptStep(tab,change));assert.equal(recorder.acceptStep(tab,change),false);
+ const click={action:'click',target:{role:'button',name:'Submit'}};assert(recorder.acceptStep(tab,click));assert(recorder.acceptStep(tab,click));
+});

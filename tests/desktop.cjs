@@ -406,10 +406,15 @@ const reopened=execFileSync('node',['-e','const s=require("./src/main/settings/w
 assert.deepEqual(JSON.parse(reopened),dataFlow,'Fresh process must reopen imported definition');
 console.log('Native malformed/oversized import rejection and fresh-process persistence verified');
 const scriptDraft={version:1,name:'Desktop script draft',origin:url,source:'process.exit(42); while(true){}'};
-const savedScript=await ui('window.zero.scriptLibrary('+JSON.stringify({action:'save',id:null,script:scriptDraft})+')');
+const scriptFile=path.join(profile,'script-draft.json');fs.writeFileSync(scriptFile,JSON.stringify(scriptDraft));
+const importScript=ui('window.zero.scriptLibrary({action:"import"})');
+let savedScript;
+try{await workflowDialog(/Import Zero Script draft JSON/i,scriptFile,false);savedScript=await importScript;}catch(e){nativeKey('Escape');await importScript.catch(()=>{});throw e;}
+assert(savedScript?.id);assert.deepEqual(savedScript.script,scriptDraft);
 assert((await ok('script list')).some(x=>x.id===savedScript.id));assert.equal((await ok('script validate '+savedScript.id)).valid,true);
 assert.equal((await run('script run '+savedScript.id)).code,'UNAVAILABLE');
 assert.equal((await ok('script status')).executionEnabled,false);
+assert.equal((await run('script prepare '+savedScript.id)).code,'UNAVAILABLE');
 await ui('document.querySelector("[title=Scripts]").click()');
 await until(()=>ui('Boolean(document.querySelector(".workflow-editor"))'));
 await until(()=>ui('Array.from(document.querySelectorAll(".workflow-workspace .library-row")).some(b=>b.textContent.includes("Desktop script draft"))'));
