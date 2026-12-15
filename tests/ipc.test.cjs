@@ -1,0 +1,8 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {isTrustedSender}=require('../src/main/ipc/handlers.cjs');
+const {clampBounds}=require('../src/main/browser/viewport.cjs');
+const {createAuthorization}=require('../src/main/permissions/authorization.cjs');
+test('IPC requires the exact local contents and main frame',()=>{const frame={},contents={mainFrame:frame};assert(isTrustedSender(contents,{sender:contents,senderFrame:frame}));assert(!isTrustedSender(contents,{sender:contents,senderFrame:{}}));assert(!isTrustedSender(contents,{sender:{},senderFrame:frame}));});
+test('viewport bounds clamp to window geometry including hidden workspace',()=>{assert.deepEqual(clampBounds({x:900,y:650,width:600,height:500},[1000,700]),{x:900,y:650,width:100,height:50});assert.deepEqual(clampBounds({x:0,y:0,width:0,height:0},[1000,700]),{x:0,y:0,width:0,height:0});});
+test('authorization is exact-origin scoped and rejects inactive tabs',async()=>{let prompts=0;const a=createAuthorization({dialog:{showMessageBox:async()=>{prompts++;return {response:0};}},getWindow:()=>null,isActive:id=>id===1});const tab={id:1,refs:{document:'doc'},view:{webContents:{getURL:()=> 'http://127.0.0.1:1234/'}}};const signal=new AbortController().signal;await assert.rejects(a.approve(tab,'click',signal),{code:'DENIED'});assert.equal(prompts,1);a.authorizeFixture('http://127.0.0.1:1234');await a.approve(tab,'click',signal);await assert.rejects(a.approve({...tab,id:2},'click',signal),{code:'DENIED'});assert.throws(()=>a.authorizeFixture('https://example.com'));});

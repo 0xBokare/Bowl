@@ -6,3 +6,7 @@ profiles/
 *.log
 
 test-diagnostics/
+
+src/renderer-dist/
+
+src/assets/zero-icon.png

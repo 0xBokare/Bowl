@@ -14,7 +14,7 @@ class CommandError extends Error {
 class Registry {
   constructor(){this.commands=new Map();}
   add(name,min,max,handler,options={}) {
-    const item={name,min,max,handler,description:options.description||name,
+    const item={name,min,max,handler,description:options.description||name,example:options.example||name,
       capabilities:options.capabilities||['browser.control'],timeout:options.timeout||15000,
       output:'json',sensitive:options.sensitive||false,aliases:options.aliases||[]};
     for(const key of [name,...item.aliases]){
@@ -36,7 +36,7 @@ class Registry {
     }
     throw new CommandError('UNKNOWN_COMMAND','Unknown command. Type help.');
   }
-  help(){return [...new Set(this.commands.values())].map(({name,description,min,max,capabilities})=>({name,description,min,max,capabilities}));}
+  help(){return [...new Set(this.commands.values())].map(({name,description,min,max,capabilities,sensitive,example})=>({name,description,min,max,capabilities,sensitive,example}));}
 }
 function guard(signal) {
   if(signal.aborted)throw new CommandError('CANCELLED','Operation interrupted; prior dispatched effects cannot be undone');
