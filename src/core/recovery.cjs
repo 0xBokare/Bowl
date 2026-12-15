@@ -45,6 +45,11 @@ async function retireTarget(tab,signal,host){
     if(error instanceof CommandError)throw error;
     throw new CommandError('RECOVERY_BLOCKED','Target close failed; target quarantined. Close the application.');
   }
+  if(host.cleanup){
+    try{await host.cleanup(tab);}catch{
+      throw new CommandError('RECOVERY_BLOCKED','Target destroyed but private-session cleanup failed; close the application.');
+    }
+  }
   if(!host.windowOpen()||!host.owns(tab))return {discardedTabId:tab.id,newTabId:null,private:tab.private,cancelRequested:signal.aborted};
   const wasActive=host.isActive(tab);
   host.remove(tab);

@@ -46,6 +46,7 @@ async function recoverTarget(t,signal,confirmation){
   if(confirmation)recovery.consumeChallenge(t,confirmation);
   if(!w.isCrashed()&&!job?.controller.signal.aborted)throw new CommandError('UNAVAILABLE','Recovery requires a crashed target or cancelled operation still draining');
   if(!confirmation)return recovery.issueChallenge(t);
+  const discardedSession=t.private?w.session:null;
   const result=await recovery.retireTarget(t,signal,{
     owns:target=>tabs.get(target.id)===target,
     isActive:target=>active===target.id,
@@ -56,6 +57,7 @@ async function recoverTarget(t,signal,confirmation){
       win.contentView.removeChildView(target.view);
       target.view.webContents.close({waitForBeforeUnload:false});
     },
+    cleanup:async()=>{if(discardedSession){if(discardedSession.isPersistent())throw Error('Refusing to clear persistent session');await discardedSession.clearData();await discardedSession.clearAuthCache();await discardedSession.closeAllConnections();}},
     remove:target=>{tabs.delete(target.id);if(active===target.id)active=0;},
     replace:(privateSession)=>add(privateSession)
   });

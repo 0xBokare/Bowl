@@ -233,6 +233,7 @@ await ui('Array.from(document.querySelectorAll("#inspector button")).find(b=>b.t
 await until(()=>ui('document.querySelector("#inspector").textContent.includes("Static snapshot")'));
 await screenshot('zero-phase3');
 assert.equal((await run('tab recover')).code,'UNAVAILABLE','Healthy target cannot be discarded via recovery');
+const normalRecoverySession=page.session;
 const crashedId=await ui('window.zero.getState().then(s=>s.active)');
 console.log('RECOVERY_TEST: forcing crash');
 page.forcefullyCrashRenderer();await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active)?.crashed)'));
@@ -257,6 +258,24 @@ await until(()=>page.isDestroyed());assert.equal(await ui('window.zero.getState(
 assert.equal((await ok('data list')).rowCount,0,'Fresh recovery target has no prior dataset');
 assert.equal((await run(confirmed.command)).ok,false,'Confirmation cannot be replayed on a different tab');
 console.log('Explicit crashed-target recreation and data disposal verified');
+console.log('RECOVERY_TEST: private target isolation');
+await ok('tab switch '+otherTab);
+const oldPrivateSession=privatePage.session;assert.equal(oldPrivateSession.isPersistent(),false);
+await oldPrivateSession.cookies.set({url,name:'zero_private_recovery_fixture',value:'dummy'});
+await normalRecoverySession.cookies.set({url,name:'zero_persistent_recovery_fixture',value:'dummy'});
+assert.equal((await oldPrivateSession.cookies.get({name:'zero_private_recovery_fixture'})).length,1);
+privatePage.forcefullyCrashRenderer();
+await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active)?.crashed)'));
+const privateChallenge=await ok('tab recover');const privateRecovery=await ok(privateChallenge.command);
+assert.equal(privateRecovery.private,true);assert.equal(privateRecovery.discardedTabId,otherTab);
+assert(privatePage.isDestroyed(),'Old private target destroyed before replacement');
+const freshPrivate=w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.session!==oldPrivateSession&&!v.webContents.session.isPersistent())?.webContents;
+assert(freshPrivate,'Fresh isolated private view exists');
+assert.notEqual(freshPrivate.session,oldPrivateSession);
+assert.equal((await oldPrivateSession.cookies.get({name:'zero_private_recovery_fixture'})).length,0);
+assert.equal((await freshPrivate.session.cookies.get({name:'zero_private_recovery_fixture'})).length,0);
+assert.equal((await normalRecoverySession.cookies.get({name:'zero_persistent_recovery_fixture'})).length,1,'Recovery must never purge persistent session');
+console.log('Private recovery disposal, cookie purge and persistent-session preservation verified');
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
 console.log('Desktop integration assertions passed');}
 main().then(()=>{clearTimeout(watchdog);server.close();app.exit(0);},async e=>{console.error(e);await diagnostics().catch(console.error);await physicalProbe().catch(console.error);clearTimeout(watchdog);server.close();app.exit(1);});

@@ -49,3 +49,15 @@ test('executor blocks all normal commands during recovery and quarantined target
  assert.equal((await e.run(tab,'stop')).data.requested,true);finish({cancelRequested:true});await pending;
  tab.retiring=true;assert.equal((await e.run(tab,'tab switch 2')).code,'RECOVERY_BLOCKED');
 });
+
+test('private cleanup completes after destruction and before replacement; failure blocks replacement',async()=>{
+ const f=fixture(true);let release,started=false;
+ f.host.cleanup=()=>{started=true;return new Promise(resolve=>release=resolve);};
+ const pending=retireTarget(f.tab,new AbortController().signal,f.host);
+ assert.equal(started,false);f.destroy();await Promise.resolve();
+ assert.equal(started,true);assert.deepEqual(f.state.replacements,[]);
+ release();assert.equal((await pending).newTabId,9);
+ const bad=fixture(true);bad.host.cleanup=async()=>{throw Error('purge failure');};
+ const blocked=retireTarget(bad.tab,new AbortController().signal,bad.host);bad.destroy();
+ await assert.rejects(blocked,{code:'RECOVERY_BLOCKED'});assert.deepEqual(bad.state.replacements,[]);
+});
