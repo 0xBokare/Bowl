@@ -25,7 +25,8 @@ function analyzeHeaders(origin,row){
  return {available:true,requestId:row.id,findings:controls.map(([key,title,fix])=>{
   const value=row.headers[key],http=origin?.startsWith('http:'),optional=key.startsWith('cross-origin-')||key==='permissions-policy'||key==='x-frame-options';
   let status=value?'present':'missing',explanation=value?'Header was observed; policy effectiveness has not been proven.':optional?'Header not observed; applicability depends on the application and other controls.':'Header not observed; assess the application context before treating this as a weakness.';
-  if(key==='strict-transport-security'&&http){status='not-applicable';explanation='HSTS is not effective over plain HTTP; a local HTTP fixture does not establish a production HTTPS weakness.';}
+  if(key==='x-frame-options'&&!value&&row.headers['content-security-policy']?.includes('frame-ancestors directive observed')){status='not-applicable';explanation='X-Frame-Options not observed, but CSP frame-ancestors is present. Policy effectiveness was not evaluated.';}
+  else if(key==='strict-transport-security'&&http){status='not-applicable';explanation='HSTS is not effective over plain HTTP; a local HTTP fixture does not establish a production HTTPS weakness.';}
   else if(value==='max-age=0'||value==='unrecognized'||value==='unsafe-url'||value?.includes('unsafe-inline/eval')){status='potentially-weak';explanation='Observed configuration merits review; context, other policies and browser behavior may change the impact.';}
   return finding(origin,'headers',title,value?key+': '+value:key+': not observed',explanation,fix,{status,confidence:'high',severity:status==='potentially-weak'?'low':'informational'});
  })};

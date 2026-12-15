@@ -16,7 +16,7 @@ function responseHeaders(headers){
   let value='present (value omitted)';
   if(name==='x-content-type-options')value=raw==='nosniff'?'nosniff':'unrecognized';
   if(name==='strict-transport-security'){const n=/\bmax-age\s*=\s*(\d{1,15})(?:\s*;|$)/.exec(raw);value=n?Number(n[1])===0?'max-age=0':'positive max-age':'unrecognized';}
-  if(name==='content-security-policy')value=raw.includes("'unsafe-inline'")||raw.includes("'unsafe-eval'")?'contains unsafe-inline/eval (context required)':'present (policy omitted)';
+  if(name==='content-security-policy'){value=raw.includes("'unsafe-inline'")||raw.includes("'unsafe-eval'")?'contains unsafe-inline/eval (context required)':'present (policy omitted)';if(/(?:^|;)\s*frame-ancestors(?:\s|;|$)/.test(raw))value+='; frame-ancestors directive observed';}
   if(name==='x-frame-options')value=known(raw,['deny','sameorigin'],'unrecognized');
   if(name==='referrer-policy')value=known(raw,['no-referrer','no-referrer-when-downgrade','origin','origin-when-cross-origin','same-origin','strict-origin','strict-origin-when-cross-origin','unsafe-url'],'present (value omitted)');
   if(name.startsWith('cross-origin-'))value=known(raw,['same-origin','same-site','cross-origin','same-origin-allow-popups','unsafe-none','require-corp','credentialless'],'present (value omitted)');

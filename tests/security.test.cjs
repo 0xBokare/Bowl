@@ -18,7 +18,7 @@ test('form and transport observations reflect context, HTML export escapes hosti
  const tlsOrigin='https://example.test';
  const transport=s.analyzeTransport(tlsOrigin,[{id:1,origin:'http://example.test',documentOrigin:tlsOrigin,blockedReason:'mixed-content',url:'http://example.test/',state:'failed'}]);assert.equal(transport[0].verification,'blocked');
  const t={private:false,contents:{getURL:()=>origin,isDestroyed:()=>false,isCrashed:()=>false},findings:[s.finding(origin,'forms','<script>alert(1)</script>','<img onerror=x>','Explanation','Fix')]};
- const html=s.report(t,'html','1');assert(!html.includes('<script>'));assert(html.includes('&lt;script&gt;'));assert(!html.includes('<img'));
+ const html=s.report(t,'html','1');assert(!html.includes('<script>'));assert(html.includes('&lt;script&gt;'));assert(!html.includes('<img'));const md=s.report(t,'md','1');assert(!md.includes('<script>'));assert(md.includes('Recommendation:'));assert.equal(JSON.parse(s.report(t,'json','1')).findings.length,1);
  assert.throws(()=>s.report({...t,private:true},'json','1'),{code:'DENIED'});
 });
 test('local security test denies external, private, hidden, stale and replayed scope',()=>{
