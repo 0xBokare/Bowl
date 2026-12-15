@@ -1,46 +1,28 @@
-name: Modern renderer dependency candidate
+name: Adopt reviewed renderer lock
 on:
   push:
     branches: [phase-2.2/modern-ui-architecture]
 permissions:
-  contents: read
+  contents: write
+  actions: read
 jobs:
-  resolve:
-    if: github.event_name == 'push'
+  adopt:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Resolve exact compatible package versions
+      - name: Verify and commit exact tested package files
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          node - <<'NODE'
-          const fs=require('node:fs');
-          const p=require('./package.json');
-          Object.assign(p.devDependencies,{'react':'^19','react-dom':'^19','@types/react':'^19','@types/react-dom':'^19','typescript':'~5.9.3','vite':'^8','tailwindcss':'^4','@tailwindcss/vite':'^4','@xterm/xterm':'^6','@xterm/addon-fit':'^0.11','@xterm/addon-search':'^0.16'});
-          p.devDependencies.electron='45.7.0'; p.devDependencies['electron-builder']='26.18.0'; p.dependencies={zod:'^4'};
-          fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
-          NODE
-          npm install --package-lock-only --ignore-scripts
-          node - <<'NODE'
-          const fs=require('node:fs'),p=require('./package.json'),l=require('./package-lock.json');
-          for(const section of ['dependencies','devDependencies'])for(const name of Object.keys(p[section]))if(!['electron','electron-builder'].includes(name)){p[section][name]=l.packages['node_modules/'+name].version;l.packages[''][section][name]=p[section][name];}
-          fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
-          fs.writeFileSync('package-lock.json',JSON.stringify(l,null,2)+'\n');
-          NODE
-          npm ci
-          npm ls --depth=0
-          sha256sum package.json package-lock.json
-          npm audit --json > audit.json || test "$?" -eq 1
-          npm audit --omit=dev --json > audit-production.json || test "$?" -eq 1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: modern-dependencies
-          path: |
-            package.json
-            package-lock.json
-            audit.json
-            audit-production.json
-            ~/.npm/_logs/*debug*.log
+          test "$GITHUB_REF" = refs/heads/phase-2.2/modern-ui-architecture
+          gh api repos/0xBokare/zero-brouser/actions/artifacts/16869539220/zip > "$RUNNER_TEMP/modern.zip"
+          unzip -p "$RUNNER_TEMP/modern.zip" '*/package.json' > package.json
+          unzip -p "$RUNNER_TEMP/modern.zip" '*/package-lock.json' > package-lock.json
+          echo '2c1ee43c3ee66bc6619dea3a76a14a3ffbaacd7c8edc9fc07a317a5c65de3661  package.json' | sha256sum -c -
+          echo '866cf61089b923acfbb9b58771024bbd2b95ecda1df1d1c4ccd4e9f6cee447b2  package-lock.json' | sha256sum -c -
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm .github/workflows/modern-dependencies.yml
+          git add package.json package-lock.json
+          git commit -m 'build: adopt reviewed modern renderer dependency lock'
+          git push origin HEAD:refs/heads/phase-2.2/modern-ui-architecture
