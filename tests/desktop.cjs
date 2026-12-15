@@ -297,6 +297,20 @@ await ui('document.querySelector("[title=Settings]").click()');await until(()=>w
 assert.equal((await run('workflow prepare '+savedFlow.id)).code,'DENIED');
 await ui('document.querySelector("[title=Browser]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
 console.log('Phase 4 workflow real form replay, cancellation, private and hidden scope verified');
+await ui('document.querySelector("[title=Workflows]").click()');
+await until(()=>ui('Boolean(document.querySelector("[aria-label=\"Workflow JSON\"]"))'));
+await until(()=>ui('Array.from(document.querySelectorAll(".workflow-workspace .library-row")).some(b=>b.textContent.includes("Phase 4 local fixture"))'));
+await ui('Array.from(document.querySelectorAll(".workflow-workspace .library-row")).find(b=>b.textContent.includes("Phase 4 local fixture")).click()');
+await until(()=>ui('document.querySelector("[aria-label=\"Workflow JSON\"]").value.includes("Phase 4 local fixture")'));
+await screenshot('zero-phase4-workflows');
+await ui('Array.from(document.querySelectorAll(".workflow-workspace button")).find(b=>b.textContent==="Prepare run").click()');
+await until(()=>ui('Boolean(document.querySelector("[aria-label=\"Workflow approval\"]"))'));
+await screenshot('zero-phase4-approval');
+await ui('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="Run approved workflow").click()');
+await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active)?.workflowStatus?.status==="completed")'));
+await until(()=>ui('document.querySelector("[aria-label=\"Operations monitor\"]")?.textContent.includes("COMPLETED")'));
+await screenshot('zero-phase4-operations');
+console.log('Workflow editor and explicit UI approval replay verified');
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
 console.log('Desktop integration assertions passed');}
 main().then(()=>{clearTimeout(watchdog);server.close();app.exit(0);},async e=>{console.error(e);await diagnostics().catch(console.error);await physicalProbe().catch(console.error);clearTimeout(watchdog);server.close();app.exit(1);});

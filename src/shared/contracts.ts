@@ -1,6 +1,8 @@
 import {z} from 'zod';
 export const workflowStatusSchema=z.object({operationId:z.string(),workflowName:z.string(),origin:z.string(),tabId:z.number(),status:z.enum(['running','completed','failed','cancelled']),currentStep:z.number(),completedSteps:z.number(),totalSteps:z.number(),operations:z.number(),elapsedMs:z.number(),events:z.array(z.object({step:z.number(),action:z.string(),status:z.string()})),errorCode:z.string().optional()});
 export type WorkflowStatus=z.infer<typeof workflowStatusSchema>;
+export const workflowApprovalSchema=z.object({approvalRequired:z.literal(true),command:z.string(),origin:z.string(),workflowName:z.string(),capabilities:z.array(z.string()),steps:z.array(z.string()),operationCount:z.number(),deadlineMs:z.number(),warning:z.string()});
+export type WorkflowApproval=z.infer<typeof workflowApprovalSchema>;
 export type WorkflowLibraryRequest={action:'list'|'import'}|{action:'save';id:string|null;workflow:unknown}|{action:'delete'|'export';id:string};
 export const tabSchema=z.object({id:z.number().int(),title:z.string(),url:z.string(),document:z.string(),scanGeneration:z.number().int(),loading:z.boolean(),private:z.boolean(),crashed:z.boolean(),busy:z.boolean(),blocked:z.boolean().optional(),watch:z.object({active:z.boolean(),dirty:z.boolean(),frameOrigin:z.string().nullable(),expiresAt:z.number().nullable()}).optional(),frameOrigin:z.string().nullable().optional(),workflowStatus:workflowStatusSchema.nullable().optional()});
 export const stateSchema=z.object({revision:z.number().int(),active:z.number().int(),tabs:z.array(tabSchema)});
