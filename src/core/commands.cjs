@@ -51,15 +51,15 @@ class Executor {
     const job=this.jobs.get(tab.id);
     if(!job||navigation&&['open','back','forward','reload'].includes(job.name))return false;
     job.controller.abort();
-    if(job.name==='open'&&tab.view?.webContents&&!tab.view.webContents.isDestroyed?.())tab.view.webContents.stop();
+    if(job.name==='open'&&tab.view?.webContents&&!tab.view.webContents.isDestroyed?.()&&!tab.view.webContents.isCrashed?.())tab.view.webContents.stop();
     return true;
   }
   stop(tab) {
     tab.recoveryChallenge=null;const recovery=this.recoveries.get(tab.id);if(recovery)recovery.abort();
     const job=this.jobs.get(tab.id);
     if(job)this.abort(tab);
-    else if(tab.view?.webContents?.isLoading())tab.view.webContents.stop();
-    return {requested:Boolean(job),message:job?'Cancellation requested; tab remains locked until pending calls drain':'No active operation'};
+    else if(!recovery&&!tab.retiring&&tab.view?.webContents&&!tab.view.webContents.isDestroyed?.()&&!tab.view.webContents.isCrashed?.()&&tab.view.webContents.isLoading())tab.view.webContents.stop();
+    return {requested:Boolean(job||recovery),message:recovery?'Recovery cancellation requested; dispatched destruction cannot be reversed':job?'Cancellation requested; tab remains locked until pending calls drain':'No active operation'};
   }
   async run(tab,line) {
     const start=Date.now(),operationId=randomUUID(),documentId=tab.refs?.document;
@@ -71,6 +71,7 @@ class Executor {
       if(entry.name==='stop')return result({ok:true,data:this.stop(tab),message:'Stop request processed'});
       const existing=this.jobs.get(tab.id);
       if(this.recoveries.has(tab.id))throw new CommandError('BUSY','Target recovery is in progress');
+      if(tab.retiring)throw new CommandError('RECOVERY_BLOCKED','Target quarantined; close the application');
       if(entry.recovery){
         if(existing&&!existing.controller.signal.aborted)throw new CommandError('BUSY','Cancel the active operation before recovery');
         const recovery=new AbortController();this.recoveries.set(tab.id,recovery);
