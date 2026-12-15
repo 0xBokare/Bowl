@@ -234,18 +234,20 @@ await until(()=>ui('document.querySelector("#inspector").textContent.includes("S
 await screenshot('zero-phase3');
 assert.equal((await run('tab recover')).code,'UNAVAILABLE','Healthy target cannot be discarded via recovery');
 const crashedId=await ui('window.zero.getState().then(s=>s.active)');
+console.log('RECOVERY_TEST: forcing crash');
 page.forcefullyCrashRenderer();await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active)?.crashed)'));
-const recovering=run('tab recover');
-try{
- await until(()=>{try{return /Recover browser target/i.test(execFileSync('xdotool',['getactivewindow','getwindowname'],{timeout:1000}).toString());}catch{return false;}});
- const modal=execFileSync('xdotool',['getactivewindow'],{timeout:1000}).toString().trim();
- const geo=execFileSync('xdotool',['getwindowgeometry','--shell',modal],{timeout:1000}).toString();
- const width=Number(/WIDTH=(\d+)/.exec(geo)?.[1]),height=Number(/HEIGHT=(\d+)/.exec(geo)?.[1]);
- assert(width>100&&height>80);execFileSync('xdotool',['mousemove','--window',modal,String(width-60),String(height-25),'click','1'],{timeout:3000});
- const recovered=await recovering;assert.equal(recovered.ok,true,JSON.stringify(recovered));assert.equal(recovered.data.discardedTabId,crashedId);assert.notEqual(recovered.data.newTabId,crashedId);
- await until(()=>page.isDestroyed());assert.equal(await ui('window.zero.getState().then(s=>s.active)'),recovered.data.newTabId);
- assert.equal((await ok('data list')).rowCount,0,'Fresh recovery target has no prior dataset');
-}catch(error){await screenshot('zero-recovery-failure').catch(()=>{});nativeKey('Escape');await recovering.catch(()=>{});throw error;}
+console.log('RECOVERY_TEST: requesting confirmation');
+const challenge=await ok('tab recover');assert.equal(challenge.confirmationRequired,true);
+assert.match(challenge.command,/^tab recover [0-9a-f-]{36}$/);assert.equal(await ui('window.zero.getState().then(s=>s.active)'),crashedId);
+assert.equal((await run('tab recover invalid')).code,'DENIED');
+assert(!page.isDestroyed(),'Invalid confirmation must not destroy target');
+const cancelled=await ok('tab recover');await ok('stop');
+assert.equal((await run(cancelled.command)).code,'DENIED','Stop revokes pending confirmation');
+const confirmed=await ok('tab recover');console.log('RECOVERY_TEST: confirming disposal');
+const recovered=await run(confirmed.command);assert.equal(recovered.ok,true,JSON.stringify(recovered));assert.equal(recovered.data.discardedTabId,crashedId);assert.notEqual(recovered.data.newTabId,crashedId);
+await until(()=>page.isDestroyed());assert.equal(await ui('window.zero.getState().then(s=>s.active)'),recovered.data.newTabId);
+assert.equal((await ok('data list')).rowCount,0,'Fresh recovery target has no prior dataset');
+assert.equal((await run(confirmed.command)).ok,false,'Confirmation cannot be replayed on a different tab');
 console.log('Explicit crashed-target recreation and data disposal verified');
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
 console.log('Desktop integration assertions passed');}
