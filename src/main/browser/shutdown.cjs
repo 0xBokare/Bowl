@@ -11,6 +11,10 @@ async function shutdownTargets({tabs,executor,detach,trace=()=>{}}){
   // Do not issue new native operations during teardown, including stop().
   executor.jobs.get(t.id)?.controller.abort();
  }
+ // Recovery may already be awaiting destruction and private cleanup. Let its
+ // owner drain before attempting a second disposal. closing prevents replacement.
+ const recoveryDeadline=Date.now()+6000;
+ while(executor.recoveries.size){if(Date.now()>=recoveryDeadline)throw Error('Recovery did not drain');await new Promise(r=>setTimeout(r,20));}
  for(const t of targets){
   const w=t.contents;
   const privateSession=t.private?t.session:null;

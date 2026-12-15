@@ -395,6 +395,21 @@ assert.equal(await workflowPage.executeJavaScript('document.querySelector("#name
 assert(!JSON.stringify(await ok('workflow status')).includes(parameterValue));
 assert(!fs.readFileSync(path.join(profile,'zero-workflows.json'),'utf8').includes(parameterValue));
 console.log('Native runtime parameter substitution and redaction verified');
+const beforeInvalid=await ok('workflow list');
+for(const [name,content] of [['malformed.json','{"broken":'],['oversized.json',' '.repeat(65537)]]){
+ const file=path.join(profile,name);fs.writeFileSync(file,content);
+ const pending=ui('window.zero.workflowLibrary({action:"import"}).then(()=>false,()=>true)');
+ try{await workflowDialog(/Import workflow JSON/i,file,false);assert.equal(await pending,true,'Reject '+name);}catch(e){nativeKey('Escape');await pending.catch(()=>{});throw e;}
+ assert.deepEqual(await ok('workflow list'),beforeInvalid);
+}
+const reopened=execFileSync('node',['-e','const s=require("./src/main/settings/workflow-store.cjs").createWorkflowStore(process.argv[1]);process.stdout.write(JSON.stringify(s.get(process.argv[2])))',profile,importedWorkflow.id],{cwd:process.cwd(),timeout:5000}).toString();
+assert.deepEqual(JSON.parse(reopened),dataFlow,'Fresh process must reopen imported definition');
+console.log('Native malformed/oversized import rejection and fresh-process persistence verified');
+await ok('page watch start');
+const pendingAtShutdown=run('wait text "Never appears during shutdown" 15000').catch(()=>null);
+await until(async()=> (await run('page title')).code==='BUSY');
+console.log('Shutdown regression armed with active watch and pending wait');
+void pendingAtShutdown;
 
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
 console.log('Desktop integration assertions passed');}

@@ -4,6 +4,16 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const {constants}=require('node:fs');
 const {validate,MAX_BYTES}=require('../../core/workflows.cjs');
+async function readImport(file,maxBytes){
+ const handle=await fs.open(file,constants.O_RDONLY|constants.O_NONBLOCK);
+ try{
+  const info=await handle.stat();if(!info.isFile()||info.size>maxBytes)throw Error('Invalid or oversized import file');
+  const buffer=Buffer.alloc(maxBytes+1);let count=0;
+  while(count<buffer.length){const {bytesRead}=await handle.read(buffer,count,buffer.length-count,count);if(!bytesRead)break;count+=bytesRead;}
+  if(count>maxBytes)throw Error('Import file too large');
+  return new TextDecoder('utf-8',{fatal:true}).decode(buffer.subarray(0,count));
+ }finally{await handle.close();}
+}
 const id=z.string().uuid();
 const request=z.discriminatedUnion('action',[
  z.strictObject({action:z.literal('list')}),
@@ -36,10 +46,9 @@ function registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store,reco
    if(selected.canceled)return null;
    if(selected.filePaths.length!==1)throw Error('Select exactly one workflow file');
    check();
-   const handle=await fs.open(selected.filePaths[0],constants.O_RDONLY|constants.O_NONBLOCK);let buffer;
-   try{const info=await handle.stat();if(!info.isFile()||info.size>MAX_BYTES)throw Error('Invalid workflow file');buffer=Buffer.alloc(MAX_BYTES+1);const {bytesRead}=await handle.read(buffer,0,buffer.length,0);if(bytesRead>MAX_BYTES)throw Error('Workflow file too large');buffer=buffer.subarray(0,bytesRead);}finally{await handle.close();}
-   check();console.info('WORKFLOW_IMPORT read',buffer.length);
-   const row=store.save(null,validate(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buffer))));
+   const raw=await readImport(selected.filePaths[0],MAX_BYTES);
+   check();console.info('WORKFLOW_IMPORT read',Buffer.byteLength(raw));
+   const row=store.save(null,validate(JSON.parse(raw)));
    lastDirectory=path.dirname(selected.filePaths[0]);console.info('WORKFLOW_IMPORT persisted');return row;
   }
   const workflow=store.get(req.id);
@@ -51,4 +60,4 @@ function registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store,reco
   }finally{dialogPending=false;}
  });
 }
-module.exports={registerWorkflowLibrary};
+module.exports={registerWorkflowLibrary,readImport};
