@@ -15,6 +15,7 @@ const {safeURL}=require('./core.cjs');
 const {Registry,Executor,CommandError,guard}=require('./core/commands.cjs');
 const {References}=require('./core/references.cjs');
 const elements=require('./core/elements.cjs');
+const discovery=require('./core/discovery.cjs');
 const {Dataset}=require('./core/datasets.cjs');
 const fs=require('node:fs/promises');
 let win,store,active=0,next=1,revision=0;const tabs=new Map();let bounds={x:0,y:110,width:1000,height:500};
@@ -27,8 +28,9 @@ function add(isPrivate=false){const id=next++,partition=isPrivate?'zero-private-
 w.setZoomFactor(store.settings().defaultZoom);
 w.on('did-navigate',(_event,url)=>{try{store.record({private:t.private,url,title:w.getTitle()});}catch{console.warn('Browsing history write failed');}});
 w.setWindowOpenHandler(()=>({action:'deny'}));w.on('will-navigate',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});w.on('will-redirect',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});
-for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,()=>{t.refs.invalidate();executor.abort(t,{navigation:event!=='render-process-gone'});state();});
-w.debugger.on('detach',()=>{t.refs.invalidate();executor.abort(t);state();});
+for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,()=>{t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:event!=='render-process-gone'});state();});
+w.debugger.on('message',(_event,method)=>{if(method==='Page.frameDetached'){t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t);state();}});
+w.debugger.on('detach',()=>{t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t);state();});
 for(const event of ['did-navigate','page-title-updated','did-start-loading','did-stop-loading','did-fail-load'])w.on(event,state);
 show(id);return id;}
 function close(id){const old=tabs.get(id);if(!old)throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(executor.jobs.has(id)&&executor.jobs.get(id).name!=='tab close')throw new CommandError('BUSY','Tab has pending operation; cancel and wait for it to drain before closing');if(id===active)win.contentView.removeChildView(old.view);tabs.delete(id);old.view.webContents.close();if(id===active){active=0;if(tabs.size)show(tabs.keys().next().value);else add();}state();return 'Closed';}
@@ -49,6 +51,12 @@ cmd('page scan',0,1,(t,[limit='200'],s)=>{if(!/^\d+$/.test(limit)||Number(limit)
 cmd('element list',0,2,(t,[offset='0',limit='50'])=>{if(!/^\d+$/.test(offset)||!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>500)throw new CommandError('INVALID_ARGUMENTS','Use offset and limit (1–500)');return t.refs.list().slice(Number(offset),Number(offset)+Number(limit));});
 cmd('element info',1,1,(t,[target])=>{const {backendNodeId,contextId,...r}=t.refs.resolve(target);return r;},{sensitive:true});
 for(const name of ['click','double-click','clear','check','uncheck','hover','focus','element highlight'])cmd(name,1,1,(t,[target],s)=>elements.action(t,name==='element highlight'?'highlight':name,target,undefined,s,approve),{sensitive:true});
+cmd('select',2,2,(t,[target,value],s)=>elements.action(t,'select',target,value,s,approve),{sensitive:true});
+cmd('press',2,2,(t,[target,value],s)=>elements.action(t,'press',target,value,s,approve),{sensitive:true});
+cmd('frame list',0,0,(t,_,s)=>discovery.listFrames(t,t.refs.document,s,elements.send),{capabilities:['page.read']});
+cmd('frame select',1,1,(t,[id])=>{const result=discovery.selectFrame(t,id);state();return result;},{capabilities:['page.read']});
+cmd('frame reset',0,0,t=>{const result=discovery.resetFrame(t);state();return result;},{capabilities:['page.read']});
+cmd('element refresh',0,0,(t,_,s)=>{const pending=elements.scan(t,200,s);state();return pending;},{capabilities:['page.read'],timeout:60000});
 cmd('wait',1,1,(t,[target],s)=>elements.wait(t,target,s),{timeout:10000,sensitive:true});
 cmd('fill',2,2,(t,[target,value],s)=>elements.action(t,'fill',target,value,s,approve),{sensitive:true});
 cmd('tab new',0,0,()=>add());cmd('tab private',0,0,()=>add(true));cmd('tab list',0,0,()=>[...tabs.keys()]);cmd('tab switch',1,1,(_t,[id])=>{show(tabId(id));return 'Switched';});cmd('tab close',1,1,(_t,[id])=>close(tabId(id)));

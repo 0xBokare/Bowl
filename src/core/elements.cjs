@@ -1,25 +1,84 @@
 'use strict';
 const {guard,CommandError}=require('./commands.cjs');
-const selector='input:not([type=hidden]),textarea,button,a[href],select,[contenteditable=true],[role=button],[role=checkbox],[role=textbox],[role=radio],[role=combobox]';
+const discovery=require('./discovery.cjs');
+const {randomUUID}=require('node:crypto');
 function check(t,doc,signal){guard(signal);if(t.refs.document!==doc)throw new CommandError('STALE','Document changed; scan again');}
 async function send(t,doc,signal,method,args={}){check(t,doc,signal);const result=await t.view.webContents.debugger.sendCommand(method,args);check(t,doc,signal);return result;}
-async function world(t,doc,signal){const d=t.view.webContents.debugger;if(!d.isAttached())d.attach('1.3');const tree=await send(t,doc,signal,'Page.getFrameTree');const frameId=tree.frameTree.frame.id;const {executionContextId}=await send(t,doc,signal,'Page.createIsolatedWorld',{frameId,worldName:'zero-inspection'});return {frameId,contextId:executionContextId};}
+async function world(t,doc,signal){const d=t.view.webContents.debugger;if(!d.isAttached())d.attach('1.3');const frame=await discovery.resolveFrame(t,doc,signal,send);const frameId=frame.frameId;const {executionContextId}=await send(t,doc,signal,'Page.createIsolatedWorld',{frameId,worldName:'zero-inspection'});return {...frame,frameId,contextId:executionContextId};}
 async function withNode(t,row,doc,signal,fn){const d=t.view.webContents.debugger;const {object}=await send(t,doc,signal,'DOM.resolveNode',{backendNodeId:row.backendNodeId,executionContextId:row.contextId});if(!object.objectId)throw new CommandError('STALE','Element detached');try{return await fn(object.objectId);}finally{await d.sendCommand('Runtime.releaseObject',{objectId:object.objectId}).catch(()=>{});}}
 async function call(t,doc,signal,objectId,functionDeclaration,args=[]){const r=await send(t,doc,signal,'Runtime.callFunctionOn',{objectId,functionDeclaration,arguments:args.map(value=>({value})),returnByValue:true});if(r.exceptionDetails)throw new CommandError('STALE','Element inspection failed');return r.result.value;}
-const inspect=function(scroll){if(!this.isConnected||this.ownerDocument!==document)return {connected:false};if(scroll)this.scrollIntoView({block:'center',inline:'center',behavior:'instant'});const r=this.getBoundingClientRect(),s=getComputedStyle(this);const x=r.left+r.width/2,y=r.top+r.height/2;const hit=document.elementFromPoint(x,y);return {connected:true,tag:this.localName,visible:!!(r.width&&r.height&&this.getClientRects().length&&s.visibility==='visible'&&s.display!=='none'&&Number(s.opacity)>0),enabled:!this.matches(':disabled,[aria-disabled=true]')&&!this.closest('[inert],[aria-disabled=true]'),readOnly:!!this.readOnly,sensitive:!!this.matches('input[type=password],input[type=file],input[autocomplete*=password],input[autocomplete=one-time-code],input[autocomplete*=cc-]'),inputType:this.getAttribute('type')||'',rect:{x:r.x,y:r.y,width:r.width,height:r.height},x,y,hit:!!hit&&(hit===this||this.contains(hit))};}.toString();
-async function scan(t,limit,signal){const token=t.refs.begin(),doc=token.document;const {frameId,contextId}=await world(t,doc,signal);await send(t,doc,signal,'DOM.enable');const root=await send(t,doc,signal,'DOM.getDocument',{depth:0});const result=await send(t,doc,signal,'DOM.querySelectorAll',{nodeId:root.root.nodeId,selector});const rows=[];for(const nodeId of result.nodeIds.slice(0,limit)){const desc=await send(t,doc,signal,'DOM.describeNode',{nodeId});const row={backendNodeId:desc.node.backendNodeId,contextId};const meta=await withNode(t,row,doc,signal,id=>call(t,doc,signal,id,inspect,[false]));if(!meta.connected)continue;const ax=await send(t,doc,signal,'Accessibility.getPartialAXTree',{nodeId,fetchRelatives:false});const a=ax.nodes[0];rows.push({...row,...meta,frameId,name:String(a?.name?.value||'').slice(0,200),type:a?.role?.value||meta.tag});}return {elements:t.refs.commit(token,rows),totalCandidates:result.nodeIds.length,limit};}
-async function action(t,verb,target,value,signal,approve){const doc=t.refs.document,row=t.refs.resolve(target);await approve(t,verb,signal);check(t,doc,signal);
+const inspect=function(scroll){
+ if(!this.isConnected||this.ownerDocument!==document)return {connected:false};
+ if(scroll)this.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+ const rect=this.getBoundingClientRect(),style=getComputedStyle(this);
+ let x=rect.left+rect.width/2,y=rect.top+rect.height/2,visible=!!(rect.width&&rect.height&&this.getClientRects().length),enabled=true,sensitive=false,shadow=false;
+ function parent(node){return node.parentElement||node.getRootNode()?.host||null;}
+ function composedContains(node,child){for(let p=child;p;p=parent(p))if(p===node)return true;return false;}
+ function hitAt(doc,x,y){let hit=doc.elementFromPoint(x,y);for(let i=0;i<32&&hit?.shadowRoot;i++){const next=hit.shadowRoot.elementFromPoint(x,y);if(!next||next===hit)break;hit=next;}return hit;}
+ for(let node=this;node;node=parent(node)){
+  const s=getComputedStyle(node);if(s.visibility!=='visible'||s.display==='none'||Number(s.opacity)===0)visible=false;
+  if(node.matches(':disabled,[inert],[aria-disabled=true]'))enabled=false;
+  if(node.matches('input[type=password],input[type=file],input[autocomplete*=password i],input[autocomplete=one-time-code i],input[autocomplete*=cc- i], [contenteditable][autocomplete*=password i]'))sensitive=true;
+  if(node.getRootNode() instanceof ShadowRoot)shadow=true;
+ }
+ let hit=composedContains(this,hitAt(document,x,y)),frameDepth=0;
+ // Only ordinary untransformed same-origin frame geometry is accepted.
+ try{
+  let win=window;
+  while(win!==win.top){
+   if(++frameDepth>8)throw Error('Frame depth');
+   const owner=win.frameElement;if(!owner||owner.ownerDocument.defaultView!==win.parent)throw Error('Opaque frame');
+   const r=owner.getBoundingClientRect(),s=win.parent.getComputedStyle(owner);
+   if(s.transform!=='none'||s.zoom!=='1'||Math.abs(r.width-owner.offsetWidth)>1||Math.abs(r.height-owner.offsetHeight)>1)throw Error('Transformed frame');
+   if(x<0||y<0||x>=win.innerWidth||y>=win.innerHeight)hit=false;
+   x+=r.left+owner.clientLeft;y+=r.top+owner.clientTop;
+   hit=hit&&hitAt(owner.ownerDocument,x,y)===owner;
+   visible=visible&&s.visibility==='visible'&&s.display!=='none'&&Number(s.opacity)>0;
+   win=win.parent;
+  }
+ }catch{hit=false;visible=false;}
+ const tag=this.localName,inputType=this.getAttribute('type')||'',readOnly=!!this.readOnly||this.getAttribute('aria-readonly')==='true';
+ const editable=this.isContentEditable||tag==='textarea'||tag==='input'&&['','text','email','search','tel','url'].includes(inputType.toLowerCase());
+ const supportedActions=!sensitive&&enabled&&visible?(tag==='form'?[]:['highlight','click','double-click','hover','focus','press',...(editable&&!readOnly?['fill','clear']:[]),...(tag==='select'?['select']:[]),...(tag==='input'&&inputType==='checkbox'?['check','uncheck']:[])]):[];
+ return {connected:true,tag,visible,enabled,readOnly,sensitive,inputType,editable,shadow,frameDepth,supportedActions,rect:{x:x-rect.width/2,y:y-rect.height/2,width:rect.width,height:rect.height},x,y,hit};
+}.toString();
+async function candidates(t,doc,signal,limit){
+ const frame=await world(t,doc,signal),group='zero-scan-'+randomUUID(),rows=[];
+ try{
+  const expression='('+discovery.discover.toString()+')('+JSON.stringify(discovery.selector)+','+limit+')';
+  const response=await send(t,doc,signal,'Runtime.evaluate',{expression,contextId:frame.contextId,objectGroup:group});
+  if(response.exceptionDetails||!response.result.objectId)throw new CommandError('BROWSER_ERROR','Discovery failed');
+  const props=await send(t,doc,signal,'Runtime.getProperties',{objectId:response.result.objectId,ownProperties:true});
+  const nodes=props.result.filter(p=>/^\d+$/.test(p.name)&&p.value?.objectId).slice(0,limit);
+  for(const node of nodes){
+   const id=node.value.objectId;
+   const meta=await call(t,doc,signal,id,inspect,[false]);if(!meta.connected)continue;
+   const desc=await send(t,doc,signal,'DOM.describeNode',{objectId:id});
+   const backendNodeId=desc.node.backendNodeId;
+   const ax=await send(t,doc,signal,'Accessibility.getPartialAXTree',{backendNodeId,fetchRelatives:false});
+   const a=ax.nodes[0];
+   rows.push({...meta,backendNodeId,contextId:frame.contextId,frameId:frame.frameId,frameDocument:frame.loaderId,frameOrigin:frame.origin,name:meta.sensitive?'Restricted input':String(a?.name?.value||'').slice(0,200),type:a?.role?.value||meta.tag});
+  }
+  return rows;
+ }finally{await t.view.webContents.debugger.sendCommand('Runtime.releaseObjectGroup',{objectGroup:group}).catch(()=>{});}
+}
+async function scan(t,limit,signal){const token=t.refs.begin(),doc=token.document;const rows=await candidates(t,doc,signal,limit);return {elements:t.refs.commit(token,rows),totalCandidates:rows.length,limit,possiblyTruncated:rows.length===limit};}
+function interactive(t){if(t.isInteractive&&!t.isInteractive())throw new CommandError('DENIED','Browser target is inactive or hidden');}
+const focused=function(){let active=document.activeElement;while(active?.shadowRoot?.activeElement)active=active.shadowRoot.activeElement;return this.isConnected&&active===this&&!this.readOnly&&!this.disabled;}.toString();
+const keyCodes={Enter:13,Tab:9,Escape:27,ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,Home:36,End:35,Backspace:8,Delete:46,Space:32};
+async function action(t,verb,target,value,signal,approve){const doc=t.refs.document,row=t.refs.resolve(target);interactive(t);const frame=await discovery.resolveFrame(t,doc,signal,send);if(row.frameId!==frame.frameId||row.frameDocument!==frame.loaderId)throw new CommandError('STALE','Frame document changed');await approve(t,verb,signal,row.frameOrigin);check(t,doc,signal);interactive(t);
 return withNode(t,row,doc,signal,async id=>{const meta=await call(t,doc,signal,id,inspect,[verb!=='highlight']);if(!meta.connected||!meta.visible||!meta.enabled||meta.sensitive)throw new CommandError('UNAVAILABLE','Element unavailable or sensitive');
 if(verb==='highlight'){await send(t,doc,signal,'Overlay.enable');await send(t,doc,signal,'Overlay.highlightNode',{backendNodeId:row.backendNodeId,highlightConfig:{contentColor:{r:0,g:255,b:136,a:0.25},borderColor:{r:0,g:255,b:136,a:1}}});return 'Highlighted';}
 // The DevTools overlay can consume pointer input; dismiss it before interacting.
 await send(t,doc,signal,'Overlay.hideHighlight');
-if(verb==='focus'||verb==='fill'||verb==='clear'){if(verb!=='focus'&&(meta.readOnly||!['input','textarea'].includes(meta.tag)||meta.tag==='input'&&!['','text','email','search','tel','url'].includes(meta.inputType.toLowerCase())))throw new CommandError('UNAVAILABLE','Not a supported editable text field');await send(t,doc,signal,'DOM.focus',{backendNodeId:row.backendNodeId});if(verb==='focus'){if(!await call(t,doc,signal,id,'function(){return this.isConnected&&document.activeElement===this}'))throw new CommandError('UNAVAILABLE','Element did not receive focus');return 'Focused';}const focused=await call(t,doc,signal,id,'function(){return this.isConnected&&document.activeElement===this&&!this.readOnly&&!this.disabled}');if(!focused)throw new CommandError('STALE','Focus changed');await keyPair(t,doc,signal,{key:'a',code:'KeyA',windowsVirtualKeyCode:65,modifiers:2});if(!await call(t,doc,signal,id,'function(){return this.isConnected&&document.activeElement===this&&!this.readOnly&&!this.disabled}'))throw new CommandError('STALE','Focus changed before input');if(verb==='clear'||value===''){await keyPair(t,doc,signal,{key:'Backspace',code:'Backspace',windowsVirtualKeyCode:8});}else await send(t,doc,signal,'Input.insertText',{text:value});const expected=verb==='clear'?'':value;await verify(t,doc,signal,()=>call(t,doc,signal,id,'function(expected){return this.isConnected&&document.activeElement===this&&this.value===expected}',[expected]),'Field value did not match requested input');return {dispatched:true,verified:'field-value'};}
-if(!meta.hit)throw new CommandError('UNAVAILABLE','Element center is obscured or outside viewport');const w=t.view.webContents;w.focus();check(t,doc,signal);if(verb==='hover'){
+if(verb==='select'||verb==='press'){if(verb==='select'&&meta.tag!=='select')throw new CommandError('UNAVAILABLE','Not a native select');if(verb==='press'&&!Object.hasOwn(keyCodes,value))throw new CommandError('INVALID_ARGUMENTS','Unsupported key');await send(t,doc,signal,'DOM.focus',{backendNodeId:row.backendNodeId});if(!await call(t,doc,signal,id,focused))throw new CommandError('STALE','Focus changed');interactive(t);if(verb==='press'){const key=value==='Space'?' ':value;await keyPair(t,doc,signal,{key,code:value,windowsVirtualKeyCode:keyCodes[value]});return {dispatched:true,verified:null};}const option=await call(t,doc,signal,id,'function(label){const list=Array.from(this.options);const found=list.filter(o=>o.label===label&&!o.disabled&&!o.parentElement.disabled);return !this.multiple&&found.length===1?{index:list.indexOf(found[0]),length:list.length}:null}',[value]);if(!option||option.length>100)throw new CommandError('UNAVAILABLE','Missing, ambiguous, disabled or unsupported option');await keyPair(t,doc,signal,{key:'Home',code:'Home',windowsVirtualKeyCode:36});for(let i=0;i<option.index;i++){interactive(t);if(!await call(t,doc,signal,id,focused))throw new CommandError('STALE','Focus changed');await keyPair(t,doc,signal,{key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});}await verify(t,doc,signal,()=>call(t,doc,signal,id,'function(label){return this.isConnected&&this.selectedOptions.length===1&&this.selectedOptions[0].label===label}',[value]),'Selection not verified');return {dispatched:true,verified:'selection'};}
+if(verb==='focus'||verb==='fill'||verb==='clear'){if(verb!=='focus'&&(meta.readOnly||!meta.editable))throw new CommandError('UNAVAILABLE','Not a supported editable text field');await send(t,doc,signal,'DOM.focus',{backendNodeId:row.backendNodeId});if(verb==='focus'){if(!await call(t,doc,signal,id,focused))throw new CommandError('UNAVAILABLE','Element did not receive focus');return 'Focused';}const focused=await call(t,doc,signal,id,focused);if(!focused)throw new CommandError('STALE','Focus changed');await keyPair(t,doc,signal,{key:'a',code:'KeyA',windowsVirtualKeyCode:65,modifiers:2});if(!await call(t,doc,signal,id,focused))throw new CommandError('STALE','Focus changed before input');if(verb==='clear'||value===''){await keyPair(t,doc,signal,{key:'Backspace',code:'Backspace',windowsVirtualKeyCode:8});}else await send(t,doc,signal,'Input.insertText',{text:value});const expected=verb==='clear'?'':value;await verify(t,doc,signal,()=>call(t,doc,signal,id,'function(expected){let a=document.activeElement;while(a?.shadowRoot?.activeElement)a=a.shadowRoot.activeElement;return this.isConnected&&a===this&&(this.isContentEditable?this.innerText:this.value)===expected}',[expected]),'Field value did not match requested input');return {dispatched:true,verified:'field-value'};}
+if(!meta.hit)throw new CommandError('UNAVAILABLE','Element center is obscured or outside viewport');const w=t.view.webContents;interactive(t);w.focus();check(t,doc,signal);if(verb==='hover'){
   await send(t,doc,signal,'Input.dispatchMouseEvent',{type:'mouseMoved',x:meta.x,y:meta.y,button:'none',buttons:0,pointerType:'mouse'});
   return {dispatched:true,verified:null};
 }if(verb==='check'||verb==='uncheck'){const state=await call(t,doc,signal,id,'function(){return this.matches("input[type=checkbox]")?this.checked:null}');if(state===null)throw new CommandError('UNAVAILABLE','Not a native checkbox');if(state===(verb==='check'))return 'Already in desired state';}
 // Native compositor gesture, not a DOM click. Check the target immediately before dispatch.
-const fresh=await call(t,doc,signal,id,inspect,[false]);
+interactive(t);const fresh=await call(t,doc,signal,id,inspect,[false]);
 if(!fresh.connected||!fresh.hit||!fresh.visible||!fresh.enabled||fresh.sensitive||fresh.x!==meta.x||fresh.y!==meta.y)throw new CommandError('STALE','Element moved or changed');
 if(verb==='double-click'){
   // A compositor tapCount of two emits two independent single clicks.
@@ -35,7 +94,7 @@ if(verb==='double-click'){
 if(verb==='check'||verb==='uncheck')await verify(t,doc,signal,()=>call(t,doc,signal,id,'function(expected){return this.isConnected&&this.checked===expected}',[verb==='check']),'Checkbox state did not change as requested');
 return {dispatched:true,verified:['check','uncheck'].includes(verb)?'checkbox-state':null};});}
 async function mousePair(t,doc,signal,point,clickCount){
-  check(t,doc,signal);
+  interactive(t);check(t,doc,signal);
   const d=t.view.webContents.debugger;
   const args={x:point.x,y:point.y,button:'left',pointerType:'mouse',clickCount};
   try{await d.sendCommand('Input.dispatchMouseEvent',{...args,type:'mousePressed',buttons:1});}
@@ -43,7 +102,7 @@ async function mousePair(t,doc,signal,point,clickCount){
   check(t,doc,signal);
 }
 async function keyPair(t,doc,signal,key){
-  check(t,doc,signal);
+  interactive(t);check(t,doc,signal);
   const d=t.view.webContents.debugger;
   try{await d.sendCommand('Input.dispatchKeyEvent',{type:'rawKeyDown',...key});}
   finally{if(t.refs.document===doc&&d.isAttached())await d.sendCommand('Input.dispatchKeyEvent',{type:'keyUp',...key,modifiers:0});}
@@ -54,4 +113,4 @@ async function verify(t,doc,signal,predicate,message){
   throw new CommandError('EFFECT_UNVERIFIED',message);
 }
 async function wait(t,target,signal){const doc=t.refs.document,row=t.refs.resolve(target);for(;;){const meta=await withNode(t,row,doc,signal,id=>call(t,doc,signal,id,inspect,[false]));if(!meta.connected)throw new CommandError('STALE','Element detached');if(meta.visible&&meta.enabled)return 'Element ready';await new Promise(resolve=>setTimeout(resolve,100));check(t,doc,signal);}}
-module.exports={scan,action,world,send,wait};
+module.exports={scan,action,world,send,wait,candidates,inspect,call,withNode,interactive};

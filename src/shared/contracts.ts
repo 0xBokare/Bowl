@@ -1,7 +1,7 @@
 import {z} from 'zod';
 export const tabSchema=z.object({id:z.number().int(),title:z.string(),url:z.string(),document:z.string(),scanGeneration:z.number().int(),loading:z.boolean(),private:z.boolean(),crashed:z.boolean(),busy:z.boolean()});
 export const stateSchema=z.object({revision:z.number().int(),active:z.number().int(),tabs:z.array(tabSchema)});
-export const elementSchema=z.object({id:z.string(),name:z.string(),type:z.string(),tag:z.string(),connected:z.boolean(),visible:z.boolean(),enabled:z.boolean(),readOnly:z.boolean(),sensitive:z.boolean(),inputType:z.string(),rect:z.object({x:z.number(),y:z.number(),width:z.number(),height:z.number()}),hit:z.boolean()});
+export const elementSchema=z.object({id:z.string(),name:z.string(),type:z.string(),tag:z.string(),connected:z.boolean(),visible:z.boolean(),enabled:z.boolean(),readOnly:z.boolean(),sensitive:z.boolean(),inputType:z.string(),rect:z.object({x:z.number(),y:z.number(),width:z.number(),height:z.number()}),hit:z.boolean(),shadow:z.boolean().optional(),frameId:z.string().optional(),frameDocument:z.string().optional(),frameOrigin:z.string().optional(),supportedActions:z.array(z.string()).optional(),editable:z.boolean().optional()});
 export const scanSchema=z.object({elements:z.array(elementSchema)});
 export const resultSchema=z.object({ok:z.boolean(),operationId:z.string(),tabId:z.number(),documentId:z.string(),scanGeneration:z.number(),command:z.string().optional(),durationMs:z.number(),message:z.string(),code:z.string().optional(),data:z.unknown().optional()});
 export const commandSchema=z.object({name:z.string(),description:z.string(),min:z.number(),max:z.number(),capabilities:z.array(z.string()),sensitive:z.boolean().optional(),example:z.string().optional()});
