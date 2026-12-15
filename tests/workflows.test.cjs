@@ -54,3 +54,16 @@ test('recording accepts only safe typed placeholders, rejects raw field values a
  assert.throws(()=>plan(recorder.preview(tab)),{code:'INVALID_WORKFLOW'});
  assert(!JSON.stringify(recorder.preview(tab)).includes('raw-secret'));
 });
+
+test('condition and bounded dataset iteration choose only one branch and fail closed',async()=>{
+ const definition={version:1,name:'Bounded',origin,steps:[{action:'ifText',value:'Missing',then:[{action:'scan'}],otherwise:[{action:'extract',kind:'table'}],timeoutMs:100},{action:'forEachRow',column:'column1',contains:'Demo',maxRows:2}]};
+ const tab={id:1,refs:{document:'doc'}},calls=[];
+ const host={check:()=>{},progress:()=>{},invoke:async op=>{calls.push(op.name);if(op.name==='wait text')throw new CommandError('TIMEOUT','Not found');if(op.name==='data preview')return {origin,rowCount:1,columns:['column1'],rows:[{column1:'Demo'}]};}};
+ const result=await execute(plan(definition),tab,new AbortController().signal,host);
+ assert.deepEqual(calls,['wait text','extract table','data preview']);assert.equal(result.status,'completed');
+ assert(result.events.some(e=>e.status==='otherwise'));
+ const tooMany={...host,invoke:async op=>op.name==='data preview'?{origin,rowCount:3,columns:['column1'],rows:[{column1:'Demo'},{column1:'Demo'}]}:host.invoke(op)};
+ await assert.rejects(execute(plan(definition),tab,new AbortController().signal,tooMany),{code:'ASSERTION_FAILED'});
+ const invalid={...definition,steps:[{...definition.steps[0],then:[{action:'open',url:'https://outside.test/'}]}]};assert.throws(()=>validate(invalid),{code:'INVALID_WORKFLOW'});
+ assert.throws(()=>plan({...definition,steps:Array(30).fill({action:'ifText',value:'x',then:Array(5).fill({action:'scan'})})}),{code:'INVALID_WORKFLOW'});
+});

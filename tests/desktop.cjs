@@ -332,6 +332,13 @@ await ui('Array.from(document.querySelectorAll(".workflow-workspace button")).fi
 await until(()=>ui('document.querySelector(".workflow-editor").value.includes("REPLACE_WITH_NON_SECRET_VALUE")'));
 await screenshot('zero-phase4-recording');
 console.log('Opt-in manual recording and sensitive value exclusion verified');
+await ui('document.querySelector("[title=Browser]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
+await ok('record discard');
+const dataFlow={version:1,name:'Bounded data fixture',origin:url,steps:[{action:'extract',kind:'table'},{action:'dataFilter',column:'column1',value:'Demo'},{action:'forEachRow',column:'column2',contains:'10',maxRows:3},{action:'ifText',value:'Registration',timeoutMs:1000,then:[{action:'assertText',value:'Demo'}],otherwise:[{action:'assertText',value:'Never appears'}]}]};
+const dataSaved=await ui('window.zero.workflowLibrary('+JSON.stringify({action:'save',id:null,workflow:dataFlow})+')');
+const dataPrepared=await ok('workflow prepare '+dataSaved.id),dataResult=await run(dataPrepared.command);
+assert.equal(dataResult.ok,true,JSON.stringify(dataResult));assert.equal(dataResult.data.completedSteps,4);assert(dataResult.data.events.some(e=>e.status==='then'));
+console.log('Native workflow conditional branch and bounded dataset assertion verified');
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
 console.log('Desktop integration assertions passed');}
 main().then(()=>{clearTimeout(watchdog);server.close();app.exit(0);},async e=>{console.error(e);await diagnostics().catch(console.error);await physicalProbe().catch(console.error);clearTimeout(watchdog);server.close();app.exit(1);});

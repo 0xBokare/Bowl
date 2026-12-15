@@ -22,6 +22,7 @@ function createGateway({executor,store,isActive,state}){
    invoke:async(op,s,caps)=>{
     guard(s);
     if(!caps.includes(op.cap))throw new CommandError('DENIED','Workflow capability denied');
+    if(op.name.startsWith('data ')&&tab.dataset.origin!==p.workflow.origin)throw new CommandError('DENIED','Dataset is outside the authorized origin');
     job.allowNavigation=Boolean(op.navigation);
     try{return await executor.invoke(tab,op.name,op.args,s,caps);}
     finally{job.allowNavigation=false;}

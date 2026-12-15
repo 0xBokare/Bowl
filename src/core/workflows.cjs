@@ -8,7 +8,7 @@ const origin=z.string().max(512).refine(s=>{try{const u=new URL(s);return ['http
 const url=bounded(2048).refine(s=>{try{const u=new URL(s);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&!u.search&&!u.hash;}catch{return false;}},'Use HTTP(S) URL without credentials, query or fragment');
 const target=z.strictObject({role:z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,39}$/),name:bounded(200)});
 const timeout=z.number().int().min(100).max(15000).optional();
-const step=z.discriminatedUnion('action',[
+const basicStep=z.discriminatedUnion('action',[
  z.strictObject({action:z.literal('open'),url}),
  z.strictObject({action:z.literal('scan')}),
  ...['click','clear','check','uncheck','focus'].map(action=>z.strictObject({action:z.literal(action),target})),
@@ -23,8 +23,12 @@ const step=z.discriminatedUnion('action',[
  z.strictObject({action:z.literal('dataDeduplicate')}),
  z.strictObject({action:z.literal('scroll'),direction:z.enum(['up','down','top','bottom'])})
 ]);
+const conditionalStep=z.strictObject({action:z.literal('ifText'),value:bounded(512),timeoutMs:z.number().int().min(100).max(5000).optional(),then:z.array(basicStep).min(1).max(5),otherwise:z.array(basicStep).max(5).optional()});
+const rowStep=z.strictObject({action:z.literal('forEachRow'),column:bounded(80),contains:bounded(512),maxRows:z.number().int().min(1).max(20)});
+const step=z.union([basicStep,conditionalStep,rowStep]);
+const allSteps=steps=>steps.flatMap(s=>s.action==='ifText'?[s,...s.then,...(s.otherwise||[])]:[s]);
 const schema=z.strictObject({version:z.literal(1),name:bounded(100),origin,steps:z.array(step).min(1).max(MAX_STEPS)}).superRefine((w,ctx)=>{
- for(const [i,s] of w.steps.entries())if(s.action==='open'&&new URL(s.url).origin!==w.origin)ctx.addIssue({code:'custom',path:['steps',i,'url'],message:'Navigation outside approved origin'});
+ for(const [i,s] of allSteps(w.steps).entries())if(s.action==='open'&&new URL(s.url).origin!==w.origin)ctx.addIssue({code:'custom',path:['steps',i,'url'],message:'Navigation outside approved origin'});
 });
 function validate(input){
  let serialized;try{serialized=JSON.stringify(input);}catch{throw new CommandError('INVALID_WORKFLOW','Workflow must be JSON');}
@@ -42,6 +46,8 @@ function operations(s){
  case 'click':case 'clear':case 'check':case 'uncheck':case 'focus':return [scan,{name:s.action,args:[semantic(s.target)],cap:'page.interact'}];
  case 'fill':case 'select':return [scan,{name:s.action,args:[semantic(s.target),s.value],cap:'page.interact'}];
  case 'press':return [scan,{name:'press',args:[semantic(s.target),s.key],cap:'page.interact'}];
+ case 'ifText':return [{name:'wait text',args:[s.value,String(s.timeoutMs||1000)],cap:'page.read'}];
+ case 'forEachRow':return [{name:'data preview',args:['0',String(s.maxRows)],cap:'data.read'}];
  case 'waitText':case 'assertText':return [{name:'wait text',args:[s.value,String(s.action==='assertText'?1000:s.timeoutMs||10000)],cap:'page.read'}];
  case 'waitVisible':return [{name:'wait visible',args:[semantic(s.target),String(s.timeoutMs||10000)],cap:'page.read'}];
  case 'extract':return [{name:'extract '+s.kind,args:[],cap:'data.read'}];
@@ -53,7 +59,7 @@ function operations(s){
  }
 }
 function plan(input){
- const workflow=validate(input);if(workflow.steps.some(s=>['fill','select'].includes(s.action)&&s.value==='REPLACE_WITH_NON_SECRET_VALUE'))throw new CommandError('INVALID_WORKFLOW','Replace recorded value placeholders before preparing execution');const commands=workflow.steps.flatMap(operations);
+ const workflow=validate(input);if(allSteps(workflow.steps).some(s=>['fill','select'].includes(s.action)&&s.value==='REPLACE_WITH_NON_SECRET_VALUE'))throw new CommandError('INVALID_WORKFLOW','Replace recorded value placeholders before preparing execution');const commands=allSteps(workflow.steps).flatMap(operations);
  if(commands.length>MAX_OPERATIONS)throw new CommandError('INVALID_WORKFLOW','Operation limit exceeded');
  return {workflow,capabilities:[...new Set(commands.map(o=>o.cap))].sort(),operationCount:commands.length};
 }
@@ -61,7 +67,7 @@ function fingerprint(w){return createHash('sha256').update(JSON.stringify(w)).di
 function prepare(tab,id,input,now=Date.now()){
  const p=plan(input),token=randomUUID();
  tab.workflowChallenge={token,id,tabId:tab.id,document:tab.refs.document,digest:fingerprint(p.workflow),expiresAt:now+60000};
- return {approvalRequired:true,command:'workflow run '+id+' '+token,origin:p.workflow.origin,workflowName:p.workflow.name,capabilities:p.capabilities,steps:p.workflow.steps.map(s=>s.action),operationCount:p.operationCount,deadlineMs:MAX_DURATION,warning:'Review the saved workflow before confirming. Values are omitted from this preview. No action is retried automatically.'};
+ return {approvalRequired:true,command:'workflow run '+id+' '+token,origin:p.workflow.origin,workflowName:p.workflow.name,capabilities:p.capabilities,steps:p.workflow.steps.map(s=>s.action==='ifText'?'ifText then ['+s.then.map(x=>x.action).join(', ')+'] otherwise ['+(s.otherwise||[]).map(x=>x.action).join(', ')+']':s.action),operationCount:p.operationCount,deadlineMs:MAX_DURATION,warning:'Review the saved workflow before confirming. Values are omitted from this preview. No action is retried automatically.'};
 }
 function consume(tab,id,token,input,now=Date.now()){
  const c=tab.workflowChallenge;tab.workflowChallenge=null;const p=plan(input);
@@ -79,16 +85,30 @@ async function execute(p,tab,signal,host){
  try{
   for(const [index,s] of p.workflow.steps.entries()){
    checkpoint();state.currentStep=index+1;publish();
-   for(const op of operations(s)){
+   const invoke=async(op,allowInitialNavigation=false)=>{
     checkpoint();if(state.operations>=MAX_OPERATIONS)throw new CommandError('LIMIT','Workflow operation limit exceeded');
     if(state.operations)await pause(signal,100);
-    checkpoint();host.check(tab,p.workflow.origin,document,Boolean(op.navigation)&&index===0);
+    checkpoint();host.check(tab,p.workflow.origin,document,Boolean(op.navigation)&&allowInitialNavigation);
     state.operations++;
-    await host.invoke(op,signal,p.capabilities);
+    const result=await host.invoke(op,signal,p.capabilities);
     checkpoint();
     if(op.navigation)document=tab.refs.document;
     host.check(tab,p.workflow.origin,document,false);
-   }
+    return result;
+   };
+   if(s.action==='ifText'){
+    let matched=true;
+    try{await invoke(operations(s)[0]);}
+    catch(e){checkpoint();host.check(tab,p.workflow.origin,document,false);if(!(e instanceof CommandError)||e.code!=='TIMEOUT')throw e;matched=false;}
+    const branch=matched?s.then:s.otherwise||[];
+    for(const item of branch)for(const op of operations(item))await invoke(op);
+    state.events.push({step:index+1,action:'ifText',status:matched?'then':'otherwise'});
+   }else if(s.action==='forEachRow'){
+    const data=await invoke(operations(s)[0]);
+    if(!data||data.origin!==p.workflow.origin||!Array.isArray(data.rows)||!Array.isArray(data.columns)||!data.columns.includes(s.column)||data.rows.length===0||data.rowCount!==data.rows.length||data.rows.length>s.maxRows)
+      throw new CommandError('ASSERTION_FAILED','Dataset is empty, out of scope or exceeds the declared row limit');
+    for(const row of data.rows){checkpoint();if(!Object.hasOwn(row,s.column)||typeof row[s.column]!=='string'||!row[s.column].includes(s.contains))throw new CommandError('ASSERTION_FAILED','Dataset row assertion failed');}
+   }else for(const op of operations(s))await invoke(op,index===0);
    state.completedSteps++;state.events.push({step:index+1,action:s.action,status:'completed'});publish();
   }
   state.status='completed';publish();return structuredClone(state);
