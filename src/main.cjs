@@ -8,7 +8,7 @@ const elements=require('./core/elements.cjs');
 let win,active=0,next=1;const tabs=new Map();let bounds={x:0,y:110,width:1000,height:500};
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
-function state(){if(win&&!win.isDestroyed())win.webContents.send('zero:state',{active,tabs:[...tabs].map(([id,t])=>({id,title:t.view.webContents.getTitle()||'New tab',url:redactedURL(t.view.webContents.getURL()),loading:t.view.webContents.isLoading(),private:t.private}))});}
+function state(){if(win&&!win.isDestroyed())win.webContents.send('zero:state',{active,tabs:[...tabs].map(([id,t])=>({id,title:t.view.webContents.getTitle()||'New tab',url:t.view.webContents.getURL(),document:t.refs.document,loading:t.view.webContents.isLoading(),private:t.private}))});}
 function show(id){if(!tabs.has(id))throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(tabs.has(active))win.contentView.removeChildView(current().view);active=id;win.contentView.addChildView(current().view);current().view.setBounds(bounds);state();}
 const sessions=new WeakSet();
 function secureSession(s){if(sessions.has(s))return;sessions.add(s);s.setPermissionRequestHandler((_w,_p,cb)=>cb(false));s.setPermissionCheckHandler(()=>false);s.on('will-download',e=>e.preventDefault());}
@@ -33,6 +33,7 @@ cmd('page scan',0,1,(t,[limit='200'],s)=>{if(!/^\d+$/.test(limit)||Number(limit)
 cmd('element list',0,2,(t,[offset='0',limit='50'])=>{if(!/^\d+$/.test(offset)||!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>500)throw new CommandError('INVALID_ARGUMENTS','Use offset and limit (1–500)');return t.refs.list().slice(Number(offset),Number(offset)+Number(limit));});
 cmd('element info',1,1,(t,[target])=>{const {backendNodeId,contextId,...r}=t.refs.resolve(target);return r;},{sensitive:true});
 for(const name of ['click','double-click','clear','check','uncheck','hover','focus','element highlight'])cmd(name,1,1,(t,[target],s)=>elements.action(t,name==='element highlight'?'highlight':name,target,undefined,s,approve),{sensitive:true});
+cmd('wait',1,1,(t,[target],s)=>elements.wait(t,target,s),{timeout:10000,sensitive:true});
 cmd('fill',2,2,(t,[target,value],s)=>elements.action(t,'fill',target,value,s,approve),{sensitive:true});
 cmd('tab new',0,0,()=>add());cmd('tab private',0,0,()=>add(true));cmd('tab list',0,0,()=>[...tabs.keys()]);cmd('tab switch',1,1,(_t,[id])=>{show(tabId(id));return 'Switched';});cmd('tab close',1,1,(_t,[id])=>close(tabId(id)));
 async function extract(t,s,expression){const doc=t.refs.document,{contextId}=await elements.world(t,doc,s);const r=await elements.send(t,doc,s,'Runtime.evaluate',{expression,contextId,returnByValue:true});if(r.exceptionDetails)throw new CommandError('BROWSER_ERROR','Extraction failed');return r.result.value;}

@@ -13,7 +13,7 @@ function guard(signal){if(signal.aborted)throw new CommandError('CANCELLED','Ope
 function publicError(e){return {code:e instanceof CommandError?e.code:'BROWSER_ERROR',message:e instanceof CommandError?e.message:'Browser operation failed; inspect the page and scan again',data:e instanceof CommandError?e.data:undefined};}
 class Executor {
  constructor(registry,authorize=()=>true){this.registry=registry;this.authorize=authorize;this.jobs=new Map();}
- stop(tab){const job=this.jobs.get(tab.id);if(job){job.controller.abort();if(job.name==='open')tab.view.webContents.stop();}return {requested:Boolean(job),message:job?'Cancellation requested; pending browser calls must drain':'No active operation'};}
+ stop(tab){const job=this.jobs.get(tab.id);if(job){job.controller.abort();if(job.name==='open')tab.view.webContents.stop();}else if(tab.view?.webContents?.isLoading())tab.view.webContents.stop();return {requested:Boolean(job),message:job?'Cancellation requested; pending browser calls must drain':'No active operation'};}
  async run(tab,line){const start=Date.now();let job,timer;try{const {entry,args}=this.registry.match(line);if(entry.name==='stop')return {ok:true,data:this.stop(tab),message:'Stop request processed',durationMs:Date.now()-start};
  if(this.jobs.has(tab.id))throw new CommandError('BUSY','An operation is already running on this tab');
  if(!this.authorize(entry.capabilities,tab))throw new CommandError('DENIED','Capability denied');
