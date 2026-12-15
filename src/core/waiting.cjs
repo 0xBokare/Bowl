@@ -17,10 +17,10 @@ async function waitFor(t,condition,target,ms,signal){
   }else{
    let rows;
    if(reference){const meta=await elements.withNode(t,reference,doc,signal,id=>elements.call(t,doc,signal,id,elements.inspect,[false]));if(!meta.connected)throw new CommandError('STALE','Referenced node detached; use a semantic wait for replacements');rows=[meta];}
-   else{const wanted=semantic(target);rows=(await elements.candidates(t,doc,signal,500)).filter(r=>r.name.toLowerCase()===wanted.name.toLowerCase()&&(!wanted.role||r.type===wanted.role));if(rows.length>1)throw new CommandError('AMBIGUOUS','Multiple matching elements; refine role/name');}
+   else{const wanted=semantic(target);const candidates=await elements.candidates(t,doc,signal,500);rows=candidates.filter(r=>r.name.toLowerCase()===wanted.name.toLowerCase()&&(!wanted.role||r.type===wanted.role));if(rows.length>1)throw new CommandError('AMBIGUOUS','Multiple matching elements; refine role/name');if(candidates.truncated)throw new CommandError('DISCOVERY_LIMIT','Search incomplete; cannot establish a unique semantic target or absence. Use a scoped reference or narrower frame');}
    const row=rows[0];matched=condition==='exists'?!!row:condition==='hidden'?(!row||!row.visible):condition==='visible'?!!row?.visible:!!row?.enabled;
   }
-  if(matched)return {condition,matched:true,elapsedMs:Date.now()-start};
+  guard(signal);if(matched&&Date.now()-start<=ms)return {condition,matched:true,elapsedMs:Date.now()-start};
   await pause(signal,Math.min(150,Math.max(1,ms-(Date.now()-start))));
  }
  throw new CommandError('TIMEOUT','Observable condition not met before deadline',{condition,elapsedMs:Date.now()-start});

@@ -193,7 +193,14 @@ const same=frameRows.find(f=>!f.main&&f.supported);assert(same,'Same-origin fram
 const cross=frameRows.find(f=>!f.supported);assert(cross,'Cross-origin frame reported');assert.equal((await run('frame select '+cross.id)).code,'UNSUPPORTED_FRAME');
 await ok('frame select '+same.id);const frameScan=(await ok('page scan')).elements;assert(frameScan.some(x=>x.name==='Frame action'&&x.frameOrigin===url));
 await ok('click "Frame action"');await until(()=>page.executeJavaScript('document.querySelector("#same").contentDocument.querySelector("#result").textContent==="true"'));
-const frameRef=frameScan.find(x=>x.name==='Frame action').id;await ok('frame reset');assert.equal((await run('click '+frameRef)).code,'STALE');
+const frameRef=frameScan.find(x=>x.name==='Frame action').id;
+await page.executeJavaScript('document.querySelector("#same").src="/advanced-frame.html?next=1"');
+await until(()=>page.executeJavaScript('document.querySelector("#same").contentDocument?.location.search==="?next=1"&&document.querySelector("#same").contentDocument.readyState==="complete"'));
+assert.equal((await run('click '+frameRef)).code,'STALE','Frame navigation invalidates its old reference');
+await ok('frame reset');assert.equal((await run('click '+frameRef)).code,'STALE');
+await page.executeJavaScript('(()=>{const d=document.createElement("div");d.id="limit-fixture";d.hidden=true;for(let i=0;i<510;i++){const b=document.createElement("button");b.textContent="Bound "+i;d.append(b);}document.body.append(d);})()');
+const limited=await run('wait hidden "Missing beyond scan limit" 3000');assert.equal(limited.code,'DISCOVERY_LIMIT','Bounded discovery cannot assert absence');
+await page.executeJavaScript('document.querySelector("#limit-fixture").remove()');
 await ok('extract links');assert.equal((await ok('data deduplicate')).rowCount,2);await ok('data sort text desc');assert.equal((await ok('data preview')).rows[0].text,'Beta');await ok('data filter text Alpha');assert.equal((await ok('data preview')).rowCount,1);await ok('data clear');
 await ok('extract table');assert((await ok('data preview')).rowCount>=3);
 async function nativeExport(format){
@@ -216,7 +223,15 @@ async function nativeExport(format){
 const json=JSON.parse(await nativeExport('json'));assert.equal(json.rows[1].column2,'=1+1');assert.equal(json.origin,url);
 const csv=await nativeExport('csv');assert(csv.includes('"Unicode café","\'=1+1"'));assert(csv.includes('"Comma, ""quote"""'));console.log('Native JSON and CSV save dialogs and on-disk bytes verified');
 await ok('page scan');await ui('document.querySelector("[title=Settings]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===page).getBounds().width===0);assert.equal((await run('click "Changed keyboard"')).code,'DENIED');await ui('document.querySelector("[title=Browser]").click()');await until(viewMatches);
-await ui('document.querySelector("#inspector button[data-command]").click()');await until(()=>ui('document.querySelectorAll("#elements code").length>0'));await screenshot('zero-phase3');
+await ui('document.querySelector("#inspector button[data-command]").click()');await until(()=>ui('document.querySelectorAll("#elements code").length>0'));
+await ui('Array.from(document.querySelectorAll("#inspector button")).find(b=>b.textContent==="Watch DOM").click()');
+await until(()=>ui('document.querySelector("#inspector").textContent.includes("Live · monitoring")'));
+await ui('Array.from(document.querySelectorAll("#inspector label")).find(l=>l.textContent.includes("Auto-refresh")).querySelector("input").click()');
+await page.executeJavaScript('document.querySelector("#key").setAttribute("aria-label","Live updated control")');
+await until(()=>ui('Array.from(document.querySelectorAll("#elements article strong")).some(e=>e.textContent==="Live updated control")'));
+await ui('Array.from(document.querySelectorAll("#inspector button")).find(b=>b.textContent==="Stop watch").click()');
+await until(()=>ui('document.querySelector("#inspector").textContent.includes("Static snapshot")'));
+await screenshot('zero-phase3');
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
 console.log('Desktop integration assertions passed');}
 main().then(()=>{clearTimeout(watchdog);server.close();app.exit(0);},async e=>{console.error(e);await diagnostics().catch(console.error);await physicalProbe().catch(console.error);clearTimeout(watchdog);server.close();app.exit(1);});

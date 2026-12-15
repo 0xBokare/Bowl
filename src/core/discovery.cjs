@@ -4,14 +4,15 @@ const {CommandError}=require('./commands.cjs');
 const selector='input:not([type=hidden]),textarea,button,a[href],select,form,[contenteditable]:not([contenteditable=false]),[role=button],[role=checkbox],[role=textbox],[role=radio],[role=combobox],[role=link],[role=switch],[role=menuitem],[role=tab],[role=slider],[role=spinbutton],[role=listbox],[role=option]';
 // Runs only in a fixed isolated world. Walk at most 12,000 elements and open roots.
 function discover(selector,limit){
- const roots=[document],rows=[];let visited=0;
+ const roots=[document],rows=[];let visited=0,rootLimit=false;
  while(roots.length&&visited<12000&&rows.length<limit){
   const root=roots.shift(),walker=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT);
   for(let node=walker.nextNode();node&&visited<12000&&rows.length<limit;node=walker.nextNode()){
    visited++;if(node.matches(selector))rows.push(node);
-   if(node.shadowRoot&&roots.length<256)roots.push(node.shadowRoot);
+   if(node.shadowRoot){if(roots.length<256)roots.push(node.shadowRoot);else rootLimit=true;}
   }
  }
+ rows.zeroTruncated=rootLimit||visited>=12000||rows.length>=limit||roots.length>0;
  return rows;
 }
 function flatten(tree,rootOrigin,parentSupported=true,out=[]){

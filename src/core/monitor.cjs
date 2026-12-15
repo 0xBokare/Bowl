@@ -7,6 +7,8 @@ function install(name){
  let observer,timer,expiry,stopped=false;
  function clean(){stopped=true;observer.disconnect();clearTimeout(timer);clearTimeout(expiry);}
  function observeRoots(){
+  // Drop detached roots rather than retaining them across rebuilds.
+  observer.disconnect();
   const roots=[document];let visited=0;
   for(let i=0;i<roots.length&&visited<12000;i++){
    const root=roots[i];observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled','hidden','style','class','aria-label','aria-labelledby','aria-disabled','aria-hidden','role','inert','readonly','title']});
@@ -14,9 +16,9 @@ function install(name){
    for(let n=walker.nextNode();n&&visited<12000;n=walker.nextNode()){visited++;if(n.shadowRoot&&roots.length<128)roots.push(n.shadowRoot);}
   }
  }
- observer=new MutationObserver(()=>{if(!timer&&!stopped)timer=setTimeout(()=>{timer=null;observeRoots();globalThis[name]('dirty');},250);});
+ observer=new MutationObserver(()=>{if(!timer&&!stopped)timer=setTimeout(()=>{timer=null;observeRoots();try{globalThis[name]('dirty');}catch{clean();}},250);});
  observeRoots();
- expiry=setTimeout(()=>{clean();globalThis[name]('expired');delete globalThis[name+'_cleanup'];},300000);
+ expiry=setTimeout(()=>{clean();try{globalThis[name]('expired');}catch{}delete globalThis[name+'_cleanup'];},300000);
  globalThis[name+'_cleanup']=clean;
  return true;
 }
