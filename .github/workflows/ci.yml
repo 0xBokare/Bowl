@@ -12,15 +12,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Retrieve reviewed lockfile if not yet committed
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ ! -f package-lock.json ]; then
-            gh api repos/0xBokare/zero-brouser/actions/artifacts/16864548406/zip > "$RUNNER_TEMP/lock.zip"
-            unzip -p "$RUNNER_TEMP/lock.zip" package-lock.json > package-lock.json
-            echo '4606e265a32931618cf932a19564856e15c7a9e3165c27be523f460bfdd37535  package-lock.json' | sha256sum -c -
-          fi
       - run: npm ci
       - name: Collect full dependency audit
         run: |
@@ -57,24 +48,3 @@ jobs:
           name: zero-brouser-linux
           path: dist/*.AppImage
           if-no-files-found: error
-  commit-reviewed-lock:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/phase-2/automation-foundation'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: Commit exact reviewed artifact if absent
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ -f package-lock.json ]; then exit 0; fi
-          gh api repos/0xBokare/zero-brouser/actions/artifacts/16864548406/zip > "$RUNNER_TEMP/lock.zip"
-          unzip -p "$RUNNER_TEMP/lock.zip" package-lock.json > package-lock.json
-          echo '4606e265a32931618cf932a19564856e15c7a9e3165c27be523f460bfdd37535  package-lock.json' | sha256sum -c -
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add package-lock.json
-          git commit -m 'build: commit reviewed dependency lockfile'
-          git push origin HEAD:refs/heads/phase-2/automation-foundation
