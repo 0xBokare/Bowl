@@ -91,7 +91,7 @@ const cancelViaTerminal=run('wait "Disabled"');
 await until(async()=> (await run('page title')).code==='BUSY');
 await focusTerminal();nativeKey('ctrl+c');
 const cancelled=await cancelViaTerminal;
-console.log('TERMINAL_KEY_DIAGNOSTICS',JSON.stringify(await ui('window.terminalKeyTrace')));
+console.log('TERMINAL_KEY_DIAGNOSTICS',JSON.stringify({keys:await ui('window.terminalKeyTrace'),status:await ui('document.querySelector(".statusbar").textContent')}));
 assert.equal(cancelled.code,'CANCELLED','Native terminal Ctrl+C cancels pending operation');
 await until(viewMatches);
 const oldBounds=w.contentView.children.find(v=>v.webContents===page).getBounds();
