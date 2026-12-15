@@ -27,7 +27,7 @@ class Registry {
     if(typeof line!=='string'||line.length>4096)throw new CommandError('INVALID_INPUT','Invalid command');
     let words;
     try{words=parse(line);}catch{throw new CommandError('INVALID_INPUT','Invalid quoting');}
-    for(let n=Math.min(words.length,2);n>0;n--){
+    for(let n=Math.min(words.length,3);n>0;n--){
       const entry=this.commands.get(words.slice(0,n).join(' '));
       if(!entry)continue;
       const args=words.slice(n);

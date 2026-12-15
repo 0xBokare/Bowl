@@ -57,17 +57,18 @@ async function candidates(t,doc,signal,limit){
    const backendNodeId=desc.node.backendNodeId;
    const ax=await send(t,doc,signal,'Accessibility.getPartialAXTree',{backendNodeId,fetchRelatives:false});
    const a=ax.nodes[0];
-   rows.push({...meta,backendNodeId,contextId:frame.contextId,frameId:frame.frameId,frameDocument:frame.loaderId,frameOrigin:frame.origin,name:meta.sensitive?'Restricted input':String(a?.name?.value||'').slice(0,200),type:a?.role?.value||meta.tag});
+   rows.push({...meta,backendNodeId,contextId:frame.contextId,frameId:frame.frameId,frameDocument:frame.loaderId,frameOrigin:frame.origin,name:meta.sensitive?(meta.inputType.toLowerCase()==='password'?'Password':'Restricted input'):String(a?.name?.value||'').slice(0,200),type:a?.role?.value||meta.tag});
   }
   return rows;
  }finally{await t.view.webContents.debugger.sendCommand('Runtime.releaseObjectGroup',{objectGroup:group}).catch(()=>{});}
 }
-async function scan(t,limit,signal){const token=t.refs.begin(),doc=token.document;const rows=await candidates(t,doc,signal,limit);return {elements:t.refs.commit(token,rows),totalCandidates:rows.length,limit,possiblyTruncated:rows.length===limit};}
+async function scan(t,limit,signal){const token=t.refs.begin(),doc=token.document;if(t.watch)t.watch.dirty=false;const rows=await candidates(t,doc,signal,limit);return {elements:t.refs.commit(token,rows),totalCandidates:rows.length,limit,possiblyTruncated:rows.length===limit};}
 function interactive(t){if(t.isInteractive&&!t.isInteractive())throw new CommandError('DENIED','Browser target is inactive or hidden');}
 const focused=function(){let active=document.activeElement;while(active?.shadowRoot?.activeElement)active=active.shadowRoot.activeElement;return this.isConnected&&active===this&&!this.readOnly&&!this.disabled;}.toString();
 const keyCodes={Enter:13,Tab:9,Escape:27,ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,Home:36,End:35,Backspace:8,Delete:46,Space:32};
 async function action(t,verb,target,value,signal,approve){const doc=t.refs.document,row=t.refs.resolve(target);interactive(t);const frame=await discovery.resolveFrame(t,doc,signal,send);if(row.frameId!==frame.frameId||row.frameDocument!==frame.loaderId)throw new CommandError('STALE','Frame document changed');await approve(t,verb,signal,row.frameOrigin);check(t,doc,signal);interactive(t);
 return withNode(t,row,doc,signal,async id=>{const meta=await call(t,doc,signal,id,inspect,[verb!=='highlight']);if(!meta.connected||!meta.visible||!meta.enabled||meta.sensitive)throw new CommandError('UNAVAILABLE','Element unavailable or sensitive');
+if(verb==='scroll to'){if(!meta.hit)throw new CommandError('UNAVAILABLE','Target not visible after scrolling');return {scrolled:true,verified:'center-hit'};}
 if(verb==='highlight'){await send(t,doc,signal,'Overlay.enable');await send(t,doc,signal,'Overlay.highlightNode',{backendNodeId:row.backendNodeId,highlightConfig:{contentColor:{r:0,g:255,b:136,a:0.25},borderColor:{r:0,g:255,b:136,a:1}}});return 'Highlighted';}
 // The DevTools overlay can consume pointer input; dismiss it before interacting.
 await send(t,doc,signal,'Overlay.hideHighlight');
@@ -113,4 +114,9 @@ async function verify(t,doc,signal,predicate,message){
   throw new CommandError('EFFECT_UNVERIFIED',message);
 }
 async function wait(t,target,signal){const doc=t.refs.document,row=t.refs.resolve(target);for(;;){const meta=await withNode(t,row,doc,signal,id=>call(t,doc,signal,id,inspect,[false]));if(!meta.connected)throw new CommandError('STALE','Element detached');if(meta.visible&&meta.enabled)return 'Element ready';await new Promise(resolve=>setTimeout(resolve,100));check(t,doc,signal);}}
-module.exports={scan,action,world,send,wait,candidates,inspect,call,withNode,interactive};
+async function scroll(t,direction,signal,approve){
+ const doc=t.refs.document;interactive(t);const frame=await world(t,doc,signal);await approve(t,'scroll '+direction,signal,frame.origin);interactive(t);
+ const expression='(()=>{const e=document.scrollingElement;if(!e)return null;const before=e.scrollTop;const target='+({up:'before-Math.floor(innerHeight*.8)',down:'before+Math.floor(innerHeight*.8)',top:'0',bottom:'e.scrollHeight'}[direction])+';e.scrollTo({top:target,behavior:"instant"});return {before,after:e.scrollTop,max:Math.max(0,e.scrollHeight-e.clientHeight)}})()';
+ const r=await send(t,doc,signal,'Runtime.evaluate',{expression,contextId:frame.contextId,returnByValue:true});if(r.exceptionDetails||!r.result.value)throw new CommandError('UNAVAILABLE','No scrollable document');return r.result.value;
+}
+module.exports={scan,action,world,send,wait,candidates,inspect,call,withNode,interactive,scroll};
