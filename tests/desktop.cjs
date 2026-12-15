@@ -96,6 +96,9 @@ nativeKey('Tab','Return');
 await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active).scanGeneration>'+generationBeforeCompletion+')'));
 await until(()=>ui('document.querySelector("#element-count")?.textContent.includes("of")&&document.querySelectorAll("#elements code").length>0'));
 await until(()=>ui('document.querySelector(".statusbar").textContent.includes("Completed: page scan")'));
+// Scan generation advances before the native scan resolves. The status bar may
+// still display the previous scan's completion, so wait for the actual lock.
+await until(()=>ui('window.zero.getState().then(s=>{const t=s.tabs.find(t=>t.id===s.active);return t.scanGeneration>'+generationBeforeCompletion+'&&!t.busy;})'));
 const cancelViaTerminal=run('wait "Disabled"');
 await until(async()=> (await run('page title')).code==='BUSY');
 await focusTerminal();nativeKey('ctrl+c');
