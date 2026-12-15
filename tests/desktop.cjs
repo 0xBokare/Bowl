@@ -241,8 +241,8 @@ const challenge=await ok('tab recover');assert.equal(challenge.confirmationRequi
 assert.match(challenge.command,/^tab recover [0-9a-f-]{36}$/);assert.equal(await ui('window.zero.getState().then(s=>s.active)'),crashedId);
 assert.equal((await run('tab recover invalid')).code,'DENIED');
 assert(!page.isDestroyed(),'Invalid confirmation must not destroy target');
-const cancelled=await ok('tab recover');await ok('stop');
-assert.equal((await run(cancelled.command)).code,'DENIED','Stop revokes pending confirmation');
+const cancelledRecovery=await ok('tab recover');await ok('stop');
+assert.equal((await run(cancelledRecovery.command)).code,'DENIED','Stop revokes pending confirmation');
 const confirmed=await ok('tab recover');console.log('RECOVERY_TEST: confirming disposal');
 const recovered=await run(confirmed.command);assert.equal(recovered.ok,true,JSON.stringify(recovered));assert.equal(recovered.data.discardedTabId,crashedId);assert.notEqual(recovered.data.newTabId,crashedId);
 await until(()=>page.isDestroyed());assert.equal(await ui('window.zero.getState().then(s=>s.active)'),recovered.data.newTabId);
