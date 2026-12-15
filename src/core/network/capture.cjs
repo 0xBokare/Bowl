@@ -33,7 +33,7 @@ class Capture{
  clear(){this.rows=[];this.pending.clear();this.seen=0;this.dropped=0;}
  pause(mode='paused'){this.mode=mode;this.pending.clear();for(const r of this.rows)if(r.state==='pending')r.state='incomplete';}
  trim(){while(this.rows.length>MAX_ROWS){const old=this.rows.shift();for(const [id,row] of this.pending)if(row===old)this.pending.delete(id);this.dropped++;}}
- response(row,p){row.status=Number.isInteger(p.status)&&p.status>=100&&p.status<=599?p.status:null;row.headers=responseHeaders(p.headers);row.mime=known(p.mimeType,['text/html','text/plain','text/css','application/json','application/javascript','text/javascript','image/png','image/jpeg','image/svg+xml','application/octet-stream'],'Other');row.cache=Boolean(p.fromDiskCache||p.fromServiceWorker||p.fromPrefetchCache||row.cache);row.timing=timings(p.timing);row.tls=tls(p.securityDetails);row.securityState=known(p.securityState,['secure','insecure','neutral','broken','unknown'],'unknown');}
+ response(row,p){row.status=Number.isInteger(p.status)&&p.status>=100&&p.status<=599?p.status:null;row.headers=responseHeaders(p.headers);row.headersObserved=!!p.headers&&typeof p.headers==='object'&&Object.keys(p.headers).length<=256;row.mime=known(p.mimeType,['text/html','text/plain','text/css','application/json','application/javascript','text/javascript','image/png','image/jpeg','image/svg+xml','application/octet-stream'],'Other');row.cache=Boolean(p.fromDiskCache||p.fromServiceWorker||p.fromPrefetchCache||row.cache);row.timing=timings(p.timing);row.tls=tls(p.securityDetails);row.securityState=known(p.securityState,['secure','insecure','neutral','broken','unknown'],'unknown');}
  finish(row,ts,state){row.durationMs=number(ts-row.start)===null?null:Math.round((ts-row.start)*100000)/100;row.state=state;}
  event(method,p){
   if(this.mode!=='capturing'||!p||typeof p.requestId!=='string'||p.requestId.length>128)return;
@@ -42,7 +42,7 @@ class Capture{
    let previous=null;
    if(row){if(p.redirectResponse){this.response(row,p.redirectResponse);this.finish(row,p.timestamp,'redirect');previous=row.id;}else this.finish(row,p.timestamp,'incomplete');this.pending.delete(id);}
    const origin=originOf(p.request?.url),initiatorOrigin=originOf(p.documentURL);
-   row={id:this.next++,url:sanitizedURL(p.request?.url),origin,documentOrigin:initiatorOrigin,method:known(p.request?.method,METHODS),type:known(p.type,TYPES),initiator:known(p.initiator?.type,['parser','script','preload','SignedExchange','preflight','other']),status:null,mime:null,state:'pending',startedAt:number(p.wallTime)!==null&&p.wallTime<253402300799?new Date(p.wallTime*1000).toISOString():null,start:p.timestamp,frameId:String(p.frameId||'').slice(0,128),loaderId:String(p.loaderId||'').slice(0,128),redirectFrom:previous,requestHeaders:requestHeaders(p.request?.headers),headers:{},cache:false,timing:null,tls:null,securityState:null,bytes:null,durationMs:null,blockedReason:null,error:null};
+   row={id:this.next++,url:sanitizedURL(p.request?.url),origin,documentOrigin:initiatorOrigin,method:known(p.request?.method,METHODS),type:known(p.type,TYPES),initiator:known(p.initiator?.type,['parser','script','preload','SignedExchange','preflight','other']),status:null,mime:null,state:'pending',startedAt:number(p.wallTime)!==null&&p.wallTime<253402300799?new Date(p.wallTime*1000).toISOString():null,start:p.timestamp,frameId:String(p.frameId||'').slice(0,128),loaderId:String(p.loaderId||'').slice(0,128),redirectFrom:previous,requestHeaders:requestHeaders(p.request?.headers),headers:{},headersObserved:false,cache:false,timing:null,tls:null,securityState:null,bytes:null,durationMs:null,blockedReason:null,error:null};
    this.seen++;this.rows.push(row);this.pending.set(id,row);this.trim();return;
   }
   if(!row)return;
@@ -59,5 +59,5 @@ class Capture{
 }
 function check(t){if(t.private||t.retiring||t.contents.isDestroyed()||t.contents.isCrashed())throw new CommandError('DENIED','Network capture unavailable in private or unavailable targets');return t.network;}
 async function start(t,signal){const c=check(t),d=t.contents.debugger;if(c.mode==='capturing')return c.status();guard(signal);if(!d.isAttached())d.attach('1.3');await d.sendCommand('Network.enable',{maxTotalBufferSize:65536,maxResourceBufferSize:1024,maxPostDataSize:0});guard(signal);c.mode='capturing';return c.status();}
-async function stop(t,signal){const c=check(t);c.pause('stopped');const d=t.contents.debugger;if(d.isAttached())await d.sendCommand('Network.disable');guard(signal);return c.status();}
+async function stop(t,signal,mode='stopped'){const c=check(t);c.pause(mode);const d=t.contents.debugger;if(d.isAttached())await d.sendCommand('Network.disable');guard(signal);return c.status();}
 module.exports={Capture,MAX_ROWS,originOf,sanitizedURL,responseHeaders,requestHeaders,check,start,stop};

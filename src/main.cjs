@@ -171,7 +171,7 @@ cmd('element search',1,1,async(t,[query])=>{const {filterElements}=await import(
 cmd('element filter',1,8,async(t,args)=>{const {filterElements,parseFilters}=await import('./shared/element-filter.mjs');let opts;try{opts=parseFilters(args);}catch(e){throw new CommandError('INVALID_ARGUMENTS',e.message);}const rows=filterElements(t.refs.list(),opts.filters);return {total:rows.length,offset:opts.offset,elements:rows.slice(opts.offset,opts.offset+opts.limit)};},{capabilities:['page.read'],sensitive:true});
 const netOpts={capabilities:['network.read'],description:'Inspect bounded redacted per-tab capture'};
 cmd('network start',0,0,(t,_,s)=>network.start(t,s),{capabilities:['network.capture'],description:'Opt in to tab network metadata capture'});
-cmd('network pause',0,0,t=>{const c=network.check(t);c.pause();return c.status();},{capabilities:['network.capture']});
+cmd('network pause',0,0,(t,_,s)=>network.stop(t,s,'paused'),{capabilities:['network.capture']});
 cmd('network stop',0,0,(t,_,s)=>network.stop(t,s),{capabilities:['network.capture']});
 cmd('network status',0,0,t=>network.check(t).status(),{...netOpts,observation:true});
 cmd('network list',0,0,t=>network.check(t).list(),{...netOpts,observation:true});
@@ -193,7 +193,7 @@ cmd('security delete',1,1,(t,[id])=>{network.check(t);const before=t.findings.le
 cmd('security scope',0,0,t=>localTest.prepare(t),{capabilities:['security.test'],sensitive:true,description:'Review and prepare one-use local lab scope'});
 cmd('security test',1,1,(t,[token],s)=>localTest.execute(t,token,s,executor),{capabilities:['security.test'],sensitive:true,timeout:15000,description:'Execute approved inert local marker checks, never submit'});
 cmd('security report',1,1,async(t,[format],signal)=>{
- const payload=security.report(t,format,process.versions.chrome),scope=security.origin(t),doc=t.refs.document;
+ const payload=security.report(t,format,process.versions.chrome||'unknown'),scope=security.origin(t),doc=t.refs.document;
  const selected=await dialog.showSaveDialog(win,{title:'Export reviewed security observations (sanitized, not a certification)',defaultPath:'zero-security.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]});
  guard(signal);if(selected.canceled||!selected.filePath)throw new CommandError('CANCELLED','Export cancelled');
  if(active!==t.id||t.private||t.retiring||closing||t.refs.document!==doc||security.origin(t)!==scope)throw new CommandError('DENIED','Report scope changed');

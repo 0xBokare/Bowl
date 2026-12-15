@@ -29,3 +29,10 @@ test('local security test denies external, private, hidden, stale and replayed s
  assert.throws(()=>local.prepare({...t,contents:{...t.contents,getURL:()=> 'https://example.com/zero-security-lab.html'}}),{code:'DENIED'});
  const p2=local.prepare(t,0);t.refs.document='changed';assert.throws(()=>local.consume(t,p2.command.split(' ')[2],1),{code:'DENIED'});
 });
+
+test('local scope cancellation prevents subsequent browser operations',async()=>{
+ const t={id:1,refs:{document:'doc'},contents:{getURL:()=>origin+'/zero-security-lab.html',isDestroyed:()=>false,isCrashed:()=>false},isInteractive:()=>true};
+ const token=local.prepare(t).command.split(' ')[2],controller=new AbortController(),calls=[];
+ await assert.rejects(local.execute(t,token,controller.signal,{invoke:async(_t,name)=>{calls.push(name);controller.abort();}}),{code:'CANCELLED'});
+ assert.deepEqual(calls,['page scan']);assert.equal(t.securityChallenge,null);
+});

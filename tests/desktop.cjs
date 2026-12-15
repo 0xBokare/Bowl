@@ -433,12 +433,12 @@ assert.equal((await run('security scope')).code,'DENIED','Non-lab active test de
 await ok('network start');await ok('open '+url+'/zero-security-lab.html');
 await workflowPage.executeJavaScript("Promise.allSettled([fetch('/network-redirect',{headers:{Authorization:'Bearer fixture-secret-592'}}),fetch('/network-error'),fetch('/network-delay'),fetch('/network-data?secret=fixture-secret-592')])");
 const requests=await until(async()=>{const rows=await ok('network list');return rows.some(r=>r.state==='redirect')&&rows.some(r=>r.state==='failed')&&rows.some(r=>r.type==='Fetch'&&r.state==='finished')?rows:false;});
-assert(requests.some(r=>r.redirectFrom!==null));assert(requests.some(r=>r.durationMs!==null&&r.bytes!==null));assert(!JSON.stringify(requests).includes('fixture-secret-592'));assert(requests.every(r=>!Object.hasOwn(r,'postData')));
+assert(requests.some(r=>r.redirectFrom!==null));assert((await ok('network filter type=Fetch sort=duration')).every(r=>r.type==='Fetch'));assert.equal((await ok('network info '+requests[0].id)).id,requests[0].id);assert(requests.some(r=>r.durationMs!==null&&r.bytes!==null));assert(!JSON.stringify(requests).includes('fixture-secret-592'));assert(requests.every(r=>!Object.hasOwn(r,'postData')));
 const headerReport=await ok('security headers');assert(headerReport.available);assert(headerReport.findings.some(f=>f.evidence==='x-content-type-options: nosniff'));assert(headerReport.findings.some(f=>f.verification==='not-applicable'));
 const cookieReport=await ok('security cookies');assert(cookieReport.rows.some(c=>c.httpOnly&&c.sameSite==='lax'));assert(!JSON.stringify(cookieReport).includes('fixture-secret-592'));
 const forms=await ok('security forms');assert(forms.forms.some(f=>f.password));assert(forms.findings.some(f=>f.category==='forms'));assert.equal((await ok('security storage')).localStorageEntries>=0,true);
 assert.equal((await ok('security transport')).origin,url);
-const scope=await ok('security scope');assert.equal(scope.origin,url);const validated=await ok(scope.command);assert.equal(validated.findings.length,2);assert(validated.findings.every(f=>f.verification==='observed-text-only'));assert.equal((await run(scope.command)).code,'DENIED');
+const scope=await ok('security scope');assert.equal(scope.origin,url);const validated=await ok(scope.command);assert.equal(validated.findings.length,3);assert.equal(validated.findings.filter(f=>f.verification==='observed-text-only').length,2);assert(validated.findings.some(f=>f.verification==='observed-required'));assert.equal((await run(scope.command)).code,'DENIED');
 const captured=await ok('network status');assert(captured.count>=5);
 const activeBefore=(await ui('window.zero.getState()')).active;const other=await ok('tab new');assert.equal((await ok('network status')).count,0);await ok('tab close '+other);await ok('tab switch '+activeBefore);
 assert.equal((await ok('network status')).count,captured.count);
@@ -454,7 +454,7 @@ const reportFile=path.join(profile,'security-report.html');const reportExport=ru
 try{await workflowDialog(/Export reviewed security observations/i,reportFile,true);await until(()=>fs.existsSync(reportFile));assert((await reportExport).ok);}catch(e){nativeKey('Escape');await reportExport.catch(()=>{});throw e;}
 assert(fs.readFileSync(reportFile,'utf8').includes('Zero Security observations'));assert(!fs.readFileSync(reportFile,'utf8').includes('fixture-secret-592'));
 await ui('document.querySelector("[title=Browser]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
-await ok('network stop');console.log('Phase 5 native network capture, redirects, failure, redaction, tab privacy, passive findings, authorized markers and report exports verified');
+await ok('network start');workflowPage.debugger.detach();await until(async()=> (await ok('network status')).mode==='stopped');await ok('network start');await ok('network stop');console.log('Phase 5 native network capture, redirects, failure, redaction, tab privacy, passive findings, authorized markers and report exports verified');
 await ok('network start'); // Teardown must dispose active capture as well.
 await ok('page watch start');
 const pendingAtShutdown=run('wait text "Never appears during shutdown" 15000').catch(()=>null);
