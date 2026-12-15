@@ -46,6 +46,11 @@ jobs:
           name: stabilization-diagnostics
           path: test-diagnostics/
       - run: npm run build
+      - name: Launch unpacked application with sandbox enabled
+        run: |
+          sudo chown root:root dist/linux-unpacked/chrome-sandbox
+          sudo chmod 4755 dist/linux-unpacked/chrome-sandbox
+          xvfb-run -a bash tests/packaged-smoke.sh "$PWD/dist/linux-unpacked/zero-brouser"
       - run: npm run package:linux
       - name: Check packaged AppImage launcher for disabled sandbox
         run: |
@@ -54,32 +59,20 @@ jobs:
           chmod +x "$image"
           "$image" --appimage-extract >/dev/null
           if grep -R --include='AppRun' --include='*.sh' -n -- '--no-sandbox' squashfs-root; then echo 'Unsafe launcher: refusing to distribute'; exit 1; fi
+      - name: Launch extracted AppImage with sandbox enabled
+        run: |
+          sudo chown root:root squashfs-root/chrome-sandbox
+          sudo chmod 4755 squashfs-root/chrome-sandbox
+          xvfb-run -a bash tests/packaged-smoke.sh "$PWD/squashfs-root/AppRun"
+      - name: Preserve packaging diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: packaging-diagnostics
+          path: test-diagnostics/
       - uses: actions/upload-artifact@v4
         with:
           name: zero-brouser-linux
           path: dist/*.AppImage
           if-no-files-found: error
 
-  adopt-reviewed-runtime:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/phase-2/automation-foundation'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: Commit checksum-reviewed Electron 45 runtime files
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if grep -q '"electron": "45.7.0"' package.json; then exit 0; fi
-          gh api repos/0xBokare/zero-brouser/actions/artifacts/16867321418/zip > "$RUNNER_TEMP/runtime-lock.zip"
-          unzip -p "$RUNNER_TEMP/runtime-lock.zip" package.json > package.json
-          unzip -p "$RUNNER_TEMP/runtime-lock.zip" package-lock.json > package-lock.json
-          echo '3808fcb8bc82b6909cb0245bd3ce4f009342d5f0c3ec555082053683ba35bf5b  package.json' | sha256sum -c -
-          echo '0beccd71975cad870e61d144043410bc52f80339576a9ba64d03798f1e2d4b72  package-lock.json' | sha256sum -c -
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add package.json package-lock.json
-          git commit -m 'build: adopt verified Electron 45.7.0 and lockfile'
-          git push origin HEAD:refs/heads/phase-2/automation-foundation

@@ -10,4 +10,4 @@
 - Committed reviewed lockfile and configured npm ci; collected full and production-only audits.
 - Added real pointer diagnostics, bounded Submit wait and trusted event assertion.
 - Added structured operation identity and inspector snapshot filtering; tightened action approval and field/checkbox verification.
-- Native pointer routing and packaging remain under validation.
+- Fixed trusted single clicks and native double-click counts; complete desktop harness and unpacked build verified on Electron 45.7.0. Adopted supported runtime and reviewed lock; final Linux package/launch validation remains pending.

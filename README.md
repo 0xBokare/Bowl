@@ -20,4 +20,4 @@ See docs/ and SECURITY.md for limitations. MIT.
 
 ## Phase 2.1 status
 
-Use `npm ci` with the committed reviewed lockfile. Diagnostic reproduction confirmed missing pointer events, not merely delayed submission. See docs/testing.md and docs/dependency-audit.md. This candidate remains experimental until required desktop tests and packaging pass. No stable release.
+Use `npm ci` with the committed reviewed lockfile. Diagnostic reproduction confirmed missing pointer events, not merely delayed submission. See docs/testing.md and docs/dependency-audit.md. The Submit and expanded desktop harness pass on Electron 45.7.0 and the former Electron 42 runtime. The supported runtime is pinned; final packaging and committed-runtime CI remain under validation. Build commands use --publish never; no stable release. Never launch with --no-sandbox. No stable release.

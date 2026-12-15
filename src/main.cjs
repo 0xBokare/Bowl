@@ -1,5 +1,10 @@
 'use strict';
 const {app,BrowserWindow,WebContentsView,ipcMain,session,dialog,Menu}=require('electron');
+// Fail closed if an external launcher attempts to disable Chromium's sandbox.
+if(app.commandLine.hasSwitch('no-sandbox')||process.argv.includes('--no-sandbox')){
+  console.error('Zero Brouser refuses to run without Chromium sandboxing.');
+  app.exit(1);
+}
 const path=require('node:path');
 const {safeURL}=require('./core.cjs');
 const {Registry,Executor,CommandError,guard}=require('./core/commands.cjs');
