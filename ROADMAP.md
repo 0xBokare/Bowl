@@ -12,3 +12,6 @@ Advanced discovery and interactions, bounded dynamic monitoring, frame context, 
 ## Phase 4
 
 Declarative workflows first: strict plan, shared gateway, local library/editor, opt-in recorder, foreground operations and bounded conditions/assertions. Phase 3 gate verified and merged. See docs/phase-4.md for CI. Remaining: defensible executable JS isolation, script editor/library, richer recording and same-origin frame workflows; do not enable until independently tested.
+
+## Phase 4.1
+Stabilize native import, orderly shutdown, runtime parameters and reviewable approval. Local script drafts and future host-call schema exist; executable JS, verified resource isolation and full maintained IDE remain gated by ADR 0001. Phase 5 remains deferred.

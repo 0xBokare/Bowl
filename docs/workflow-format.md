@@ -23,3 +23,6 @@ Each step has action and only the listed fields:
 | forEachRow | column, contains, maxRows (1–20) |
 
 Target is {role,name}, both exact. Ordinary waits are 100–15000 ms, default 10000. Values max 512 characters. Conditions have no recursive branches; only a text timeout selects otherwise. Row iteration is read-only: every row in the same-origin bounded dataset must match, and empty or over-limit datasets fail. It does not guarantee completeness of webpage extraction. No arbitrary expressions, code, callbacks, loops or data-driven mutations. Unresolved recorder placeholders prevent preparation. See local JSON examples.
+
+## Compatible v1 parameter extension
+For fill/select specify exactly one of value or valueFrom. valueFrom matches a named runtime parameter (letter followed by letters/digits/underscore, maximum 40 characters). All required names supplied exactly once, up to eight names, 512 characters each and 2048 serialized bytes total. No interpolation, expression evaluation or substitution into roles, names, URLs, action names, conditions or other fields. Missing/extra values reject preparation. See examples/workflows/parameter-form.json.

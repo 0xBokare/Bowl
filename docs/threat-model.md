@@ -19,3 +19,6 @@ Recovery privacy: confirmed destruction precedes clearing the discarded in-memor
 ## Phase 4 boundaries
 
 Untrusted JSON and webpage data must not become executable code. Strict schemas, fixed registry dispatch and one-use digest-bound approval constrain automation. Runtime is foreground-only with exact top-level origin/document checks, finite operations and deadline. A permitted page can still perform network requests or change state. User-authored values are not encrypted; recorder omits input values but labels can be sensitive. No arbitrary JS boundary has been proven; no JS is executed. See script-isolation.md and automation-permissions.md.
+
+## Phase 4.1
+Parameters are fixed value slots only; bounded explicit strings, digest-bound approval, no persisted runtime value, redacted logs. Scope is rechecked on native calls. Do not use literal secrets, including in scripts. Imported code is only draft text; compile-only syntax validation does not run the code or establish isolation. A WASM runtime is proposed but blocked pending independent resource exhaustion and capability testing. See ADR 0001.

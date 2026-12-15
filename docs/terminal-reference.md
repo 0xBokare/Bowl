@@ -67,3 +67,6 @@ Recovery privacy: confirmed destruction precedes clearing the discarded in-memor
     record discard
 
 Use the returned approval command only after reviewing the saved definition and preview. Workflow JSON editing/import/export is in Workflows. Script commands are intentionally unavailable. Phase 3 recovery is now verified; see docs/phase-3.md and Phase 4 notes.
+
+## Phase 4.1
+workflow prepare <id> ["<runtime parameter JSON>"] accepts explicit values; prefer the masked editor inputs and do not enter credentials. script list, script validate <id>, script status and script stop report local draft/runtime status. script prepare and script run reject execution until runtime isolation is established.
