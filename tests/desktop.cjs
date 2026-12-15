@@ -454,6 +454,9 @@ try{await workflowDialog(/Export redacted network metadata/i,networkFile,true);a
 const exportedNetwork=JSON.parse(fs.readFileSync(networkFile,'utf8'));assert.equal(exportedNetwork.format,'zero-network');assert(!JSON.stringify(exportedNetwork).includes('fixture-secret-592'));
 const reportFile=path.join(profile,'security-report.html');const reportExport=run('security report html');
 try{await workflowDialog(/Export reviewed security observations/i,reportFile,true);await until(()=>fs.existsSync(reportFile));assert((await reportExport).ok);}catch(e){nativeKey('Escape');await reportExport.catch(()=>{});throw e;}
+const markdownFile=path.join(profile,'security-report.md'),markdownExport=run('security report md');
+try{await workflowDialog(/Export reviewed security observations/i,markdownFile,true);await until(()=>fs.existsSync(markdownFile));assert((await markdownExport).ok);}catch(e){nativeKey('Escape');await markdownExport.catch(()=>{});throw e;}
+const markdown=fs.readFileSync(markdownFile,'utf8');assert(markdown.startsWith('# Zero Security observations\n'));assert(markdown.includes('Evidence&#58;'));assert(markdown.includes('x&#45;content&#45;type&#45;options&#58; nosniff'));assert(!markdown.includes('const json='));assert(!markdown.includes('fixture-secret-592'));
 assert(fs.readFileSync(reportFile,'utf8').includes('Zero Security observations'));assert(!fs.readFileSync(reportFile,'utf8').includes('fixture-secret-592'));
 await ui('document.querySelector("[title=Browser]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
 await ok('network start');workflowPage.debugger.detach();await until(async()=> (await ok('network status')).mode==='stopped');await ok('network start');await ok('network stop');console.log('Phase 5 native network capture, redirects, failure, redaction, tab privacy, passive findings, authorized markers and report exports verified');

@@ -91,9 +91,15 @@ async function inspect(tab,kind,signal){
  if(kind==='transport'){const rows=tab.network.list(),findings=analyzeTransport(o,rows);retain(tab,'transport',findings);return {origin:o,findings,tls:rows.filter(r=>r.origin===o&&r.tls).slice(0,30).map(r=>({id:r.id,origin:r.origin,tls:r.tls,state:r.securityState})),limitations:'Observed capture only; missing TLS metadata does not imply an insecure connection.'};}
  throw new CommandError('INVALID_ARGUMENTS','Unknown security analysis');
 }
+// Literal text in a Markdown paragraph or heading. Encode all ASCII punctuation
+// as entities to prevent link/image/autolink, list, heading, HTML and GFM syntax.
+// Normalize line breaks/control characters; leave Unicode text intact.
+function markdownText(value){
+ return String(value).replace(/\r\n|\r|\n|[\x00-\x1f\x7f-\x9f\u2028\u2029]/gu,' ').replace(/[!-/:-@[-`{-~]/g,c=>'&#'+c.charCodeAt(0)+';');
+}
 function report(tab,format,browserVersion){
  net.check(tab);const data={format:'zero-security',version:1,assessmentDate:new Date().toISOString(),scope:origin(tab),browserVersion,methodology:'Bounded passive CDP and browser metadata; optional authorized local inert input checks.',limitations:'Not a comprehensive scan, compliance certification or proof of exploitability. No raw credentials, bodies or storage contents. Main document only; findings are snapshots.',findings:(tab.findings||[]).filter(f=>f.origin===origin(tab))};
- const md=s=>String(s).replace(/[\r\n\x00-\x1f]/g,' ').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/[\\`*_{}\[\]()!#|]/g,'\\ const json=JSON.stringify(data,null,2);');
+ const md=markdownText;
  const json=JSON.stringify(data,null,2);
  if(Buffer.byteLength(json)>1024*1024)throw new CommandError('LIMIT','Report too large');
  if(format==='json')return json+'\n';
@@ -102,4 +108,4 @@ function report(tab,format,browserVersion){
  if(format==='html')return '<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><title>Zero Security observations</title><style>body{font:15px system-ui;margin:2rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>Zero Security observations</h1><p>'+escape(data.scope+' · '+data.assessmentDate+' · Chromium '+data.browserVersion)+'</p><p>'+escape(data.methodology)+'</p><p>'+escape(data.limitations)+'</p>'+data.findings.map(f=>'<section><h2>'+escape(f.title)+'</h2><p>'+escape(f.severity+' · '+f.confidence+' · '+f.verification+' · '+f.observedAt)+'</p><pre>'+escape(f.evidence)+'</pre><p>'+escape(f.explanation)+'</p><p>Recommendation: '+escape(f.remediation)+'</p><p>Reference: '+escape(f.reference)+'</p><p>'+escape(f.limitations)+'</p></section>').join('')+'</html>';
  throw new CommandError('INVALID_ARGUMENTS','Use json, md or html');
 }
-module.exports={finding,analyzeHeaders,analyzeCookies,analyzeForms,analyzeTransport,inspect,origin,retain,report,pageInspection};
+module.exports={markdownText,finding,analyzeHeaders,analyzeCookies,analyzeForms,analyzeTransport,inspect,origin,retain,report,pageInspection};
