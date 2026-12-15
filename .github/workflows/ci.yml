@@ -12,8 +12,20 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - name: Preserve generated dependency lock for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lock-candidate
+          path: package-lock.json
+          if-no-files-found: error
       - run: npm run lint
       - run: npm test
+      - name: Prepare Electron Linux sandbox helper
+        run: |
+          node node_modules/electron/install.js
+          test -f node_modules/electron/dist/chrome-sandbox
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       - run: xvfb-run -a npm run test:desktop
       - run: npm run build
       - run: npm run package:linux
