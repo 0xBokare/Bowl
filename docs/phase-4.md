@@ -1,0 +1,3 @@
+# Phase 4 candidate — declarative runtime first
+
+Phase 3 final head d60bf2ccefa3e7c0bbddef10f3e0c29e35b235d5 passed 38/38 tests, real desktop recovery/private cleanup and sandboxed AppImage checks in push 49542911994 and PR 49542924701. Merged as d3eb3e1f800af2bd4ff5fd19fbb6e911657cda9e. The exact single native deadlock call was not established; deferring teardown and guarding reentrant native callbacks resolved the reproduced hang. Phase 4 starts on the merged tree. Stage 1 adds strict workflow schema, bounded operation plan, expiring per-tab/document approval, redacted execution status and fixed-path atomic local library. Arbitrary JavaScript is not enabled; no isolation claim. Further native gateway and UI integration pending.

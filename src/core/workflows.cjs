@@ -1,0 +1,100 @@
+'use strict';
+const {z}=require('zod');
+const {randomUUID,createHash}=require('node:crypto');
+const {CommandError,guard}=require('./commands.cjs');
+const MAX_BYTES=65536,MAX_STEPS=30,MAX_OPERATIONS=100,MAX_DURATION=90000;
+const bounded=(max)=>z.string().min(1).max(max).refine(s=>!/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/u.test(s),'Control characters are not allowed');
+const origin=z.string().max(512).refine(s=>{try{const u=new URL(s);return ['http:','https:'].includes(u.protocol)&&u.origin===s&&!u.username&&!u.password;}catch{return false;}},'Use an exact HTTP(S) origin');
+const url=bounded(2048).refine(s=>{try{const u=new URL(s);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&!u.search&&!u.hash;}catch{return false;}},'Use HTTP(S) URL without credentials, query or fragment');
+const target=z.strictObject({role:z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,39}$/),name:bounded(200)});
+const timeout=z.number().int().min(100).max(15000).optional();
+const step=z.discriminatedUnion('action',[
+ z.strictObject({action:z.literal('open'),url}),
+ z.strictObject({action:z.literal('scan')}),
+ ...['click','clear','check','uncheck','focus'].map(action=>z.strictObject({action:z.literal(action),target})),
+ ...['fill','select'].map(action=>z.strictObject({action:z.literal(action),target,value:bounded(512)})),
+ z.strictObject({action:z.literal('press'),target,key:z.enum(['Enter','Tab','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','Backspace','Delete','Space'])}),
+ z.strictObject({action:z.literal('waitText'),value:bounded(512),timeoutMs:timeout}),
+ z.strictObject({action:z.literal('assertText'),value:bounded(512)}),
+ z.strictObject({action:z.literal('waitVisible'),target,timeoutMs:timeout}),
+ z.strictObject({action:z.literal('extract'),kind:z.enum(['text','links','images','table'])}),
+ z.strictObject({action:z.literal('dataFilter'),column:bounded(80),value:bounded(512)}),
+ z.strictObject({action:z.literal('dataSort'),column:bounded(80),direction:z.enum(['asc','desc'])}),
+ z.strictObject({action:z.literal('dataDeduplicate')}),
+ z.strictObject({action:z.literal('scroll'),direction:z.enum(['up','down','top','bottom'])})
+]);
+const schema=z.strictObject({version:z.literal(1),name:bounded(100),origin,steps:z.array(step).min(1).max(MAX_STEPS)}).superRefine((w,ctx)=>{
+ for(const [i,s] of w.steps.entries())if(s.action==='open'&&new URL(s.url).origin!==w.origin)ctx.addIssue({code:'custom',path:['steps',i,'url'],message:'Navigation outside approved origin'});
+});
+function validate(input){
+ let serialized;try{serialized=JSON.stringify(input);}catch{throw new CommandError('INVALID_WORKFLOW','Workflow must be JSON');}
+ if(typeof serialized!=='string'||Buffer.byteLength(serialized)>MAX_BYTES)throw new CommandError('INVALID_WORKFLOW','Workflow exceeds 64 KiB');
+ const result=schema.safeParse(input);
+ if(!result.success){const issue=result.error.issues[0];throw new CommandError('INVALID_WORKFLOW','Invalid workflow at '+issue.path.join('.')+': '+issue.message);}
+ return result.data;
+}
+const semantic=t=>'role='+t.role+';name='+t.name;
+function operations(s){
+ const scan={name:'page scan',args:['500'],cap:'page.read'};
+ switch(s.action){
+ case 'open':return [{name:'open',args:[s.url],cap:'browser.navigate',navigation:true}];
+ case 'scan':return [scan];
+ case 'click':case 'clear':case 'check':case 'uncheck':case 'focus':return [scan,{name:s.action,args:[semantic(s.target)],cap:'page.interact'}];
+ case 'fill':case 'select':return [scan,{name:s.action,args:[semantic(s.target),s.value],cap:'page.interact'}];
+ case 'press':return [scan,{name:'press',args:[semantic(s.target),s.key],cap:'page.interact'}];
+ case 'waitText':case 'assertText':return [{name:'wait text',args:[s.value,String(s.action==='assertText'?1000:s.timeoutMs||10000)],cap:'page.read'}];
+ case 'waitVisible':return [{name:'wait visible',args:[semantic(s.target),String(s.timeoutMs||10000)],cap:'page.read'}];
+ case 'extract':return [{name:'extract '+s.kind,args:[],cap:'data.read'}];
+ case 'dataFilter':return [{name:'data filter',args:[s.column,s.value],cap:'data.read'}];
+ case 'dataSort':return [{name:'data sort',args:[s.column,s.direction],cap:'data.read'}];
+ case 'dataDeduplicate':return [{name:'data deduplicate',args:[],cap:'data.read'}];
+ case 'scroll':return [{name:'scroll '+s.direction,args:[],cap:'page.interact'}];
+ default:throw new CommandError('INVALID_WORKFLOW','Unsupported action');
+ }
+}
+function plan(input){
+ const workflow=validate(input),commands=workflow.steps.flatMap(operations);
+ if(commands.length>MAX_OPERATIONS)throw new CommandError('INVALID_WORKFLOW','Operation limit exceeded');
+ return {workflow,capabilities:[...new Set(commands.flatMap(o=>[o.cap,...(o.name==='page scan'?['page.interact']:[])]))].sort(),operationCount:commands.length};
+}
+function fingerprint(w){return createHash('sha256').update(JSON.stringify(w)).digest('hex');}
+function prepare(tab,id,input,now=Date.now()){
+ const p=plan(input),token=randomUUID();
+ tab.workflowChallenge={token,id,tabId:tab.id,document:tab.refs.document,digest:fingerprint(p.workflow),expiresAt:now+60000};
+ return {approvalRequired:true,command:'workflow run '+id+' '+token,origin:p.workflow.origin,workflowName:p.workflow.name,capabilities:p.capabilities,steps:p.workflow.steps.map(s=>s.action),operationCount:p.operationCount,deadlineMs:MAX_DURATION,warning:'Review the saved workflow before confirming. Values are omitted from this preview. No action is retried automatically.'};
+}
+function consume(tab,id,token,input,now=Date.now()){
+ const c=tab.workflowChallenge;tab.workflowChallenge=null;const p=plan(input);
+ if(!c||c.id!==id||c.token!==token||c.tabId!==tab.id||c.document!==tab.refs.document||c.digest!==fingerprint(p.workflow)||now>=c.expiresAt)
+   throw new CommandError('DENIED','Workflow approval invalid, changed or expired; prepare again');
+ return p;
+}
+function pause(signal,ms){guard(signal);return new Promise((resolve,reject)=>{const done=()=>{clearTimeout(timer);signal.removeEventListener('abort',abort);resolve();};const abort=()=>{clearTimeout(timer);signal.removeEventListener('abort',abort);reject(new CommandError('CANCELLED','Workflow interrupted; prior effects cannot be reversed'));};const timer=setTimeout(done,ms);signal.addEventListener('abort',abort,{once:true});});}
+async function execute(p,tab,signal,host){
+ const start=Date.now(),state={operationId:randomUUID(),workflowName:p.workflow.name,origin:p.workflow.origin,tabId:tab.id,status:'running',currentStep:0,completedSteps:0,totalSteps:p.workflow.steps.length,operations:0,elapsedMs:0,events:[]};
+ let document=tab.refs.document;
+ const publish=()=>{state.elapsedMs=Date.now()-start;host.progress(structuredClone(state));};
+ const checkpoint=()=>{guard(signal);if(Date.now()-start>=MAX_DURATION)throw new CommandError('TIMEOUT','Workflow deadline exceeded');};
+ publish();
+ try{
+  for(const [index,s] of p.workflow.steps.entries()){
+   checkpoint();state.currentStep=index+1;publish();
+   for(const op of operations(s)){
+    checkpoint();if(state.operations>=MAX_OPERATIONS)throw new CommandError('LIMIT','Workflow operation limit exceeded');
+    if(state.operations)await pause(signal,100);
+    checkpoint();host.check(tab,p.workflow.origin,document,Boolean(op.navigation)&&index===0);
+    state.operations++;
+    await host.invoke(op,signal,p.capabilities);
+    checkpoint();
+    if(op.navigation)document=tab.refs.document;
+    host.check(tab,p.workflow.origin,document,false);
+   }
+   state.completedSteps++;state.events.push({step:index+1,action:s.action,status:'completed'});publish();
+  }
+  state.status='completed';publish();return structuredClone(state);
+ }catch(e){
+  state.status=signal.aborted?'cancelled':'failed';state.errorCode=e instanceof CommandError&&/^[A-Z_]{1,40}$/.test(e.code)?e.code:'BROWSER_ERROR';
+  state.events.push({step:state.currentStep,action:p.workflow.steps[state.currentStep-1]?.action||'prepare',status:state.status});publish();throw new CommandError(signal.aborted?'CANCELLED':state.errorCode,'Workflow '+state.status+' at step '+state.currentStep+'; earlier effects cannot be reversed');
+ }
+}
+module.exports={validate,plan,prepare,consume,execute,MAX_BYTES,MAX_STEPS,MAX_OPERATIONS,MAX_DURATION};
