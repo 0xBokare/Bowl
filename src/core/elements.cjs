@@ -18,9 +18,27 @@ if(!meta.hit)throw new CommandError('UNAVAILABLE','Element center is obscured or
 // Native compositor gesture, not a DOM click. Check the target immediately before dispatch.
 const fresh=await call(t,doc,signal,id,inspect,[false]);
 if(!fresh.connected||!fresh.hit||!fresh.visible||!fresh.enabled||fresh.sensitive||fresh.x!==meta.x||fresh.y!==meta.y)throw new CommandError('STALE','Element moved or changed');
-await send(t,doc,signal,'Input.synthesizeTapGesture',{x:meta.x,y:meta.y,gestureSourceType:'mouse',tapCount:verb==='double-click'?2:1});
+if(verb==='double-click'){
+  // A compositor tapCount of two emits two independent single clicks.
+  // Explicit native mouse pairs preserve Chromium's click-count metadata.
+  for(let count=1;count<=2;count++){
+    const current=await call(t,doc,signal,id,inspect,[false]);
+    if(!current.connected||!current.hit||!current.visible||!current.enabled||current.sensitive||current.x!==meta.x||current.y!==meta.y)throw new CommandError('STALE','Double-click target changed');
+    await mousePair(t,doc,signal,meta,count);
+  }
+}else{
+  await send(t,doc,signal,'Input.synthesizeTapGesture',{x:meta.x,y:meta.y,gestureSourceType:'mouse',tapCount:1});
+}
 if(verb==='check'||verb==='uncheck')await verify(t,doc,signal,()=>call(t,doc,signal,id,'function(expected){return this.isConnected&&this.checked===expected}',[verb==='check']),'Checkbox state did not change as requested');
 return {dispatched:true,verified:['check','uncheck'].includes(verb)?'checkbox-state':null};});}
+async function mousePair(t,doc,signal,point,clickCount){
+  check(t,doc,signal);
+  const d=t.view.webContents.debugger;
+  const args={x:point.x,y:point.y,button:'left',pointerType:'mouse',clickCount};
+  try{await d.sendCommand('Input.dispatchMouseEvent',{...args,type:'mousePressed',buttons:1});}
+  finally{if(t.refs.document===doc&&d.isAttached())await d.sendCommand('Input.dispatchMouseEvent',{...args,type:'mouseReleased',buttons:0});}
+  check(t,doc,signal);
+}
 async function keyPair(t,doc,signal,key){
   check(t,doc,signal);
   const d=t.view.webContents.debugger;
