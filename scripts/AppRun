@@ -1,0 +1,6 @@
+#!/bin/sh
+# Zero Brouser: never bypass Chromium sandbox initialization.
+set -eu
+APPDIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export APPDIR
+exec "$APPDIR/zero-brouser" "$@"

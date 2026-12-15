@@ -35,7 +35,7 @@ jobs:
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       - name: Install Linux window manager for native input tests
-        run: sudo apt-get update && sudo apt-get install -y openbox wmctrl xdotool
+        run: sudo apt-get update && sudo apt-get install -y openbox wmctrl xdotool squashfs-tools
       - name: Run desktop test with a focused X11 window
         run: |
           xvfb-run -a bash -e -c 'openbox > /tmp/zero-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; npm run test:desktop'
@@ -58,7 +58,7 @@ jobs:
           test -n "$image"
           chmod +x "$image"
           "$image" --appimage-extract >/dev/null
-          if grep -R --include='AppRun' --include='*.sh' -n -- '--no-sandbox' squashfs-root; then echo 'Unsafe launcher: refusing to distribute'; exit 1; fi
+          if grep -R --include='AppRun' --include='*.sh' --include='*.desktop' -n -- '--no-sandbox' squashfs-root; then echo 'Unsafe launcher: refusing to distribute'; exit 1; fi
       - name: Launch extracted AppImage with sandbox enabled
         run: |
           sudo chown root:root squashfs-root/chrome-sandbox
