@@ -17,3 +17,11 @@ Command definitions and lifecycle live in core/commands.cjs; scoped reference st
 - src/shared/contracts.ts: typed tab, result, command, settings, library, snapshot and bridge contracts with runtime response validation. src/shared/terminal.mjs: sanitization, completion and safe-history policy. Existing src/core modules remain the authoritative native engine.
 
 Local renderer never loads a Vite dev server. Results carry operation, tab, document and scan generation identity; state revisions reject out-of-order updates. Full reference IDs remain non-reusable. Native browser actions, security boundaries and AppImage repack are not replaced. Main/preload/core CJS migration is deliberately incremental; strict typecheck currently covers renderer/shared TypeScript.
+
+## Phase 3 additions
+- src/core/discovery.cjs: fixed bounded traversal and explicit frame catalog/selection with loader identity.
+- src/core/elements.cjs: CDP accessibility metadata and native input, composed hit testing, frame geometry, verification and scroll. src/core/references.cjs: process-prefix monotonic aliases plus full tab/document/generation/frame identity.
+- src/core/monitor.cjs: isolated-world bounded MutationObserver with debounce and context-checked binding; src/core/waiting.cjs: declarative condition checks and cancellation.
+- src/core/extraction.cjs and datasets.cjs: bounded fixed extraction, per-tab in-memory transform and serialization; privileged main owns native save dialogs and filesystem writes.
+- src/shared/element-filter.mjs: shared filtering, used by trusted command code and React inspector; TypeScript schemas validate frame, watch, snapshot and element results. React maintains identity-checked inspector state and an opt-in auto-refresh effect.
+- xterm keeps untrusted output sanitized and uses registry-backed command/reference/frame/key completion. Main and native core remain CommonJS; no arbitrary execution interfaces.

@@ -7,3 +7,41 @@ Results now contain operationId, tabId, documentId, scanGeneration and canonical
 ## Phase 2.2 xterm terminal
 
 Prompt: username@zero[~]>. Tab completes registry command names, active snapshot references and tab IDs. Enter executes, Up/Down browses safe command-only history. Arguments are masked in the terminal input and never saved in history; unknown input is hidden. Ctrl+C requests cancellation (not reversal), Ctrl+L clears the terminal, Ctrl+Shift+C copies selected output, Ctrl+Shift+V pastes bounded plain text. Toolbar Copy/Paste, Find, Help and Cancel use the same APIs. Use help or help "page scan" for registry descriptions and examples. Scan output summarizes the count; inspect actual element details in the snapshot panel. Extracted data is displayed as sanitized plain text, but may contain confidential content. Full scoped references remain in use; no OS shell or arbitrary scripting. History, terminal output and private sessions are not written to a terminal log.
+
+## Phase 3 command grammar (candidate)
+Quote multiword arguments. Existing commands are preserved. The following are additions:
+
+    page watch start
+    page watch stop
+    page watch status
+    element refresh
+    frame list
+    frame select <frame-reference>
+    frame reset
+    element search "Submit"
+    element filter role=button visible=true enabled=true offset=0 limit=50
+    select <target> "Japan"
+    press <target> Enter
+    scroll up
+    scroll down
+    scroll top
+    scroll bottom
+    scroll to <target>
+    wait visible "role=button;name=Submit" 5000
+    wait enabled <target> 5000
+    wait hidden <target> 5000
+    wait exists <target> 5000
+    wait text "Expected text" 5000
+    wait url "https://example.com/" 5000
+    extract element <target>
+    data list
+    data preview 0 20
+    data filter <column> "substring"
+    data sort <column> asc
+    data deduplicate
+    data columns <column> [column...]
+    data clear
+    export json
+    export csv
+
+Wait timeout is optional (default 10000 ms, allowed 100–30000); legacy wait <reference> remains. Role/name targets are exact, not selectors. Press allowlist: Enter, Tab, Escape, ArrowUp/Down/Left/Right, Home, End, Backspace, Delete, Space. Native select is single-choice, exact label, <=100 options; outcome verified, no automatic retries. Scroll commands use fixed document/element scrolling, not a generic native wheel recorder. Frame list supplies scoped frame IDs. Stop monitoring before changing frame. Data commands operate on the current tab's latest dataset; transforms are destructive in memory. Exports require a native save dialog. Terminal supports bounded buffer/cursor editing, completion and command-metadata masking; safe history remains allowlisted. Sensitive argument values are not written into history.
