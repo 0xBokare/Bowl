@@ -49,7 +49,7 @@ class Executor {
   constructor(registry,authorize=()=>true){this.registry=registry;this.authorize=authorize;this.jobs=new Map();}
   abort(tab,{navigation=false}={}) {
     const job=this.jobs.get(tab.id);
-    if(!job||navigation&&job.name==='open')return false;
+    if(!job||navigation&&['open','back','forward','reload'].includes(job.name))return false;
     job.controller.abort();
     if(job.name==='open'&&tab.view?.webContents&&!tab.view.webContents.isDestroyed?.())tab.view.webContents.stop();
     return true;
