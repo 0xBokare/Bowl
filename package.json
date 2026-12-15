@@ -11,7 +11,7 @@
     "build": "npm run renderer:build && electron-builder --dir --publish never",
     "test:desktop": "npm run renderer:build && electron tests/desktop.cjs",
     "package:linux": "npm run renderer:build && bash scripts/package-linux.sh",
-    "renderer:build": "vite build",
+    "renderer:build": "node scripts/icon.cjs && vite build",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
@@ -35,7 +35,8 @@
     "linux": {
       "target": [
         "AppImage"
-      ]
+      ],
+      "icon": "src/assets/zero-icon.png"
     },
     "files": [
       "src/**/*",

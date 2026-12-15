@@ -24,6 +24,21 @@ async function physicalProbe(){
 }
 const watchdog=setTimeout(()=>{console.error('Desktop watchdog timed out');app.exit(1);},120000);
 async function main(){await new Promise(r=>server.listen(0,'127.0.0.1',r));require('../src/main.cjs').authorizeFixture('http://127.0.0.1:'+server.address().port);await app.whenReady();const w=await until(()=>BrowserWindow.getAllWindows()[0]);await until(()=>w.webContents.executeJavaScript('Boolean(window.zero && document.querySelector("#tabs button"))').catch(()=>false));
+assert(await w.webContents.executeJavaScript('Boolean(document.querySelector("[data-renderer=react]")&&document.querySelector(".xterm"))'),'React and xterm must be mounted');
+const ui=script=>w.webContents.executeJavaScript(script);
+const {execFileSync}=require('node:child_process');
+const nativeKey=(...keys)=>execFileSync('xdotool',['key',...keys],{timeout:3000});
+const focusTerminal=async()=>{w.focus();await ui('document.querySelector("#terminal textarea").focus()');await until(()=>ui('document.activeElement===document.querySelector("#terminal textarea")'));};
+async function screenshot(name){
+  fs.mkdirSync('test-diagnostics',{recursive:true});
+  if(process.env.CI)execFileSync('scrot',['-o','-u',path.resolve('test-diagnostics',name+'.png')],{timeout:5000});
+  else fs.writeFileSync(path.join('test-diagnostics',name+'.png'),(await w.webContents.capturePage()).toPNG());
+}
+async function viewMatches(){
+  const rect=await ui('(()=>{const r=document.getElementById("viewport").getBoundingClientRect();return {x:Math.floor(r.x),y:Math.floor(r.y),width:Math.floor(r.width),height:Math.floor(r.height)}})()');
+  const view=w.contentView.children.find(v=>v.webContents===page);
+  return view&&JSON.stringify(view.getBounds())===JSON.stringify(rect);
+}
 const run=line=>w.webContents.executeJavaScript('window.zero.command('+JSON.stringify(line)+')');const ok=async line=>{const r=await run(line);assert.equal(r.ok,true,JSON.stringify(r));return r.data;};const url='http://127.0.0.1:'+server.address().port;
 await ok('open '+url);assert.equal(await ok('page title'),'Zero local demo');const page=await until(()=>webContents.getAllWebContents().find(c=>c.getURL().startsWith(url)));assert.equal(await page.executeJavaScript('typeof require'),'undefined');assert.equal(await page.executeJavaScript('typeof window.zero'),'undefined');const prefs=page.getLastWebPreferences();assert.equal(prefs.sandbox,true);assert.equal(prefs.nodeIntegration,false);assert.equal(prefs.contextIsolation,true);assert.equal(prefs.webSecurity,true);
 const outsider=new BrowserWindow({show:false,webPreferences:{preload:path.join(__dirname,'unauthorized-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}});await outsider.loadURL('data:text/html,<title>IPC negative test</title>');assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorized()'),/Untrusted IPC sender/);outsider.destroy();
@@ -51,6 +66,47 @@ const second=(await ok('page scan')).elements;assert.notEqual(first[0].id,second
 // Exercise actual renderer snapshots, not only direct IPC result objects.
 await w.webContents.executeJavaScript('document.querySelector("#inspector button[data-command]").click()');
 await until(()=>w.webContents.executeJavaScript('document.querySelectorAll("#elements code").length>0'));
+// Actual UI filters, native terminal completion and cancellation.
+await ui(`(()=>{const field=document.querySelector('#element-search');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,'Name');field.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+await until(()=>ui('document.querySelectorAll("#elements article").length===1'));
+assert.match(await ui('document.querySelector("#elements article strong").textContent'),/Name/);
+await ui(`(()=>{const field=document.querySelector('#element-search');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,'');field.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+await until(()=>ui('document.querySelectorAll("#elements article").length>1'));
+await focusTerminal();
+execFileSync('xdotool',['type','--clearmodifiers','page s'],{timeout:3000});
+nativeKey('Tab','Return');
+await until(()=>ui('document.querySelector("#element-count")?.textContent.includes("of")&&document.querySelectorAll("#elements code").length>0'));
+await until(()=>ui('document.querySelector(".statusbar").textContent.includes("Completed: page scan")'));
+const cancelViaTerminal=run('wait "Disabled"');
+await until(async()=> (await run('page title')).code==='BUSY');
+await focusTerminal();nativeKey('ctrl+c');
+assert.equal((await cancelViaTerminal).code,'CANCELLED','Native terminal Ctrl+C cancels pending operation');
+await until(viewMatches);
+const oldBounds=w.contentView.children.find(v=>v.webContents===page).getBounds();
+await ui(`document.querySelector('[aria-label="Resize inspector"]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))`);
+await until(()=>{const b=w.contentView.children.find(v=>v.webContents===page).getBounds();return b.width<oldBounds.width;});
+await until(viewMatches);
+const oldHeight=w.contentView.children.find(v=>v.webContents===page).getBounds().height;
+await ui(`document.querySelector('[aria-label="Resize terminal"]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true}))`);
+await until(()=>w.contentView.children.find(v=>v.webContents===page).getBounds().height<oldHeight);
+await until(viewMatches);
+await screenshot('zero-dark');
+await ui(`document.querySelector('[title="Settings"]').click()`);
+await until(()=>ui('Boolean(document.querySelector("[aria-label=Theme]"))'));
+await until(()=>w.contentView.children.find(v=>v.webContents===page).getBounds().width===0);
+await ui(`(()=>{const s=document.querySelector('[aria-label=Theme]');s.value='light';s.dispatchEvent(new Event('change',{bubbles:true}));s.closest('form').requestSubmit()})()`);
+await until(()=>ui('document.documentElement.dataset.theme==="light"'));
+assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'zero-settings.json'),'utf8')).theme,'light');
+await screenshot('zero-settings-light');
+await ui(`document.querySelector('[title="Browser"]').click()`);await until(viewMatches);
+await screenshot('zero-light');
+await ui(`document.querySelector('[title="Settings"]').click()`);
+await until(()=>ui('Boolean(document.querySelector("[aria-label=Theme]"))'));
+await ui(`(()=>{const s=document.querySelector('[aria-label=Theme]');s.value='dark';s.dispatchEvent(new Event('change',{bubbles:true}));s.closest('form').requestSubmit()})()`);
+await until(()=>ui('document.documentElement.dataset.theme==="dark"'));
+await ui(`document.querySelector('[title="Browser"]').click()`);await until(viewMatches);
+assert.equal(await ui('window.zero.saveSettings({theme:"bad"}).then(()=>false,()=>true)'),true);
+console.log('React, xterm completion/cancellation, inspector filters, resizing and persisted theme verified');
 const shownRef=await w.webContents.executeJavaScript('document.querySelector("#elements code").textContent');
 assert(shownRef);
 const waiting=run('wait "Disabled"');
@@ -69,5 +125,12 @@ await ok('tab new');
 await until(()=>w.webContents.executeJavaScript('document.querySelectorAll("#elements code").length===0'));
 assert.equal((await run('click '+activeRef)).code,'STALE','A different tab must reject the prior reference');
 console.log('Navigation, operation timeout and real inspector invalidation verified');
-assert.equal((await ok('tab list')).length,2);await ok('tab switch 1');assert.equal(await ok('page title'),'Zero local demo');await ok('tab close 2');await ok('tab private');await ok('open '+url);const privatePage=webContents.getAllWebContents().find(c=>c.id!==page.id&&c.getURL().startsWith(url));assert(privatePage);assert.notEqual(privatePage.session,page.session);assert.equal(privatePage.session.isPersistent(),false);await ok('tab switch 1');w.setSize(1000,700);await delay(300);assert(w.contentView.children.some(v=>v.webContents===page&&v.getBounds().width>0));console.log('Desktop integration assertions passed');}
+assert.equal((await ok('tab list')).length,2);await ok('tab switch 1');assert.equal(await ok('page title'),'Zero local demo');await ok('tab close 2');await ok('tab private');await ok('open '+url);const privatePage=webContents.getAllWebContents().find(c=>c.id!==page.id&&c.getURL().startsWith(url));assert(privatePage);assert.notEqual(privatePage.session,page.session);assert.equal(privatePage.session.isPersistent(),false);await ok('open '+url+'/private-only');const saved=await ui('window.zero.getLibrary()');assert(!saved.history.some(e=>e.url.includes('/private-only')),'Private page must not enter persistent history');assert(saved.history.some(e=>e.url.startsWith(url)),'Normal history must persist');assert.equal(await ui('window.zero.libraryAction("toggle-bookmark").then(()=>false,()=>true)'),true);await ok('tab switch 1');w.setSize(1000,700);await delay(300);assert(w.contentView.children.some(v=>v.webContents===page&&v.getBounds().width>0));await until(viewMatches);
+await ui('document.querySelector("#inspector button[data-command]").click()');await until(()=>ui('document.querySelectorAll("#elements code").length>0'));
+const detachRef=await ui('document.querySelector("#elements code").textContent');
+const detachWait=run('wait "Disabled"');await until(async()=> (await run('page title')).code==='BUSY');page.debugger.detach();assert.equal((await detachWait).code,'CANCELLED');assert.equal((await run('click '+detachRef)).code,'STALE');await until(()=>ui('document.querySelectorAll("#elements code").length===0'));
+await ui('document.querySelector("#inspector button[data-command]").click()');await until(()=>ui('document.querySelectorAll("#elements code").length>0'));
+page.forcefullyCrashRenderer();await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active)?.crashed)'));await until(()=>ui('document.querySelectorAll("#elements code").length===0'));await ok('reload');await until(()=>ui('window.zero.getState().then(s=>{const t=s.tabs.find(t=>t.id===s.active);return t&&!t.crashed&&!t.loading})'));assert.equal(await ok('page title'),'Zero local demo');
+console.log('Debugger detachment and renderer crash recovery verified');
+console.log('Desktop integration assertions passed');}
 main().then(()=>{clearTimeout(watchdog);server.close();app.exit(0);},async e=>{console.error(e);await diagnostics().catch(console.error);await physicalProbe().catch(console.error);clearTimeout(watchdog);server.close();app.exit(1);});
