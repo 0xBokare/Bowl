@@ -22,6 +22,8 @@ async function physicalProbe(){
   console.log('PHYSICAL_POINTER_DIAGNOSTICS',JSON.stringify({x,y,...data}));
   fs.writeFileSync(path.join(process.cwd(),'test-diagnostics','physical-pointer.json'),JSON.stringify({x,y,...data},null,2));
 }
+let testTeardownReady=false;
+app.on('before-quit',e=>{if(!testTeardownReady)e.preventDefault();});
 const watchdog=setTimeout(()=>{console.error('Desktop watchdog timed out');app.exit(1);},180000);
 async function main(){await new Promise(r=>server.listen(0,'127.0.0.1',r));require('../src/main.cjs').authorizeFixture('http://127.0.0.1:'+server.address().port);await app.whenReady();const w=await until(()=>BrowserWindow.getAllWindows()[0]);await until(()=>w.webContents.executeJavaScript('Boolean(window.zero && document.querySelector("#tabs button"))').catch(()=>false));
 assert(await w.webContents.executeJavaScript('Boolean(document.querySelector("[data-renderer=react]")&&document.querySelector(".xterm"))'),'React and xterm must be mounted');
@@ -356,7 +358,15 @@ async function workflowDialog(title,file,save){
   const width=Number(/WIDTH=(\d+)/.exec(geometry)?.[1]),height=Number(/HEIGHT=(\d+)/.exec(geometry)?.[1]);
   assert(width>100&&height>100);
   execFileSync('xdotool',['mousemove','--window',id,String(width-50),String(height-25),'click','1'],{timeout:3000});
- }else nativeKey('Return');
+ }else{
+  // GTK open dialog: explicit visible Open/Import confirmation, not Return in location entry.
+  await delay(250);
+  const id=execFileSync('xdotool',['getactivewindow'],{timeout:1000}).toString().trim();
+  const geometry=execFileSync('xdotool',['getwindowgeometry','--shell',id],{timeout:1000}).toString();
+  const width=Number(/WIDTH=(\d+)/.exec(geometry)?.[1]),height=Number(/HEIGHT=(\d+)/.exec(geometry)?.[1]);
+  assert(width>100&&height>100);await screenshot('zero-workflow-import-dialog');
+  execFileSync('xdotool',['mousemove','--window',id,String(width-50),String(height-25),'click','1'],{timeout:3000});
+ }
 }
 const exportWorkflow=ui('window.zero.workflowLibrary('+JSON.stringify({action:'export',id:dataSaved.id})+')');
 try{await workflowDialog(/Export workflow definition/i,workflowFile,true);await until(()=>fs.existsSync(workflowFile));assert.equal(await exportWorkflow,true);}catch(e){nativeKey('Escape');await exportWorkflow.catch(()=>{});throw e;}
@@ -365,11 +375,25 @@ const priorWorkflowStatus=await ok('workflow status');
 const importWorkflow=ui('window.zero.workflowLibrary({action:"import"})');
 let importedWorkflow;
 try{await workflowDialog(/Import workflow JSON/i,workflowFile,false);importedWorkflow=await importWorkflow;}catch(e){nativeKey('Escape');await importWorkflow.catch(()=>{});throw e;}
-assert(importedWorkflow?.id&&importedWorkflow.id!==dataSaved.id);
+assert(importedWorkflow?.id&&importedWorkflow.id!==dataSaved.id,'Native import must return a distinct persisted workflow');
 assert.deepEqual(importedWorkflow.workflow,dataFlow);
 assert.equal((await ok('workflow status')).operationId,priorWorkflowStatus.operationId,'Import must not execute');
-console.log('Native workflow export/import round trip and hidden approval revocation verified');
+assert.deepEqual(require('../src/main/settings/workflow-store.cjs').createWorkflowStore(profile).get(importedWorkflow.id),dataFlow);
+const beforeImport=await ok('workflow list');
+const cancelledImport=ui('window.zero.workflowLibrary({action:"import"})');
+await until(()=>/Import workflow JSON/i.test(execFileSync('xdotool',['getactivewindow','getwindowname'],{timeout:1000}).toString()));
+nativeKey('Escape');assert.equal(await cancelledImport,null);assert.deepEqual(await ok('workflow list'),beforeImport);
+console.log('Native workflow export/import round trip, persistence reopen, cancellation and hidden approval revocation verified');
 
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
 console.log('Desktop integration assertions passed');}
-main().then(()=>{clearTimeout(watchdog);server.close();app.exit(0);},async e=>{console.error(e);await diagnostics().catch(console.error);await physicalProbe().catch(console.error);clearTimeout(watchdog);server.close();app.exit(1);});
+main().then(async()=>{
+ console.log('TEST_SHUTDOWN begin',webContents.getAllWebContents().length);
+ const win=BrowserWindow.getAllWindows()[0];assert(win);
+ const closed=new Promise(resolve=>win.once('closed',resolve));
+ win.close();await closed;
+ assert.equal(webContents.getAllWebContents().filter(c=>!c.isDestroyed()).length,0,'All WebContents must be destroyed');
+ server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
+ console.log('TEST_SHUTDOWN fixture-closed');testTeardownReady=true;clearTimeout(watchdog);app.quit();
+ // window-all-closed triggers normal app.quit, no forced success exit.
+}).catch(async e=>{console.error(e);await diagnostics().catch(console.error);await physicalProbe().catch(console.error);clearTimeout(watchdog);server.close();app.exit(1);});

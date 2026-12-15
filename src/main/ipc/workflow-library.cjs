@@ -1,6 +1,8 @@
 'use strict';
 const {z}=require('zod');
 const fs=require('node:fs/promises');
+const path=require('node:path');
+const {constants}=require('node:fs');
 const {validate,MAX_BYTES}=require('../../core/workflows.cjs');
 const id=z.string().uuid();
 const request=z.discriminatedUnion('action',[
@@ -12,6 +14,7 @@ const request=z.discriminatedUnion('action',[
  z.strictObject({action:z.literal('export'),id})
 ]);
 function registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store,recording,isTrusted}){
+ let dialogPending=false,lastDirectory;
  ipcMain.handle('zero:workflow-library',async(e,input)=>{
   if(!isTrusted(e))throw Error('Untrusted IPC sender');
   const req=request.parse(input),tab=current();
@@ -21,21 +24,29 @@ function registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store,reco
   if(executor.jobs.size||executor.recoveries.size)throw Error('Finish active browser operations before changing workflow library');
   if(req.action==='save')return store.save(req.id,req.workflow);
   if(req.action==='delete')return store.remove(req.id);
+  if(dialogPending)throw Error('Workflow file dialog already open');
+  dialogPending=true;
+  const check=()=>{if(!isTrusted(e)||current()!==tab||tab.private||tab.retiring||executor.jobs.size||executor.recoveries.size)throw Error('Workflow file operation scope changed');};
+  try{
   if(req.action==='import'){
-   const selected=await dialog.showOpenDialog(win,{title:'Import workflow JSON (review before running)',properties:['openFile'],filters:[{name:'Zero workflow JSON',extensions:['json']}]});
-   if(selected.canceled||selected.filePaths.length!==1)return null;
-   if(current()!==tab||tab.private||tab.retiring)throw Error('Active tab changed');
-   const handle=await fs.open(selected.filePaths[0],'r');let buffer;
+   const selected=await dialog.showOpenDialog(win,{title:'Import workflow JSON (review before running)',properties:['openFile'],buttonLabel:'Import',...(lastDirectory?{defaultPath:lastDirectory}:{}),filters:[{name:'Zero workflow JSON',extensions:['json']}]});
+   console.info('WORKFLOW_IMPORT dialog',JSON.stringify({canceled:selected.canceled,pathCount:selected.filePaths.length}));
+   if(selected.canceled)return null;
+   if(selected.filePaths.length!==1)throw Error('Select exactly one workflow file');
+   check();
+   const handle=await fs.open(selected.filePaths[0],constants.O_RDONLY|constants.O_NONBLOCK);let buffer;
    try{const info=await handle.stat();if(!info.isFile()||info.size>MAX_BYTES)throw Error('Invalid workflow file');buffer=Buffer.alloc(MAX_BYTES+1);const {bytesRead}=await handle.read(buffer,0,buffer.length,0);if(bytesRead>MAX_BYTES)throw Error('Workflow file too large');buffer=buffer.subarray(0,bytesRead);}finally{await handle.close();}
-   if(current()!==tab||tab.private||tab.retiring)throw Error('Active tab changed');
-   return store.save(null,validate(JSON.parse(buffer.toString('utf8'))));
+   check();console.info('WORKFLOW_IMPORT read',buffer.length);
+   const row=store.save(null,validate(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buffer))));
+   lastDirectory=path.dirname(selected.filePaths[0]);console.info('WORKFLOW_IMPORT persisted');return row;
   }
   const workflow=store.get(req.id);
   const selected=await dialog.showSaveDialog(win,{title:'Export workflow definition (review for sensitive data)',defaultPath:'zero-workflow.json',filters:[{name:'JSON',extensions:['json']}]});
   if(selected.canceled||!selected.filePath)return null;
-  if(current()!==tab||tab.private||tab.retiring)throw Error('Active tab changed');
+  check();
   await fs.writeFile(selected.filePath,JSON.stringify(workflow,null,2)+'\n',{encoding:'utf8',mode:0o600});
-  return true;
+  lastDirectory=path.dirname(selected.filePath);return true;
+  }finally{dialogPending=false;}
  });
 }
 module.exports={registerWorkflowLibrary};
