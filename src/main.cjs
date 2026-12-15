@@ -19,6 +19,7 @@ const discovery=require('./core/discovery.cjs');
 const monitoring=require('./core/monitor.cjs');
 const waiting=require('./core/waiting.cjs');
 const {Dataset}=require('./core/datasets.cjs');
+const extraction=require('./core/extraction.cjs');
 const fs=require('node:fs/promises');
 let win,store,active=0,next=1,revision=0;const tabs=new Map();let bounds={x:0,y:110,width:1000,height:500};
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
@@ -65,15 +66,12 @@ cmd('page watch status',0,0,t=>monitoring.status(t),{capabilities:['page.read']}
 for(const condition of ['visible','enabled','hidden','exists','text','url'])cmd('wait '+condition,1,2,(t,[target,ms],s)=>waiting.waitFor(t,condition,target,waiting.timeout(ms),s),{capabilities:['page.read'],timeout:35000,sensitive:true});
 for(const direction of ['up','down','top','bottom'])cmd('scroll '+direction,0,0,(t,_,s)=>elements.scroll(t,direction,s,approve));
 cmd('scroll to',1,1,(t,[target],s)=>elements.action(t,'scroll to',target,undefined,s,approve),{sensitive:true});
-cmd('extract element',1,1,async(t,[target],s)=>{const doc=t.refs.document,row=t.refs.resolve(target);const text=await elements.withNode(t,row,doc,s,async id=>{const meta=await elements.call(t,doc,s,id,elements.inspect,[false]);if(!meta.connected||meta.sensitive||['input','textarea','select','form'].includes(meta.tag)||meta.editable)throw new CommandError('UNAVAILABLE','Restricted or editable element extraction');return elements.call(t,doc,s,id,'function(){return (this.innerText||"").slice(0,4096)}');});t.dataset.load('element',text,t.view.webContents.getURL());return text;},{capabilities:['data.read'],sensitive:true});
+cmd('extract element',1,1,async(t,[target],s)=>{const doc=t.refs.document,row=t.refs.resolve(target);const text=await elements.withNode(t,row,doc,s,async id=>{const meta=await elements.call(t,doc,s,id,elements.inspect,[false]);if(!meta.connected||meta.sensitive||['input','textarea','select','form'].includes(meta.tag)||meta.editable)throw new CommandError('UNAVAILABLE','Restricted or editable element extraction');return elements.call(t,doc,s,id,'function(){if(this.querySelector("input,textarea,select,[contenteditable],[autocomplete],[role=textbox]"))return "";return (this.innerText||"").slice(0,4096)}');});t.dataset.load('element',text,t.view.webContents.getURL());return text;},{capabilities:['data.read'],sensitive:true});
 cmd('wait',1,1,(t,[target],s)=>elements.wait(t,target,s),{timeout:10000,sensitive:true});
 cmd('fill',2,2,(t,[target,value],s)=>elements.action(t,'fill',target,value,s,approve),{sensitive:true});
 cmd('tab new',0,0,()=>add());cmd('tab private',0,0,()=>add(true));cmd('tab list',0,0,()=>[...tabs.keys()]);cmd('tab switch',1,1,(_t,[id])=>{show(tabId(id));return 'Switched';});cmd('tab close',1,1,(_t,[id])=>close(tabId(id)));
 async function extract(t,s,expression){const doc=t.refs.document,{contextId}=await elements.world(t,doc,s);const r=await elements.send(t,doc,s,'Runtime.evaluate',{expression,contextId,returnByValue:true});if(r.exceptionDetails)throw new CommandError('BROWSER_ERROR','Extraction failed');return r.result.value;}
-cmd('extract text',0,0,(t,_,s)=>collect(t,s,'text','document.body?.innerText.slice(0,100000)||""'));
-cmd('extract links',0,0,(t,_,s)=>collect(t,s,'links','Array.from(document.querySelectorAll("a[href]")).slice(0,500).map(a=>({text:a.innerText,href:new URL(a.href).origin}))'));
-cmd('extract images',0,0,(t,_,s)=>collect(t,s,'images','Array.from(document.images).slice(0,500).map(a=>({alt:a.alt,width:a.naturalWidth,height:a.naturalHeight}))'));
-cmd('extract table',0,0,(t,_,s)=>collect(t,s,'table','Array.from(document.querySelectorAll("table")).slice(0,20).map(t=>Array.from(t.rows).slice(0,200).map(r=>Array.from(r.cells).slice(0,50).map(c=>c.innerText.slice(0,1000))))'));
+for(const kind of ['text','links','images','table'])cmd('extract '+kind,0,0,(t,_,s)=>collect(t,s,kind,extraction.expression(kind)));
 // Per-tab bounded data, never stored automatically (including private tabs).
 async function collect(t,s,kind,expression){const value=await extract(t,s,expression);guard(s);t.dataset.load(kind,value,t.view.webContents.getURL());return value;}
 cmd('data list',0,0,t=>t.dataset.summary(),{capabilities:['data.read']});
@@ -85,7 +83,7 @@ cmd('data columns',1,10,(t,args)=>t.dataset.select(args),{capabilities:['data.re
 cmd('data clear',0,0,t=>t.dataset.clear(),{capabilities:['data.read']});
 for(const format of ['json','csv'])cmd('export '+format,0,0,async(t,_,signal)=>{
   const payload=t.dataset.serialize(format);
-  const response=await dialog.showSaveDialog(win,{title:'Export '+(t.private?'private ':'')+'dataset ('+t.dataset.rows.length+' rows)',defaultPath:'zero-data.'+format,filters:[{name:format.toUpperCase(),extensions:[format]}]});
+  const response=await dialog.showSaveDialog(win,{title:'Export '+(t.private?'private ':'')+'dataset ('+t.dataset.rows.length+' rows)',defaultPath:'zero-data.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]});
   guard(signal);if(response.canceled||!response.filePath)throw new CommandError('CANCELLED','Export cancelled');
   if(active!==t.id)throw new CommandError('CANCELLED','Tab changed during export');
   await fs.writeFile(response.filePath,payload,{encoding:'utf8',mode:0o600});
