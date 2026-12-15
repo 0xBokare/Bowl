@@ -63,6 +63,7 @@ async function discard(tab){await pause(tab);tab.recorder=null;return {discarded
 function acceptStep(tab,input){
  const r=tab.recorder;if(!r||r.status!=='recording'||r.steps.length>=LIMIT)return false;
  if(!input||!['click','fill','select','check','uncheck','press','scroll'].includes(input.action))return false;
+ if(input.target&&/password|passcode|credit card|debit card|security code|payment|secret|token|otp|authentication code/i.test(String(input.target.name||'')))return false;
  if(['fill','select'].includes(input.action)&&input.value!==PLACEHOLDER)return false;
  try{const checked=validate({version:1,name:'Draft',origin:r.origin,steps:[input]}).steps[0];r.steps.push(checked);return true;}catch{return false;}
 }

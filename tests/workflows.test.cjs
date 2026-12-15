@@ -49,6 +49,7 @@ test('recording accepts only safe typed placeholders, rejects raw field values a
  const recorder=require('../src/core/recorder.cjs');const tab={recorder:{origin,status:'recording',steps:[]}};
  assert.equal(recorder.acceptStep(tab,{action:'fill',target:{role:'textbox',name:'Name'},value:'raw-secret'}),false);
  assert.equal(recorder.acceptStep(tab,{action:'eval',code:'process.exit()'}),false);
+ assert.equal(recorder.acceptStep(tab,{action:'fill',target:{role:'textbox',name:'Password'},value:recorder.PLACEHOLDER}),false);
  assert.equal(recorder.acceptStep(tab,{action:'fill',target:{role:'textbox',name:'Name'},value:recorder.PLACEHOLDER}),true);
  assert.throws(()=>plan(recorder.preview(tab)),{code:'INVALID_WORKFLOW'});
  assert(!JSON.stringify(recorder.preview(tab)).includes('raw-secret'));
