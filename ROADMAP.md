@@ -1,5 +1,3 @@
 # Roadmap
 
-Current: experimental browser foundation and core DOM/CDP commands. Desktop execution has not been validated.
-
-Next: integration tests, stable reference epochs and document identity, trusted input events, action confirmation, cancellation and timeouts; React/TypeScript/Tailwind and xterm migration; bookmarks/downloads/private sessions; Monaco and isolated script process; workflows; security and network workspace; permission-gated extensions; cross-platform packaging.
+Phase 2 candidate: registry, references, isolated inspection, native input subset, private tabs, snapshot inspector and desktop test harness. Pending runtime verification and further fixes. Next: reviewed lockfile and dependency audit, TypeScript/React/Tailwind/Vite/xterm/Zod/Vitest migration, true live DOM events and shadow/frame support, reliable native select/press/wait/scroll, exports with formula protection, stronger cancellation and permissions, settings/bookmarks/history/downloads, accessibility and resize validation. Future: isolated scripts, workflows, extensions, network and security tools. No stable release until acceptance tests pass.

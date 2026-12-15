@@ -2,20 +2,18 @@
 
 **Browse. Script. Automate. Investigate.**
 
-Experimental open-source terminal-first browser by [0xBokare](https://github.com/0xBokare). Uses Electron WebContentsView for real Chromium rendering, a restricted command interface and CDP-based element discovery. Not yet a validated release.
+Experimental open-source Chromium browser by [0xBokare](https://github.com/0xBokare). Phase 2 candidate, not a stable release.
 
-## Run
+## Start
 
-Requires Node.js 22+, npm, desktop display and network access for dependency installation. Run `npm install` then `npm start`. `npm test` runs dependency-free core tests; `npm run lint` checks syntax; `npm run build` attempts unpacked packaging.
-
-## Demo
-
-Run `python3 -m http.server 8000 --bind 127.0.0.1 --directory demo` in a separate terminal. In Zero Terminal: `open http://127.0.0.1:8000`, `page scan`, `fill "Name" "Example User"`, `click "Submit"`, `extract text`. Type `help` for supported commands.
+Node.js 22+, npm and a Linux desktop required. Run `npm install` then `npm start`. Start the fixture with `python3 -m http.server 8000 --bind 127.0.0.1 --directory demo`. In Zero Terminal: `open http://127.0.0.1:8000`, `page scan`, `fill "Name" "Example User"`, `click "Submit"`, `extract text`. Type `help` for the current registry.
 
 ## Architecture
 
-Local UI → restricted preload → sender-validated IPC → command dispatcher → tab controller / CDP → sandboxed Chromium. DOM and accessibility names are used for scan results. The current implementation covers top-level document only, with a 200-candidate cap; actions are synthetic DOM events, not universally compatible. Tabs share a persistent profile. Popups, downloads and permission requests are blocked. References are cleared on navigation; rescanning may reuse IDs, so never reuse old IDs after a scan.
+UI → restricted preload → sender-checked IPC → registry/executor → tab controller / isolated-world CDP → sandboxed Chromium. References are tab/document/scan scoped and never reused within a session. Scans return metadata and ambiguous matches rather than guessing. Native input dispatch is limited to supported top-level elements. External mutations ask for approval. Private tabs use separate in-memory partitions. The inspector is a scan snapshot, not live DOM monitoring.
 
-## Status
+## Validation
 
-Source foundation only; Electron dependency installation, desktop integration and packaging have not been verified in the authoring environment. Dependency versions are provisional until installation and security review. No scripting, workflows, extensions or security testing modules yet. See SECURITY.md and ROADMAP.md. Contributions via reviewed pull requests welcome. MIT.
+The original commit a313274ec1af1622100a5b43253746f26b2224f2 passed npm install, syntax checking, unit tests and unpacked packaging in [CI run 1](https://github.com/0xBokare/zero-brouser/actions/runs/49501946410). Phase 2 introduces additional unit tests and a real Electron local fixture harness; results must be checked on its own CI run. Run `npm run lint`, `npm test`, `xvfb-run -a npm run test:desktop`, `npm run build`, `npm run package:linux`. AppImage artifact is uploaded only after all required steps succeed. npm ci is pending a generated and reviewed lockfile.
+
+See docs/ and SECURITY.md for limitations. MIT.
