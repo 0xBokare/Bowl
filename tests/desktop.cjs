@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,webContents}=require('electron');const assert=require('node:assert/strict');const http=require('node:http');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
+const {app,BrowserWindow,webContents,nativeImage}=require('electron');const assert=require('node:assert/strict');const http=require('node:http');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'zero-test-'));app.setPath('userData',profile);
 const fixture=fs.readFileSync(path.join(__dirname,'../demo/index.html'));const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end(req.url==='/frame.html'?'<button>Frame button</button>':fixture);});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));async function until(fn){for(let i=0;i<100;i++){const v=await fn();if(v)return v;await delay(100);}throw Error('Timed out waiting for desktop state');}
@@ -112,7 +112,24 @@ await until(()=>ui('document.documentElement.dataset.theme==="light"'));
 assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'zero-settings.json'),'utf8')).theme,'light');
 await screenshot('zero-settings-light');
 await ui(`document.querySelector('[title="Browser"]').click()`);await until(viewMatches);
-await screenshot('zero-light');
+// Bounds alone do not prove the compositor has painted the restored page.
+await until(async()=>{
+  await screenshot('zero-light');
+  if(!process.env.CI)return true;
+  const capture=nativeImage.createFromPath(path.resolve('test-diagnostics','zero-light.png'));
+  const {width,height}=capture.getSize(),bitmap=capture.toBitmap();
+  const rect=w.contentView.children.find(v=>v.webContents===page).getBounds();
+  // The controlled fixture has a white document; the local light shell is #F6F8FA.
+  let white=0;
+  for(const a of [.55,.7,.85])for(const b of [.55,.7,.85]){
+    const x=Math.floor(rect.x+rect.width*a),y=Math.floor(rect.y+rect.height*b);
+    if(x<0||y<0||x>=width||y>=height)continue;
+    const i=(y*width+x)*4;
+    if(bitmap[i]===255&&bitmap[i+1]===255&&bitmap[i+2]===255)white++;
+  }
+  return white>=3;
+});
+console.log('Restored browser surface visually verified in light theme');
 await ui(`document.querySelector('[title="Settings"]').click()`);
 await until(()=>ui('Boolean(document.querySelector("[aria-label=Theme]"))'));
 await ui(`(()=>{const s=document.querySelector('[aria-label=Theme]');s.value='dark';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);

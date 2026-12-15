@@ -9,8 +9,8 @@ import {commandSchema,scanSchema} from '../../shared/contracts';
 import {z} from 'zod';
 export interface TerminalHandle{report(r:CommandResult):void;message(text:string,error?:boolean):void;prefill(line:string):void;focus():void}
 type Props={apiRef:RefObject<TerminalHandle|null>;settings:Settings;commands:CommandSpec[];rows:ElementReference[];tabs:BrowserTab[];busy:boolean;run:(line:string)=>Promise<void>};
-const prompt='\x1b[38;5;48musername@zero[~]>\x1b[0m ';
-const themes={dark:{background:'#0D1117',foreground:'#E6EDF3',cursor:'#00FF88',selectionBackground:'#254A43'},light:{background:'#F6F8FA',foreground:'#24292F',cursor:'#087A47',selectionBackground:'#C6EBDD'}};
+const prompt='\x1b[32musername@zero[~]>\x1b[0m ';
+const themes={dark:{background:'#0D1117',foreground:'#E6EDF3',cursor:'#00FF88',selectionBackground:'#254A43',green:'#00FF88',cyan:'#79C0FF',red:'#FF7B72'},light:{background:'#F6F8FA',foreground:'#24292F',cursor:'#087A47',selectionBackground:'#C6EBDD',green:'#087A47',cyan:'#075985',red:'#B42318'}};
 export function TerminalPanel(props:Props){
   const host=useRef<HTMLDivElement>(null),term=useRef<Terminal|null>(null),fit=useRef<FitAddon|null>(null),searchAddon=useRef<SearchAddon|null>(null);
   const input=useRef(''),history=useRef<string[]>([]),index=useRef(0),current=useRef(props);current.current=props;
