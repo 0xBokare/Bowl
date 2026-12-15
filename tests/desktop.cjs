@@ -1,7 +1,13 @@
 'use strict';
 const {app,BrowserWindow,webContents,nativeImage}=require('electron');const assert=require('node:assert/strict');const http=require('node:http');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'zero-test-'));app.setPath('userData',profile);
-const fixture=fs.readFileSync(path.join(__dirname,'../demo/index.html'));const advanced=fs.readFileSync(path.join(__dirname,'../demo/advanced.html'));const frameFixture=fs.readFileSync(path.join(__dirname,'../demo/advanced-frame.html'));const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end(req.url==='/frame.html'?'<button>Frame button</button>':req.url==='/advanced'?advanced:req.url==='/advanced-frame.html'?frameFixture:fixture);});
+const fixture=fs.readFileSync(path.join(__dirname,'../demo/index.html'));const advanced=fs.readFileSync(path.join(__dirname,'../demo/advanced.html'));const frameFixture=fs.readFileSync(path.join(__dirname,'../demo/advanced-frame.html'));const securityLab=fs.readFileSync(path.join(__dirname,'../demo/zero-security-lab.html'));const server=http.createServer((req,res)=>{
+ if(req.url==='/network-redirect'){res.writeHead(302,{Location:'/network-data?secret=fixture-secret-592'});res.end();return;}
+ if(req.url?.startsWith('/network-data')){res.writeHead(200,{'Content-Type':'application/json','X-API-Key':'fixture-secret-592','Set-Cookie':'dummy=fixture-secret-592; HttpOnly; SameSite=Lax; Path=/'});res.end('{"fixture":"fixture-secret-592"}');return;}
+ if(req.url==='/network-error'){req.socket.destroy();return;}
+ if(req.url==='/network-delay'){setTimeout(()=>{res.writeHead(200,{'Content-Type':'text/plain'});res.end('delayed');},120);return;}
+ if(req.url==='/zero-security-lab.html'){res.writeHead(200,{'Content-Type':'text/html','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'unsafe-inline'",'Referrer-Policy':'no-referrer','Set-Cookie':'lab=fixture-secret-592; HttpOnly; SameSite=Lax; Path=/'});res.end(securityLab);return;}
+ res.setHeader('Content-Type','text/html');res.end(req.url==='/frame.html'?'<button>Frame button</button>':req.url==='/advanced'?advanced:req.url==='/advanced-frame.html'?frameFixture:fixture);});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));async function until(fn){for(let i=0;i<100;i++){const v=await fn();if(v)return v;await delay(100);}throw Error('Timed out waiting for desktop state');}
 let diagnosticPage,diagnosticWindow;
 async function diagnostics(){if(!diagnosticPage||diagnosticPage.isDestroyed()||diagnosticPage.isCrashed())return;const dir=path.join(process.cwd(),'test-diagnostics');fs.mkdirSync(dir,{recursive:true});if(await diagnosticPage.executeJavaScript('document.title==="Zero advanced local fixture"')){fs.writeFileSync(path.join(dir,'advanced-page.png'),(await diagnosticPage.capturePage()).toPNG());fs.writeFileSync(path.join(dir,'advanced-state.json'),JSON.stringify(await diagnosticPage.executeJavaScript('({scrollY,edit:document.querySelector("#edit")?.innerHTML,key:document.querySelector("#key-result")?.textContent,title:document.title})'),null,2));return;}const data=await diagnosticPage.executeJavaScript(`(()=>{const b=document.getElementById('submit');const r=b.getBoundingClientRect();return {events:window.pointerTrace,result:document.getElementById('result').textContent,rect:r.toJSON(),hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},focused:document.hasFocus()}})()`);data.bounds=diagnosticWindow.contentView.children.map(v=>v.getBounds());data.windowFocused=diagnosticWindow.isFocused();data.windowVisible=diagnosticWindow.isVisible();data.pageFocused=diagnosticPage.isFocused();data.uiPointerTrace=await diagnosticWindow.webContents.executeJavaScript('window.uiPointerTrace||[]');console.log('SUBMIT_DIAGNOSTICS',JSON.stringify(data));fs.writeFileSync(path.join(dir,'submit.json'),JSON.stringify(data,null,2));fs.writeFileSync(path.join(dir,'page.png'),(await diagnosticPage.capturePage()).toPNG());}
@@ -422,6 +428,34 @@ await screenshot('zero-phase41-script-drafts');
 await ui('document.querySelector("[title=Browser]").click()');
 await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
 console.log('Script draft library, compile-only validation and disabled execution verified');
+// Phase 5: observe genuine Chromium network events from a local HTTP fixture.
+assert.equal((await run('security scope')).code,'DENIED','Non-lab active test denied');
+await ok('network start');await ok('open '+url+'/zero-security-lab.html');
+await workflowPage.executeJavaScript("Promise.allSettled([fetch('/network-redirect',{headers:{Authorization:'Bearer fixture-secret-592'}}),fetch('/network-error'),fetch('/network-delay'),fetch('/network-data?secret=fixture-secret-592')])");
+const requests=await until(async()=>{const rows=await ok('network list');return rows.some(r=>r.state==='redirect')&&rows.some(r=>r.state==='failed')&&rows.some(r=>r.type==='Fetch'&&r.state==='finished')?rows:false;});
+assert(requests.some(r=>r.redirectFrom!==null));assert(requests.some(r=>r.durationMs!==null&&r.bytes!==null));assert(!JSON.stringify(requests).includes('fixture-secret-592'));assert(requests.every(r=>!Object.hasOwn(r,'postData')));
+const headerReport=await ok('security headers');assert(headerReport.available);assert(headerReport.findings.some(f=>f.evidence==='x-content-type-options: nosniff'));assert(headerReport.findings.some(f=>f.verification==='not-applicable'));
+const cookieReport=await ok('security cookies');assert(cookieReport.rows.some(c=>c.httpOnly&&c.sameSite==='lax'));assert(!JSON.stringify(cookieReport).includes('fixture-secret-592'));
+const forms=await ok('security forms');assert(forms.forms.some(f=>f.password));assert(forms.findings.some(f=>f.category==='forms'));assert.equal((await ok('security storage')).localStorageEntries>=0,true);
+assert.equal((await ok('security transport')).origin,url);
+const scope=await ok('security scope');assert.equal(scope.origin,url);const validated=await ok(scope.command);assert.equal(validated.findings.length,2);assert(validated.findings.every(f=>f.verification==='observed-text-only'));assert.equal((await run(scope.command)).code,'DENIED');
+const captured=await ok('network status');assert(captured.count>=5);
+const activeBefore=(await ui('window.zero.getState()')).active;const other=await ok('tab new');assert.equal((await ok('network status')).count,0);await ok('tab close '+other);await ok('tab switch '+activeBefore);
+assert.equal((await ok('network status')).count,captured.count);
+const priv=await ok('tab private');assert.equal((await run('network start')).code,'DENIED');assert.equal((await run('security cookies')).code,'DENIED');await ok('tab close '+priv);await ok('tab switch '+activeBefore);
+await ok('network pause');const beforePause=(await ok('network status')).count;await workflowPage.executeJavaScript("fetch('/network-delay').then(r=>r.text())");assert.equal((await ok('network status')).count,beforePause);
+await ui('document.querySelector("[title=Network]").click()');await until(()=>ui('document.querySelector(".network-workspace tbody")?.rows.length>0'));await screenshot('zero-phase5-network');
+await ui('document.querySelector("[title=Security]").click()');await until(()=>ui('document.querySelector(".security-workspace")?.textContent.includes("Reviewed findings")'));await until(()=>ui('document.querySelectorAll(".security-workspace .finding").length>0'));await screenshot('zero-phase5-security');
+assert.equal((await run('security scope')).code,'DENIED','Hidden active scope rejected');
+const networkFile=path.join(profile,'network-export.json');const networkExport=run('network export');
+try{await workflowDialog(/Export redacted network metadata/i,networkFile,true);await until(()=>fs.existsSync(networkFile));assert((await networkExport).ok);}catch(e){nativeKey('Escape');await networkExport.catch(()=>{});throw e;}
+const exportedNetwork=JSON.parse(fs.readFileSync(networkFile,'utf8'));assert.equal(exportedNetwork.format,'zero-network');assert(!JSON.stringify(exportedNetwork).includes('fixture-secret-592'));
+const reportFile=path.join(profile,'security-report.html');const reportExport=run('security report html');
+try{await workflowDialog(/Export reviewed security observations/i,reportFile,true);await until(()=>fs.existsSync(reportFile));assert((await reportExport).ok);}catch(e){nativeKey('Escape');await reportExport.catch(()=>{});throw e;}
+assert(fs.readFileSync(reportFile,'utf8').includes('Zero Security observations'));assert(!fs.readFileSync(reportFile,'utf8').includes('fixture-secret-592'));
+await ui('document.querySelector("[title=Browser]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
+await ok('network stop');console.log('Phase 5 native network capture, redirects, failure, redaction, tab privacy, passive findings, authorized markers and report exports verified');
+await ok('network start'); // Teardown must dispose active capture as well.
 await ok('page watch start');
 const pendingAtShutdown=run('wait text "Never appears during shutdown" 15000').catch(()=>null);
 await until(async()=> (await run('page title')).code==='BUSY');

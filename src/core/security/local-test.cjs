@@ -12,7 +12,7 @@ function localScope(tab){
 }
 function prepare(tab,now=Date.now()){
  tab.securityChallenge=null;const origin=localScope(tab),token=randomUUID();tab.securityChallenge={token,origin,doc:tab.refs.document,tabId:tab.id,expires:now+60000};
- return {origin,command:'security test '+token,deadlineMs:15000,operations:5,warning:'Confirm you own and authorize this local lab. Two harmless text markers will be entered into the Lab text field. No form submission or HTTP replay. Page event handlers may have effects; use only the provided controlled fixture. Run the confirmation command within 60 seconds.'};
+ return {origin,command:'security test '+token,deadlineMs:15000,operations:6,warning:'Confirm you own and authorize this local lab. Two harmless text markers will be entered into the Lab text field. No form submission or HTTP replay. Page event handlers may have effects; use only the provided controlled fixture. Run the confirmation command within 60 seconds.'};
 }
 function consume(tab,token,now=Date.now()){
  const c=tab.securityChallenge;tab.securityChallenge=null;const o=localScope(tab);
