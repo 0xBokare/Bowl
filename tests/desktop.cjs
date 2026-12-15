@@ -196,6 +196,21 @@ await ok('click "Frame action"');await until(()=>page.executeJavaScript('documen
 const frameRef=frameScan.find(x=>x.name==='Frame action').id;await ok('frame reset');assert.equal((await run('click '+frameRef)).code,'STALE');
 await ok('extract links');assert.equal((await ok('data deduplicate')).rowCount,2);await ok('data sort text desc');assert.equal((await ok('data preview')).rows[0].text,'Beta');await ok('data filter text Alpha');assert.equal((await ok('data preview')).rowCount,1);await ok('data clear');
 await ok('extract table');assert((await ok('data preview')).rowCount>=3);
+async function nativeExport(format){
+ const target=path.join(profile,'phase3-export.'+format);
+ const pendingExport=run('export '+format);
+ try{
+  await until(()=>{try{return /Export .*dataset/i.test(execFileSync('xdotool',['getactivewindow','getwindowname'],{timeout:1000}).toString());}catch{return false;}});
+  nativeKey('ctrl+l');
+  execFileSync('xdotool',['type','--clearmodifiers',target],{timeout:3000});
+  nativeKey('Return');
+  await until(()=>fs.existsSync(target));
+  const result=await pendingExport;assert.equal(result.ok,true,JSON.stringify(result));
+  return fs.readFileSync(target,'utf8');
+ }catch(e){await screenshot('zero-export-failure').catch(()=>{});nativeKey('Escape');await pendingExport.catch(()=>{});throw e;}
+}
+const json=JSON.parse(await nativeExport('json'));assert.equal(json.rows[1].column2,'=1+1');assert.equal(json.origin,url);
+const csv=await nativeExport('csv');assert(csv.includes('"Unicode café","\'=1+1"'));assert(csv.includes('"Comma, ""quote"""'));console.log('Native JSON and CSV save dialogs and on-disk bytes verified');
 await ok('page scan');await ui('document.querySelector("[title=Settings]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===page).getBounds().width===0);assert.equal((await run('click "Changed keyboard"')).code,'DENIED');await ui('document.querySelector("[title=Browser]").click()');await until(viewMatches);
 await ui('document.querySelector("#inspector button[data-command]").click()');await until(()=>ui('document.querySelectorAll("#elements code").length>0'));await screenshot('zero-phase3');
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
