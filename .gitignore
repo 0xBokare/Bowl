@@ -6,3 +6,5 @@ profiles/
 *.log
 
 test-diagnostics/
+
+src/renderer-dist/

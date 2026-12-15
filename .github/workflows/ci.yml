@@ -26,6 +26,7 @@ jobs:
           name: dependency-lock-candidate
           path: package-lock.json
           if-no-files-found: error
+      - run: npm run typecheck
       - run: npm run lint
       - run: npm test
       - name: Prepare Electron Linux sandbox helper
@@ -35,7 +36,7 @@ jobs:
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       - name: Install Linux window manager for native input tests
-        run: sudo apt-get update && sudo apt-get install -y openbox wmctrl xdotool squashfs-tools
+        run: sudo apt-get update && sudo apt-get install -y openbox wmctrl xdotool squashfs-tools scrot
       - name: Run desktop test with a focused X11 window
         run: |
           xvfb-run -a bash -e -c 'openbox > /tmp/zero-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; npm run test:desktop'
