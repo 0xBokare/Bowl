@@ -1,0 +1,1 @@
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('zero',{command:line=>ipcRenderer.invoke('zero:command',line),bounds:b=>ipcRenderer.send('zero:bounds',b),onState:fn=>ipcRenderer.on('zero:state',(_e,s)=>fn(s))});

@@ -1,0 +1,3 @@
+# Security
+
+Remote pages have no preload, Node integration or privileged IPC; sandbox and context isolation enabled. UI has restrictive CSP and IPC checks. HTTP(S) only; popups, downloads and permission requests denied. Password filling through automation blocked. This is not an audited browser. CDP access, DOM races, webpage-controlled names, same-origin page scripts, credential-bearing URLs in logs, command concurrency, session storage and dependency supply chain require further review. Do not use with sensitive accounts. No arbitrary script or extension execution is implemented. Report issues privately to the maintainer.
