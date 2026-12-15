@@ -34,8 +34,40 @@ page.on('before-mouse-event',(_event,input)=>console.log('NATIVE_MOUSE',JSON.str
 const first=(await ok('page scan')).elements;assert(first.some(r=>r.name==='Name'));assert.equal((await run('click "Duplicate"')).code,'AMBIGUOUS');const pending=run('wait "Disabled"');await until(async()=> (await run('page title')).code==='BUSY');assert.equal((await ok('stop')).requested,true);assert.equal((await pending).code,'CANCELLED');await ok('element highlight '+first.find(r=>r.name==='Name').id);await ok('fill "Name" "Example User"');assert.equal(await page.executeJavaScript('document.getElementById("name").value'),'Example User');await ok('click "Submit"');try{await until(async()=>await page.executeJavaScript('document.getElementById("result").textContent')==='Submitted');}finally{await diagnostics();}assert.equal(await page.executeJavaScript('document.getElementById("result").textContent'),'Submitted');assert(await page.executeJavaScript('window.pointerTrace.some(e=>e.type==="click"&&e.target==="submit"&&e.trusted)'),'Submit must receive a trusted native click');
 await ok('clear "Name"');assert.equal(await page.executeJavaScript('document.getElementById("name").value'),'');
 await ok('check "Remember me"');await until(()=>page.executeJavaScript('document.getElementById("remember").checked'));await ok('uncheck "Remember me"');assert.equal(await page.executeJavaScript('document.getElementById("remember").checked'),false);
-await ok('double-click "Double target"');await until(()=>page.executeJavaScript('document.getElementById("double").dataset.done==="yes"'));
+await ok('double-click "Double target"');
+await until(()=>page.executeJavaScript('document.getElementById("double").dataset.done==="yes"'));
+assert(await page.executeJavaScript('window.pointerTrace.some(e=>e.type==="dblclick"&&e.target==="double"&&e.trusted&&e.detail===2)'),'Double-click must be a trusted dblclick event');
+await ok('focus "Name"');
+assert.equal(await page.executeJavaScript('document.activeElement.id'),'name','Focus must reach the named field');
+await ok('hover "Hover target"');
+await until(()=>page.executeJavaScript('document.getElementById("hover").dataset.done==="yes"'));
+console.log('Native focus, hover and double-click verified');
 assert.equal((await run('click "Disabled"')).code,'UNAVAILABLE');assert.equal((await run('fill "Read only" "Change"')).code,'UNAVAILABLE');
+const hidden=first.find(row=>row.tag==='button'&&!row.visible);
+assert(hidden,'Hidden button must be represented as invisible');
+assert.equal((await run('click '+hidden.id)).code,'UNAVAILABLE');
+assert.equal((await run('fill "Password" "blocked"')).code,'UNAVAILABLE');
 const second=(await ok('page scan')).elements;assert.notEqual(first[0].id,second[0].id);assert.equal((await run('click '+first[0].id)).code,'STALE');await ok('click "Insert element"');const third=(await ok('page scan')).elements;assert(third.some(r=>r.name==='Dynamic'));await ok('click "Dynamic"');assert.equal((await run('click '+third.find(r=>r.name==='Dynamic').id)).ok,false);assert((await ok('extract text')).includes('Submitted'));assert((await ok('extract table')).length>0);
-await ok('tab new');assert.equal((await ok('tab list')).length,2);await ok('tab switch 1');assert.equal(await ok('page title'),'Zero local demo');await ok('tab close 2');await ok('tab private');await ok('open '+url);const privatePage=webContents.getAllWebContents().find(c=>c.id!==page.id&&c.getURL().startsWith(url));assert(privatePage);assert.notEqual(privatePage.session,page.session);assert.equal(privatePage.session.isPersistent(),false);await ok('tab switch 1');w.setSize(1000,700);await delay(300);assert(w.contentView.children.some(v=>v.webContents===page&&v.getBounds().width>0));console.log('Desktop integration assertions passed');}
+// Exercise actual renderer snapshots, not only direct IPC result objects.
+await w.webContents.executeJavaScript('document.querySelector("#inspector button[data-command]").click()');
+await until(()=>w.webContents.executeJavaScript('document.querySelectorAll("#elements code").length>0'));
+const shownRef=await w.webContents.executeJavaScript('document.querySelector("#elements code").textContent');
+assert(shownRef);
+const waiting=run('wait "Disabled"');
+await until(async()=> (await run('page title')).code==='BUSY');
+assert.equal((await run('tab close 1')).code,'BUSY','Closing a busy tab must not release its lock');
+await page.loadURL(url+'?navigation=1');
+assert.equal((await waiting).code,'CANCELLED','External navigation must cancel an active wait');
+assert.equal((await run('click '+shownRef)).code,'STALE','Previous document reference must never resolve');
+await until(()=>w.webContents.executeJavaScript('document.querySelectorAll("#elements code").length===0'));
+await ok('page scan');
+assert.equal((await run('wait "Disabled"')).code,'TIMEOUT','Real desktop wait must time out');
+await w.webContents.executeJavaScript('document.querySelector("#inspector button[data-command]").click()');
+await until(()=>w.webContents.executeJavaScript('document.querySelectorAll("#elements code").length>0'));
+const activeRef=await w.webContents.executeJavaScript('document.querySelector("#elements code").textContent');
+await ok('tab new');
+await until(()=>w.webContents.executeJavaScript('document.querySelectorAll("#elements code").length===0'));
+assert.equal((await run('click '+activeRef)).code,'STALE','A different tab must reject the prior reference');
+console.log('Navigation, operation timeout and real inspector invalidation verified');
+assert.equal((await ok('tab list')).length,2);await ok('tab switch 1');assert.equal(await ok('page title'),'Zero local demo');await ok('tab close 2');await ok('tab private');await ok('open '+url);const privatePage=webContents.getAllWebContents().find(c=>c.id!==page.id&&c.getURL().startsWith(url));assert(privatePage);assert.notEqual(privatePage.session,page.session);assert.equal(privatePage.session.isPersistent(),false);await ok('tab switch 1');w.setSize(1000,700);await delay(300);assert(w.contentView.children.some(v=>v.webContents===page&&v.getBounds().width>0));console.log('Desktop integration assertions passed');}
 main().then(()=>{clearTimeout(watchdog);server.close();app.exit(0);},async e=>{console.error(e);await diagnostics().catch(console.error);await physicalProbe().catch(console.error);clearTimeout(watchdog);server.close();app.exit(1);});
