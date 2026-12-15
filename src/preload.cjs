@@ -1,1 +1,13 @@
-const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('zero',{command:line=>ipcRenderer.invoke('zero:command',line),bounds:b=>ipcRenderer.send('zero:bounds',b),onState:fn=>ipcRenderer.on('zero:state',(_e,s)=>fn(s))});
+'use strict';
+const {contextBridge,ipcRenderer}=require('electron');
+contextBridge.exposeInMainWorld('zero',{
+  command:line=>ipcRenderer.invoke('zero:command',line),
+  bounds:bounds=>ipcRenderer.send('zero:bounds',bounds),
+  getState:()=>ipcRenderer.invoke('zero:get-state'),
+  onState:fn=>{const listener=(_event,state)=>fn(state);ipcRenderer.on('zero:state',listener);return ()=>ipcRenderer.removeListener('zero:state',listener);},
+  getSettings:()=>ipcRenderer.invoke('zero:get-settings'),
+  saveSettings:settings=>ipcRenderer.invoke('zero:save-settings',settings),
+  getLibrary:()=>ipcRenderer.invoke('zero:get-library'),
+  libraryAction:action=>ipcRenderer.invoke('zero:library-action',action),
+  copy:text=>ipcRenderer.invoke('zero:copy',text)
+});

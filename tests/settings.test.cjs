@@ -1,0 +1,34 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {createStore}=require('../src/main/settings/store.cjs');
+const {settingsSchema,defaults,commandSchema,boundsSchema}=require('../src/main/ipc/contracts.cjs');
+function temp(t){const root=fs.mkdtempSync(path.join(os.tmpdir(),'zero-store-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));return root;}
+test('settings schema rejects untrusted and invalid payloads',()=>{
+  assert(!settingsSchema.safeParse({...defaults,homepage:'file:///etc/passwd'}).success);
+  assert(!settingsSchema.safeParse({...defaults,theme:'unknown'}).success);
+  assert(!settingsSchema.safeParse({...defaults,extra:true}).success);
+  assert(!commandSchema.safeParse({script:'arbitrary'}).success);
+  assert(!boundsSchema.safeParse({x:0,y:0,width:-1,height:20}).success);
+});
+test('settings survive restart and corrupt files fall back safely',t=>{
+  const root=temp(t),store=createStore(root);
+  store.saveSettings({...defaults,theme:'light',terminalFontSize:17});
+  assert.equal(createStore(root).settings().theme,'light');
+  fs.writeFileSync(path.join(root,'zero-settings.json'),'{bad json');
+  assert.deepEqual(createStore(root).settings(),defaults);
+});
+test('private history and bookmarks are excluded from persistent storage',t=>{
+  const root=temp(t),store=createStore(root);
+  assert.equal(store.record({private:true,url:'https://private.example/path',title:'Private'}),false);
+  assert(!fs.existsSync(path.join(root,'zero-library.json')));
+  store.record({private:false,url:'https://example.com/path?q=secret#token',title:'Public'});
+  assert.equal(createStore(root).library().history[0].url,'https://example.com/path');
+  assert.throws(()=>store.bookmark({private:true,url:'https://private.example/',title:'Private'}));
+  store.bookmark({private:false,url:'https://example.com/path',title:'Public'});
+  assert.equal(createStore(root).library().bookmarks.length,1);
+  store.clearHistory();assert.equal(createStore(root).library().history.length,0);
+});

@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,WebContentsView,ipcMain,session,dialog,Menu}=require('electron');
+const {app,BrowserWindow,WebContentsView,ipcMain,session,dialog,Menu,clipboard}=require('electron');
 // Fail closed if an external launcher attempts to disable Chromium's sandbox.
 if(['no-sandbox','disable-setuid-sandbox'].some(flag=>app.commandLine.hasSwitch(flag)||process.argv.includes('--'+flag))){
   console.error('Zero Brouser refuses to run without Chromium sandboxing.');
@@ -7,18 +7,22 @@ if(['no-sandbox','disable-setuid-sandbox'].some(flag=>app.commandLine.hasSwitch(
 }
 app.enableSandbox();
 const path=require('node:path');
+const {createStore}=require('./main/settings/store.cjs');
+const {secureSession}=require('./main/sessions/security.cjs');
+const {commandSchema,boundsSchema,settingsSchema,libraryActionSchema,copySchema}=require('./main/ipc/contracts.cjs');
 const {safeURL}=require('./core.cjs');
 const {Registry,Executor,CommandError,guard}=require('./core/commands.cjs');
 const {References}=require('./core/references.cjs');
 const elements=require('./core/elements.cjs');
-let win,active=0,next=1;const tabs=new Map();let bounds={x:0,y:110,width:1000,height:500};
+let win,store,active=0,next=1,revision=0;const tabs=new Map();let bounds={x:0,y:110,width:1000,height:500};
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
-function state(){if(win&&!win.isDestroyed())win.webContents.send('zero:state',{active,tabs:[...tabs].filter(([,t])=>!t.view.webContents.isDestroyed()).map(([id,t])=>({id,title:t.view.webContents.getTitle()||'New tab',url:t.view.webContents.getURL(),document:t.refs.document,scanGeneration:t.refs.generation,loading:t.view.webContents.isLoading(),private:t.private}))});}
+function snapshot(){return {revision,active,tabs:[...tabs].filter(([,t])=>!t.view.webContents.isDestroyed()).map(([id,t])=>({id,title:t.view.webContents.getTitle()||'New tab',url:t.view.webContents.getURL(),document:t.refs.document,scanGeneration:t.refs.generation,loading:t.view.webContents.isLoading(),private:t.private,crashed:t.view.webContents.isCrashed(),busy:executor.jobs.has(id)}))};}
+function state(){revision++;if(win&&!win.isDestroyed())win.webContents.send('zero:state',snapshot());}
 function show(id){if(!tabs.has(id))throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(tabs.has(active))win.contentView.removeChildView(current().view);active=id;win.contentView.addChildView(current().view);current().view.setBounds(bounds);state();}
-const sessions=new WeakSet();
-function secureSession(s){if(sessions.has(s))return;sessions.add(s);s.setPermissionRequestHandler((_w,_p,cb)=>cb(false));s.setPermissionCheckHandler(()=>false);s.on('will-download',e=>e.preventDefault());}
 function add(isPrivate=false){const id=next++,partition=isPrivate?'zero-private-'+id:'persist:zero';secureSession(session.fromPartition(partition));const view=new WebContentsView({webPreferences:{partition,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});const t={id,view,refs:new References(id),private:isPrivate,screenOrigin:()=>{const b=win.getContentBounds(),v=view.getBounds();return {x:b.x+v.x,y:b.y+v.y};}};tabs.set(id,t);const w=view.webContents;
+w.setZoomFactor(store.settings().defaultZoom);
+w.on('did-navigate',(_event,url)=>{try{store.record({private:t.private,url,title:w.getTitle()});}catch{console.warn('Browsing history write failed');}});
 w.setWindowOpenHandler(()=>({action:'deny'}));w.on('will-navigate',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});w.on('will-redirect',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});
 for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,()=>{t.refs.invalidate();executor.abort(t,{navigation:event!=='render-process-gone'});state();});
 w.debugger.on('detach',()=>{t.refs.invalidate();executor.abort(t);state();});
@@ -54,9 +58,16 @@ cmd('extract images',0,0,(t,_,s)=>extract(t,s,'Array.from(document.images).slice
 cmd('extract table',0,0,(t,_,s)=>extract(t,s,'Array.from(document.querySelectorAll("table")).slice(0,20).map(t=>Array.from(t.rows).slice(0,200).map(r=>Array.from(r.cells).slice(0,50).map(c=>c.innerText.slice(0,1000))))'));
 const granted=new Set(['page.read','data.read','tab.manage','browser.navigate','page.interact']);
 const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
-app.whenReady().then(()=>{Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
+app.whenReady().then(()=>{store=createStore(app.getPath('userData'));Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
 function trusted(e){return e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame;}
-ipcMain.handle('zero:command',async(e,line)=>{if(!trusted(e))throw Error('Untrusted IPC sender');const t=current();return executor.run(t,line);});
-ipcMain.on('zero:bounds',(e,b)=>{if(!trusted(e)||!tabs.has(active)||!b||!['x','y','width','height'].every(k=>Number.isInteger(b[k])&&b[k]>=0&&b[k]<10000))return;const [width,height]=win.getContentSize();bounds={x:Math.min(b.x,width),y:Math.min(b.y,height),width:Math.max(0,Math.min(b.width,width-b.x)),height:Math.max(0,Math.min(b.height,height-b.y))};current().view.setBounds(bounds);});
+function requireTrusted(e){if(!trusted(e))throw Error('Untrusted IPC sender');}
+ipcMain.handle('zero:command',async(e,line)=>{requireTrusted(e);const t=current();const parsed=commandSchema.safeParse(line);if(!parsed.success)return {ok:false,code:'INVALID_INPUT',message:'Invalid command payload',operationId:require('node:crypto').randomUUID(),tabId:t.id,documentId:t.refs.document,scanGeneration:t.refs.generation,durationMs:0};const pending=executor.run(t,parsed.data);state();try{return await pending;}finally{state();}});
+ipcMain.handle('zero:get-state',e=>{requireTrusted(e);return snapshot();});
+ipcMain.handle('zero:get-settings',e=>{requireTrusted(e);return store.settings();});
+ipcMain.handle('zero:save-settings',(e,input)=>{requireTrusted(e);const parsed=settingsSchema.safeParse(input);if(!parsed.success)throw Error('Invalid settings');const before=store.settings();const result=store.saveSettings(parsed.data);if(before.defaultZoom!==result.defaultZoom){for(const t of tabs.values()){if(!t.view.webContents.isDestroyed()){executor.abort(t);t.refs.invalidate();t.view.webContents.setZoomFactor(result.defaultZoom);}}state();}return result;});
+ipcMain.handle('zero:get-library',e=>{requireTrusted(e);return store.library();});
+ipcMain.handle('zero:library-action',(e,input)=>{requireTrusted(e);const action=libraryActionSchema.parse(input);const t=current();if(t.private)throw Error('Library changes unavailable in private tabs');return action==='clear-history'?store.clearHistory():store.bookmark({private:t.private,url:t.view.webContents.getURL(),title:t.view.webContents.getTitle()});});
+ipcMain.handle('zero:copy',(e,input)=>{requireTrusted(e);clipboard.writeText(copySchema.parse(input));return true;});
+ipcMain.on('zero:bounds',(e,b)=>{if(!trusted(e)||!tabs.has(active))return;const parsed=boundsSchema.safeParse(b);if(!parsed.success)return;b=parsed.data;const [width,height]=win.getContentSize();bounds={x:Math.min(b.x,width),y:Math.min(b.y,height),width:Math.max(0,Math.min(b.width,width-b.x)),height:Math.max(0,Math.min(b.height,height-b.y))};current().view.setBounds(bounds);});
 win.loadFile(path.join(__dirname,'index.html'));win.webContents.once('did-finish-load',()=>{add();});win.on('close',()=>{for(const t of tabs.values())executor.abort(t);});win.on('closed',()=>{for(const t of tabs.values())if(!t.view.webContents.isDestroyed())t.view.webContents.close();tabs.clear();});});app.on('window-all-closed',()=>app.quit());
