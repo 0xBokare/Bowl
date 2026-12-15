@@ -55,7 +55,7 @@ function operations(s){
 function plan(input){
  const workflow=validate(input),commands=workflow.steps.flatMap(operations);
  if(commands.length>MAX_OPERATIONS)throw new CommandError('INVALID_WORKFLOW','Operation limit exceeded');
- return {workflow,capabilities:[...new Set(commands.flatMap(o=>[o.cap,...(o.name==='page scan'?['page.interact']:[])]))].sort(),operationCount:commands.length};
+ return {workflow,capabilities:[...new Set(commands.map(o=>o.cap))].sort(),operationCount:commands.length};
 }
 function fingerprint(w){return createHash('sha256').update(JSON.stringify(w)).digest('hex');}
 function prepare(tab,id,input,now=Date.now()){

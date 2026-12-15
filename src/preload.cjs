@@ -11,5 +11,6 @@ contextBridge.exposeInMainWorld('zero',{
   saveSettings:settings=>ipcRenderer.invoke('zero:save-settings',settings),
   getLibrary:()=>ipcRenderer.invoke('zero:get-library'),
   libraryAction:action=>ipcRenderer.invoke('zero:library-action',action),
+  workflowLibrary:request=>ipcRenderer.invoke('zero:workflow-library',request),
   copy:text=>ipcRenderer.invoke('zero:copy',text)
 });

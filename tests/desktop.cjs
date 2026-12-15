@@ -276,6 +276,27 @@ assert.equal((await oldPrivateSession.cookies.get({name:'zero_private_recovery_f
 assert.equal((await freshPrivate.session.cookies.get({name:'zero_private_recovery_fixture'})).length,0);
 assert.equal((await normalRecoverySession.cookies.get({name:'zero_persistent_recovery_fixture'})).length,1,'Recovery must never purge persistent session');
 console.log('Private recovery disposal, cookie purge and persistent-session preservation verified');
+assert.equal(await ui('window.zero.workflowLibrary({action:"list"}).then(()=>false,()=>true)'),true,'Private tab cannot access workflow library');
+await ok('tab switch '+recovered.data.newTabId);
+const flow={version:1,name:'Phase 4 local fixture',origin:url,steps:[{action:'open',url},{action:'fill',target:{role:'textbox',name:'Name'},value:'Workflow sample'},{action:'click',target:{role:'button',name:'Submit'}},{action:'waitText',value:'Submitted',timeoutMs:4000}]};
+const savedFlow=await ui('window.zero.workflowLibrary('+JSON.stringify({action:'save',id:null,workflow:flow})+')');
+assert((await ok('workflow list')).some(x=>x.id===savedFlow.id));assert.equal((await ok('workflow validate '+savedFlow.id)).operationCount,6);
+assert.equal((await run('workflow run '+savedFlow.id+' invalid')).code,'DENIED');
+const preparedFlow=await ok('workflow prepare '+savedFlow.id);assert(preparedFlow.approvalRequired);
+const executedFlow=await run(preparedFlow.command);assert.equal(executedFlow.ok,true,JSON.stringify(executedFlow));assert.equal(executedFlow.data.completedSteps,4);
+const workflowPage=w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL().startsWith(url)&&v.webContents.session.isPersistent())?.webContents;
+assert(workflowPage,'Workflow rendered actual local webpage');assert.equal(await workflowPage.executeJavaScript('document.querySelector("#result").textContent'),'Submitted');
+assert.equal((await ok('workflow status')).status,'completed');assert.equal((await run(preparedFlow.command)).code,'DENIED');
+const waitFlow={...flow,name:'Cancellation fixture',steps:[{action:'waitText',value:'Never appears',timeoutMs:15000}]};
+const waitSaved=await ui('window.zero.workflowLibrary('+JSON.stringify({action:'save',id:null,workflow:waitFlow})+')');
+const waitPrepared=await ok('workflow prepare '+waitSaved.id);const pendingWorkflow=run(waitPrepared.command);
+await until(async()=> (await ok('workflow status')).status==='running');
+await ok('workflow stop');assert.equal((await pendingWorkflow).code,'CANCELLED');
+assert.equal((await ok('workflow status')).status,'cancelled');
+await ui('document.querySelector("[title=Settings]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width===0);
+assert.equal((await run('workflow prepare '+savedFlow.id)).code,'DENIED');
+await ui('document.querySelector("[title=Browser]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
+console.log('Phase 4 workflow real form replay, cancellation, private and hidden scope verified');
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
 console.log('Desktop integration assertions passed');}
 main().then(()=>{clearTimeout(watchdog);server.close();app.exit(0);},async e=>{console.error(e);await diagnostics().catch(console.error);await physicalProbe().catch(console.error);clearTimeout(watchdog);server.close();app.exit(1);});

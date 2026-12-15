@@ -26,3 +26,21 @@ test('cancelled workflow never dispatches later operations and does not retry',a
 test('workflow library CRUD and validation on disk',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zero-workflows-'));try{const s=createWorkflowStore(root);assert.deepEqual(s.list(),[]);const row=s.save(null,workflow);assert.equal(s.get(row.id).name,'Fixture');s.save(row.id,{...workflow,name:'Renamed'});assert.equal(s.summary()[0].name,'Renamed');assert.throws(()=>s.save(null,{...workflow,steps:[]}));s.remove(row.id);assert.deepEqual(s.list(),[]);}finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('shared executor enforces nested workflow capabilities and rejects arbitrary operations',async()=>{
+ const {Registry,Executor}=require('../src/core/commands.cjs');let calls=0;
+ const registry=new Registry().add('read',0,0,()=>{calls++},{capabilities:['page.read']}).add('mutate',0,0,()=>{calls++},{capabilities:['page.interact']});
+ const executor=new Executor(registry),tab={id:1},signal=new AbortController().signal;
+ await executor.invoke(tab,'read',[],signal,['page.read']);
+ await assert.rejects(executor.invoke(tab,'mutate',[],signal,['page.read']),{code:'DENIED'});
+ await assert.rejects(executor.invoke(tab,'process.exit',[],signal,['page.read']),{code:'INVALID_ARGUMENTS'});assert.equal(calls,1);
+});
+test('workflow gateway rejects hidden, private, cross-origin and stale document targets',()=>{
+ const {checkTarget}=require('../src/main/permissions/workflow-gateway.cjs');
+ const tab={id:1,private:false,refs:{document:'doc'},contents:{isDestroyed:()=>false,isCrashed:()=>false,getURL:()=>origin},isInteractive:()=>true};
+ checkTarget(tab,origin,'doc',false,()=>true);
+ assert.throws(()=>checkTarget(tab,'https://outside.test','doc',false,()=>true),{code:'DENIED'});
+ assert.throws(()=>checkTarget(tab,origin,'old',false,()=>true),{code:'STALE'});
+ assert.throws(()=>checkTarget({...tab,private:true},origin,'doc',false,()=>true),{code:'DENIED'});
+ assert.throws(()=>checkTarget({...tab,isInteractive:()=>false},origin,'doc',false,()=>true),{code:'DENIED'});
+});
