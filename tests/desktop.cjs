@@ -201,9 +201,13 @@ async function nativeExport(format){
  const pendingExport=run('export '+format);
  try{
   await until(()=>{try{return /Export .*dataset/i.test(execFileSync('xdotool',['getactivewindow','getwindowname'],{timeout:1000}).toString());}catch{return false;}});
-  nativeKey('ctrl+l');
+  nativeKey('ctrl+l','ctrl+a');
   execFileSync('xdotool',['type','--clearmodifiers',target],{timeout:3000});
-  nativeKey('Return');
+  const windowId=execFileSync('xdotool',['getactivewindow'],{timeout:1000}).toString().trim();
+  const geometry=execFileSync('xdotool',['getwindowgeometry','--shell',windowId],{timeout:1000}).toString();
+  const width=Number(/WIDTH=(\d+)/.exec(geometry)?.[1]),height=Number(/HEIGHT=(\d+)/.exec(geometry)?.[1]);
+  assert(width>100&&height>100,'Native save dialog geometry unavailable');
+  execFileSync('xdotool',['mousemove','--window',windowId,String(width-50),String(height-25),'click','1'],{timeout:3000});
   await until(()=>fs.existsSync(target));
   const result=await pendingExport;assert.equal(result.ok,true,JSON.stringify(result));
   return fs.readFileSync(target,'utf8');
