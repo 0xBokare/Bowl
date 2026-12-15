@@ -17,3 +17,7 @@ UI → restricted preload → sender-checked IPC → registry/executor → tab c
 The original commit a313274ec1af1622100a5b43253746f26b2224f2 passed npm install, syntax checking, unit tests and unpacked packaging in [CI run 1](https://github.com/0xBokare/zero-brouser/actions/runs/49501946410). Phase 2 introduces additional unit tests and a real Electron local fixture harness; results must be checked on its own CI run. Run `npm run lint`, `npm test`, `xvfb-run -a npm run test:desktop`, `npm run build`, `npm run package:linux`. AppImage artifact is uploaded only after all required steps succeed. npm ci is pending a generated and reviewed lockfile.
 
 See docs/ and SECURITY.md for limitations. MIT.
+
+## Phase 2.1 status
+
+Use `npm ci` with the committed reviewed lockfile. Diagnostic reproduction confirmed missing pointer events, not merely delayed submission. See docs/testing.md and docs/dependency-audit.md. This candidate remains experimental until required desktop tests and packaging pass. No stable release.

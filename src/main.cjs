@@ -8,28 +8,33 @@ const elements=require('./core/elements.cjs');
 let win,active=0,next=1;const tabs=new Map();let bounds={x:0,y:110,width:1000,height:500};
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
-function state(){if(win&&!win.isDestroyed())win.webContents.send('zero:state',{active,tabs:[...tabs].map(([id,t])=>({id,title:t.view.webContents.getTitle()||'New tab',url:t.view.webContents.getURL(),document:t.refs.document,loading:t.view.webContents.isLoading(),private:t.private}))});}
+function state(){if(win&&!win.isDestroyed())win.webContents.send('zero:state',{active,tabs:[...tabs].map(([id,t])=>({id,title:t.view.webContents.getTitle()||'New tab',url:t.view.webContents.getURL(),document:t.refs.document,scanGeneration:t.refs.generation,loading:t.view.webContents.isLoading(),private:t.private}))});}
 function show(id){if(!tabs.has(id))throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(tabs.has(active))win.contentView.removeChildView(current().view);active=id;win.contentView.addChildView(current().view);current().view.setBounds(bounds);state();}
 const sessions=new WeakSet();
 function secureSession(s){if(sessions.has(s))return;sessions.add(s);s.setPermissionRequestHandler((_w,_p,cb)=>cb(false));s.setPermissionCheckHandler(()=>false);s.on('will-download',e=>e.preventDefault());}
 function add(isPrivate=false){const id=next++,partition=isPrivate?'zero-private-'+id:'persist:zero';secureSession(session.fromPartition(partition));const view=new WebContentsView({webPreferences:{partition,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});const t={id,view,refs:new References(id),private:isPrivate};tabs.set(id,t);const w=view.webContents;
 w.setWindowOpenHandler(()=>({action:'deny'}));w.on('will-navigate',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});w.on('will-redirect',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});
-for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,()=>{t.refs.invalidate();state();});
-w.debugger.on('detach',()=>t.refs.invalidate());
+for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,()=>{t.refs.invalidate();executor.abort(t,{navigation:event!=='render-process-gone'});state();});
+w.debugger.on('detach',()=>{t.refs.invalidate();executor.abort(t);state();});
 for(const event of ['did-navigate','page-title-updated','did-start-loading','did-stop-loading','did-fail-load'])w.on(event,state);
 show(id);return id;}
-function close(id){const old=tabs.get(id);if(!old)throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(executor.jobs.has(id)&&id!==active)throw new CommandError('BUSY','Tab has pending operation');if(id===active)win.contentView.removeChildView(old.view);tabs.delete(id);old.view.webContents.close();if(id===active){active=0;if(tabs.size)show(tabs.keys().next().value);else add();}state();return 'Closed';}
+function close(id){const old=tabs.get(id);if(!old)throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(executor.jobs.has(id)&&executor.jobs.get(id).name!=='tab close')throw new CommandError('BUSY','Tab has pending operation; cancel and wait for it to drain before closing');if(id===active)win.contentView.removeChildView(old.view);tabs.delete(id);old.view.webContents.close();if(id===active){active=0;if(tabs.size)show(tabs.keys().next().value);else add();}state();return 'Closed';}
 function tabId(value){if(!/^[1-9]\d*$/.test(value)||!Number.isSafeInteger(Number(value)))throw new CommandError('INVALID_ARGUMENTS','Invalid tab ID');return Number(value);}
-async function approve(t,verb,signal){if(verb==='highlight'||verb==='hover'||verb==='focus')return;const u=new URL(t.view.webContents.getURL());if(['127.0.0.1','localhost','[::1]'].includes(u.hostname))return;const doc=t.refs.document;const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Allow once'],defaultId:0,cancelId:0,message:'Allow automation action on '+u.origin+'?',detail:verb+' may change external account or webpage state.'});guard(signal);if(r.response!==1||doc!==t.refs.document)throw new CommandError('DENIED','Action not approved or page changed');}
+const fixtureScopes=new Set();
+// Main-process-only test harness capability; never exposed over IPC.
+function authorizeFixture(origin){const u=new URL(origin);if(u.protocol!=='http:'||u.hostname!=='127.0.0.1'||u.origin!==origin)throw Error('Invalid test scope');fixtureScopes.add(origin);}
+module.exports={authorizeFixture};
+async function approve(t,verb,signal){guard(signal);if(verb==='highlight')return;const u=new URL(t.view.webContents.getURL());if(fixtureScopes.has(u.origin))return;const doc=t.refs.document;const r=await dialog.showMessageBox(win,{signal,type:'warning',buttons:['Cancel','Allow once'],defaultId:0,cancelId:0,message:'Allow automation action on '+u.origin+'?',detail:verb+' may change webpage state, including through focus or hover events.'});guard(signal);if(r.response!==1||doc!==t.refs.document||active!==t.id)throw new CommandError('DENIED','Action not approved or page changed');}
 const registry=new Registry();
-const cmd=(name,min,max,fn,opts)=>registry.add(name,min,max,fn,opts);
+const readOnly=new Set(['help','version','page title','page url','page info','page scan','element list','element info','element highlight','wait','tab list']);
+const cmd=(name,min,max,fn,opts={})=>registry.add(name,min,max,fn,{capabilities:[readOnly.has(name)?'page.read':name.startsWith('extract ')?'data.read':name.startsWith('tab ')?'tab.manage':['open','back','forward','reload','stop'].includes(name)?'browser.navigate':'page.interact'],...opts});
 cmd('help',0,0,()=>registry.help());cmd('stop',0,0,()=>null);cmd('version',0,0,()=>require('../package.json').version);
 cmd('open',1,1,async(t,[url],s)=>{guard(s);await t.view.webContents.loadURL(safeURL(url));return 'Loaded';},{timeout:30000,sensitive:true});
 cmd('back',0,0,t=>{const n=t.view.webContents.navigationHistory;if(n.canGoBack())n.goBack();return 'Back requested';});
 cmd('forward',0,0,t=>{const n=t.view.webContents.navigationHistory;if(n.canGoForward())n.goForward();return 'Forward requested';});
 cmd('reload',0,0,t=>{t.view.webContents.reload();return 'Reload requested';});
 cmd('page title',0,0,t=>t.view.webContents.getTitle());cmd('page url',0,0,t=>redactedURL(t.view.webContents.getURL()));cmd('page info',0,0,t=>({title:t.view.webContents.getTitle(),url:redactedURL(t.view.webContents.getURL())}));
-cmd('page scan',0,1,(t,[limit='200'],s)=>{if(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>500)throw new CommandError('INVALID_ARGUMENTS','Scan limit must be 1–500');return elements.scan(t,Number(limit),s);},{timeout:60000});
+cmd('page scan',0,1,(t,[limit='200'],s)=>{if(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>500)throw new CommandError('INVALID_ARGUMENTS','Scan limit must be 1–500');const pending=elements.scan(t,Number(limit),s);state();return pending;},{timeout:60000});
 cmd('element list',0,2,(t,[offset='0',limit='50'])=>{if(!/^\d+$/.test(offset)||!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>500)throw new CommandError('INVALID_ARGUMENTS','Use offset and limit (1–500)');return t.refs.list().slice(Number(offset),Number(offset)+Number(limit));});
 cmd('element info',1,1,(t,[target])=>{const {backendNodeId,contextId,...r}=t.refs.resolve(target);return r;},{sensitive:true});
 for(const name of ['click','double-click','clear','check','uncheck','hover','focus','element highlight'])cmd(name,1,1,(t,[target],s)=>elements.action(t,name==='element highlight'?'highlight':name,target,undefined,s,approve),{sensitive:true});
@@ -41,10 +46,11 @@ cmd('extract text',0,0,(t,_,s)=>extract(t,s,'document.body?.innerText.slice(0,10
 cmd('extract links',0,0,(t,_,s)=>extract(t,s,'Array.from(document.querySelectorAll("a[href]")).slice(0,500).map(a=>({text:a.innerText,href:new URL(a.href).origin}))'));
 cmd('extract images',0,0,(t,_,s)=>extract(t,s,'Array.from(document.images).slice(0,500).map(a=>({alt:a.alt,width:a.naturalWidth,height:a.naturalHeight}))'));
 cmd('extract table',0,0,(t,_,s)=>extract(t,s,'Array.from(document.querySelectorAll("table")).slice(0,20).map(t=>Array.from(t.rows).slice(0,200).map(r=>Array.from(r.cells).slice(0,50).map(c=>c.innerText.slice(0,1000))))'));
-const executor=new Executor(registry,(caps)=>caps.every(c=>c==='browser.control'));
+const granted=new Set(['page.read','data.read','tab.manage','browser.navigate','page.interact']);
+const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
 app.whenReady().then(()=>{win=new BrowserWindow({width:1200,height:850,webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
 function trusted(e){return e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame;}
 ipcMain.handle('zero:command',async(e,line)=>{if(!trusted(e))throw Error('Untrusted IPC sender');const t=current();return executor.run(t,line);});
 ipcMain.on('zero:bounds',(e,b)=>{if(!trusted(e)||!tabs.has(active)||!b||!['x','y','width','height'].every(k=>Number.isInteger(b[k])&&b[k]>=0&&b[k]<10000))return;const [width,height]=win.getContentSize();bounds={x:Math.min(b.x,width),y:Math.min(b.y,height),width:Math.max(0,Math.min(b.width,width-b.x)),height:Math.max(0,Math.min(b.height,height-b.y))};current().view.setBounds(bounds);});
-win.loadFile(path.join(__dirname,'index.html'));win.webContents.once('did-finish-load',()=>{add();});win.on('closed',()=>{for(const t of tabs.values())if(!t.view.webContents.isDestroyed())t.view.webContents.close();tabs.clear();});});app.on('window-all-closed',()=>app.quit());
+win.loadFile(path.join(__dirname,'index.html'));win.webContents.once('did-finish-load',()=>{add();});win.on('close',()=>{for(const t of tabs.values())executor.abort(t);});win.on('closed',()=>{for(const t of tabs.values())if(!t.view.webContents.isDestroyed())t.view.webContents.close();tabs.clear();});});app.on('window-all-closed',()=>app.quit());
