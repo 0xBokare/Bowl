@@ -23,6 +23,7 @@ const extraction=require('./core/extraction.cjs');
 const fs=require('node:fs/promises');
 const recovery=require('./core/recovery.cjs');
 const workflows=require('./core/workflows.cjs');
+const recorder=require('./core/recorder.cjs');
 const {createWorkflowStore}=require('./main/settings/workflow-store.cjs');
 const {createGateway}=require('./main/permissions/workflow-gateway.cjs');
 const {registerWorkflowLibrary}=require('./main/ipc/workflow-library.cjs');
@@ -32,7 +33,7 @@ function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');r
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
 function snapshot(){
   return {revision,active,tabs:[...tabs].filter(([,t])=>t.retiring||!t.contents.isDestroyed()).map(([id,t])=>{
-    const identity={id,document:t.refs.document,scanGeneration:t.refs.generation,private:t.private,busy:executor.jobs.has(id)||executor.recoveries.has(id),blocked:!!t.retiring||!!executor.jobs.get(id)?.controller.signal.aborted,watch:monitoring.status(t),frameOrigin:t.frameSelection?.origin||null,workflowStatus:t.workflowStatus||null};
+    const identity={id,document:t.refs.document,scanGeneration:t.refs.generation,private:t.private,busy:executor.jobs.has(id)||executor.recoveries.has(id),blocked:!!t.retiring||!!executor.jobs.get(id)?.controller.signal.aborted,watch:monitoring.status(t),frameOrigin:t.frameSelection?.origin||null,workflowStatus:t.workflowStatus||null,recorderStatus:recorder.status(t)};
     // Electron callbacks can be reentrant during close. Never query a native
     // WebContents or its view while destruction is in progress.
     if(t.retiring)return {...identity,title:'Recovering browser target',url:'',loading:false,crashed:!!t.recoveryWasCrashed};
@@ -41,19 +42,19 @@ function snapshot(){
   })};
 }
 function state(){revision++;if(!closing&&win&&!win.isDestroyed()&&!win.webContents.isDestroyed())win.webContents.send('zero:state',snapshot());}
-function show(id){if(tabs.get(active)?.retiring||tabs.get(id)?.retiring)throw new CommandError('RECOVERY_BLOCKED','Tab topology locked during target disposal; close the application if blocked');if(!tabs.has(id))throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(tabs.has(active)){if(active!==id){recovery.revokeChallenge(current());current().workflowChallenge=null;}if(active!==id&&!['tab new','tab private','tab switch','tab close'].includes(executor.jobs.get(active)?.name))executor.abort(current());win.contentView.removeChildView(current().view);}active=id;win.contentView.addChildView(current().view);current().view.setBounds(bounds);current().view.setVisible(bounds.width>0&&bounds.height>0);state();}
+function show(id){if(tabs.get(active)?.retiring||tabs.get(id)?.retiring)throw new CommandError('RECOVERY_BLOCKED','Tab topology locked during target disposal; close the application if blocked');if(!tabs.has(id))throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(tabs.has(active)){if(active!==id){recovery.revokeChallenge(current());current().workflowChallenge=null;void recorder.pause(current());}if(active!==id&&!['tab new','tab private','tab switch','tab close'].includes(executor.jobs.get(active)?.name))executor.abort(current());win.contentView.removeChildView(current().view);}active=id;win.contentView.addChildView(current().view);current().view.setBounds(bounds);current().view.setVisible(bounds.width>0&&bounds.height>0);state();}
 function add(isPrivate=false){if(closing||tabs.get(active)?.retiring)throw new CommandError('RECOVERY_BLOCKED','Cannot create tab while disposing target');const id=next++,partition=isPrivate?'zero-private-'+id:'persist:zero';secureSession(session.fromPartition(partition));const view=new WebContentsView({webPreferences:{partition,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});const t={id,view,contents:view.webContents,refs:new References(id),private:isPrivate,dataset:new Dataset(),isInteractive:()=>!closing&&!t.retiring&&active===id&&bounds.width>0&&bounds.height>0,screenOrigin:()=>{const b=win.getContentBounds(),v=view.getBounds();return {x:b.x+v.x,y:b.y+v.y};}};tabs.set(id,t);const w=view.webContents;
 w.setZoomFactor(store.settings().defaultZoom);
-w.on('did-navigate',(_event,url)=>{if(t.retiring||closing)return;try{store.record({private:t.private,url,title:w.getTitle()});}catch{console.warn('Browsing history write failed');}});
+w.on('did-navigate',(_event,url)=>{if(t.retiring||closing)return;recorder.navigation(t,url);try{store.record({private:t.private,url,title:w.getTitle()});}catch{console.warn('Browsing history write failed');}});
 w.setWindowOpenHandler(()=>({action:'deny'}));const navigationGuard=(e,url)=>{const destination=e.url||url;try{safeURL(destination);if(gateway&&!gateway.navigationAllowed(t,destination,e.isMainFrame!==false)){e.preventDefault();executor.abort(t);}}catch{e.preventDefault();if(t.workflowScope)executor.abort(t);}};
 w.on('will-navigate',navigationGuard);w.on('will-redirect',navigationGuard);
 w.on('did-start-navigation',(e,url,_same,isMain)=>{if(t.workflowScope&&(e.isMainFrame??isMain)!==false&&!gateway.navigationAllowed(t,e.url||url,true))executor.abort(t);});
-for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,()=>{if(t.retiring||closing)return;monitoring.invalidate(t);recovery.revokeChallenge(t);t.workflowChallenge=null;t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:event!=='render-process-gone'});state();});
-w.debugger.on('message',(_event,method,params)=>{if(t.retiring||closing)return;monitoring.event(t,method,params,state);if(method==='Page.frameDetached'){monitoring.invalidate(t);recovery.revokeChallenge(t);t.workflowChallenge=null;t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:true});state();}});
-w.debugger.on('detach',()=>{if(t.retiring||closing)return;monitoring.invalidate(t);recovery.revokeChallenge(t);t.workflowChallenge=null;t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t);state();});
+for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,()=>{if(t.retiring||closing)return;void recorder.pause(t);monitoring.invalidate(t);recovery.revokeChallenge(t);t.workflowChallenge=null;t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:event!=='render-process-gone'});state();});
+w.debugger.on('message',(_event,method,params)=>{if(t.retiring||closing)return;recorder.event(t,method,params,t.isInteractive()&&!executor.jobs.has(t.id),state);monitoring.event(t,method,params,state);if(method==='Page.frameDetached'){monitoring.invalidate(t);recovery.revokeChallenge(t);t.workflowChallenge=null;t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:true});state();}});
+w.debugger.on('detach',()=>{if(t.retiring||closing)return;void recorder.pause(t);monitoring.invalidate(t);recovery.revokeChallenge(t);t.workflowChallenge=null;t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t);state();});
 for(const event of ['did-navigate','page-title-updated','did-start-loading','did-stop-loading','did-fail-load'])w.on(event,()=>{if(!t.retiring&&!closing)state();});
 show(id);return id;}
-function close(id){const old=tabs.get(id);if(!old)throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(old.retiring||executor.recoveries.has(id))throw new CommandError('BUSY','Target recovery is in progress');if(executor.jobs.has(id)&&executor.jobs.get(id).name!=='tab close')throw new CommandError('BUSY','Tab has pending operation; cancel and wait for it to drain before closing');if(id===active)win.contentView.removeChildView(old.view);monitoring.invalidate(old);tabs.delete(id);old.view.webContents.close();if(id===active){active=0;if(tabs.size)show(tabs.keys().next().value);else add();}state();return 'Closed';}
+function close(id){const old=tabs.get(id);if(!old)throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(old.retiring||executor.recoveries.has(id))throw new CommandError('BUSY','Target recovery is in progress');if(executor.jobs.has(id)&&executor.jobs.get(id).name!=='tab close')throw new CommandError('BUSY','Tab has pending operation; cancel and wait for it to drain before closing');if(id===active)win.contentView.removeChildView(old.view);void recorder.discard(old);monitoring.invalidate(old);tabs.delete(id);old.view.webContents.close();if(id===active){active=0;if(tabs.size)show(tabs.keys().next().value);else add();}state();return 'Closed';}
 async function recoverTarget(t,signal,confirmation){
   const w=t.contents,job=executor.jobs.get(t.id);
   guard(signal);
@@ -76,7 +77,7 @@ async function recoverTarget(t,signal,confirmation){
     dispatchClose:target=>{
       // The old job is already aborted or absent; do not send additional
       // browser/CDP requests into a target being retired.
-      target.watch=null;target.refs.invalidate();target.dataset.clear();
+      target.watch=null;target.recorder=null;target.refs.invalidate();target.dataset.clear();
       console.info('RECOVERY_STAGE',target.id,'detach-view');
       win.contentView.removeChildView(target.view);
       console.info('RECOVERY_STAGE',target.id,'close-contents');
@@ -122,6 +123,11 @@ cmd('scroll to',1,1,(t,[target],s)=>elements.action(t,'scroll to',target,undefin
 cmd('extract element',1,1,async(t,[target],s)=>{const doc=t.refs.document,row=t.refs.resolve(target);const text=await elements.withNode(t,row,doc,s,async id=>{const meta=await elements.call(t,doc,s,id,elements.inspect,[false]);if(!meta.connected||meta.sensitive||['input','textarea','select','form'].includes(meta.tag)||meta.editable)throw new CommandError('UNAVAILABLE','Restricted or editable element extraction');return elements.call(t,doc,s,id,'function(){if(this.querySelector("input,textarea,select,[contenteditable],[autocomplete],[role=textbox]"))return "";return (this.innerText||"").slice(0,4096)}');});t.dataset.load('element',text,t.view.webContents.getURL());return text;},{capabilities:['data.read'],sensitive:true});
 cmd('wait',1,1,(t,[target],s)=>elements.wait(t,target,s),{timeout:10000,sensitive:true});
 cmd('fill',2,2,(t,[target,value],s)=>elements.action(t,'fill',target,value,s,approve),{sensitive:true});
+cmd('record start',0,0,(t,_,s)=>recorder.start(t,s),{capabilities:['page.read'],description:'Opt in to manual main-frame recording; typed values omitted'});
+cmd('record resume',0,0,(t,_,s)=>recorder.resume(t,s),{capabilities:['page.read']});
+cmd('record pause',0,0,t=>recorder.pause(t),{capabilities:['page.read']});
+cmd('record stop',0,0,t=>recorder.stop(t),{capabilities:['page.read']});
+cmd('record discard',0,0,t=>recorder.discard(t),{capabilities:['page.read']});
 cmd('workflow list',0,0,t=>{if(t.private)throw new CommandError('DENIED','Workflow library unavailable in private tabs');return workflowStore.summary();},{capabilities:['page.read']});
 cmd('workflow validate',1,1,(t,[id])=>{if(t.private)throw new CommandError('DENIED','Workflow library unavailable in private tabs');const p=workflows.plan(workflowStore.get(id));return {name:p.workflow.name,origin:p.workflow.origin,steps:p.workflow.steps.length,operationCount:p.operationCount,capabilities:p.capabilities};},{capabilities:['page.read']});
 cmd('workflow prepare',1,1,(t,[id])=>gateway.prepare(t,id),{capabilities:['page.read'],sensitive:true,description:'Review and request a one-use execution approval'});
@@ -155,6 +161,6 @@ const granted=new Set(['page.read','data.read','tab.manage','browser.navigate','
 const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
 app.whenReady().then(()=>{store=createStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));gateway=createGateway({executor,store:workflowStore,isActive:id=>!closing&&id===active&&tabs.has(id),state});Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
-registerIpc({ipcMain,win,clipboard,store,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),applyBounds:value=>{if(!value.width||!value.height)executor.abort(current());bounds=value;if(current().retiring||current().contents.isDestroyed())return;const view=current().view;view.setBounds(bounds);view.setVisible(bounds.width>0&&bounds.height>0);}});
-registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store:workflowStore,isTrusted:e=>isTrustedSender(win.webContents,e)});
+registerIpc({ipcMain,win,clipboard,store,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),applyBounds:value=>{if(!value.width||!value.height){executor.abort(current());void recorder.pause(current());}bounds=value;if(current().retiring||current().contents.isDestroyed())return;const view=current().view;view.setBounds(bounds);view.setVisible(bounds.width>0&&bounds.height>0);}});
+registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>isTrustedSender(win.webContents,e)});
 win.loadFile(path.join(__dirname,'renderer-dist','index.html'));win.webContents.once('did-finish-load',()=>{add();});win.on('close',()=>{closing=true;for(const t of tabs.values()){executor.recoveries.get(t.id)?.abort();if(!t.retiring){monitoring.invalidate(t);executor.abort(t);}}});win.on('closed',()=>{for(const t of tabs.values())if(!t.retiring&&!t.contents.isDestroyed())t.contents.close();tabs.clear();});});app.on('window-all-closed',()=>app.quit());

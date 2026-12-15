@@ -53,7 +53,7 @@ function operations(s){
  }
 }
 function plan(input){
- const workflow=validate(input),commands=workflow.steps.flatMap(operations);
+ const workflow=validate(input);if(workflow.steps.some(s=>['fill','select'].includes(s.action)&&s.value==='REPLACE_WITH_NON_SECRET_VALUE'))throw new CommandError('INVALID_WORKFLOW','Replace recorded value placeholders before preparing execution');const commands=workflow.steps.flatMap(operations);
  if(commands.length>MAX_OPERATIONS)throw new CommandError('INVALID_WORKFLOW','Operation limit exceeded');
  return {workflow,capabilities:[...new Set(commands.map(o=>o.cap))].sort(),operationCount:commands.length};
 }

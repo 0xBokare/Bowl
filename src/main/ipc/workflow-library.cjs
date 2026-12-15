@@ -5,17 +5,19 @@ const {validate,MAX_BYTES}=require('../../core/workflows.cjs');
 const id=z.string().uuid();
 const request=z.discriminatedUnion('action',[
  z.strictObject({action:z.literal('list')}),
+ z.strictObject({action:z.literal('recording')}),
  z.strictObject({action:z.literal('save'),id:id.nullable(),workflow:z.unknown()}),
  z.strictObject({action:z.literal('delete'),id}),
  z.strictObject({action:z.literal('import')}),
  z.strictObject({action:z.literal('export'),id})
 ]);
-function registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store,isTrusted}){
+function registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store,recording,isTrusted}){
  ipcMain.handle('zero:workflow-library',async(e,input)=>{
   if(!isTrusted(e))throw Error('Untrusted IPC sender');
   const req=request.parse(input),tab=current();
   if(tab.private||tab.retiring)throw Error('Workflow library unavailable in private or recovering tab');
   if(req.action==='list')return store.list();
+  if(req.action==='recording')return recording(tab);
   if(executor.jobs.size||executor.recoveries.size)throw Error('Finish active browser operations before changing workflow library');
   if(req.action==='save')return store.save(req.id,req.workflow);
   if(req.action==='delete')return store.remove(req.id);

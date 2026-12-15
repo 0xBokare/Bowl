@@ -311,6 +311,27 @@ await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.activ
 await until(()=>ui('document.querySelector("[aria-label=\"Operations monitor\"]")?.textContent.includes("COMPLETED")'));
 await screenshot('zero-phase4-operations');
 console.log('Workflow editor and explicit UI approval replay verified');
+await ok('record start');
+await until(()=>ui('document.querySelector(".recorder-strip")?.textContent.includes("RECORDING")'));
+async function manualClick(selector){
+ const rect=await workflowPage.executeJavaScript('document.querySelector('+JSON.stringify(selector)+').getBoundingClientRect().toJSON()');
+ const view=w.contentView.children.find(v=>v.webContents===workflowPage);assert(view);
+ const b=w.getContentBounds(),v=view.getBounds();
+ execFileSync('xdotool',['mousemove',String(Math.round(b.x+v.x+rect.x+rect.width/2)),String(Math.round(b.y+v.y+rect.y+rect.height/2)),'click','1'],{timeout:3000});
+}
+await manualClick('#name');nativeKey('ctrl+a');execFileSync('xdotool',['type','--clearmodifiers','Recorder sample value'],{timeout:3000});
+await manualClick('#password');execFileSync('xdotool',['type','--clearmodifiers','dummy-secret-927'],{timeout:3000});
+await manualClick('#remember');await manualClick('#submit');
+await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active)?.recorderStatus?.steps>=4)'));
+const recording=await ok('record stop');assert(recording.workflow.steps.some(s=>s.action==='click'&&s.target.name==='Submit'));
+assert(recording.workflow.steps.some(s=>s.action==='fill'&&s.value==='REPLACE_WITH_NON_SECRET_VALUE'));
+assert(recording.workflow.steps.some(s=>['check','uncheck'].includes(s.action)));
+assert(!JSON.stringify(recording).includes('dummy-secret-927'));assert(!JSON.stringify(recording).includes('Recorder sample value'));assert(!JSON.stringify(recording).includes('Password'));
+await ui('document.querySelector("[title=Workflows]").click()');await until(()=>ui('Boolean(document.querySelector("[aria-label=\"Workflow JSON\"]"))'));
+await ui('Array.from(document.querySelectorAll(".workflow-workspace button")).find(b=>b.textContent==="Load recording draft").click()');
+await until(()=>ui('document.querySelector("[aria-label=\"Workflow JSON\"]").value.includes("REPLACE_WITH_NON_SECRET_VALUE")'));
+await screenshot('zero-phase4-recording');
+console.log('Opt-in manual recording and sensitive value exclusion verified');
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
 console.log('Desktop integration assertions passed');}
 main().then(()=>{clearTimeout(watchdog);server.close();app.exit(0);},async e=>{console.error(e);await diagnostics().catch(console.error);await physicalProbe().catch(console.error);clearTimeout(watchdog);server.close();app.exit(1);});

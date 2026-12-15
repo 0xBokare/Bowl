@@ -3,7 +3,7 @@ const {CommandError,guard}=require('../../core/commands.cjs');
 const workflow=require('../../core/workflows.cjs');
 function currentOrigin(tab){try{return new URL(tab.contents.getURL()).origin;}catch{return null;}}
 function checkTarget(tab,origin,document,allowInitialNavigation,isActive){
- if(!isActive(tab.id)||tab.private||tab.retiring||tab.contents.isDestroyed()||tab.contents.isCrashed()||!tab.isInteractive()||tab.frameSelection||tab.watch)
+ if(!isActive(tab.id)||tab.private||tab.retiring||tab.contents.isDestroyed()||tab.contents.isCrashed()||!tab.isInteractive()||tab.frameSelection||tab.watch||tab.recorder?.status==='recording')
    throw new CommandError('DENIED','Workflow requires the active visible non-private main-frame tab with DOM watch stopped');
  if(tab.refs.document!==document)throw new CommandError('STALE','Workflow document changed');
  if(!allowInitialNavigation&&currentOrigin(tab)!==origin)throw new CommandError('DENIED','Workflow origin scope changed');
