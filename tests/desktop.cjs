@@ -483,6 +483,12 @@ const staleApproval=await ok('extension prepare zero.page-auditor');await ok('ex
 const localPackage={manifestVersion:1,id:'local.desktop-demo',name:'Local desktop demo',version:'1.0.0',description:'Controlled passive inspection',author:'Local test',category:'developer',appVersion:'0.0.1',permissions:['page.read'],entry:{type:'declarative',steps:Array.from({length:12},()=>({action:'pageInfo'}))}};
 const extensionFile=path.join(profile,'local-extension.json');fs.writeFileSync(extensionFile,JSON.stringify(localPackage));
 async function chooseExtension(command,title){const pending=run(command);try{await workflowDialog(title,extensionFile,false);const result=await pending;assert.equal(result.ok,true,JSON.stringify(result));return result.data;}catch(e){nativeKey('Escape');await pending.catch(()=>{});throw e;}}
+const beforeLocal=(await ok('extension list')).installed.length;
+const cancelInstall=run('extension install');
+await until(()=>/Install Zero extension JSON/i.test(execFileSync('xdotool',['getactivewindow','getwindowname'],{timeout:1000}).toString()));nativeKey('Escape');assert.equal((await cancelInstall).data.cancelled,true);assert.equal((await ok('extension list')).installed.length,beforeLocal);
+fs.writeFileSync(extensionFile,'{"bad":');
+const badInstall=run('extension install');try{await workflowDialog(/Install Zero extension JSON/i,extensionFile,false);assert.equal((await badInstall).code,'INVALID_EXTENSION');}catch(e){nativeKey('Escape');await badInstall.catch(()=>{});throw e;}
+assert.equal((await ok('extension list')).installed.length,beforeLocal);fs.writeFileSync(extensionFile,JSON.stringify(localPackage));
 const installReview=await chooseExtension('extension install',/Install Zero extension JSON/i);assert.deepEqual(installReview.manifest,localPackage);assert(!(await ok('extension list')).installed.some(x=>x.manifest.id===localPackage.id));await ok(installReview.command);await ok('extension enable '+localPackage.id);
 const cancelReview=await ok('extension prepare '+localPackage.id),cancelRun=run(cancelReview.command);
 await until(async()=>{const s=await ok('extension status');return s.status==='running'&&s.operations>=1;});

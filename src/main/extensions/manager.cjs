@@ -12,7 +12,7 @@ function registerExtensions({cmd,store,executor,tabs,isActive,getWindow,dialog,s
  const readOpts={capabilities:['extension.manage']};
  const check=(t,doc=t.refs.document)=>{if(t.private||t.retiring||t.contents.isDestroyed()||t.contents.isCrashed()||!isActive(t.id)||doc!==t.refs.document)fail('Extension manager scope changed or unavailable');};
  const unlocked=t=>{if(executor.recoveries.size||[...executor.jobs.keys()].some(id=>id!==t.id))fail('Finish other tab operations first','BUSY');};
- function invalidate(){for(const t of tabs.values()){t.extensionChallenge=null;t.extensionInstall=null;t.extensionResult=null;}}
+ function invalidate(revokedId){for(const t of tabs.values()){const result=t.extensionResult;if(revokedId&&result?.id===revokedId&&result.datasetDigest){try{if(datasetDigest(t)===result.datasetDigest)t.dataset.clear();}catch{}}t.extensionChallenge=null;t.extensionInstall=null;t.extensionResult=null;}}
  function list(t){check(t);return {installed:store.list().map(x=>({...x,digest:manifest.digest(x.manifest)})),catalog:catalog()};}
  function review(t,m,source,update){check(t);unlocked(t);const candidate=store.candidate(m,source,update),token=randomUUID();t.extensionInstall={token,candidate,doc:t.refs.document,expires:Date.now()+60000};
  return {approvalRequired:true,command:'extension confirm '+token,manifest:candidate.manifest,previousVersion:candidate.previousVersion,added:candidate.added,removed:candidate.removed,warning:'Review all declared capabilities and operations. Confirm installs this exact definition disabled. SHA-256 checks integrity, not publisher identity.',digest:manifest.digest(candidate.manifest)};}
@@ -26,12 +26,12 @@ function registerExtensions({cmd,store,executor,tabs,isActive,getWindow,dialog,s
  const datasetDigest=t=>createHash('sha256').update(t.dataset.serialize('json')).digest('hex');
  function dataScope(t,id){const {row,r}=result(t,id);if(!row.manifest.permissions.includes('data.read')||!r.datasetDigest||t.dataset.origin!==r.origin||datasetDigest(t)!==r.datasetDigest)fail('Extension dataset changed; run again');return {row,r};}
  cmd('extension list',0,0,list,{...readOpts,observation:true,description:'List installed and bundled declarative extensions'});
- cmd('extension info',1,1,(t,[id])=>{check(t);return store.get(id);},readOpts);
+ cmd('extension info',1,1,(t,[id])=>{check(t);return store.get(id);},{...readOpts,description:'Inspect installed extension manifest and enabled state'});
  cmd('extension install',0,1,(t,args,s)=>install(t,args,s),{...opts,timeout:120000,description:'Review bundled extension ID or choose local JSON'});
  cmd('extension update',0,0,(t,args,s)=>install(t,args,s,true),{...opts,timeout:120000,description:'Choose a newer local package and review changed permissions'});
- cmd('extension confirm',1,1,(t,[token])=>{const c=t.extensionInstall;t.extensionInstall=null;check(t);unlocked(t);if(!c||c.token!==token||c.doc!==t.refs.document||Date.now()>=c.expires)fail('Installation approval invalid or expired');const row=store.install(c.candidate);invalidate();return row;},opts);
- for(const [name,value] of [['enable',true],['disable',false]])cmd('extension '+name,1,1,(t,[id])=>{check(t);unlocked(t);const row=store.setEnabled(id,value);invalidate();return row;},readOpts);
- cmd('extension remove',1,1,(t,[id])=>{check(t);unlocked(t);const r=store.remove(id);invalidate();return r;},readOpts);
+ cmd('extension confirm',1,1,(t,[token])=>{const c=t.extensionInstall;t.extensionInstall=null;check(t);unlocked(t);if(!c||c.token!==token||c.doc!==t.refs.document||Date.now()>=c.expires)fail('Installation approval invalid or expired');const row=store.install(c.candidate);invalidate(row.manifest.id);return row;},opts);
+ for(const [name,value] of [['enable',true],['disable',false]])cmd('extension '+name,1,1,(t,[id])=>{check(t);unlocked(t);const row=store.setEnabled(id,value);invalidate(value?undefined:id);return row;},readOpts);
+ cmd('extension remove',1,1,(t,[id])=>{check(t);unlocked(t);const r=store.remove(id);invalidate(id);return r;},readOpts);
  cmd('extension prepare',1,1,(t,[id])=>execution.prepare(t,store.get(id),isActive),{...opts,description:'Review one-use extension execution approval'});
  cmd('extension run',2,2,(t,[id,token],s)=>execution.execute(t,store.get(id),token,s,{store,executor,isActive,progress:value=>{t.workflowStatus=value;state();}}),{...opts,timeout:manifest.DEADLINE,description:'Execute approved passive extension operations through shared executor'});
  cmd('extension stop',0,0,()=>null,{...readOpts,interrupt:true});
