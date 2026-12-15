@@ -31,7 +31,7 @@ w.setZoomFactor(store.settings().defaultZoom);
 w.on('did-navigate',(_event,url)=>{try{store.record({private:t.private,url,title:w.getTitle()});}catch{console.warn('Browsing history write failed');}});
 w.setWindowOpenHandler(()=>({action:'deny'}));w.on('will-navigate',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});w.on('will-redirect',(e,url)=>{try{safeURL(url)}catch{e.preventDefault();}});
 for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,()=>{monitoring.invalidate(t);t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:event!=='render-process-gone'});state();});
-w.debugger.on('message',(_event,method,params)=>{monitoring.event(t,method,params,state);if(method==='Page.frameDetached'){monitoring.invalidate(t);t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t);state();}});
+w.debugger.on('message',(_event,method,params)=>{monitoring.event(t,method,params,state);if(method==='Page.frameDetached'){monitoring.invalidate(t);t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:true});state();}});
 w.debugger.on('detach',()=>{monitoring.invalidate(t);t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t);state();});
 for(const event of ['did-navigate','page-title-updated','did-start-loading','did-stop-loading','did-fail-load'])w.on(event,state);
 show(id);return id;}

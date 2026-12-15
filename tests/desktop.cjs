@@ -1,7 +1,7 @@
 'use strict';
 const {app,BrowserWindow,webContents,nativeImage}=require('electron');const assert=require('node:assert/strict');const http=require('node:http');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'zero-test-'));app.setPath('userData',profile);
-const fixture=fs.readFileSync(path.join(__dirname,'../demo/index.html'));const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end(req.url==='/frame.html'?'<button>Frame button</button>':fixture);});
+const fixture=fs.readFileSync(path.join(__dirname,'../demo/index.html'));const advanced=fs.readFileSync(path.join(__dirname,'../demo/advanced.html'));const frameFixture=fs.readFileSync(path.join(__dirname,'../demo/advanced-frame.html'));const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end(req.url==='/frame.html'?'<button>Frame button</button>':req.url==='/advanced'?advanced:req.url==='/advanced-frame.html'?frameFixture:fixture);});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));async function until(fn){for(let i=0;i<100;i++){const v=await fn();if(v)return v;await delay(100);}throw Error('Timed out waiting for desktop state');}
 let diagnosticPage,diagnosticWindow;
 async function diagnostics(){if(!diagnosticPage||diagnosticPage.isDestroyed())return;const dir=path.join(process.cwd(),'test-diagnostics');fs.mkdirSync(dir,{recursive:true});const data=await diagnosticPage.executeJavaScript(`(()=>{const b=document.getElementById('submit');const r=b.getBoundingClientRect();return {events:window.pointerTrace,result:document.getElementById('result').textContent,rect:r.toJSON(),hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},focused:document.hasFocus()}})()`);data.bounds=diagnosticWindow.contentView.children.map(v=>v.getBounds());data.windowFocused=diagnosticWindow.isFocused();data.windowVisible=diagnosticWindow.isVisible();data.pageFocused=diagnosticPage.isFocused();data.uiPointerTrace=await diagnosticWindow.webContents.executeJavaScript('window.uiPointerTrace||[]');console.log('SUBMIT_DIAGNOSTICS',JSON.stringify(data));fs.writeFileSync(path.join(dir,'submit.json'),JSON.stringify(data,null,2));fs.writeFileSync(path.join(dir,'page.png'),(await diagnosticPage.capturePage()).toPNG());}
@@ -22,7 +22,7 @@ async function physicalProbe(){
   console.log('PHYSICAL_POINTER_DIAGNOSTICS',JSON.stringify({x,y,...data}));
   fs.writeFileSync(path.join(process.cwd(),'test-diagnostics','physical-pointer.json'),JSON.stringify({x,y,...data},null,2));
 }
-const watchdog=setTimeout(()=>{console.error('Desktop watchdog timed out');app.exit(1);},120000);
+const watchdog=setTimeout(()=>{console.error('Desktop watchdog timed out');app.exit(1);},180000);
 async function main(){await new Promise(r=>server.listen(0,'127.0.0.1',r));require('../src/main.cjs').authorizeFixture('http://127.0.0.1:'+server.address().port);await app.whenReady();const w=await until(()=>BrowserWindow.getAllWindows()[0]);await until(()=>w.webContents.executeJavaScript('Boolean(window.zero && document.querySelector("#tabs button"))').catch(()=>false));
 assert(await w.webContents.executeJavaScript('Boolean(document.querySelector("[data-renderer=react]")&&document.querySelector(".xterm"))'),'React and xterm must be mounted');
 const ui=script=>w.webContents.executeJavaScript(script);
@@ -163,5 +163,41 @@ const detachWait=run('wait "Disabled"');await until(async()=> (await run('page t
 await ui('document.querySelector("#inspector button[data-command]").click()');await until(()=>ui('document.querySelectorAll("#elements code").length>0'));
 page.forcefullyCrashRenderer();await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active)?.crashed)'));await until(()=>ui('document.querySelectorAll("#elements code").length===0'));await ok('reload');await until(()=>ui('window.zero.getState().then(s=>{const t=s.tabs.find(t=>t.id===s.active);return t&&!t.crashed&&!t.loading})'));assert.equal(await ok('page title'),'Zero local demo');
 console.log('Debugger detachment and renderer crash recovery verified');
+console.log('Phase 2.2 desktop assertions preserved');
+await ok('open '+url+'/advanced');await until(()=>page.executeJavaScript('document.title==="Zero advanced local fixture"'));
+let advancedRows=(await ok('page scan')).elements;
+const ref=name=>{const row=advancedRows.find(x=>x.name===name);assert(row,'Missing '+name);return row.id;};
+assert(advancedRows.some(x=>x.name==='Nested shadow'&&x.shadow));
+assert.equal((await run('click "Duplicate shadow"')).code,'AMBIGUOUS');
+assert.equal((await run('click "Disabled shadow"')).code,'UNAVAILABLE');
+assert(advancedRows.some(x=>x.tag==='button'&&x.shadow&&!x.visible),'Hidden shadow discovered');
+await ok('click '+ref('Single shadow'));await until(()=>page.executeJavaScript('document.querySelector("#shadow-host").shadowRoot.querySelector("#single").dataset.clicked==="true"'));
+await ok('click '+ref('Nested shadow'));await until(()=>page.executeJavaScript('document.querySelector("#shadow-host").shadowRoot.querySelector("#nested").shadowRoot.querySelector("#deep").dataset.clicked==="true"'));
+const oldShadow=ref('Nested shadow');await ok('click "Replace shadow"');assert.equal((await run('click '+oldShadow)).ok,false,'Replaced shadow reference rejected');
+advancedRows=(await ok('page scan')).elements;
+await ok('select "Advanced country" "Japan"');assert.equal(await page.executeJavaScript('document.querySelector("#country").value'),'Japan');
+await ok('press "Keyboard target" Enter');await until(()=>page.executeJavaScript('document.querySelector("#key-result").textContent==="true"'));
+await ok('fill "Editable note" "Updated note"');assert.equal(await page.executeJavaScript('document.querySelector("#edit").innerText'),'Updated note');
+await ok('clear "Editable note"');assert.equal(await page.executeJavaScript('document.querySelector("#edit").innerText'),'');
+await ok('page watch start');const old=ref('Keyboard target');await page.executeJavaScript('document.querySelector("#key").setAttribute("aria-label","Changed keyboard")');
+await until(async()=>{const r=await run('page watch status');return r.ok&&r.data.dirty;});
+assert.equal((await run('click '+old)).code,'STALE');await ok('page watch stop');
+await ok('element refresh');await ok('click "Insert delayed"');assert.equal((await ok('wait visible "role=button;name=Delayed control" 4000')).matched,true);
+assert.equal((await run('wait exists "Never appears" 200')).code,'TIMEOUT');
+const waitAdvanced=run('wait exists "Never appears" 10000');await until(async()=> (await run('page title')).code==='BUSY');await ok('stop');assert.equal((await waitAdvanced).code,'CANCELLED');
+const filtered=await ok('element filter role=button visible=true');assert(filtered.total>0&&filtered.elements.every(x=>x.type==='button'&&x.visible));
+await ok('scroll bottom');assert(await page.executeJavaScript('scrollY>0'));await ok('scroll top');assert.equal(await page.executeJavaScript('scrollY'),0);
+await ok('scroll to "Bottom target"');assert(await page.executeJavaScript('scrollY>0'));await ok('scroll top');
+const frameRows=await ok('frame list');console.log('PHASE3_FRAME_LIST',JSON.stringify(frameRows));
+const same=frameRows.find(f=>!f.main&&f.supported);assert(same,'Same-origin frame discovered');
+const cross=frameRows.find(f=>!f.supported);assert(cross,'Cross-origin frame reported');assert.equal((await run('frame select '+cross.id)).code,'UNSUPPORTED_FRAME');
+await ok('frame select '+same.id);const frameScan=(await ok('page scan')).elements;assert(frameScan.some(x=>x.name==='Frame action'&&x.frameOrigin===url));
+await ok('click "Frame action"');await until(()=>page.executeJavaScript('document.querySelector("#same").contentDocument.querySelector("#result").textContent==="true"'));
+const frameRef=frameScan.find(x=>x.name==='Frame action').id;await ok('frame reset');assert.equal((await run('click '+frameRef)).code,'STALE');
+await ok('extract links');assert.equal((await ok('data deduplicate')).rowCount,2);await ok('data sort text desc');assert.equal((await ok('data preview')).rows[0].text,'Beta');await ok('data filter text Alpha');assert.equal((await ok('data preview')).rowCount,1);await ok('data clear');
+await ok('extract table');assert((await ok('data preview')).rowCount>=3);
+await ok('page scan');await ui('document.querySelector("[title=Settings]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===page).getBounds().width===0);assert.equal((await run('click "Keyboard target"')).code,'DENIED');await ui('document.querySelector("[title=Browser]").click()');await until(viewMatches);
+await ui('document.querySelector("#inspector button[data-command]").click()');await until(()=>ui('document.querySelectorAll("#elements code").length>0'));await screenshot('zero-phase3');
+console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
 console.log('Desktop integration assertions passed');}
 main().then(()=>{clearTimeout(watchdog);server.close();app.exit(0);},async e=>{console.error(e);await diagnostics().catch(console.error);await physicalProbe().catch(console.error);clearTimeout(watchdog);server.close();app.exit(1);});

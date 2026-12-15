@@ -29,6 +29,14 @@ async function frames(t,doc,signal,send){
 }
 async function listFrames(t,doc,signal,send){
  const rows=await frames(t,doc,signal,send);
+ // OOPIFs can be omitted by the top-level CDP session. Electron's frame tree
+ // supplies diagnostic entries only; no cross-origin target attachment.
+ const counts=new Map();for(const row of rows)counts.set(row.origin,(counts.get(row.origin)||0)+1);
+ for(const f of t.view.webContents.mainFrame.framesInSubtree||[]){
+   let origin;try{origin=new URL(f.url).origin;}catch{continue;}
+   const n=counts.get(origin)||0;if(n){counts.set(origin,n-1);continue;}
+   rows.push({frameId:null,loaderId:null,origin,main:false,supported:false});
+ }
  t.frameCatalog={document:doc,rows:rows.map(row=>({...row,id:'@f-'+randomUUID()}))};
  return t.frameCatalog.rows.map(({frameId,loaderId,...row})=>({...row,selected:t.frameSelection?t.frameSelection.frameId===frameId:row.main}));
 }
