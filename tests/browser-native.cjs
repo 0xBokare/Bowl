@@ -80,14 +80,41 @@ async function main(){await listen();require('../src/main.cjs');await app.whenRe
  await stage('print-confirmation-cancel',async()=>{
   w.focus();page.focus();await until(()=>page.isFocused());const pending=chooser('Print current page','cancel','','phase102-print-confirmation');x('key','ctrl+p');await pending;await until(()=>!execFileSync('wmctrl',['-l']).toString().includes('Print current page'));assert(!w.isDestroyed());assert(!page.isDestroyed());assert.equal(page.getURL(),origin+'/');
  });
+ const virtualPDFDir=()=>{
+  const dir=process.env.ZERO_PRINT_PDF_DIR;
+  assert(dir&&path.resolve(dir)===path.join(os.homedir(),'PDF')&&fs.realpathSync(dir)===dir,'Isolated virtual PDF output directory required');
+  assert.match(execFileSync('lpstat',['-d'],{encoding:'utf8'}),/system default destination: OwlFixture\s*$/);
+  assert.match(execFileSync('lpstat',['-v','OwlFixture'],{encoding:'utf8'}),/cups-pdf:/);
+  return dir;
+ };
  await stage('print-system-dialog-cancel',async()=>{
+  const outputDir=virtualPDFDir(),before=new Set(fs.readdirSync(outputDir));
   w.focus();page.focus();await until(()=>page.isFocused());
   const baseline=new Set(execFileSync('wmctrl',['-l']).toString().split('\n').filter(Boolean).map(l=>l.split(/\s+/)[0]));
   const approval=chooser('Print current page','allow','','phase102-print-approval');x('key','ctrl+p');await approval;
   const line=await until(()=>execFileSync('wmctrl',['-l']).toString().split('\n').find(l=>l&&!baseline.has(l.split(/\s+/)[0])&&/\bprint\b/i.test(l)&&!l.includes('Print current page')),10000);
   const id=line.split(/\s+/)[0];capture('phase102-system-print-dialog');execFileSync('wmctrl',['-ia',id]);x('key','Escape');
   await until(()=>!execFileSync('wmctrl',['-l']).toString().split('\n').some(l=>l.split(/\s+/)[0]===id),6000);
-  assert(!w.isDestroyed());assert(!page.isDestroyed());assert.equal(page.getURL(),origin+'/');
+  assert(!w.isDestroyed());assert(!page.isDestroyed());assert.equal(page.getURL(),origin+'/');await delay(300);assert.deepEqual(fs.readdirSync(outputDir).filter(n=>!before.has(n)),[]);
+ });
+ await stage('print-save-pdf',async()=>{
+  const dest=path.join(files,'reviewed-page.pdf');
+  w.focus();page.focus();await until(()=>page.isFocused());
+  const approval=chooser('Print current page','pdf','','phase102-save-pdf-choice'),saveDialog=chooser('Save page as PDF','save',dest,'phase102-save-pdf-native');
+  x('key','ctrl+p');await approval;await saveDialog;await until(()=>fs.existsSync(dest));
+  const bytes=fs.readFileSync(dest);assert(bytes.subarray(0,5).equals(Buffer.from('%PDF-')));assert.match(execFileSync('pdftotext',[dest,'-'],{encoding:'utf8'}),/Native browser fixture/);assert.equal(fs.statSync(dest).mode&0o777,0o600);
+ });
+ await stage('print-virtual-output',async()=>{
+  const outputDir=virtualPDFDir(),before=new Set(fs.readdirSync(outputDir));
+  w.focus();page.focus();await until(()=>page.isFocused());
+  const baseline=new Set(execFileSync('wmctrl',['-l']).toString().split('\n').filter(Boolean).map(l=>l.split(/\s+/)[0]));
+  const approval=chooser('Print current page','allow','','phase102-virtual-print-approval');x('key','ctrl+p');await approval;
+  const line=await until(()=>execFileSync('wmctrl',['-l']).toString().split('\n').find(l=>l&&!baseline.has(l.split(/\s+/)[0])&&/\bprint\b/i.test(l)&&!l.includes('Print current page')),10000);
+  const id=line.split(/\s+/)[0];execFileSync('wmctrl',['-ia',id]);await delay(500);capture('phase102-virtual-print-dialog');
+  const geom=x('getwindowgeometry','--shell',String(parseInt(id,16))),width=Number(/WIDTH=(\d+)/.exec(geom)?.[1]),height=Number(/HEIGHT=(\d+)/.exec(geom)?.[1]);assert(width>250&&height>180);x('mousemove','--window',String(parseInt(id,16)),String(width-55),String(height-25));x('click','1');
+  const printed=await until(()=>{for(const name of fs.readdirSync(outputDir)){if(before.has(name)||!name.endsWith('.pdf'))continue;const p=path.join(outputDir,name);try{if(execFileSync('pdftotext',[p,'-'],{encoding:'utf8',timeout:2000}).includes('Native browser fixture'))return p;}catch{}}return null;},20000);
+  assert(fs.statSync(printed).size>0);fs.unlinkSync(printed);
+  console.log('PHASE102_VIRTUAL_PRINT_OUTPUT exact synthetic marker verified');
  });
  await stage('media-playback',async()=>{await page.executeJavaScript('document.querySelector("#play-media").scrollIntoView({block:"center"})');await click('#play-media');await mediaWait('play','document.querySelector("#audio").currentTime>0.2&&document.querySelector("#video").currentTime>0.2');assert(await page.executeJavaScript('document.querySelector("#video").videoWidth===320'));await page.executeJavaScript('document.querySelector("#audio").pause();document.querySelector("#video").pause();document.querySelector("#audio").volume=.4;document.querySelector("#audio").muted=true');await mediaWait('pause-volume-mute','document.querySelector("#audio").paused&&document.querySelector("#video").paused&&document.querySelector("#audio").muted&&document.querySelector("#audio").volume===.4');await mediaWait('seekable','document.querySelector("#video").seekable.length>0&&document.querySelector("#video").seekable.end(0)>=3');await page.executeJavaScript('document.querySelector("#video").currentTime=3');await mediaWait('seek','!document.querySelector("#video").seeking&&Math.abs(document.querySelector("#video").currentTime-3)<.2');await delay(200);capture('phase101-media');});
  await stage('browser-fullscreen',async()=>{w.focus();page.focus();await until(()=>page.isFocused());x('key','F11');await until(()=>w.isFullScreen());await delay(300);capture('phase101-fullscreen');x('key','F11');await until(()=>!w.isFullScreen());});
