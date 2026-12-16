@@ -62,7 +62,7 @@ jobs:
           test -f "$source"
           opts=(-o "Dir::Etc::sourcelist=$source" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
           sudo apt-get "${opts[@]}" update
-          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool squashfs-tools scrot libnss3-tools openssl python3-jsonschema ffmpeg
+          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool squashfs-tools scrot libnss3-tools openssl python3-jsonschema ffmpeg python3-gi gir1.2-gtk-3.0
       - name: Run desktop test with a focused X11 window
         id: desktop
         run: |
