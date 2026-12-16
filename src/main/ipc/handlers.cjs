@@ -7,10 +7,13 @@ const {browserMenu}=require('../browser/browser-menu.cjs');
 const {mayRemember}=require('../../shared/terminal.mjs');
 function isTrustedSender(contents,event){return !!event&&event.sender===contents&&event.senderFrame===contents.mainFrame;}
 /** All local renderer requests cross this fixed, sender-and-frame-checked API. */
-function registerIpc({ipcMain,win,layout,Menu,clipboard,store,registry,executor,tabs,current,snapshot,state,hasActive,applyBounds,isClosing=()=>false}){
+function registerIpc({ipcMain,win,layout,Menu,clipboard,store,downloads,permissions,registry,executor,tabs,current,snapshot,state,hasActive,applyBounds,isClosing=()=>false}){
   const role=e=>isTrustedSender(win.webContents,e)?'main':layout?.role(e);
   const trusted=e=>!isClosing()&&!!role(e);
   const mainOnly=e=>{if(isClosing()||role(e)!=='main')throw Error('Main window required');};
+  ipcMain.handle('zero:downloads',(e,input,expected)=>{mainOnly(e);if(!expected||!e.sender.isFocused())throw Error('Focused browser chrome required');const t=current();requireContext(t,expected);return input===null?downloads.list(t):downloads.act(t,input);});
+  ipcMain.handle('zero:site-info',(e,expected)=>{mainOnly(e);if(!expected)throw Error('Document required');const t=current();requireContext(t,expected);return permissions.info(t);});
+  ipcMain.handle('zero:site-reset',(e,expected)=>{mainOnly(e);if(!expected||!e.sender.isFocused())throw Error('Focused browser chrome required');const t=current();requireContext(t,expected);permissions.revoke(t);return permissions.info(t);});
   ipcMain.handle('zero:layout',(e,input)=>{if(!trusted(e))throw Error('Untrusted IPC sender');return layout.apply(input,role(e));});
   ipcMain.handle('zero:browser-menu',(e,input)=>{mainOnly(e);return browserMenu(Menu,win,input,action=>{if(!isClosing()&&!win.isDestroyed())win.webContents.send('zero:chrome-shortcut',action);},store.settings().defaultZoom);});
   ipcMain.handle('zero:find-page',(e,input,expected)=>{mainOnly(e);if(!expected||!e.sender.isFocused())throw Error('Focused browser chrome and document required');const t=current();requireContext(t,expected);if(executor.jobs.has(t.id)||executor.recoveries.has(t.id))throw Error('Find unavailable during automation');return findPage(t,input,()=>!isClosing()&&hasActive()&&current()===t);});
