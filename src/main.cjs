@@ -24,6 +24,7 @@ const discovery=require('./core/discovery.cjs');
 const monitoring=require('./core/monitor.cjs');
 const waiting=require('./core/waiting.cjs');
 const {Dataset,currentDataset,scopedDataset,stageDataset}=require('./core/datasets.cjs');
+const {exportDataset}=require('./main/dataset-export.cjs');
 const extraction=require('./core/extraction.cjs');
 const fs=require('node:fs/promises');
 const recovery=require('./core/recovery.cjs');
@@ -170,14 +171,12 @@ cmd('data sort',1,2,(t,[key,direction])=>transformDataset(t,d=>d.sort(key,direct
 cmd('data deduplicate',0,0,t=>transformDataset(t,d=>d.deduplicate()),{capabilities:['data.read']});
 cmd('data columns',1,10,(t,args)=>transformDataset(t,d=>d.select(args)),{capabilities:['data.read']});
 cmd('data clear',0,0,t=>{t.extensionResult=null;return t.dataset.clear();},{capabilities:['data.read']});
-for(const format of ['json','csv'])cmd('export '+format,0,0,async(t,_,signal)=>{
-  const payload=t.dataset.serialize(format);
-  const response=await dialog.showSaveDialog(win,{title:'Export '+(t.private?'private ':'')+'dataset ('+t.dataset.rows.length+' rows)',defaultPath:'zero-data.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]});
-  guard(signal);if(response.canceled||!response.filePath)throw new CommandError('CANCELLED','Export cancelled');
-  if(active!==t.id)throw new CommandError('CANCELLED','Tab changed during export');
-  await fs.writeFile(response.filePath,payload,{encoding:'utf8',mode:0o600});
-  return {exported:true,format,rows:t.dataset.rows.length,bytes:Buffer.byteLength(payload)};
-},{capabilities:['data.export'],timeout:120000,sensitive:true});
+for(const format of ['json','csv'])cmd('export '+format,0,0,(t,_,signal)=>exportDataset({
+ tab:t,format,signal,isActive:id=>!closing&&active===id&&tabs.get(id)===t,
+ authorize:executor.jobs.get(t.id)?.validateDatasetExport,
+ selectDestination:({rowCount,privateTab})=>dialog.showSaveDialog(win,{title:'Export '+(privateTab?'private ':'')+'dataset ('+rowCount+' rows)',message:'Review extracted data for sensitive content before sharing.',defaultPath:'zero-data.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]}),
+ write:(destination,payload)=>fs.writeFile(destination,payload,{encoding:'utf8',mode:0o600})
+}),{capabilities:['data.export'],timeout:120000,sensitive:true});
 cmd('element search',1,1,async(t,[query])=>{const {filterElements}=await import('./shared/element-filter.mjs');return filterElements(t.refs.list(),{query});},{capabilities:['page.read'],sensitive:true});
 cmd('element filter',1,8,async(t,args)=>{const {filterElements,parseFilters}=await import('./shared/element-filter.mjs');let opts;try{opts=parseFilters(args);}catch(e){throw new CommandError('INVALID_ARGUMENTS',e.message);}const rows=filterElements(t.refs.list(),opts.filters);return {total:rows.length,offset:opts.offset,elements:rows.slice(opts.offset,opts.offset+opts.limit)};},{capabilities:['page.read'],sensitive:true});
 const netOpts={capabilities:['network.read'],description:'Inspect bounded redacted per-tab capture'};

@@ -26,7 +26,7 @@ function registerExtensions({cmd,store,executor,tabs,isActive,getWindow,dialog,s
  guard(signal);check(t,doc);if(selected.canceled)return {cancelled:true};if(selected.filePaths.length!==1)fail('Select one package');
  let data;try{data=JSON.parse(await readImport(selected.filePaths[0],manifest.MAX_PACKAGE));}catch{fail('Invalid or oversized UTF-8 JSON package','INVALID_EXTENSION');}
  guard(signal);check(t,doc);return review(t,data,'local',update);}
- function result(t,id){check(t);const row=get(id),r=t.extensionResult;if(!row.enabled||!r||r.id!==id||r.digest!==manifest.digest(row.manifest)||r.document!==t.refs.document||r.origin!==originOf(t.contents.getURL())||r.version!==row.manifest.version||r.tabId!==t.id||r.dataset&&!owned(t,row,r))fail('Run extension again before reviewing its results','UNAVAILABLE');return {row,r};}
+ function result(t,id){check(t);const row=get(id),r=t.extensionResult;if(!row.enabled||row.reviewRequired||!r||r.status?.status!=='completed'||r.id!==id||r.digest!==manifest.digest(row.manifest)||r.document!==t.refs.document||r.origin!==originOf(t.contents.getURL())||r.version!==row.manifest.version||r.tabId!==t.id||r.dataset&&!owned(t,row,r))fail('Run extension again before reviewing its results','UNAVAILABLE');return {row,r};}
  function owned(t,row,r){const d=t.dataset.identity?.();return !!d&&t.dataset.matches(r.dataset)&&d.producer==='extension'&&d.producerId===r.id&&d.operationId===r.operationId&&d.extensionVersion===row.manifest.version&&d.manifestDigest===r.digest&&d.tabId===t.id&&d.documentId===r.document&&d.origin===r.origin;}
  function dataScope(t,id){const {row,r}=result(t,id);if(!row.manifest.permissions.includes('data.read')||!owned(t,row,r))fail('Extension dataset changed; run again','UNAVAILABLE');return {row,r};}
  cmd('extension list',0,0,list,{...readOpts,observation:true,description:'List installed and bundled declarative extensions'});
@@ -43,7 +43,9 @@ function registerExtensions({cmd,store,executor,tabs,isActive,getWindow,dialog,s
  cmd('extension result',1,1,(t,[id])=>result(t,id).r,{...readOpts,observation:true});
  cmd('extension preview',1,3,(t,[id,offset='0',limit='20'])=>{dataScope(t,id);return t.dataset.preview(Number(offset),Number(limit));},{...readOpts,description:'Preview the unchanged reviewed extension dataset (offset, limit)'});
  for(const [verb,command] of [['filter','data filter'],['sort','data sort']])cmd('extension '+verb,3,3,async(t,[id,...args],s)=>{const {r}=dataScope(t,id);const job=executor.jobs.get(t.id);if(!job)fail('Missing executor lock');job.preserveDatasetOwner=true;try{const value=await executor.invoke(t,command,args,s,['data.read']);r.dataset=t.dataset.identity();dataScope(t,id);return value;}finally{job.preserveDatasetOwner=false;}},{...opts,capabilities:['extension.manage','data.read']});
- cmd('extension export',2,2,async(t,[id,format],s)=>{const {row}=dataScope(t,id);if(!row.manifest.permissions.includes('data.export')||!['csv','json'].includes(format))fail('Export capability or format denied');
- return executor.invoke(t,'export '+format,[],s,['data.export']);},{...opts,capabilities:['extension.manage','data.export'],timeout:120000,description:'Export reviewed unchanged extension dataset through native save dialog'});
+ cmd('extension export',2,2,async(t,[id,format],s)=>{const {row,r}=dataScope(t,id);if(!row.manifest.permissions.includes('data.export')||!['csv','json'].includes(format))fail('Export capability or format denied');
+ const job=executor.jobs.get(t.id);if(!job)fail('Missing executor lock');const approved=r.dataset;
+ job.validateDatasetExport=identity=>{const fresh=dataScope(t,id);if(fresh.r!==r||!fresh.row.manifest.permissions.includes('data.export')||identity!==approved||!t.dataset.matches(approved))fail('Dataset export authorization changed');};
+ try{return await executor.invoke(t,'export '+format,[],s,['data.export']);}finally{job.validateDatasetExport=null;}},{...opts,capabilities:['extension.manage','data.export'],timeout:120000,description:'Export reviewed unchanged extension dataset through native save dialog'});
 }
 module.exports={registerExtensions};
