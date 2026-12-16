@@ -46,4 +46,4 @@
 - Versioned extension compatibility and atomic legacy migration with exact backup, quarantine, fresh package review and explicit enabling.
 - Profile-scoped Electron single-instance protection, file/directory synchronization and fail-closed approval/result revocation.
 - Historical digest and downgrade regressions, injected write failures, native migration and profile restart coverage; condition-based profile synchronization and disposed debugger cleanup.
-- Version remains 0.0.1. Final paired CI verification pending.
+- Version remains 0.0.1. Paired CI passed; Phase 7.1 closed.
