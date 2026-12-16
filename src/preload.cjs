@@ -1,6 +1,7 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('zero',{
+  browserMenu:point=>ipcRenderer.invoke('zero:browser-menu',point),
   edit:method=>ipcRenderer.invoke('zero:edit',method),
   terminalHistory:(line,expected)=>ipcRenderer.invoke('zero:terminal-history',line,expected),
   terminalPrefill:(line,expected)=>ipcRenderer.invoke('zero:terminal-prefill',line,expected),

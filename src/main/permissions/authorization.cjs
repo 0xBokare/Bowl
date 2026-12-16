@@ -2,7 +2,7 @@
 const {guard,CommandError}=require('../../core/commands.cjs');
 const classes=['focus','hover','scroll'];
 const sessionClass=verb=>verb.startsWith('scroll ')?'scroll':verb;
-function createAuthorization({dialog,getWindow,isActive,now=Date.now}){
+function createAuthorization({dialog,getWindow,isActive,now=Date.now,onChanged=()=>{}}){
  const fixtureScopes=new Set(),sessions=new WeakMap(),epochs=new WeakMap();
  function authorizeFixture(origin){const u=new URL(origin);if(u.protocol!=='http:'||u.hostname!=='127.0.0.1'||u.origin!==origin)throw Error('Invalid test scope');fixtureScopes.add(origin);}
  const revoke=tab=>{const r=sessions.get(tab);if(r?.timer)clearTimeout(r.timer);sessions.delete(tab);epochs.set(tab,(epochs.get(tab)||0)+1);};
@@ -20,7 +20,7 @@ function createAuthorization({dialog,getWindow,isActive,now=Date.now}){
   if(record){revoke(tab);current=scope(tab,frameOrigin,frameId,frameDocument);}
   const result=await dialog.showMessageBox(getWindow(),{signal,type:'warning',buttons:eligible?['Deny','Allow once','Allow reviewed session']:['Deny','Allow once'],defaultId:0,cancelId:0,message:'Allow '+verb+' on '+current.origin+'?',detail:'Zero automation · tab '+tab.id+'\n'+(eligible?'Session permits focus, hover and scroll only, on this document/frame, up to 12 actions within 60 seconds. These can trigger page events. Clicks, typing, selection, key presses and exports need separate approval.':'This action is outside the reusable session scope and may change website state. Independent approval is required.')});
   guard(signal);if(![1,2].includes(result.response)||result.response===2&&!eligible||!same(current,scope(tab,frameOrigin,frameId,frameDocument))||!isActive(tab.id)||tab.isInteractive&&!tab.isInteractive())throw new CommandError('DENIED','Action not approved or page changed');
-  if(result.response===2)sessions.set(tab,{...current,expires:now()+60000,remaining:11});
+  if(result.response===2){const record={...current,expires:now()+60000,remaining:11};record.timer=setTimeout(()=>{if(sessions.get(tab)===record){revoke(tab);onChanged();}},60000);record.timer.unref?.();sessions.set(tab,record);}
  }
  return {authorizeFixture,approve,revoke,status};
 }

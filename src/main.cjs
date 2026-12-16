@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,WebContentsView,ipcMain,session,dialog,Menu,clipboard,screen}=require('electron');
+const {app,BrowserWindow,WebContentsView,ipcMain,session,dialog,Menu,clipboard,screen,nativeImage}=require('electron');
 // Fail closed if an external launcher attempts to disable Chromium's sandbox.
 if(['no-sandbox','disable-setuid-sandbox'].some(flag=>app.commandLine.hasSwitch(flag)||process.argv.includes('--'+flag))){
   console.error('Zero Brouser refuses to run without Chromium sandboxing.');
@@ -48,8 +48,11 @@ const {registerWorkflowLibrary}=require('./main/ipc/workflow-library.cjs');
 const {isTrustedSender}=require('./main/ipc/handlers.cjs');
 const {createLayout}=require('./main/browser/layout.cjs');
 const {installEditing,installPageShortcuts}=require('./main/browser/editing.cjs');
+const {iconData}=require('./main/browser/favicon.cjs');
+const {clampBounds}=require('./main/browser/viewport.cjs');
 let layout;
 let win,store,workflowStore,scriptStore,extensionStore,gateway,active=0,next=1,revision=0,closing=false;const tabs=new Map();let bounds={x:0,y:0,width:0,height:0};
+function dialogWindow(){const focused=BrowserWindow.getFocusedWindow();return focused&&layout&&[...layout.windows.values()].includes(focused)?focused:win;}
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
 function snapshot(){
@@ -59,7 +62,7 @@ function snapshot(){
     // WebContents or its view while destruction is in progress.
     if(t.retiring)return {...identity,title:'Recovering browser target',url:'',loading:false,crashed:!!t.recoveryWasCrashed};
     const w=t.contents;
-    return {...identity,title:w.getTitle()||'New tab',favicon:t.private?undefined:t.favicon,url:w.getURL(),loading:w.isLoading(),crashed:w.isCrashed(),canGoBack:w.navigationHistory.canGoBack(),canGoForward:w.navigationHistory.canGoForward()};
+    return {...identity,title:w.getTitle()||'New tab',favicon:t.private?undefined:t.favicon,connection:t.connection||'none',url:w.getURL(),loading:w.isLoading(),crashed:w.isCrashed(),canGoBack:w.navigationHistory.canGoBack(),canGoForward:w.navigationHistory.canGoForward()};
   })};
 }
 function state(){revision++;if(!closing&&win&&!win.isDestroyed()&&!win.webContents.isDestroyed()){const value=snapshot();win.webContents.send('zero:state',value);layout?.broadcast('zero:state',value);}}
@@ -67,17 +70,20 @@ function show(id){if(tabs.get(active)?.retiring||tabs.get(id)?.retiring)throw ne
 function add(isPrivate=false){if(tabs.size>=24)throw new CommandError('LIMIT','Maximum 24 tabs; close one first');if(closing||tabs.get(active)?.retiring)throw new CommandError('RECOVERY_BLOCKED','Cannot create tab while disposing target');const id=next++,partition=isPrivate?'zero-private-'+id:'persist:zero';secureSession(session.fromPartition(partition));const view=new WebContentsView({webPreferences:{partition,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});const t={id,view,contents:view.webContents,session:view.webContents.session,refs:new References(id),private:isPrivate,network:new network.Capture(),findings:[],dataset:new Dataset(),isInteractive:()=>!closing&&!t.retiring&&active===id&&bounds.width>0&&bounds.height>0,screenOrigin:()=>{const b=win.getContentBounds(),v=view.getBounds();return {x:b.x+v.x,y:b.y+v.y};}};t.revokeAutomation=()=>authorization.revoke(t);tabs.set(id,t);const w=view.webContents;
 w.setZoomFactor(store.settings().defaultZoom);
 installEditing(w,Menu,()=>win);installPageShortcuts(w,action=>{if(closing||active!==id)return;win.webContents.focus();win.webContents.send('zero:chrome-shortcut',action);});
-w.on('page-favicon-updated',(_event,urls)=>{if(t.retiring||closing)return;t.favicon=!t.private?urls.find(u=>typeof u==='string'&&u.length<=32768&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(u)):undefined;state();});
+w.on('page-favicon-updated',async(_event,urls)=>{if(t.retiring||closing||t.private||active!==id)return;let origin;try{origin=new URL(w.getURL()).origin;}catch{return;}const input=urls.find(u=>typeof u==='string'&&u.startsWith('data:image/png;base64,'))||urls[0];if(!input||t.faviconSource===input)return;t.faviconFetch?.abort();const controller=new AbortController(),doc=t.refs.document;t.faviconSource=input;t.faviconFetch=controller;const timeout=setTimeout(()=>controller.abort(),2000);try{const data=await iconData(input,origin,t.session,nativeImage,controller.signal);if(data&&!closing&&!t.retiring&&!controller.signal.aborted&&t.refs.document===doc&&t.faviconFetch===controller){t.favicon=data;state();}}catch{}finally{clearTimeout(timeout);if(t.faviconFetch===controller)t.faviconFetch=null;}});
+w.on('did-start-navigation',(e,_url,_same,isMain)=>{if((e.isMainFrame??isMain)!==false){t.connection='pending';t.faviconFetch?.abort();t.faviconSource=null;t.favicon=undefined;}});
+w.on('did-finish-load',()=>{if(t.retiring||closing)return;try{const p=new URL(w.getURL()).protocol;t.connection=p==='https:'?'https':p==='http:'?'http':'none';}catch{t.connection='none';}state();});
+w.on('did-fail-load',(_e,code,_description,_url,isMain)=>{if(isMain&&code!==-3&&!t.retiring&&!closing){t.connection='failed';state();}});
 w.on('did-navigate',(_event,url)=>{if(t.retiring||closing)return;recorder.navigation(t,url);try{store.record({private:t.private,url,title:w.getTitle()});}catch{console.warn('Browsing history write failed');}});
 w.setWindowOpenHandler(()=>({action:'deny'}));const navigationGuard=(e,url)=>{const destination=e.url||url;try{safeURL(destination);if(gateway&&!gateway.navigationAllowed(t,destination,e.isMainFrame!==false)){e.preventDefault();executor.abort(t);}}catch{e.preventDefault();if(t.workflowScope)executor.abort(t);}};
 w.on('will-navigate',navigationGuard);w.on('will-redirect',navigationGuard);
 w.on('did-start-navigation',(e,url,_same,isMain)=>{if(t.workflowScope&&(e.isMainFrame??isMain)!==false&&!gateway.navigationAllowed(t,e.url||url,true))executor.abort(t);});
-for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,()=>{if(t.retiring||closing)return;authorization.revoke(t);t.terminalHistory=null;t.favicon=undefined;if(event==='render-process-gone')t.network.pause('stopped');void recorder.pause(t);monitoring.invalidate(t);recovery.revokeChallenge(t);t.workflowChallenge=null;t.securityChallenge=null;t.extensionChallenge=null;t.extensionInstall=null;t.extensionResult=null;t.dataset.clear();const dataJob=executor.jobs.get(t.id);if(dataJob)dataJob.datasetStage=null;t.findings=[];t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:event!=='render-process-gone'});state();});
+for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,()=>{if(t.retiring||closing)return;authorization.revoke(t);t.terminalHistory=null;t.faviconFetch?.abort();t.faviconSource=null;t.favicon=undefined;if(event==='render-process-gone')t.network.pause('stopped');void recorder.pause(t);monitoring.invalidate(t);recovery.revokeChallenge(t);t.workflowChallenge=null;t.securityChallenge=null;t.extensionChallenge=null;t.extensionInstall=null;t.extensionResult=null;t.dataset.clear();const dataJob=executor.jobs.get(t.id);if(dataJob)dataJob.datasetStage=null;t.findings=[];t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:event!=='render-process-gone'});state();});
 w.debugger.on('message',(_event,method,params)=>{if(t.retiring||closing)return;t.network.event(method,params);recorder.event(t,method,params,t.isInteractive()&&!executor.jobs.has(t.id),state);monitoring.event(t,method,params,state);if(method==='Page.frameDetached'){monitoring.invalidate(t);recovery.revokeChallenge(t);t.workflowChallenge=null;t.securityChallenge=null;t.extensionChallenge=null;t.extensionInstall=null;t.extensionResult=null;t.dataset.clear();const dataJob=executor.jobs.get(t.id);if(dataJob)dataJob.datasetStage=null;t.findings=[];t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:true});state();}});
 w.debugger.on('detach',()=>{if(t.retiring||closing)return;t.network.pause('stopped');void recorder.pause(t);monitoring.invalidate(t);recovery.revokeChallenge(t);t.workflowChallenge=null;t.securityChallenge=null;t.extensionChallenge=null;t.extensionInstall=null;t.extensionResult=null;t.dataset.clear();const dataJob=executor.jobs.get(t.id);if(dataJob)dataJob.datasetStage=null;t.findings=[];t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t);state();});
 for(const event of ['did-navigate','page-title-updated','did-start-loading','did-stop-loading','did-fail-load'])w.on(event,()=>{if(!t.retiring&&!closing)state();});
 show(id);return id;}
-function close(id){const old=tabs.get(id);if(!old)throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(old.retiring||executor.recoveries.has(id))throw new CommandError('BUSY','Target recovery is in progress');if(executor.jobs.has(id)&&executor.jobs.get(id).name!=='tab close')throw new CommandError('BUSY','Tab has pending operation; cancel and wait for it to drain before closing');if(id===active)win.contentView.removeChildView(old.view);old.network.pause('stopped');old.network.clear();old.dataset.clear();old.extensionResult=null;void recorder.discard(old);monitoring.invalidate(old);tabs.delete(id);old.view.webContents.close();if(id===active){active=0;if(tabs.size)show(tabs.keys().next().value);else add();}state();return 'Closed';}
+function close(id){const old=tabs.get(id);if(!old)throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(old.retiring||executor.recoveries.has(id))throw new CommandError('BUSY','Target recovery is in progress');if(executor.jobs.has(id)&&executor.jobs.get(id).name!=='tab close')throw new CommandError('BUSY','Tab has pending operation; cancel and wait for it to drain before closing');if(id===active)win.contentView.removeChildView(old.view);old.faviconFetch?.abort();old.network.pause('stopped');old.network.clear();old.dataset.clear();old.extensionResult=null;void recorder.discard(old);monitoring.invalidate(old);tabs.delete(id);old.view.webContents.close();if(id===active){active=0;if(tabs.size)show(tabs.keys().next().value);else add();}state();return 'Closed';}
 async function recoverTarget(t,signal,confirmation){
   const w=t.contents,job=executor.jobs.get(t.id);
   guard(signal);
@@ -115,7 +121,7 @@ async function recoverTarget(t,signal,confirmation){
   return result;
 }
 function tabId(value){if(!/^[1-9]\d*$/.test(value)||!Number.isSafeInteger(Number(value)))throw new CommandError('INVALID_ARGUMENTS','Invalid tab ID');return Number(value);}
-const authorization=createAuthorization({dialog,getWindow:()=>{const focused=BrowserWindow.getFocusedWindow();return focused&&layout&&[...layout.windows.values()].includes(focused)?focused:win;},isActive:id=>id===active});
+const authorization=createAuthorization({dialog,getWindow:dialogWindow,isActive:id=>id===active,onChanged:state});
 const {authorizeFixture,approve}=authorization;
 module.exports={authorizeFixture};
 const registry=new Registry();
@@ -182,7 +188,7 @@ cmd('data clear',0,0,t=>{t.extensionResult=null;return t.dataset.clear();},{capa
 for(const format of ['json','csv'])cmd('export '+format,0,0,(t,_,signal)=>exportDataset({
  tab:t,format,signal,isActive:id=>!closing&&active===id&&tabs.get(id)===t,
  authorize:executor.jobs.get(t.id)?.validateDatasetExport,
- selectDestination:({rowCount,privateTab})=>dialog.showSaveDialog(win,{title:'Export '+(privateTab?'private ':'')+'dataset ('+rowCount+' rows)',message:'Review extracted data for sensitive content before sharing.',defaultPath:'zero-data.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]}),
+ selectDestination:({rowCount,privateTab})=>dialog.showSaveDialog(dialogWindow(),{title:'Export '+(privateTab?'private ':'')+'dataset ('+rowCount+' rows)',message:'Review extracted data for sensitive content before sharing.',defaultPath:'zero-data.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]}),
  write:safeExport
 }),{capabilities:['data.export'],timeout:120000,sensitive:true});
 cmd('element search',1,1,async(t,[query])=>{const {filterElements}=await import('./shared/element-filter.mjs');return filterElements(t.refs.list(),{query});},{capabilities:['page.read'],sensitive:true});
@@ -199,7 +205,7 @@ cmd('network info',1,1,(t,[id])=>network.check(t).info(id),netOpts);
 cmd('network filter',1,5,(t,args)=>{const filter={};for(const arg of args){const i=arg.indexOf('=');const k=arg.slice(0,i),v=arg.slice(i+1);if(i<1||!['query','method','status','type','sort'].includes(k)||v.length>100||Object.hasOwn(filter,k))throw new CommandError('INVALID_ARGUMENTS','Use query=, method=, status=, type=, sort=');filter[k]=v;}if(filter.sort&&!['newest','duration','size'].includes(filter.sort))throw new CommandError('INVALID_ARGUMENTS','Unsupported sort');return network.check(t).list(filter);},netOpts);
 cmd('network export',0,0,async(t,_,signal)=>{
  const c=network.check(t),payload=c.export(),doc=t.refs.document,origin=security.origin(t);
- const selected=await dialog.showSaveDialog(win,{title:'Export redacted network metadata (review capture first)',defaultPath:'zero-network.json',buttonLabel:'Export',filters:[{name:'Zero Network JSON',extensions:['json']}]});
+ const selected=await dialog.showSaveDialog(dialogWindow(),{title:'Export redacted network metadata (review capture first)',defaultPath:'zero-network.json',buttonLabel:'Export',filters:[{name:'Zero Network JSON',extensions:['json']}]});
  guard(signal);if(selected.canceled||!selected.filePath)throw new CommandError('CANCELLED','Export cancelled');
  const validate=()=>{guard(signal);if(active!==t.id||t.private||t.retiring||closing||t.refs.document!==doc||security.origin(t)!==origin||network.check(t)!==c)throw new CommandError('DENIED','Export scope changed');};
  await safeExport(selected.filePath,payload,validate);return {exported:true,bytes:Buffer.byteLength(payload)};
@@ -213,7 +219,7 @@ cmd('security scope',0,0,t=>localTest.prepare(t),{capabilities:['security.test']
 cmd('security test',1,1,(t,[token],s)=>localTest.execute(t,token,s,executor),{capabilities:['security.test'],sensitive:true,timeout:15000,description:'Execute approved inert local marker checks, never submit'});
 cmd('security report',1,1,async(t,[format],signal)=>{
  const payload=security.report(t,format,process.versions.chrome||'unknown'),scope=security.origin(t),doc=t.refs.document;
- const selected=await dialog.showSaveDialog(win,{title:'Export reviewed security observations (sanitized, not a certification)',defaultPath:'zero-security.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]});
+ const selected=await dialog.showSaveDialog(dialogWindow(),{title:'Export reviewed security observations (sanitized, not a certification)',defaultPath:'zero-security.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]});
  guard(signal);if(selected.canceled||!selected.filePath)throw new CommandError('CANCELLED','Export cancelled');
  const validate=()=>{guard(signal);if(active!==t.id||t.private||t.retiring||closing||t.refs.document!==doc||security.origin(t)!==scope)throw new CommandError('DENIED','Report scope changed');};
  await safeExport(selected.filePath,payload,validate);return {exported:true,format,bytes:Buffer.byteLength(payload)};
@@ -221,15 +227,16 @@ cmd('security report',1,1,async(t,[format],signal)=>{
 const granted=new Set(['page.read','data.read','tab.manage','browser.navigate','page.interact','data.export','network.read','network.capture','security.read','security.test','extension.manage']);
 const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
 const datasetOps=createDatasetOperations(executor);
-const extensionManager=registerExtensions({cmd,store:{list:()=>extensionStore.list(),get:id=>extensionStore.get(id),candidate:(...args)=>extensionStore.candidate(...args),install:x=>extensionStore.install(x),setEnabled:(...args)=>extensionStore.setEnabled(...args),remove:id=>extensionStore.remove(id)},executor,tabs,isActive:id=>!closing&&id===active&&tabs.has(id),getWindow:()=>win,dialog,state});
+const extensionManager=registerExtensions({cmd,store:{list:()=>extensionStore.list(),get:id=>extensionStore.get(id),candidate:(...args)=>extensionStore.candidate(...args),install:x=>extensionStore.install(x),setEnabled:(...args)=>extensionStore.setEnabled(...args),remove:id=>extensionStore.remove(id)},executor,tabs,isActive:id=>!closing&&id===active&&tabs.has(id),getWindow:dialogWindow,dialog,state});
 if(ownsProfile)app.on('second-instance',()=>{if(win&&!win.isDestroyed()&&!closing){if(win.isMinimized())win.restore();win.show();win.focus();}});
 if(ownsProfile)app.whenReady().then(()=>{store=createStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));scriptStore=createScriptStore(app.getPath('userData'));extensionStore=createExtensionStore(app.getPath('userData'));gateway=createGateway({executor,store:workflowStore,isActive:id=>!closing&&id===active&&tabs.has(id),state});Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 installEditing(win.webContents,Menu,()=>win);
 win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
 layout=createLayout({root:app.getPath('userData'),win,BrowserWindow,screen,preload:path.join(__dirname,'preload.cjs'),html:path.join(__dirname,'renderer-dist','index.html'),changed:()=>{if(tabs.has(active)){const t=current();authorization.revoke(t);t.workflowChallenge=null;t.extensionChallenge=null;t.extensionInstall=null;t.securityChallenge=null;}state();},onWindow:w=>installEditing(w.webContents,Menu,()=>w)});
-registerIpc({ipcMain,win,layout,clipboard,store,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),isClosing:()=>closing,applyBounds:value=>{if((!value.width||!value.height)&&(bounds.width>0&&bounds.height>0)){authorization.revoke(current());current().workflowChallenge=null;current().securityChallenge=null;current().extensionChallenge=null;current().extensionInstall=null;executor.abort(current());void recorder.pause(current());}bounds=value;if(current().retiring||current().contents.isDestroyed())return;const view=current().view;view.setBounds(bounds);view.setVisible(bounds.width>0&&bounds.height>0);}});
-registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace')});
-registerScriptLibrary({ipcMain,win,dialog,executor,current,store:scriptStore,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace')});
+registerIpc({ipcMain,win,layout,Menu,clipboard,store,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),isClosing:()=>closing,applyBounds:value=>{if((!value.width||!value.height)&&(bounds.width>0&&bounds.height>0)){authorization.revoke(current());current().workflowChallenge=null;current().securityChallenge=null;current().extensionChallenge=null;current().extensionInstall=null;executor.abort(current());void recorder.pause(current());}bounds=value;if(current().retiring||current().contents.isDestroyed())return;const view=current().view;view.setBounds(bounds);view.setVisible(bounds.width>0&&bounds.height>0);}});
+registerWorkflowLibrary({ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>layout.role(e)==='workspace',dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace')});
+registerScriptLibrary({ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>layout.role(e)==='workspace',dialog,executor,current,store:scriptStore,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace')});
+win.on('resize',()=>{if(!closing&&tabs.has(active)&&!current().retiring){const v=current().view,b=clampBounds(bounds,win.getContentSize());v.setBounds(b);v.setVisible(b.width>0&&b.height>0);}});
 win.loadFile(path.join(__dirname,'renderer-dist','index.html'));win.webContents.once('did-finish-load',()=>{add();layout.restore();});let shutdownComplete=false;
 win.on('close',e=>{
  if(shutdownComplete)return;
