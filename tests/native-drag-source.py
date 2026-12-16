@@ -1,4 +1,4 @@
-"""Test-only GTK X11 source for a native file drag; no app privileges."""
+"""Test-only GTK X11 source for an actual native file drag."""
 import sys
 from pathlib import Path
 import gi
@@ -18,7 +18,17 @@ window.add(source)
 source.drag_source_set(Gdk.ModifierType.BUTTON1_MASK,
                        [Gtk.TargetEntry.new("text/uri-list", 0, 0)],
                        Gdk.DragAction.COPY)
-source.connect("drag-data-get", lambda _w, _ctx, data, _info, _time: data.set_uris([target.as_uri()]))
+def get_data(_widget, _context, data, _info, _time):
+    print("GTK_DRAG_DATA", flush=True)
+    data.set_uris([target.as_uri()])
+source.connect("drag-data-get", get_data)
+source.connect("drag-begin", lambda *_: print("GTK_DRAG_BEGIN", flush=True))
+source.connect("drag-end", lambda *_: print("GTK_DRAG_END", flush=True))
+def failed(_widget, _context, result):
+    print("GTK_DRAG_FAILED", result.value_nick, flush=True)
+    return False
+source.connect("drag-failed", failed)
 window.connect("destroy", Gtk.main_quit)
 window.show_all()
+print("GTK_READY", flush=True)
 Gtk.main()
