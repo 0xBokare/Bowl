@@ -12,7 +12,7 @@ app.on('will-quit',()=>{for(const s of servers){s.closeAllConnections();s.close(
 async function main(){
  stage('servers');const plain=await listen(http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/plain','Access-Control-Allow-Origin':'*'});res.end('loopback fixture');}));
  const ports={};
- for(const kind of ['valid','mismatch','untrusted']){
+ for(const kind of ['valid','mismatch','untrusted','expired']){
   ports[kind]=await listen(https.createServer({key:fs.readFileSync(path.join(root,kind+'.key')),cert:fs.readFileSync(path.join(root,kind+'.crt'))},(req,res)=>{
    res.writeHead(200,{'Content-Type':'text/html','X-Content-Type-Options':'nosniff','Strict-Transport-Security':'max-age=3600','Set-Cookie':'fixture=not-exported; Secure; HttpOnly; SameSite=Lax'});
    res.end('<title>Zero HTTPS fixture</title><p>Local HTTPS fixture</p>');
@@ -31,7 +31,7 @@ async function main(){
  const transport=await ok('security transport');assert.equal(transport.origin,origin);assert(transport.tls.some(t=>t.state==='secure'));
  stage('loopback subresource');const mixed=await bounded('mixed content',view.webContents.executeJavaScript("fetch('http://127.0.0.1:"+plain+"').then(r=>r.ok?'allowed':'http-error').catch(()=> 'blocked')"));
  assert(['allowed','blocked'].includes(mixed));console.log('HTTPS_LOOPBACK_HTTP_BEHAVIOR '+mixed);
- for(const [kind,error] of [['mismatch','ERR_CERT_COMMON_NAME_INVALID'],['untrusted','ERR_CERT_AUTHORITY_INVALID']]){
+ for(const [kind,error] of [['mismatch','ERR_CERT_COMMON_NAME_INVALID'],['untrusted','ERR_CERT_AUTHORITY_INVALID'],['expired','ERR_CERT_DATE_INVALID']]){
   stage(kind);await assert.rejects(bounded(kind,view.webContents.loadURL('https://127.0.0.1:'+ports[kind])),e=>String(e).includes(error));
  }
  console.log('PHASE7_HTTPS_REGRESSION trusted local TLS, redacted cookie, hostname mismatch and untrusted certificate rejection verified');
