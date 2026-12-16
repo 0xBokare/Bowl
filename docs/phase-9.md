@@ -2,6 +2,10 @@
 
 Status: draft; latest-head CI and physical acceptance pending. The proposed 0xBrowser identity is withdrawn. Product 0xOwl (Zero-X-Owl), developer 0xBokare, version 0.0.1, MIT, Linux x64. Preserve the original repository, existing Phase 9 branch and PR #9 rather than duplicate the stacked history. Base Phase 8 fa3a8c674cc3d5ca7c31ddd07b7d50b52220ecfc; withdrawn branch starting head 40a0d75b3c5e7198950504a8757c62da70c5d07d.
 
+## Maintainer-approved owl artwork refresh
+
+The earlier slashed-zero glyph has been superseded by the approved geometric owl silhouette, including ear tufts, cheek feathers, accent brow, white oval zero and round O eyes, and x-shaped beak. The shared vector source generates the README lockup, application SVG, all brand variants and PNG launcher icons. Existing historical evidence remains revision-bound; the refresh requires fresh CI.
+
 ## Implemented in the 0xOwl transition
 - Original slashed-zero / round O / x-beak editable logo, light/dark/transparent/monochrome symbols, wordmark and banner, deterministic 16–512 px PNG rasterizer and package icon checks.
 - Visible product names, native windows, menus, help, onboarding, settings, dialogs, report headings and exports; exact terminal prompt 0xO >, welcome version/tagline and separately visible tab/private context. Commands and browser-only execution unchanged.
