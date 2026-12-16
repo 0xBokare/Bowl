@@ -81,6 +81,16 @@ jobs:
         run: |
           ln -s "$PWD/node_modules" phase8-baseline/node_modules
           (cd phase8-baseline && npm run renderer:build)
+      - name: Check out withdrawn Phase 9 identity for migration verification
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: 40a0d75b3c5e7198950504a8757c62da70c5d07d
+          path: phase9-withdrawn
+          persist-credentials: false
+      - name: Build withdrawn identity renderer
+        run: |
+          ln -s "$PWD/node_modules" phase9-withdrawn/node_modules
+          (cd phase9-withdrawn && npm run renderer:build)
       - name: Native Phase 8 profile upgrade and rollback
         run: xvfb-run -a bash -e -c 'openbox > /tmp/zero-phase9-upgrade-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; bash tests/phase9-profile-upgrade.sh'
       - name: Verify isolated HTTPS certificate trust and rejection

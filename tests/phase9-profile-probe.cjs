@@ -34,7 +34,7 @@ app.whenReady().then(async()=>{
   fs.writeFileSync(record,JSON.stringify({workflowId:flow.id,scriptId:draft.id,appName:app.getName()}),{mode:0o600});
  }else{
   const expected=JSON.parse(fs.readFileSync(record,'utf8'));
-  assert.equal(app.getName(),path.basename(root)==='phase8-baseline'?expected.appName:'0xBrowser','Unexpected runtime identity');
+  assert.equal(app.getName(),path.basename(root)==='phase8-baseline'?expected.appName:path.basename(root)==='phase9-withdrawn'?'0xBrowser':'0xOwl','Unexpected runtime identity');
   assert.equal(settings.theme,'light');assert.equal(settings.terminalFontSize,15);assert.equal(settings.onboardingDismissed,true);
   const lib=await call('getLibrary');assert(lib.bookmarks.some(x=>x.url===url+'/'));assert(lib.history.some(x=>x.url===url+'/'));
   const flows=await call('workflowLibrary',{action:'list'});assert.equal(flows.length,1);assert.equal(flows[0].id,expected.workflowId);assert.deepEqual(flows[0].workflow,workflow);
