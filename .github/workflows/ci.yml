@@ -1,5 +1,12 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_call:
+    inputs:
+      revision:
+        type: string
+        required: true
 permissions:
   contents: read
 jobs:
@@ -10,6 +17,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ inputs.revision || github.sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
@@ -47,7 +55,7 @@ jobs:
           test -f "$source"
           opts=(-o "Dir::Etc::sourcelist=$source" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
           sudo apt-get "${opts[@]}" update
-          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool squashfs-tools scrot libnss3-tools openssl
+          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool squashfs-tools scrot libnss3-tools openssl python3-jsonschema
       - name: Run desktop test with a focused X11 window
         id: desktop
         run: |
@@ -92,6 +100,22 @@ jobs:
           sudo chown root:root squashfs-root/chrome-sandbox
           sudo chmod 4755 squashfs-root/chrome-sandbox
           xvfb-run -a bash tests/packaged-smoke.sh "$PWD/squashfs-root/AppRun"
+      - name: Generate and validate release inventory
+        if: success()
+        run: |
+          image=$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)
+          test -n "$image"
+          node scripts/release-inventory.cjs generate "$image" release-candidate
+          /usr/bin/python3 -c 'import json,jsonschema; jsonschema.validate(json.load(open("release-candidate/sbom.spdx.json")),json.load(open("scripts/schemas/spdx-2.3.json")))'
+          node scripts/release-inventory.cjs verify release-candidate
+          (cd release-candidate && sha256sum -c SHA256SUMS)
+          cp test-diagnostics/npm-audit.json release-candidate/npm-audit.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: success()
+        with:
+          name: internal-release-candidate
+          path: release-candidate/
+          if-no-files-found: error
       - name: Preserve packaging diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
