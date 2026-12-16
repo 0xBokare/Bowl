@@ -53,7 +53,7 @@ async function main(){
  const captureApi=Object.fromEntries(['isCapturingAudio','isCapturingVideo','isBeingCaptured','isCurrentlyAudible'].map(k=>[k,typeof target[k]]));
  allowed.add('video');
  await js('(async()=>{window.syntheticStream=await navigator.mediaDevices.getUserMedia({video:true});return true})()');
- const old=target;allowed.clear();w.destroy();assert(old.isDestroyed());
+ const old=target;allowed.clear();const destroyed=new Promise(resolve=>old.once('destroyed',resolve));w.destroy();await Promise.race([destroyed,sleep(5000).then(()=>{throw Error('Native WebContents destruction timed out')})]);assert(old.isDestroyed());
  target=null;w=await create();await deny({video:true});await deny({audio:true});w.destroy();target=null;
  assert(observations.some(o=>o.allowed)&&observations.some(o=>!o.allowed));
  const report={electron:process.versions.electron,chromium:process.versions.chrome,results,observations,captureApi,oldContentsDestroyed:true,freshDocumentDenied:true,limitations:'Separate controlled test session only. Fixture stop and destroyed WebContents are not independent physical capture cessation evidence; no production approval or trusted active-use indicator.'};
