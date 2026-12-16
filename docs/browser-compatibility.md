@@ -45,3 +45,22 @@ Maintainer: use docs/physical-testing.md to record ordinary website results (e.g
 Phase 10 revision da387599: downloaded packaging diagnostics 16987455678; visually confirmed rendered docked terminal, restored floating workspace, approved mark and wordmark, About and native find highlighting. Inspected all seven extracted PNG launcher icons (16–512 px) and desktop entry (Name=0xOwl, Icon=zero-brouser, stable identifier). Omnibox capture still lacked visible list despite DOM assertion; tightened capture to wait for native viewport below the list and keyboard-selected option. A real installed desktop launcher is still unverified.
 
 Further native omnibox evidence: the complete pasted query was visible but no title match existed. History recorded at did-navigate before the final page title. Phase 10 refreshes only existing history entries after successful load, preserving visit time, private exclusion, opt-out and clear-history behavior; the library refreshes after loading changes. The native regression waits for the actual stored title, enters the exact query, then verifies visible viewport and selected option. New tests are subject to revision-bound CI.
+
+## Phase 10.1 capability audit (implementation, qualification separate)
+
+| Capability | Classification | Root cause / new boundary |
+|---|---|---|
+| Downloads | Implemented source, native verification pending | Previously globally prevented will-download; new reviewed DownloadItem path, native destination, async staging, progress, cancel/pause/resume, folder, bounded history |
+| Upload | Unverified until native fixture passes | Native Chromium chooser, not a privileged upload API; single/multiple/cancel/drag/drop need real verification |
+| Website permissions | Partial | Global deny replaced only for narrowly scoped notifications; devices and background checks denied |
+| Site information | Partial | Origin, connection state, permission decision, root-matching cookie count, exact supported storage deletion; no raw cookie values or broad domain deletion |
+| Session restore | Implemented source, native restart tests pending | Previously startup always add(); opt-in clean root-only snapshot, lazy normal tabs |
+| PDF | Partial/unverified | Controlled two-page PDF download fallback; embedded PDF viewer, page nav, text/find/zoom not qualified |
+| HTML5 media | Unverified until native fixture passes | WAV PCM and VP8 WebM probe; ordinary codecs and real output/DRM not assumed |
+| Context menus | Partial | Existing edit/link actions plus copy link, Save Link As, back/forward/reload; no direct privileged inspection bypass |
+| Keyboard | Implemented source | Ctrl+J/H/D, Ctrl+Tab/Shift, Ctrl+Shift+T, F11; legacy shortcuts retained |
+| Popups / HTTP auth | Restricted / missing | Unexpected window.open denied; explicit context new tab; secure credentials prompt deferred |
+| Site cookies | Partial | Count matching root, no raw values; exact domain cookie deletion deferred |
+| Private close / recovery | Partial | Cancel private downloads and revoke permissions, legacy partition isolation; OS chooser, device behavior and actual long soak pending |
+
+Other Phase 10 classifications remain unless superseded above. Actual native results are revision-bound in PR #11. No full Chrome compatibility or physical claim.
