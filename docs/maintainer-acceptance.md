@@ -51,7 +51,7 @@ Use the verified implementation `22aa2942f7137e26ff865efd30519f9e12530e38` [cand
 ## Phase 9 physical acceptance (all pending)
 
 - [ ] Back up actual Phase 8 profile offline, test with a disposable copy; verify cookies, settings, bookmarks, history, layouts, workflows, drafts and extensions; verify rollback and second-instance rejection.
-- [ ] Verify 0xBrowser desktop launcher, icon sizes, native FUSE and sandboxed extracted startup as non-root.
+- [ ] Verify 0xOwl desktop launcher, icon sizes, native FUSE and sandboxed extracted startup as non-root.
 - [ ] Verify X11 and Wayland clipboard, repeated native shortcuts, selected webpage text, context menus, floating tools, workflow/script editors and dataset preview.
 - [ ] Verify actual drag/resize, both floating tools, compact dimensions, keyboard focus, scaling, accessibility and browser-only space.
 - [ ] Verify approval cancellation, origin/document changes, sensitive prompts and private browsing isolation.

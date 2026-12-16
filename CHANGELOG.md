@@ -75,7 +75,13 @@
 - Recognized SPDX SBOM with stated native coverage limits, manifest, SHA-256 inventory and artifact retrieval verification; dedicated fail-closed internal candidate workflow.
 - Verified 132/132 tests, paired CI 49726485197 / 49726492789, no public release, version remains 0.0.1.
 
-## Unreleased — Phase 9 draft
+## Unreleased — Phase 9 official 0xOwl identity
+
+- Withdraw the proposed 0xBrowser name; adopt 0xOwl, the original 0xO owl mark, and the exact `0xO >` terminal prompt.
+- Preserve legacy profile, IPC, extension and workflow identities; maintain history and verify all three product identities in the native migration harness.
+- Current 0xOwl build qualification pending. No release or version change.
+
+## Historical Phase 9 draft — withdrawn 0xBrowser
 
 - Rebrand visible application surfaces and Linux launcher as 0xBrowser; original vector and deterministic raster icons.
 - New AppImage, CI artifact and npm names; runtime display name 0xBrowser, legacy bootstrap aliases and profile storage preserved.

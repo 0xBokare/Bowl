@@ -31,9 +31,9 @@ Implementation on draft PR #8. Browser-first shell, docked/native floating tools
 
 Phase 8 automated qualification: passed at `22aa2942f7137e26ff865efd30519f9e12530e38`. Internal unsigned Linux candidate ready for physical maintainer retest. No merge/release without authorization; see docs/phase-8.md.
 
-## Phase 9 — 0xBrowser rebranding and usability refinement
+## Phase 9 — Official 0xOwl identity
 
-Current milestone. Preserve all storage, API, IPC and sandbox boundaries. Qualification and physical review are not yet complete.
+Current milestone: owl logo, terminal identity, profile compatibility, native UX, clipboard hardening, reviewed automation and Linux packaging. Preserve all storage, API, IPC and sandbox boundaries. Qualification and physical review are not yet complete.
 
 ## Phase 10 — Integration and physical acceptance
 
@@ -45,4 +45,8 @@ Proposed 0.1.0-alpha.1 only after explicit maintainer release approval. Finalize
 
 ## Phase 12 — Secure programmable scripting runtime
 
-Research only: separately isolated runtime, restricted capability-based host API, bounded CPU/memory, cancellation/timeouts, adversarial testing, editor and SDK improvements. No executable scripts until independent containment qualification.
+Research only: separately isolated runtime, restricted 0xOwl capability-based host API, bounded CPU/memory, cancellation/timeouts, adversarial testing, editor and SDK improvements. No executable scripts until independent containment qualification.
+
+## Phase 13 — Ecosystem and platform expansion
+
+Future only: extension development tools, additional declarative automation, data extraction, advanced developer tooling, Windows/macOS builds, compatibility/accessibility, community documentation.
