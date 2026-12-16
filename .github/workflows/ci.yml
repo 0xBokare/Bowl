@@ -76,6 +76,7 @@ jobs:
         run: xvfb-run -a -s '-screen 0 1920x1080x24' bash -e -c 'openbox >/tmp/owl-browser-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 170s npm run test:browser'
       - name: Actual browser session restoration and crash-loop prevention
         id: browser-session
+        if: ${{ !cancelled() && steps.desktop.outcome == 'success' && steps.phase8.outcome == 'success' }}
         run: xvfb-run -a -s '-screen 0 1920x1080x24' bash -e -c 'openbox >/tmp/owl-session-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; bash tests/browser-session.sh'
       - name: Check out verified Phase 8 source for real profile upgrade
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
