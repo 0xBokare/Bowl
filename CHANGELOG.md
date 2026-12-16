@@ -67,3 +67,10 @@
 ### Phase 7.5 — onboarding and instrumentation
 - Persistent dismissible welcome guide, searchable trusted command registry, explicit loopback practice page, tab context and catalog completion, browser shortcuts.
 - Reproducible native synthetic benchmarks and bounded independent inspection batches. Final paired CI 49721385396 / 49721390868 verified 121 tests, all native and Linux packaging gates; measured scan latency 54.7% lower on matching runner CPU models. Internal scope verified; remaining dependency and release gates documented.
+
+### Phase 7.6 — internal candidate engineering
+- Replace legacy Builder with checksum-pinned Electron Packager Linux pipeline; final installed full/prod npm audit zero.
+- Atomic restricted export replacement, fatal UTF-8 migration, simulated alpha compatibility for six bundles, separate privacy deletion controls and expanded isolated HTTPS tests.
+- Runtime About, compact layout and workspace focus correction, terminal escape, 300-cycle stability and genuine screenshots.
+- Recognized SPDX SBOM with stated native coverage limits, manifest, SHA-256 inventory and artifact retrieval verification; dedicated fail-closed internal candidate workflow.
+- Verified 132/132 tests, paired CI 49726485197 / 49726492789, no public release, version remains 0.0.1.

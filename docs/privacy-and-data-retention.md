@@ -9,3 +9,7 @@
 - Disk permissions: newly created app-owned data files use restrictive permissions and atomic replacement where implemented; filesystem access by the OS user and backups are outside the application trust boundary.
 
 For a public release, independent review and a user-facing retention policy across supported platforms remain required.
+
+## Final deletion/export controls
+
+Library provides separate confirmed clear-history, clear-bookmarks and HTTP-cache actions; cache clear is not a site-storage or cookie purge. Capture clear and security finding deletion require explicit confirmation in their workspaces. Private history and library modification remain prohibited. Shared native export replacement uses restricted temporary files and revalidation before rename; the final path has mode 0600, including overwrite. No forensic secure deletion or cancellation of an already-dispatched OS write is promised.
