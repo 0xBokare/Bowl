@@ -54,12 +54,12 @@ async function profileRegression(url){
   const primary=launch(shared,'primary');
   await ready(primary);
   assert.equal(fs.readFileSync(file+'.phase6.bak','utf8'),legacy);
-  const snapshot=fs.readFileSync(file,'utf8');
+  const snapshot=fs.readFileSync(file,'utf8'),layoutFile=path.join(shared,'zero-layout.json'),layoutSnapshot=fs.readFileSync(layoutFile,'utf8');
   const secondary=launch(shared,'secondary');await finished(secondary);
-  assert.equal(fs.readFileSync(file,'utf8'),snapshot);
+  assert.equal(fs.readFileSync(file,'utf8'),snapshot);assert.equal(fs.readFileSync(layoutFile,'utf8'),layoutSnapshot);
   const separate=launch(independent,'independent');await finished(separate);assert(separate.output().includes('PROFILE_INDEPENDENT_VERIFIED'));
   fs.writeFileSync(path.join(shared,'finish-probe'),'done');await finished(primary);
-  const restart=launch(shared,'restart');await finished(restart);assert(restart.output().includes('PROFILE_RESTART_VERIFIED'));
+  const restart=launch(shared,'restart');await finished(restart);assert(restart.output().includes('PROFILE_RESTART_VERIFIED'));assert(restart.output().includes('PHASE8_PROFILE_LAYOUT_RESTART_VERIFIED'));
   console.log('PHASE7_PROFILE_REGRESSION migration quarantine recovery secondary exit independent profile restart verified');
  }catch(e){for(const p of children)console.error('PROFILE_CHILD_DIAGNOSTIC',p.output());throw e;}finally{for(const p of children)if(p.child.exitCode===null&&p.child.signalCode===null)p.child.kill('SIGKILL');await Promise.all(children.map(p=>p.done));fs.rmSync(root,{recursive:true,force:true});}
 }
