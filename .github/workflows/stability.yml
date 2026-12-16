@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - tests/stability-probe.cjs
+      - tests/phase8-desktop.cjs
       - scripts/stability.sh
       - .github/workflows/stability.yml
   workflow_dispatch:
