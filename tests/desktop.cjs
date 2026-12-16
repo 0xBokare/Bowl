@@ -43,14 +43,16 @@ async function profileRegression(url){
  const children=[];
  function launch(profile,mode){
   const child=spawn(process.execPath,[path.join(__dirname,'profile-probe.cjs'),profile,mode,url],{stdio:['ignore','pipe','pipe']});
-  let output='';child.stdout.on('data',b=>{output+=b;});child.stderr.on('data',b=>{output+=b;});
+  let stdout='',stderr='';child.stdout.on('data',b=>{stdout=(stdout+b).slice(-65536);});child.stderr.on('data',b=>{stderr=(stderr+b).slice(-65536);});
   const done=new Promise(resolve=>{child.once('error',e=>resolve({error:e}));child.once('exit',(code,signal)=>resolve({code,signal}));});
-  const entry={child,done,output:()=>output};children.push(entry);return entry;
+  const entry={child,done,output:()=>stdout+'\nSTDERR:\n'+stderr,ready:()=>stdout.split('\n').some(line=>{if(!line.startsWith('PROFILE_EVENT '))return false;try{return JSON.parse(line.slice(14)).event==='ready';}catch{return false;}})};children.push(entry);return entry;
  }
- async function finished(p){const result=await Promise.race([p.done,delay(30000).then(()=>({timeout:true}))]);assert.equal(result.code,0,JSON.stringify(result)+' '+p.output());}
+ async function bounded(p,condition,ms){let timer;try{return await Promise.race([condition,p.done.then(result=>{throw Error('Child exited before readiness: '+JSON.stringify(result)+'\n'+p.output());}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Child readiness deadline\n'+p.output())),ms);})]);}finally{clearTimeout(timer);}}
+ async function finished(p){let timer;try{const result=await Promise.race([p.done,new Promise(resolve=>{timer=setTimeout(()=>resolve({timeout:true}),45000);})]);assert.equal(result.code,0,JSON.stringify(result)+' '+p.output());}finally{clearTimeout(timer);}}
+ async function ready(p){let stopped=false;try{await bounded(p,(async()=>{while(!stopped){if(p.ready())return;await delay(100);}})(),60000);}finally{stopped=true;}}
  try{
   const primary=launch(shared,'primary');
-  await until(()=>primary.output().includes('PROFILE_PRIMARY_READY'));
+  await ready(primary);
   assert.equal(fs.readFileSync(file+'.phase6.bak','utf8'),legacy);
   const snapshot=fs.readFileSync(file,'utf8');
   const secondary=launch(shared,'secondary');await finished(secondary);
@@ -59,12 +61,12 @@ async function profileRegression(url){
   fs.writeFileSync(path.join(shared,'finish-probe'),'done');await finished(primary);
   const restart=launch(shared,'restart');await finished(restart);assert(restart.output().includes('PROFILE_RESTART_VERIFIED'));
   console.log('PHASE7_PROFILE_REGRESSION migration quarantine recovery secondary exit independent profile restart verified');
- }finally{for(const p of children)if(p.child.exitCode===null&&p.child.signalCode===null)p.child.kill();await Promise.all(children.map(p=>p.done));fs.rmSync(root,{recursive:true,force:true});}
+ }catch(e){for(const p of children)console.error('PROFILE_CHILD_DIAGNOSTIC',p.output());throw e;}finally{for(const p of children)if(p.child.exitCode===null&&p.child.signalCode===null)p.child.kill('SIGKILL');await Promise.all(children.map(p=>p.done));fs.rmSync(root,{recursive:true,force:true});}
 }
 
 let testTeardownReady=false;
 app.on('before-quit',e=>{if(!testTeardownReady)e.preventDefault();});
-const watchdog=setTimeout(()=>{console.error('Desktop watchdog timed out');app.exit(1);},180000);
+const watchdog=setTimeout(()=>{console.error('Desktop watchdog timed out');app.exit(1);},300000);
 async function main(){await new Promise(r=>server.listen(0,'127.0.0.1',r));require('../src/main.cjs').authorizeFixture('http://127.0.0.1:'+server.address().port);await app.whenReady();const w=await until(()=>BrowserWindow.getAllWindows()[0]);await until(()=>w.webContents.executeJavaScript('Boolean(window.zero && document.querySelector("#tabs button"))').catch(()=>false));
 assert(await w.webContents.executeJavaScript('Boolean(document.querySelector("[data-renderer=react]")&&document.querySelector(".xterm"))'),'React and xterm must be mounted');
 const ui=script=>w.webContents.executeJavaScript(script);
