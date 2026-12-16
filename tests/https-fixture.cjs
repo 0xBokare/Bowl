@@ -23,7 +23,7 @@ async function main(){
  const run=async line=>{stage(line.split(' ').slice(0,2).join(' '));return bounded('command '+line.split(' ')[0],win.webContents.executeJavaScript('window.zero.command('+JSON.stringify(line)+')'),25000);};
  const ok=async line=>{const r=await run(line);assert(r.ok,JSON.stringify(r));return r.data;};
  const origin='https://127.0.0.1:'+ports.valid;
- await ok('network start');await ok('open '+origin);
+ await ok('open http://127.0.0.1:'+plain);stage('warmup document loaded');await ok('network start');await ok('open '+origin);
  const view=await until(()=>win.contentView.children.find(v=>v.webContents?.getURL().startsWith(origin)));
  assert.equal(view.webContents.getLastWebPreferences().sandbox,true);
  const headers=await ok('security headers');assert(headers.available);assert(headers.findings.some(f=>f.evidence==='x-content-type-options: nosniff'));
