@@ -3,6 +3,7 @@ const {z}=require('zod'),fs=require('node:fs/promises');
 const {validateDraft,syntaxCheck}=require('../../core/script-drafts.cjs');
 const {readImport}=require('./workflow-library.cjs');
 const {requireContext}=require('./contracts.cjs');
+const {safeExport}=require('../safe-export.cjs');
 const id=z.string().uuid();
 const request=z.discriminatedUnion('action',[
  z.strictObject({action:z.literal('list')}),z.strictObject({action:z.literal('save'),id:id.nullable(),script:z.unknown()}),
@@ -32,7 +33,7 @@ function registerScriptLibrary({ipcMain,win,dialog,executor,current,store,isTrus
    const script=store.get(req.id);
    const selected=await dialog.showSaveDialog(win,{title:'Export Zero Script draft (review for secrets)',buttonLabel:'Export',defaultPath:'zero-script.json',filters:[{name:'Zero script JSON',extensions:['json']}]});
    if(selected.canceled||!selected.filePath)return null;check();if(executor.jobs.size||executor.recoveries.size)throw Error('Browser operation started during export');
-   await fs.writeFile(selected.filePath,JSON.stringify(script,null,2)+'\n',{encoding:'utf8',mode:0o600});return true;
+   await safeExport(selected.filePath,JSON.stringify(script,null,2)+'\n',()=>{check();if(executor.jobs.size||executor.recoveries.size)throw Error('Browser operation started during export');if(JSON.stringify(store.get(req.id))!==JSON.stringify(script))throw Error('Saved definition changed during export');});return true;
   }finally{pending=false;}
  });
 }

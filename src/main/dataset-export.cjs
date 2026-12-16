@@ -25,7 +25,7 @@ async function exportDataset({tab,format,signal,isActive,selectDestination,write
  validate();
  const payload=data.serialize(format),rows=data.rows.length;
  validate();
- await write(response.filePath,payload);
+ await write(response.filePath,payload,validate);
  return {exported:true,format,rows,bytes:Buffer.byteLength(payload)};
 }
 module.exports={exportDataset};

@@ -29,6 +29,7 @@ const {createDatasetOperations}=require('./main/dataset-operations.cjs');
 const {exportDataset}=require('./main/dataset-export.cjs');
 const extraction=require('./core/extraction.cjs');
 const fs=require('node:fs/promises');
+const {safeExport}=require('./main/safe-export.cjs');
 const recovery=require('./core/recovery.cjs');
 const {shutdownTargets}=require('./main/browser/shutdown.cjs');
 const workflows=require('./core/workflows.cjs');
@@ -175,7 +176,7 @@ for(const format of ['json','csv'])cmd('export '+format,0,0,(t,_,signal)=>export
  tab:t,format,signal,isActive:id=>!closing&&active===id&&tabs.get(id)===t,
  authorize:executor.jobs.get(t.id)?.validateDatasetExport,
  selectDestination:({rowCount,privateTab})=>dialog.showSaveDialog(win,{title:'Export '+(privateTab?'private ':'')+'dataset ('+rowCount+' rows)',message:'Review extracted data for sensitive content before sharing.',defaultPath:'zero-data.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]}),
- write:(destination,payload)=>fs.writeFile(destination,payload,{encoding:'utf8',mode:0o600})
+ write:safeExport
 }),{capabilities:['data.export'],timeout:120000,sensitive:true});
 cmd('element search',1,1,async(t,[query])=>{const {filterElements}=await import('./shared/element-filter.mjs');return filterElements(t.refs.list(),{query});},{capabilities:['page.read'],sensitive:true});
 cmd('element filter',1,8,async(t,args)=>{const {filterElements,parseFilters}=await import('./shared/element-filter.mjs');let opts;try{opts=parseFilters(args);}catch(e){throw new CommandError('INVALID_ARGUMENTS',e.message);}const rows=filterElements(t.refs.list(),opts.filters);return {total:rows.length,offset:opts.offset,elements:rows.slice(opts.offset,opts.offset+opts.limit)};},{capabilities:['page.read'],sensitive:true});
@@ -193,8 +194,8 @@ cmd('network export',0,0,async(t,_,signal)=>{
  const c=network.check(t),payload=c.export(),doc=t.refs.document,origin=security.origin(t);
  const selected=await dialog.showSaveDialog(win,{title:'Export redacted network metadata (review capture first)',defaultPath:'zero-network.json',buttonLabel:'Export',filters:[{name:'Zero Network JSON',extensions:['json']}]});
  guard(signal);if(selected.canceled||!selected.filePath)throw new CommandError('CANCELLED','Export cancelled');
- if(active!==t.id||t.private||t.retiring||closing||t.refs.document!==doc||security.origin(t)!==origin||network.check(t)!==c)throw new CommandError('DENIED','Export scope changed');
- await fs.writeFile(selected.filePath,payload,{encoding:'utf8',mode:0o600});return {exported:true,bytes:Buffer.byteLength(payload)};
+ const validate=()=>{guard(signal);if(active!==t.id||t.private||t.retiring||closing||t.refs.document!==doc||security.origin(t)!==origin||network.check(t)!==c)throw new CommandError('DENIED','Export scope changed');};
+ await safeExport(selected.filePath,payload,validate);return {exported:true,bytes:Buffer.byteLength(payload)};
 },{capabilities:['data.export','network.read'],timeout:120000,sensitive:true,description:'Export reviewed redacted Zero Network JSON through native dialog'});
 const secOpts={capabilities:['security.read'],description:'Passive bounded security observations; not a vulnerability scan'};
 for(const kind of ['headers','cookies','forms','storage','transport'])cmd('security '+kind,0,0,(t,_,s)=>security.inspect(t,kind,s),secOpts);
@@ -207,8 +208,8 @@ cmd('security report',1,1,async(t,[format],signal)=>{
  const payload=security.report(t,format,process.versions.chrome||'unknown'),scope=security.origin(t),doc=t.refs.document;
  const selected=await dialog.showSaveDialog(win,{title:'Export reviewed security observations (sanitized, not a certification)',defaultPath:'zero-security.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]});
  guard(signal);if(selected.canceled||!selected.filePath)throw new CommandError('CANCELLED','Export cancelled');
- if(active!==t.id||t.private||t.retiring||closing||t.refs.document!==doc||security.origin(t)!==scope)throw new CommandError('DENIED','Report scope changed');
- await fs.writeFile(selected.filePath,payload,{encoding:'utf8',mode:0o600});return {exported:true,format,bytes:Buffer.byteLength(payload)};
+ const validate=()=>{guard(signal);if(active!==t.id||t.private||t.retiring||closing||t.refs.document!==doc||security.origin(t)!==scope)throw new CommandError('DENIED','Report scope changed');};
+ await safeExport(selected.filePath,payload,validate);return {exported:true,format,bytes:Buffer.byteLength(payload)};
 },{capabilities:['security.read','data.export'],timeout:120000,sensitive:true});
 const granted=new Set(['page.read','data.read','tab.manage','browser.navigate','page.interact','data.export','network.read','network.capture','security.read','security.test','extension.manage']);
 const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));

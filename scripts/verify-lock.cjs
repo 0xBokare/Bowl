@@ -7,6 +7,7 @@ function verifyLock(manifest,lock){
  }
  for(const [name,p] of Object.entries(lock.packages)){
   if(!name)continue;
+  if(p.inBundle){const i=name.lastIndexOf('/node_modules/'),parent=lock.packages[name.slice(0,i)],child=name.slice(i+14);if(i<0||!p.version||p.link||!parent?.bundleDependencies?.includes(child)||!/^https:\/\/registry\.npmjs\.org\//.test(parent.resolved||'')||!/^sha512-/.test(parent.integrity||''))throw Error('Unverified bundled entry: '+name);continue;}
   if(p.link||!p.version||!/^https:\/\/registry\.npmjs\.org\//.test(p.resolved||'')||!/^sha512-[A-Za-z0-9+/]+={0,2}$/.test(p.integrity||''))throw Error('Unverified lock entry: '+name);
  }
  return Object.keys(lock.packages).length-1;

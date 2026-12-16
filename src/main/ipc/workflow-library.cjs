@@ -15,6 +15,7 @@ async function readImport(file,maxBytes){
  }finally{await handle.close();}
 }
 const {requireContext}=require('./contracts.cjs');
+const {safeExport}=require('../safe-export.cjs');
 const id=z.string().uuid();
 const request=z.discriminatedUnion('action',[
  z.strictObject({action:z.literal('list')}),
@@ -56,7 +57,7 @@ function registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store,reco
   const selected=await dialog.showSaveDialog(win,{title:'Export workflow definition (review for sensitive data)',defaultPath:'zero-workflow.json',filters:[{name:'JSON',extensions:['json']}]});
   if(selected.canceled||!selected.filePath)return null;
   check();
-  await fs.writeFile(selected.filePath,JSON.stringify(workflow,null,2)+'\n',{encoding:'utf8',mode:0o600});
+  await safeExport(selected.filePath,JSON.stringify(workflow,null,2)+'\n',()=>{check();if(executor.jobs.size||executor.recoveries.size)throw Error('Browser operation started during export');if(JSON.stringify(store.get(req.id))!==JSON.stringify(workflow))throw Error('Saved definition changed during export');});
   lastDirectory=path.dirname(selected.filePath);return true;
   }finally{dialogPending=false;}
  });
