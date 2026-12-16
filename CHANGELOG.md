@@ -41,3 +41,9 @@
 - Fix literal Markdown evidence escaping, add exact-output and native export regression; bound tab count and capture cancellation cleanup.
 - Strict declarative extension manifest/catalog, reviewed atomic storage, installation/update lifecycle and reserved bundled IDs.
 - Extension Manager, shared interpreter/Executor capability checks, explicit execution approval, status/results, native reviewed dataset export, six bundled packages and regression tests.
+
+## Unreleased — Phase 7.1
+- Versioned extension compatibility and atomic legacy migration with exact backup, quarantine, fresh package review and explicit enabling.
+- Profile-scoped Electron single-instance protection, file/directory synchronization and fail-closed approval/result revocation.
+- Historical digest and downgrade regressions, injected write failures, native migration and profile restart coverage; condition-based profile synchronization and disposed debugger cleanup.
+- Version remains 0.0.1. Final paired CI verification pending.
