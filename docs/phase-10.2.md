@@ -10,3 +10,7 @@ Gate E blocked: explicit authorization, approved PRs, fresh integration CI and r
 Gate F blocked: no public alpha decision until mandatory gates pass and maintainer explicitly authorizes release.
 
 See media-permissions.md, geolocation.md, printing.md, security-review-phase-10.2.md, independent-security-review.md, accessibility.md, legal-and-naming-review.md, native-component-inventory.md, release-provenance.md and physical-acceptance-phase-10.2.md. Freeze unrelated features. No executable scripting, AI or cross-platform expansion.
+
+## Implementation follow-up
+
+An explicit Ctrl+P/browser-menu print action now routes through a document-scoped native confirmation and non-silent native print. Policy tests and native confirmation cancellation added; actual print output and native job lifecycle remain unverified. AppImage file scan and device-denial tests remain subject to exact-revision CI.
