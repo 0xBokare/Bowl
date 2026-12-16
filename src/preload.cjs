@@ -1,6 +1,10 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('zero',{
+  edit:method=>ipcRenderer.invoke('zero:edit',method),
+  terminalHistory:(line,expected)=>ipcRenderer.invoke('zero:terminal-history',line,expected),
+  terminalPrefill:(line,expected)=>ipcRenderer.invoke('zero:terminal-prefill',line,expected),
+  onTerminalPrefill:fn=>{const listener=(_e,line,expected)=>fn(line,expected);ipcRenderer.on('zero:terminal-prefill',listener);return ()=>ipcRenderer.removeListener('zero:terminal-prefill',listener);},
   onChromeShortcut:fn=>{const listener=(_e,action)=>fn(action);ipcRenderer.on('zero:chrome-shortcut',listener);return ()=>ipcRenderer.removeListener('zero:chrome-shortcut',listener);},
   layout:action=>ipcRenderer.invoke('zero:layout',action),
   exit:()=>ipcRenderer.invoke('zero:exit'),
