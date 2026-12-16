@@ -56,3 +56,21 @@ Remaining build-chain findings, unsupported platform validation and independent 
 
 ### Installed-lock follow-up
 The actual installed audit of ef0926a ([PR 49719853860](https://github.com/0xBokare/zero-brouser/actions/runs/49719853860)) reports 12 affected packages: 8 moderate, 4 low, no high/critical; this differs from the temporary candidate audit. New direct low-severity minimatch advisory GHSA-3924-r96c-gp9w affects 11.0.6–11.0.9. Remaining chains involve glob and its parents, minimatch and its parents, and legacy platform packagers. npm suggests electron-builder 26.18.1 (non-major) in this newer report; generate and evaluate a fresh lock candidate rather than trusting an earlier audit. Full packaging remains gated by HTTPS fixture verification.
+
+## Verified installed dependency update
+Revision 8bc62c9a07b139e2bfcf3e1dc39d229e9f0050d5 passed [push 49720982206](https://github.com/0xBokare/zero-brouser/actions/runs/49720982206) and [PR 49720990840](https://github.com/0xBokare/zero-brouser/actions/runs/49720990840): 119/119, native desktop, isolated TLS, benchmark, Linux build and sandboxed AppImage. Generated lock candidate upgraded electron-builder 26.18.0 → 26.18.1 and minimatch 11.0.8 → 11.0.10 while retaining tar 8.1.9 and semver 7.8.6. Actual installed full audit: **10 moderate, 0 high, 0 critical**; production-only audit zero. No major builder downgrade or forced audit fix. Remaining package entries:
+
+| Package | Installed | Severity | Advisory or upstream cause | Affected parents |
+|---|---|---|---|---|
+| `@electron/asar` | 3.4.1 | moderate | glob | @electron/universal, app-builder-lib, electron-winstaller |
+| `@electron/universal` | 2.0.3 | moderate | @electron/asar | app-builder-lib |
+| `app-builder-lib` | 26.18.1 | moderate | @electron/asar, @electron/universal, dmg-builder, electron-builder-squirrel-windows | dmg-builder, electron-builder, electron-builder-squirrel-windows |
+| `dmg-builder` | 26.18.1 | moderate | app-builder-lib | app-builder-lib, electron-builder |
+| `electron-builder` | 26.18.1 | moderate | app-builder-lib, dmg-builder | direct affected path |
+| `electron-builder-squirrel-windows` | 26.18.1 | moderate | app-builder-lib, electron-winstaller | app-builder-lib |
+| `electron-winstaller` | 5.4.0 | moderate | @electron/asar, temp | electron-builder-squirrel-windows |
+| `glob` | 7.2.3 | moderate | [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) | @electron/asar, rimraf |
+| `rimraf` | 2.6.3 | moderate | glob | temp |
+| `temp` | 0.9.4 | moderate | rimraf | electron-winstaller |
+
+Legacy glob-related packaging dependencies remain a supply-chain release blocker until compatible remediation or explicitly reviewed mitigation is accepted. Linux CI passed; Windows/macOS distribution not validated.

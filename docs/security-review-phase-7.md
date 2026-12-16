@@ -23,3 +23,6 @@ Scope: source-level engineering review of the browser main process, sandboxed na
 
 ## Release status
 See docs/dependency-remediation.md and final paired CI. No claim of comprehensive exploit resistance, OS-level secure deletion, or certification. Native UI tests use synthetic fixtures only; diagnostic artifacts can contain visible fixture text. Do not collect diagnostics with real confidential data.
+
+## Verified evidence
+Paired CI 49720982206/49720990840 on 8bc62c9 passed all 119 unit tests, native privacy, UI, data ownership, profile regression, sandboxed packaged/unpacked launches. HTTPS fixture logs confirm trusted local TLS, redacted secure-cookie metadata, header findings, hostname mismatch and untrusted certificate rejection. Chromium allowed the loopback HTTP subresource; this is a scoped observation, not universal mixed-content behavior. Ephemeral CA trust is confined to temporary NSS HOME, removed after each test. Actual audit now 10 moderate and no high/critical. Internal Phase 7.4 work is verified, but public release is blocked by unresolved packaging advisories and broader review limitations.

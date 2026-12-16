@@ -58,3 +58,12 @@
 - Scope asynchronous workspace requests by context and channel; verify expected document at privileged IPC dispatch and after native dialogs.
 - Bind extension preview/actions to reviewed operation and dataset identity; improve accessible navigation, status and narrow workspace behavior.
 - Paired CI verified 114 tests and native context regression.
+
+### Phase 7.4 — internal security hardening
+- Tab-isolated terminal sessions, private history exclusion, future history recording preference and explicit history clear confirmation.
+- Native export context checks and isolated HTTPS trust/mismatch/untrusted certificate regression.
+- Generated dependency remediation: electron-builder 26.18.1, tar 8.1.9, minimatch 11.0.10, semver 7.8.6 scoped overrides. Verified remaining 10 moderate packaging findings; public release blocked.
+
+### Phase 7.5 — onboarding and instrumentation
+- Persistent dismissible welcome guide, searchable trusted command registry, explicit loopback practice page, tab context and catalog completion, browser shortcuts.
+- Reproducible native synthetic benchmarks and bounded independent inspection batches. 119 tests verified before optimization; final optimized revision pending paired validation.

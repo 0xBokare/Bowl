@@ -76,3 +76,6 @@ Intermediate paired runs 49716991481 and 49717000101 on 8fc5187 passed 107/107 t
 
 ### Phase 7.3 UI context regression
 Paired CI at 2917d99: 114/114 unit tests; native `PHASE7_UI_CONTEXT_REGRESSION` confirms stale tab/document dispatch denial, disabled stale result actions and rapid workspace switches. See runs 49719091068 and 49719098129. Native screenshot diagnostics are in PR artifact 16962458300.
+
+### Phase 7.4/7.5 native gates
+8bc62c9 paired CI 49720982206/49720990840: 119/119 unit tests, native onboarding, private session, HTTPS fixture, synthetic benchmark, all earlier native gates, Linux build and sandboxed packaged/unpacked launch. CI retains signed official Ubuntu repositories only, bounded deadlines, diagnostics on failure, and no artifact publication on a red gate. HTTPS requires openssl, certutil (libnss3-tools), Xvfb and focused Openbox. For local performance run `npm run benchmark` under X11 or Xvfb/Openbox after installing dependencies; results in test-diagnostics/performance.json. Final optimization tests and corrected end-to-end reload timing require latest paired validation.

@@ -34,3 +34,9 @@ Trusted job operation identity; explicit dataset producer, UUID/revision and tab
 
 ## Phase 7.3 — UI reliability verified
 Revision 2917d99ebb2dd266a52c1b013281fb681083e227: paired [push 49719091068](https://github.com/0xBokare/zero-brouser/actions/runs/49719091068) / [PR 49719098129](https://github.com/0xBokare/zero-brouser/actions/runs/49719098129), 114/114 tests. Request generation/channel scopes, document-aware IPC and native dialog checks, identity-bound extension result state, accessible navigation and workspace controls. Native regression rejects stale tab/document dispatch, disables stale result actions and checks rapid workspace switches. Build, sandboxed launches, profile and dataset regressions passed. This is not an exhaustive accessibility or cross-platform audit.
+
+## Phase 7.4 — verified internal hardening
+8bc62c9 passed paired CI 49720982206/49720990840 with 119/119 tests and actual installed audit 10 moderate, zero high/critical (baseline 13). Native isolated TLS/hostname/untrusted-cert, private terminal/history, existing authorization and sandbox packaging checks passed. Internal review, privacy, dependency report written. Remaining packaging advisories and independent review remain public-release blockers.
+
+## Phase 7.5 — onboarding, terminal and performance
+The verified 8bc62c9 revision includes persisted first-run dismissal and reopened Help, explicit synthetic demo, registry examples, context-aware catalog completion, browser shortcuts, benchmark and native onboarding tests. Follow-up d4ed05a optimizes scan batching with drainage/order tests; final paired validation and benchmark comparison are required before recording the optimized result.

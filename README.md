@@ -45,3 +45,6 @@ Local Extension Manager with six real bundled extensions: Table Exporter, Link C
 
 ## Phase 7.2 — Explicit dataset ownership
 Manual, workflow and declarative extension data receive trusted operation identity and dataset revision. Transactional workflow/extension staging, context-bound native export, committed Datasets workspace with preview and transformation controls. [Ownership and lifecycle](docs/dataset-ownership.md) · [Export](docs/data-export.md). Experimental 0.0.1; check latest Phase 7 CI before distribution.
+
+### Phase 7 stabilization
+[Phase 7 status](docs/phase-7.md) · [Dataset ownership](docs/dataset-ownership.md) · [First-run guide](docs/getting-started.md) · [Privacy](docs/privacy-and-data-retention.md) · [Security review](docs/security-review-phase-7.md) · [Dependency remediation](docs/dependency-remediation.md) · [Performance benchmark](docs/performance-benchmark.md). Experimental 0.0.1, no public-alpha readiness claim.

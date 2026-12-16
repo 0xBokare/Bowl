@@ -38,3 +38,6 @@ Extension Manager and terminal use existing zero:command sender-validated IPC. S
 
 ## Phase 7.2 dataset lifecycle
 Registry Executor job → shared guarded dataset operations → per-tab committed dataset or one lazy job stage. Dataset UUID/revision and explicitly constructed producer context replace content-equality authorization. Workflow/extension finalization commits only after interpreter scope checks. Native export captures identity and validates it and reviewed extension permission before/after destination selection. Datasets uses read-only committed preview; no new IPC bridge. See dataset-ownership.md.
+
+### Onboarding and performance
+The local Help renderer consumes the existing trusted registry and inserts commands into the active xterm, never executes arbitrary OS commands. The main-owned demo binds an ephemeral 127.0.0.1 port only on explicit `demo open`, serves fixed synthetic HTML with restrictive CSP, rejects other paths/methods, and closes on app quit. No new privileged IPC channel. Native benchmarking uses an isolated synthetic fixture and fresh/reused temporary profiles, never real websites. See [performance benchmark](performance-benchmark.md).
