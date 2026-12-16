@@ -18,8 +18,8 @@ async function main(){
  await override(10,20);
  const get=()=>js('new Promise(r=>navigator.geolocation.getCurrentPosition(p=>r({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy}),e=>r({error:e.code}),{maximumAge:0,timeout:3000}))');
  assert.deepEqual(await get(),{error:1});
- approved=true;await target.reload();await new Promise(r=>setTimeout(r,150));
- await override(10,20);const once=await get();assert.deepEqual(once,{latitude:10,longitude:20,accuracy:25});
+ approved=true;await target.loadURL(origin+'/');
+ await target.debugger.sendCommand('Emulation.setGeolocationOverride',{});assert.deepEqual(await get(),{error:2});await override(10,20);const once=await get();assert.deepEqual(once,{latitude:10,longitude:20,accuracy:25});
  await js('(()=>{window.syntheticPositions=[];window.syntheticWatch=navigator.geolocation.watchPosition(p=>window.syntheticPositions.push({latitude:p.coords.latitude,longitude:p.coords.longitude}),e=>window.syntheticPositions.push({error:e.code}),{maximumAge:0,timeout:3000});return true})()');
  async function waitPosition(lat,lon){const end=Date.now()+5000;while(Date.now()<end){const got=await js('window.syntheticPositions');if(got.some(p=>p.latitude===lat&&p.longitude===lon))return true;await sleep(100);}return false;}
  assert(await waitPosition(10,20));await override(11,21);assert(await waitPosition(11,21));
@@ -27,7 +27,7 @@ async function main(){
  await js('navigator.geolocation.clearWatch(window.syntheticWatch)');const count=await js('window.syntheticPositions.length');await override(13,23);await sleep(300);assert.equal(await js('window.syntheticPositions.length'),count);
  await target.loadURL(origin+'/');await override(10,20);assert.deepEqual(await get(),{error:1});
  target.debugger.detach();const old=target,done=new Promise(r=>old.once('destroyed',r));w.destroy();await Promise.race([done,sleep(5000).then(()=>{throw Error('Geolocation guest destruction timed out')})]);assert(old.isDestroyed());
- const report={oneTime:true,watchUpdates:true,watchContinuedAfterPolicyRevocation:watchContinued,fixtureClearWatch:true,freshDocumentDenied:true,limitations:'Synthetic Chromium override in isolated test process. Does not verify actual provider, physical coordinates, trusted native watch indicator or production watch cancellation.'};fs.mkdirSync('test-diagnostics',{recursive:true});fs.writeFileSync('test-diagnostics/phase102-location-api.json',JSON.stringify(report,null,2));console.log('PHASE102_LOCATION_API '+JSON.stringify(report));
+ const report={providerUnavailableOverride:true,oneTime:true,watchUpdates:true,watchContinuedAfterPolicyRevocation:watchContinued,fixtureClearWatch:true,freshDocumentDenied:true,limitations:'Synthetic Chromium override in isolated test process. Does not verify actual provider, physical coordinates, trusted native watch indicator or production watch cancellation.'};fs.mkdirSync('test-diagnostics',{recursive:true});fs.writeFileSync('test-diagnostics/phase102-location-api.json',JSON.stringify(report,null,2));console.log('PHASE102_LOCATION_API '+JSON.stringify(report));
 }
 const watchdog=setTimeout(()=>{console.error('PHASE102_LOCATION_API_TIMEOUT');app.exit(1)},50000);
 app.on('window-all-closed',()=>{});
