@@ -35,3 +35,6 @@ Existing sender-validated zero:command IPC → registry and executor → scoped 
 
 ## Phase 6
 Extension Manager and terminal use existing zero:command sender-validated IPC. Strict manifest and reviewed local store in main; extension execution compiles fixed operation vocabulary to the shared workflow interpreter using trusted host adapter. Shared executor owns the lock and signal; registered page/data/network/security handlers retain their boundaries. Results and progress reuse Operations; native exports remain explicit. No new privileged bridge or code runtime.
+
+## Phase 7.2 dataset lifecycle
+Registry Executor job → shared guarded dataset operations → per-tab committed dataset or one lazy job stage. Dataset UUID/revision and explicitly constructed producer context replace content-equality authorization. Workflow/extension finalization commits only after interpreter scope checks. Native export captures identity and validates it and reviewed extension permission before/after destination selection. Datasets uses read-only committed preview; no new IPC bridge. See dataset-ownership.md.

@@ -561,6 +561,17 @@ await ui('document.querySelector("[title=Browser]").click()');await until(()=>w.
 const detachApproval=await ok('extension prepare zero.page-auditor');workflowPage.debugger.detach();assert.equal((await run(detachApproval.command)).code,'DENIED');
 console.log('Phase 6 six real built-in extensions, local native install/update, permission review, cancellation, tab scope, export and manager UI verified');
 await ok('network start');workflowPage.debugger.detach();await until(async()=> (await ok('network status')).mode==='stopped');await ok('network start');await ok('network stop');console.log('Phase 5 native network capture, redirects, failure, redaction, tab privacy, passive findings, authorized markers and report exports verified');
+// Native stale-export regression: navigation invalidates data while save dialog is open.
+await runExtension('zero.table-exporter');
+const staleDatasetPath=path.join(profile,'stale-extension-export.csv'),staleDatasetExport=run('extension export zero.table-exporter csv');
+try{
+ await until(()=>{try{return /Export dataset/i.test(execFileSync('xdotool',['getactivewindow','getwindowname'],{timeout:1000}).toString());}catch{return false;}});
+ await workflowPage.loadURL(url);
+ await workflowDialog(/Export dataset/i,staleDatasetPath,true);
+ const rejected=await staleDatasetExport;assert.equal(rejected.ok,false);assert(['CANCELLED','STALE','UNAVAILABLE','DENIED'].includes(rejected.code));assert(!fs.existsSync(staleDatasetPath));
+ assert.equal((await ok('data list')).rowCount,0);
+ console.log('PHASE7_EXPORT_DIALOG_REGRESSION navigation during native save rejects write');
+}catch(e){nativeKey('Escape');await staleDatasetExport.catch(()=>{});throw e;}
 await profileRegression(url);
 await ok('network start'); // Teardown must dispose active capture as well.
 await ok('page watch start');

@@ -42,3 +42,6 @@ Opt-in per-tab CDP metadata capture, request filtering/timing/details, redacted 
 
 ## Phase 6 — Zero Extensions (declarative SDK)
 Local Extension Manager with six real bundled extensions: Table Exporter, Link Collector, Security Header Analyzer, Form Inspector, Network Summary and Page Auditor. Strict inline JSON manifests, native local install/update review, enable/disable/remove, one-use execution approval, shared executor and bounded results. Explicit native dataset exports only. [SDK](docs/extension-sdk.md) · [Create an extension](docs/extension-development.md) · [Security](docs/extension-security.md). Phase 5 Markdown correction passed both CI runs (62 tests); Phase 6 core and manager passed 66 tests plus existing native regressions. Check latest Phase 6 CI for expanded tests. JavaScript remains disabled.
+
+## Phase 7.2 — Explicit dataset ownership
+Manual, workflow and declarative extension data receive trusted operation identity and dataset revision. Transactional workflow/extension staging, context-bound native export, committed Datasets workspace with preview and transformation controls. [Ownership and lifecycle](docs/dataset-ownership.md) · [Export](docs/data-export.md). Experimental 0.0.1; check latest Phase 7 CI before distribution.

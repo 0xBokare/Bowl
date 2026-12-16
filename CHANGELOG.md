@@ -47,3 +47,9 @@
 - Profile-scoped Electron single-instance protection, file/directory synchronization and fail-closed approval/result revocation.
 - Historical digest and downgrade regressions, injected write failures, native migration and profile restart coverage; condition-based profile synchronization and disposed debugger cleanup.
 - Version remains 0.0.1. Paired CI passed; Phase 7.1 closed.
+
+## Unreleased — Phase 7.2
+- Trusted operation context and explicit dataset UUID/revision/producer ownership, transactional workflow and extension staging, finalization before success.
+- Revalidate native export against exact dataset identity, document/origin and reviewed extension authority; preserve unrelated data on revocation.
+- Committed dataset workspace, pagination, transformations, export status, and operation monitor integration.
+- Cross-producer, failure-injection, lifecycle and native regression coverage. Final paired CI pending.

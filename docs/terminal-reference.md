@@ -76,3 +76,6 @@ network start|pause|stop|status|list|clear; network info <id>; network filter <k
 
 ## Phase 6
 extension list; extension info <id>; extension install [bundled-id] (without ID opens native chooser); extension update (native chooser); extension confirm <token>; extension enable|disable|remove <id>; extension prepare <id>; extension run <id> <token>; extension stop; extension status; extension result <id>; extension preview <id> [offset] [limit]; extension filter <id> <column> <value>; extension sort <id> <column> asc|desc; extension export <id> csv|json. Registry command-name completion; local ID completion not yet implemented. network summary summarizes retained same-origin rows. No executable plugins.
+
+## Phase 7.2
+`dataset view [offset] [limit]` is an observation-only committed preview with producer, revision and export availability. `data list` includes datasetId, revision and producer. `data preview` remains bounded. Manual transforms create manual derivatives; reviewed extension transforms update the expected revision. `export csv|json` is for current manual/workflow data; use `extension export <id> csv|json` for reviewed extension data. `data clear` clears data in the active tab. Datasets workspace supports pagination and explicit clear/export controls.
