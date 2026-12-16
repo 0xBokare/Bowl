@@ -34,13 +34,13 @@ async function main(){
  await ui('Array.from(document.querySelectorAll(".phase8-tool-tabs button")).find(b=>b.getAttribute("aria-label")==="Settings").click()');
  await until(()=>ui('Boolean(document.querySelector("select[aria-label=Theme]"))'));
  const colors=async()=>ui('(()=>{const s=getComputedStyle(document.documentElement);return Object.fromEntries(["--bg","--surface","--raised","--text","--muted","--accent"].map(k=>[k,s.getPropertyValue(k).trim()]));})()');
- const dark=await colors();const contrast={dark:{text:ratio(dark.text,dark.surface),muted:ratio(dark.muted,dark.surface),focus:ratio(dark.accent,dark.surface)}};
+ const dark=await colors();const contrast={dark:{text:ratio(dark['--text'],dark['--surface']),muted:ratio(dark['--muted'],dark['--surface']),focus:ratio(dark['--accent'],dark['--surface'])}};
  await ui('(()=>{const el=document.querySelector("select[aria-label=Theme]");el.value="light";el.dispatchEvent(new Event("change",{bubbles:true}));})()');
  await ui('Array.from(document.querySelectorAll(".settings-workspace button")).find(b=>b.textContent==="Save settings").click()');
- await until(()=>ui('document.documentElement.dataset.theme==="light"'));const light=await colors();contrast.light={text:ratio(light.text,light.surface),muted:ratio(light.muted,light.surface),focus:ratio(light.accent,light.surface)};capture('phase102-a11y-light-theme');
+ await until(()=>ui('document.documentElement.dataset.theme==="light"'));const light=await colors();contrast.light={text:ratio(light['--text'],light['--surface']),muted:ratio(light['--muted'],light['--surface']),focus:ratio(light['--accent'],light['--surface'])};capture('phase102-a11y-light-theme');
  for(const c of Object.values(contrast)){assert(c.text>=4.5);assert(c.muted>=4.5);assert(c.focus>=3);}
  const report={layouts,focus,keyboard:{omnibox:true,siteInformation:true,downloads:true,escapeRestoration:true},sampledAxNames:names.filter(n=>['Site information and permissions','Address and search','Downloads (Ctrl+J)'].includes(n.name)),contrast,limitations:'Sampled browser chrome and theme tokens, not full WCAG, Orca, physical scaling or accessibility certification.'};
  fs.writeFileSync('test-diagnostics/phase102-accessibility.json',JSON.stringify(report,null,2));console.log('PHASE102_ACCESSIBILITY '+JSON.stringify(report));const closed=new Promise(r=>w.once('closed',r));w.close();await closed;
 }
 const watchdog=setTimeout(()=>{console.error('PHASE102_ACCESSIBILITY_TIMEOUT');app.exit(1)},80000);
-main().then(()=>{clearTimeout(watchdog);app.quit();},e=>{clearTimeout(watchdog);console.error(e.message);app.exit(1)});
+main().then(()=>{clearTimeout(watchdog);app.quit();},e=>{clearTimeout(watchdog);console.error(e.stack);app.exit(1)});
