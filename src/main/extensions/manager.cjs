@@ -17,7 +17,7 @@ function registerExtensions({cmd,store,executor,tabs,isActive,getWindow,dialog,s
  function review(t,m,source,update){check(t);unlocked(t);const candidate=store.candidate(m,source,update),token=randomUUID();t.extensionInstall={token,candidate,doc:t.refs.document,expires:Date.now()+60000};
  return {approvalRequired:true,command:'extension confirm '+token,manifest:candidate.manifest,previousVersion:candidate.previousVersion,added:candidate.added,removed:candidate.removed,warning:'Review all declared capabilities and operations. Confirm installs this exact definition disabled. SHA-256 checks integrity, not publisher identity.',digest:manifest.digest(candidate.manifest)};}
  async function install(t,args,signal,update=false){check(t);unlocked(t);t.extensionInstall=null;const doc=t.refs.document;
- if(args[0]){if(update)fail('Bundled updates require an application update');const m=catalog().find(x=>x.id===args[0]);if(!m)fail('Unknown bundled extension','UNAVAILABLE');return review(t,m,'bundled',false);}
+ if(args[0]){const m=catalog().find(x=>x.id===args[0]);if(!m)fail('Unknown bundled extension','UNAVAILABLE');return review(t,m,'bundled',update);}
  const selected=await dialog.showOpenDialog(getWindow(),{title:update?'Update Zero extension JSON':'Install Zero extension JSON',buttonLabel:'Review',properties:['openFile'],filters:[{name:'Zero extension JSON',extensions:['json']}]});
  guard(signal);check(t,doc);if(selected.canceled)return {cancelled:true};if(selected.filePaths.length!==1)fail('Select one package');
  let data;try{data=JSON.parse(await readImport(selected.filePaths[0],manifest.MAX_PACKAGE));}catch{fail('Invalid or oversized UTF-8 JSON package','INVALID_EXTENSION');}
@@ -28,7 +28,7 @@ function registerExtensions({cmd,store,executor,tabs,isActive,getWindow,dialog,s
  cmd('extension list',0,0,list,{...readOpts,observation:true,description:'List installed and bundled declarative extensions'});
  cmd('extension info',1,1,(t,[id])=>{check(t);return store.get(id);},{...readOpts,description:'Inspect installed extension manifest and enabled state'});
  cmd('extension install',0,1,(t,args,s)=>install(t,args,s),{...opts,timeout:120000,description:'Review bundled extension ID or choose local JSON'});
- cmd('extension update',0,0,(t,args,s)=>install(t,args,s,true),{...opts,timeout:120000,description:'Choose a newer local package and review changed permissions'});
+ cmd('extension update',0,1,(t,args,s)=>install(t,args,s,true),{...opts,timeout:120000,description:'Choose a newer local package and review changed permissions'});
  cmd('extension confirm',1,1,(t,[token])=>{const c=t.extensionInstall;t.extensionInstall=null;check(t);unlocked(t);if(!c||c.token!==token||c.doc!==t.refs.document||Date.now()>=c.expires)fail('Installation approval invalid or expired');const row=store.install(c.candidate);invalidate(row.manifest.id);return row;},opts);
  for(const [name,value] of [['enable',true],['disable',false]])cmd('extension '+name,1,1,(t,[id])=>{check(t);unlocked(t);const row=store.setEnabled(id,value);invalidate(value?undefined:id);return row;},readOpts);
  cmd('extension remove',1,1,(t,[id])=>{check(t);unlocked(t);const r=store.remove(id);invalidate(id);return r;},readOpts);
