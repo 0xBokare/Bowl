@@ -15,8 +15,13 @@ function createPrinting({eligible,dialog,window}){
    if(choice.response!==1||!valid())return false;
    // Electron owns printer selection and native confirmation. Never silent-print.
    return await new Promise((resolve,reject)=>{
-    try{contents.print({silent:false,printBackground:false},success=>resolve(success===true));}
-    catch{reject(Error('Native printing unavailable'));}
+    let done=false;
+    const cleanup=()=>contents.removeListener('destroyed',destroyed);
+    const finish=success=>{if(done)return;done=true;cleanup();resolve(success===true);};
+    const destroyed=()=>finish(false);
+    contents.once('destroyed',destroyed);
+    try{contents.print({silent:false,printBackground:false},finish);}
+    catch{if(!done){done=true;cleanup();reject(Error('Native printing unavailable'));}}
    });
   }finally{pending=false;}
  }
