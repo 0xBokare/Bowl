@@ -12,6 +12,7 @@ const ownsProfile=app.requestSingleInstanceLock();
 if(!ownsProfile){app.exit(0);}
 
 const path=require('node:path');
+const demo=require('./main/onboarding-demo.cjs').createDemoServer();app.on('will-quit',()=>demo.close());
 const {createStore}=require('./main/settings/store.cjs');
 const {secureSession}=require('./main/sessions/security.cjs');
 const {registerIpc}=require('./main/ipc/handlers.cjs');
@@ -119,6 +120,7 @@ cmd('open',1,1,async(t,[url],s)=>{guard(s);await t.view.webContents.loadURL(safe
 cmd('back',0,0,t=>{const n=t.view.webContents.navigationHistory;if(n.canGoBack())n.goBack();return 'Back requested';});
 cmd('forward',0,0,t=>{const n=t.view.webContents.navigationHistory;if(n.canGoForward())n.goForward();return 'Forward requested';});
 cmd('reload',0,0,t=>{t.view.webContents.reload();return 'Reload requested';});
+cmd('demo open',0,0,async(t,_,s)=>{if(t.private)throw new CommandError('DENIED','Demo unavailable in private tabs');guard(s);const url=await demo.open();guard(s);await t.view.webContents.loadURL(url);return 'Loaded local practice page';},{capabilities:['browser.navigate'],description:'Open fixed local practice page',timeout:30000});
 cmd('page title',0,0,t=>t.view.webContents.getTitle());cmd('page url',0,0,t=>redactedURL(t.view.webContents.getURL()));cmd('page info',0,0,t=>({title:t.view.webContents.getTitle(),url:redactedURL(t.view.webContents.getURL())}));
 cmd('page scan',0,1,(t,[limit='200'],s)=>{if(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>500)throw new CommandError('INVALID_ARGUMENTS','Scan limit must be 1–500');const pending=elements.scan(t,Number(limit),s);state();return pending;},{timeout:60000});
 cmd('element list',0,2,(t,[offset='0',limit='50'])=>{if(!/^\d+$/.test(offset)||!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>500)throw new CommandError('INVALID_ARGUMENTS','Use offset and limit (1–500)');return t.refs.list().slice(Number(offset),Number(offset)+Number(limit));});

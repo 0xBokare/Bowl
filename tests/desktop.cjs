@@ -91,6 +91,16 @@ async function viewMatches(){
   return view&&JSON.stringify(view.getBounds())===JSON.stringify(rect);
 }
 const run=line=>w.webContents.executeJavaScript('window.zero.command('+JSON.stringify(line)+')');const ok=async line=>{const r=await run(line);assert.equal(r.ok,true,JSON.stringify(r));return r.data;};const url='http://127.0.0.1:'+server.address().port;
+await until(()=>ui('Boolean(document.querySelector(".onboarding-banner"))'));
+await screenshot('zero-phase75-first-run');
+await ui('Array.from(document.querySelectorAll(".onboarding-banner button")).find(b=>b.textContent==="Dismiss").click()');
+await until(()=>ui('!document.querySelector(".onboarding-banner")'));assert.equal((await ui('window.zero.getSettings()')).onboardingDismissed,true);
+await ui('document.querySelector("[title=Help]").click()');await until(()=>ui('Boolean(document.querySelector(".help-workspace")&&document.querySelector(".help-steps li"))'));
+await screenshot('zero-phase75-help');
+const registrySpecs=await ui('window.zero.getCommands()');for(const name of ['page info','page scan','element list','extract table','data list','data preview','extension list'])assert(registrySpecs.some(c=>c.name===name&&c.min===0),name);
+await ui('Array.from(document.querySelectorAll(".help-workspace button")).find(b=>b.textContent==="Open local demo").click()');await until(async()=> (await run('page title')).data==='Zero onboarding demo');
+assert((await ok('extract table')).length>0);assert.equal((await ok('network status')).mode,'stopped');
+console.log('PHASE7_ONBOARDING_REGRESSION first run, persisted dismissal, reopened help, registry examples and local demo verified');
 await ok('open '+url);assert.equal(await ok('page title'),'Zero local demo');const page=await until(()=>webContents.getAllWebContents().find(c=>c.getURL().startsWith(url)));assert.equal(await page.executeJavaScript('typeof require'),'undefined');assert.equal(await page.executeJavaScript('typeof window.zero'),'undefined');const prefs=page.getLastWebPreferences();assert.equal(prefs.sandbox,true);assert.equal(prefs.nodeIntegration,false);assert.equal(prefs.contextIsolation,true);assert.equal(prefs.webSecurity,true);
 const outsider=new BrowserWindow({show:false,webPreferences:{preload:path.join(__dirname,'unauthorized-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}});await outsider.loadURL('data:text/html,<title>IPC negative test</title>');assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorized()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedSettings()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedClipboard()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedWorkflowLibrary()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedNetwork()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedSecurity()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedExtension()'),/Untrusted IPC sender/);outsider.destroy();
 diagnosticPage=page;diagnosticWindow=w;
