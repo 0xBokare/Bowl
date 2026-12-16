@@ -607,9 +607,9 @@ const accessibility=[];
 for(const title of ['Browser','Workflows','Scripts','Operations','Network','Security','Extensions','Datasets','History and bookmarks','Settings','Help']){
  await ui('document.querySelector('+JSON.stringify('[title="'+title+'"]')+').click()');
  await until(()=>ui('document.querySelector('+JSON.stringify('[title="'+title+'"]')+').getAttribute("aria-pressed")==="true"'));
- await delay(100);
+ await delay(100);w.webContents.focus();
  const observation=await ui(`(()=>{const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';const name=e=>(e.getAttribute('aria-label')||[...(e.labels||[])].map(l=>l.textContent).join(' ')||e.getAttribute('title')||e.textContent||e.getAttribute('placeholder')||'').trim();const controls=[...document.querySelectorAll('#viewport button,#viewport input,#viewport select,#viewport textarea,.activity button')].filter(visible);const missing=controls.filter(e=>!name(e)).map(e=>({tag:e.tagName,type:e.type}));const button=document.querySelector('.activity button[aria-pressed=true]');button.focus();const focus=getComputedStyle(button).outlineStyle!=='none';return {heading:document.querySelector('#viewport h1')?.textContent||'',controls:controls.length,missing,focus,active:document.activeElement===button};})()`);
- accessibility.push({workspace:title,...observation});assert(observation.active&&observation.focus,'Workspace control focus must be visible');await screenshot('zero-release-workspace-'+title.toLowerCase().replaceAll(' ','-'));
+ accessibility.push({workspace:title,...observation});console.log('PHASE7_ACCESSIBILITY_SCOPE '+JSON.stringify({workspace:title,...observation}));assert(observation.active&&observation.focus,'Workspace control focus must be visible: '+title);await screenshot('zero-release-workspace-'+title.toLowerCase().replaceAll(' ','-'));
 }
 fs.writeFileSync(path.join('test-diagnostics','accessibility-observations.json'),JSON.stringify(accessibility,null,2));console.log('PHASE7_ACCESSIBILITY '+JSON.stringify(accessibility));
 await ui('document.querySelector("[title=Browser]").click()');await until(()=>ui('document.querySelector("[title=Browser]").getAttribute("aria-pressed")==="true"'));

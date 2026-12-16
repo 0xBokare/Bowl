@@ -30,7 +30,7 @@ export function TerminalPanel(props:Props){
     const terminalHost=host.current;
     const cancelKey=(e:KeyboardEvent)=>{if(e.ctrlKey&&!e.shiftKey&&e.key.toLowerCase()==='c'){e.preventDefault();e.stopImmediatePropagation();input.current='';caret.current=0;redraw();void current.current.run('stop');}};
     terminalHost.addEventListener('keydown',cancelKey,true);
-    t.attachCustomKeyEventHandler(e=>{if(e.type!=='keydown')return true;if(e.ctrlKey&&!e.shiftKey&&e.key.toLowerCase()==='l'){e.preventDefault();t.clear();redraw();return false;}if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();complete();return false;}if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='c'){void copy();return false;}if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='v'){void paste();return false;}return true;});
+    t.attachCustomKeyEventHandler(e=>{if(e.type!=='keydown')return true;if(e.key==='F6'||e.key==='Escape'){e.preventDefault();e.stopPropagation();document.getElementById('url')?.focus();return false;}if(e.ctrlKey&&!e.shiftKey&&e.key.toLowerCase()==='l'){e.preventDefault();t.clear();redraw();return false;}if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();complete();return false;}if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='c'){void copy();return false;}if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='v'){void paste();return false;}return true;});
     return()=>{terminalHost.removeEventListener('keydown',cancelKey,true);observer.disconnect();data.dispose();t.dispose();term.current=null;fit.current=null;searchAddon.current=null;};
   },[]);
   useEffect(()=>{input.current='';caret.current=0;redraw();},[props.context?.documentId]);
