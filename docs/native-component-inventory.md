@@ -7,3 +7,7 @@ Known pinned inputs: Electron 45.7.0 official ZIP SHA256 12d485d751fd7b301898d71
 ## 2026-12-16 continuation
 
 Packaging now copies project MIT and third-party notice index alongside preserved upstream Electron/Chromium notices. Native inventory adds SHA-1/SHA-256, readelf machine/SONAME/NEEDED/build ID without executing libraries, payload SPDX entries and verification code, and a retrieved-AppImage re-extraction/check path after pinned prefix validation. Exact latest CI is pending; no claim of complete native license identity or legal clearance. Last fully retrieved artifact at f6e49d2adc4161c275dce638c8c4fd2f68256639 predates these expanded checks.
+
+## Targeted artifact verification
+
+At exact revision 4eb7e45c7651e239aa3e520b53b6cfafa654788c, targeted run [49818366411](https://github.com/0xBokare/zero-brouser/actions/runs/49818366411) completed both inventory and separate retrieval jobs. Actual artifact 127597048 bytes; SHA-256 04edefbd710a85a83a20deb6ec7f809f21245c8b6c7f827d6406f39e397c8c6b. Both scans observed 85 regular files and six ELF files; verified SPDX payload checksums and schema. Notices: LICENSE, LICENSE.0xOwl, LICENSES.chromium.html and THIRD_PARTY_NOTICES.md. This targeted candidate predates the added pinned runtime notice and is not the final fully qualified candidate. Source-declared runtime components and the mimalloc notice gap are recorded in THIRD_PARTY_NOTICES.md. Do not infer full licensing compliance.
