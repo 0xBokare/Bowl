@@ -53,3 +53,8 @@
 - Revalidate native export against exact dataset identity, document/origin and reviewed extension authority; preserve unrelated data on revocation.
 - Committed dataset workspace, pagination, transformations, export status, and operation monitor integration.
 - Cross-producer, failure-injection, lifecycle and native regression coverage. Final paired CI 49717725746 / 49717737024 passed 111/111 tests and all native/package checks; Phase 7.2 closed.
+
+### Phase 7.3 — UI reliability
+- Scope asynchronous workspace requests by context and channel; verify expected document at privileged IPC dispatch and after native dialogs.
+- Bind extension preview/actions to reviewed operation and dataset identity; improve accessible navigation, status and narrow workspace behavior.
+- Paired CI verified 114 tests and native context regression.

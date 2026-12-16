@@ -14,7 +14,7 @@ Keep manifest v1 exact appVersion 0.0.1 and its canonical digest unchanged until
 ## Release gates (not yet satisfied)
 - [x] Migration, downgrade, corruption and approval regression tests (Phase 7.1)
 - [x] Dataset ownership and cancellation (Phase 7.2)
-- [ ] UI context identity tests
+- [x] UI context identity tests (Phase 7.3)
 - [ ] Privacy/lifecycle and native HTTPS fixture tests
 - [ ] Dependency advisory review and supported Electron verification
 - [ ] Onboarding, terminal help, accessibility and genuine screenshots
@@ -31,3 +31,6 @@ Implemented v2 bounded compatibility, versioned library migration, quarantine, h
 
 ## Phase 7.2 completed
 Trusted job operation identity; explicit dataset producer, UUID/revision and tab/document/origin scope; transactional workflow/extension staging; finalization before success; identity-based result authorization; native save revalidation; committed Datasets workspace and operation status. Intermediate paired CI 49716991481 / 49717000101 verified 107/107 tests, native identical-content replacement, build, AppImage and sandbox launches. Final revision 5b3616fcefa8fd5272830832ef6442a1f259ed6c passed paired CI [49717725746](https://github.com/0xBokare/zero-brouser/actions/runs/49717725746) and [49717737024](https://github.com/0xBokare/zero-brouser/actions/runs/49717737024): 111/111 unit tests, native manual/workflow replacement, committed dataset workspace, navigation during native save rejects write, profile regression, build, sandboxed launches and AppImage. [AppImage](https://github.com/0xBokare/zero-brouser/actions/runs/49717737024/artifacts/16962062571). Phase 7.2 closed. See [dataset ownership](dataset-ownership.md). Version remains 0.0.1.
+
+## Phase 7.3 — UI reliability verified
+Revision 2917d99ebb2dd266a52c1b013281fb681083e227: paired [push 49719091068](https://github.com/0xBokare/zero-brouser/actions/runs/49719091068) / [PR 49719098129](https://github.com/0xBokare/zero-brouser/actions/runs/49719098129), 114/114 tests. Request generation/channel scopes, document-aware IPC and native dialog checks, identity-bound extension result state, accessible navigation and workspace controls. Native regression rejects stale tab/document dispatch, disables stale result actions and checks rapid workspace switches. Build, sandboxed launches, profile and dataset regressions passed. This is not an exhaustive accessibility or cross-platform audit.
