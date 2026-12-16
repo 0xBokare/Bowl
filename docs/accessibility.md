@@ -12,3 +12,7 @@ WCAG 2.2 AA principles are engineering targets, not a formal desktop conformance
 | External review | Qualified separate reviewer, scoped assessment, findings and remediation | Blocked |
 
 Use synthetic fixtures and sanitized screenshots. For each finding record ID, exact revision, window size/scale, expected vs observed, severity, remediation and retest. Do not count automated DOM assertions as actual screen reader output. See [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
+
+## 2026-12-16 measured continuation
+
+Extended CI 49815386567 passed sampled X11 layouts at requested 1024x768,1280x720,1366x768,1920x1080 (last actual 1919x1079), 11 named controls each, visible solid 2px focus, omnibox, site-information/download keyboard access and Escape focus restoration. Chromium AX samples named region, address combobox and downloads button. Dark text/muted/focus contrast 14.64/5.62/12.90:1; light 14.65/6.39/5.41:1. Improved panel focus, explicit blocked device states, notification expiry and named download progress. Sampled evidence only: full keyboard paths, reduced motion, scaling, Orca and independent assessment remain open.
