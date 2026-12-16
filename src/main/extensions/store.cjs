@@ -18,7 +18,8 @@ function createExtensionStore(root,{currentVersion=appVersion,getCatalog=catalog
   return {...row,manifest:m,enabled:reason?false:row.enabled,compatibility:reason?'quarantined':'compatible',quarantineReason:reason,reviewRequired:!!reason};
  }
  function validateRows(rows){if(new Set(rows.map(x=>x.manifest.id)).size!==rows.length)throw Error('Duplicate identity');return rows;}
- function atomic(destination,data){io.mkdirSync(root,{recursive:true,mode:0o700});const temp=destination+'.'+randomUUID()+'.tmp';try{io.writeFileSync(temp,data,{mode:0o600,flag:'wx'});const fd=io.openSync(temp,'r');try{io.fsyncSync(fd);}finally{io.closeSync(fd);}io.renameSync(temp,destination);}finally{try{io.unlinkSync(temp);}catch{}}}
+ function syncDirectory(){if(process.platform==='win32')return;const fd=io.openSync(root,'r');try{io.fsyncSync(fd);}finally{io.closeSync(fd);}}
+ function atomic(destination,data){io.mkdirSync(root,{recursive:true,mode:0o700});const temp=destination+'.'+randomUUID()+'.tmp';try{io.writeFileSync(temp,data,{mode:0o600,flag:'wx'});const fd=io.openSync(temp,'r');try{io.fsyncSync(fd);}finally{io.closeSync(fd);}io.renameSync(temp,destination);try{syncDirectory();}catch(e){throw new CommandError('INVALID_EXTENSION','Replacement committed but directory synchronization failed; inspect library before retrying');}}finally{try{io.unlinkSync(temp);}catch{}}}
  function write(rows){const value=library.parse({schemaVersion:1,rows:validateRows(rows)});const data=JSON.stringify(value,null,2)+'\n';if(Buffer.byteLength(data)>2_000_000)fail('Extension storage limit');atomic(file,data);}
  function list(){try{
   let raw;try{if(io.statSync(file).size>2_000_000)throw Error();raw=io.readFileSync(file,'utf8');}catch(e){if(e.code==='ENOENT')return [];throw e;}
@@ -26,10 +27,10 @@ function createExtensionStore(root,{currentVersion=appVersion,getCatalog=catalog
   const original=migration?z.array(legacy).max(30).parse(parsed).map(row=>{const m=validate(row.manifest);return {...row,manifest:m,approvedDigest:digest(m),approvedPermissions:m.permissions,compatibility:'compatible',quarantineReason:null,reviewRequired:false};}):library.parse(parsed).rows;
   const rows=validateRows(original.map(normalize));
   library.parse({schemaVersion:1,rows});
-  if(migration){if(io.existsSync(backup)){if(io.readFileSync(backup,'utf8')!==raw)throw Error('Backup conflict');}else{atomic(backup,raw);}write(rows);}
+  if(migration){if(io.existsSync(backup)){if(io.statSync(backup).size>2_000_000||io.readFileSync(backup,'utf8')!==raw)throw Error('Backup conflict');}else{atomic(backup,raw);}write(rows);}
   else if(JSON.stringify(original)!==JSON.stringify(rows))write(rows);
   return rows;
- }catch{throw new CommandError('INVALID_EXTENSION','Extension library invalid or migration failed; original data preserved');}}
+ }catch(e){if(e instanceof CommandError)throw e;throw new CommandError('INVALID_EXTENSION','Extension library invalid or migration failed; inspect library and backup before retrying');}}
  function get(id){const row=list().find(x=>x.manifest.id===id);if(!row)throw new CommandError('UNAVAILABLE','Extension not installed');return row;}
  function candidate(input,source,update=false){const m=validate(input),old=list().find(x=>x.manifest.id===m.id);
  if(!compatible(m,currentVersion))fail('Application version incompatible');
