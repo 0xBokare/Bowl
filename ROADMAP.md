@@ -28,3 +28,5 @@ Verified internal extension/data ownership, context isolation, privacy, onboardi
 ## Phase 8 native browser experience
 
 Implementation on draft PR #8. Browser-first shell, docked/native floating tools, clipboard diagnostics and reviewed sessions. Completion depends on native X11 regression, actual artifacts and maintainer physical acceptance. No publication or merge authorized.
+
+Phase 8 automated qualification: passed at `22aa2942f7137e26ff865efd30519f9e12530e38`. Internal unsigned Linux candidate ready for physical maintainer retest. No merge/release without authorization; see docs/phase-8.md.

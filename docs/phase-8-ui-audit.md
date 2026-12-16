@@ -19,3 +19,7 @@ Security constraints: exact sender and frame checks, child roles restricted to f
 
 ## Linux X11 reproduction
 Initial Phase 8 native regression at 5e6625f reproduced Ctrl+V failure in a focused WebContentsView (paired CI 49740845120/49740908164). Explicit native edit routing at eab7854 made actual clipboard paste pass, but subsequent selection/copy still failed. The regression retains actual byte equality, selection-range and focused-window checks, and records only boolean/length/shortcut diagnostics, never clipboard text. Physical Kali cause remains unconfirmed.
+
+## Closure evidence
+
+The 22aa294 implementation passed [push CI](https://github.com/0xBokare/zero-brouser/actions/runs/49746326512) and [PR CI](https://github.com/0xBokare/zero-brouser/actions/runs/49746334428). The observed clipboard return-type boundary was corrected by awaiting clipboard operations; native exact-value tests passed. The status strip reflow, stale-reference guard ordering, and blank-surface/workspace distinction were corrected without weakening historical desktop assertions. Before and after screenshots are linked from phase-8.md. The original physical Kali symptom is still subject to maintainer retesting.

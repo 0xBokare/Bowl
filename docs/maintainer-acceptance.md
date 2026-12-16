@@ -43,3 +43,7 @@ Maintainer reviews #4 then merges with history-preserving strategy if accepted, 
 - [ ] Verify package inventory/checksum, sandboxed launch and shutdown; approve PR #8 separately after its mandatory CI is green.
 
 PR #8 is stacked on PR #7; neither is authorized to merge or release.
+
+### Phase 8 candidate for physical retest
+
+Use the verified implementation `22aa2942f7137e26ff865efd30519f9e12530e38` [candidate ZIP](https://github.com/0xBokare/zero-brouser/actions/runs/49746326512/artifacts/16974462594). Both CI runs passed all automated gates and retrieved artifact verification. The full Phase 8 report records the artifact checksum and native diagnostics. Physical acceptance remains unsigned; do not mark any device-specific checkbox passed from hosted CI alone.

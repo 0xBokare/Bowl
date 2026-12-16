@@ -81,3 +81,7 @@
 - Independent persisted hidden/docked/floating workspace and console; native child lifecycle, resize and role checks; tag-only DOM inspector.
 - Focus-aware native clipboard paths and terminal selection/history handling; bounded reviewed focus/hover/scroll sessions.
 - Dedicated native qualification and genuine screenshot/per-mode memory diagnostics. Mandatory desktop checks remain under validation; no release/version change.
+
+### Phase 8 qualification
+
+Corrected async clipboard handling, fixed viewport reflow during commands, preserved stale opaque reference denial and reviewed workflows from blank browser tabs, and verified layout persistence across profile restart. 142 unit tests, full historical and Phase 8 native suites, TLS, benchmark, packaging and sandboxed extracted launch passed in push https://github.com/0xBokare/zero-brouser/actions/runs/49746326512 and PR https://github.com/0xBokare/zero-brouser/actions/runs/49746334428. Physical acceptance and release authorization remain pending.

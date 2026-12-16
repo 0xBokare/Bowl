@@ -8,3 +8,7 @@ Native X11 tests reproduce the earlier missing paste; explicit focused native di
 
 
 Follow-up at 722e4a0: push run 49743437576 passed all three repeated page paste/select/copy/cut cycles, omnibox byte comparisons, inspector and DOM copy, and terminal copy. Awaiting clipboard operations and validating the read result fixed the observed CI non-string boundary; no website permission was granted. Other desktop/layout checks on that revision failed, so it is not a release candidate.
+
+## Verified candidate
+
+Revision `22aa2942f7137e26ff865efd30519f9e12530e38` passed all dedicated native clipboard stages in both [push CI](https://github.com/0xBokare/zero-brouser/actions/runs/49746326512) and [PR CI](https://github.com/0xBokare/zero-brouser/actions/runs/49746334428), and passed the historical desktop suite and packaging gates. The native test's three page-input cycles verify actual clipboard text and input values, as do omnibox, inspector/DOM and terminal tests. This does not certify every editor or Wayland combination; see the physical acceptance checklist.
