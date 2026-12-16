@@ -130,7 +130,22 @@ async function main(){await listen();require('../src/main.cjs');await app.whenRe
       const extracted=execFileSync('pdftotext',['-layout',p,'-'],{encoding:'utf8',timeout:4000,stdio:['ignore','pipe','pipe']});
       fs.copyFileSync(p,path.join(diagnostic,'virtual-output.pdf'));fs.writeFileSync(path.join(diagnostic,'pdfinfo.txt'),info);fs.writeFileSync(path.join(diagnostic,'extracted-text.txt'),extracted);
       console.log('PHASE102_VIRTUAL_PDF_OBSERVED '+JSON.stringify({bytes:size,pages:info.match(/Pages:\s+(\d+)/)?.[1],text:extracted.slice(0,300)}));
-      if(/Pages:\s+1\b/.test(info)&&extracted.replace(/\s+/g,' ').includes('OWL VIRTUAL PRINT MARKER 102'))return p;
+      // CUPS/Ghostscript may discard Unicode mappings. Verify the actual rendered
+      // asymmetric barcode, not just PDF existence or its metadata.
+      const raster=path.join(diagnostic,'rendered');
+      execFileSync('pdftoppm',['-f','1','-l','1','-r','96','-gray','-singlefile',p,raster],{timeout:5000});
+      const pgm=fs.readFileSync(raster+'.pgm'),header=/^P5\s+(\d+)\s+(\d+)\s+255\s/.exec(pgm.subarray(0,100).toString('latin1'));
+      if(!header)throw Error('Unexpected raster format');
+      const width=Number(header[1]),height=Number(header[2]),pixels=pgm.subarray(header[0].length);
+      assert.equal(pixels.length,width*height);
+      let matchingRows=0;
+      for(let y=0;y<height;y++){
+       const runs=[];let start=-1;
+       for(let x=0;x<=width;x++){const dark=x<width&&pixels[y*width+x]<80;if(dark&&start<0)start=x;if(!dark&&start>=0){if(x-start>=12)runs.push([start,x-start]);start=-1;}}
+       for(let i=0;i+2<runs.length;i++){const [a,b,d]=runs.slice(i,i+3),u=a[1];if(Math.abs(b[1]/u-2)<.18&&Math.abs(d[1]/u-1)<.15&&Math.abs((b[0]-a[0])/u-2)<.18&&Math.abs((d[0]-a[0])/u-6)<.25){matchingRows++;break;}}
+      }
+      console.log('PHASE102_VIRTUAL_RASTER '+JSON.stringify({width,height,matchingRows}));
+      if(/Pages:\s+1\b/.test(info)&&matchingRows>=35)return p;
      }catch(e){console.log('PHASE102_VIRTUAL_PDF_PENDING '+JSON.stringify({bytes:size,error:e.message.slice(0,160)}));}
     }
     return null;
