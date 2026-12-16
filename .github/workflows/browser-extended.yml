@@ -6,6 +6,7 @@ on:
       - tests/browser-extended.cjs
       - tests/pdf-controls.cjs
       - tests/media-api-probe.cjs
+      - tests/geolocation-api-probe.cjs
       - tests/print-output-probe.cjs
       - tests/accessibility-probe.cjs
       - src/main/browser/printing.cjs
@@ -55,6 +56,9 @@ jobs:
       - name: Isolated synthetic device API and revocation probe
         if: ${{ !cancelled() }}
         run: xvfb-run -a -s '-screen 0 1280x720x24' timeout --signal=TERM --kill-after=5s 70s ./node_modules/.bin/electron tests/media-api-probe.cjs
+      - name: Isolated synthetic location and watch lifecycle probe
+        if: ${{ !cancelled() }}
+        run: xvfb-run -a timeout --signal=TERM --kill-after=5s 65s ./node_modules/.bin/electron tests/geolocation-api-probe.cjs
       - name: Native generated PDF output probe
         if: ${{ !cancelled() }}
         run: xvfb-run -a timeout --signal=TERM --kill-after=5s 70s ./node_modules/.bin/electron tests/print-output-probe.cjs
