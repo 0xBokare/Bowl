@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "electron": "45.7.0",
-    "electron-builder": "26.18.0",
+    "electron-builder": "26.18.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "@types/react": "19.3.4",
@@ -56,11 +56,11 @@
   "overrides": {
     "app-builder-lib": {
       "semver": "7.8.6",
-      "minimatch": "11.0.8",
+      "minimatch": "11.0.10",
       "tar": "8.1.9"
     },
     "@electron/universal": {
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.10"
     },
     "node-gyp": {
       "tar": "8.1.9"
