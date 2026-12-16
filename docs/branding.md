@@ -10,7 +10,7 @@ Background #0D1117; surface #161B22; border #30363D; accent #00FF88; primary tex
 
 Public: renderer title, new tab, toolbar alt text, Help/About, native menu, floating titles, desktop entry Name, AppImage filename, CI AppImage artifact name, workspace headings, onboarding, automation review text and extension file dialogs. Updated.
 Internal: zero-icon.png, zero-symbol class, zero-brouser executable and desktop filename, packager name, terminal context identifiers. Retained intentionally; visible prompt uses 0xB.
-Compatibility: package and staged productName, default Electron profile, zero-layout.json, window.zero IPC bridge, commands, workflow schema and extension IDs. Retained pending native upgrade verification.
+Compatibility: public npm name is 0xbrowser; source and staged legacy productName aliases intentionally preserve Electron bootstrap profile paths. Runtime display name is 0xBrowser. Keep zero-layout.json, window.zero IPC bridge, commands, workflow schema and extension IDs. Final identity qualification pending.
 History: repository URLs, earlier phase reports, PRs, revision-bound artifacts and checksums. Retain unchanged.
 
-A complete text and generated-artifact audit is still required; do not indiscriminately replace old names.
+Run `node scripts/branding-audit.cjs` to inventory tracked names and text; CI uploads branding-inventory.json. Review manually categorized residuals and generated artifacts; do not indiscriminately replace old names. Banner: branding/banner.svg.

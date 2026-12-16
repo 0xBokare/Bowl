@@ -78,8 +78,8 @@
 ## Unreleased — Phase 9 draft
 
 - Rebrand visible application surfaces and Linux launcher as 0xBrowser; original vector and deterministic raster icons.
-- New AppImage and CI artifact names; internal identity and profile storage unchanged pending native compatibility qualification.
-- Phase 9 is not released or qualified.
+- New AppImage, CI artifact and npm names; runtime display name 0xBrowser, legacy bootstrap aliases and profile storage preserved.
+- Intermediate 38aff8d passed 144 tests, nine native stages and actual Phase 8 source upgrade/rollback with verified AppImage. Later head needs qualification; no release.
 
 ## Unreleased — Phase 8 draft
 
