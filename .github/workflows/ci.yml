@@ -2,17 +2,23 @@ name: CI
 on: [push, pull_request]
 permissions:
   contents: read
-  actions: read
 jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - run: node scripts/verify-lock.cjs
       - run: npm ci
+      - name: Capture installed dependency tree
+        run: |
+          mkdir -p test-diagnostics
+          npm ls --all --json > test-diagnostics/dependency-tree.json
       - name: Collect full dependency audit
         run: |
           mkdir -p test-diagnostics
@@ -21,7 +27,7 @@ jobs:
           npm audit --omit=dev --json > test-diagnostics/npm-audit-production.json || test "$?" -eq 1
           node -e 'console.log(JSON.stringify(require("./test-diagnostics/npm-audit-production.json"),null,2))'
       - name: Preserve generated dependency lock for review
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dependency-lock-candidate
           path: package-lock.json
@@ -53,7 +59,7 @@ jobs:
         run: xvfb-run -a bash -e -c 'openbox > /tmp/zero-bench-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 250s node scripts/benchmark.cjs'
       - name: Upload desktop and audit diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: stabilization-diagnostics
           path: test-diagnostics/
@@ -88,11 +94,11 @@ jobs:
           xvfb-run -a bash tests/packaged-smoke.sh "$PWD/squashfs-root/AppRun"
       - name: Preserve packaging diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: packaging-diagnostics
           path: test-diagnostics/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() && steps.extracted.outcome == 'success' && success() }}
         with:
           name: zero-brouser-linux
