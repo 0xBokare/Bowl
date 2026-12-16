@@ -29,6 +29,39 @@ async function physicalProbe(){
   console.log('PHYSICAL_POINTER_DIAGNOSTICS',JSON.stringify({x,y,...data}));
   fs.writeFileSync(path.join(process.cwd(),'test-diagnostics','physical-pointer.json'),JSON.stringify({x,y,...data},null,2));
 }
+
+// Phase 7.1: real child Electron processes share or isolate profiles.
+async function profileRegression(url){
+ const {spawn}=require('node:child_process');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zero-profile-regression-'));
+ const shared=path.join(root,'shared'),independent=path.join(root,'independent');
+ fs.mkdirSync(shared);fs.mkdirSync(independent);
+ const file=path.join(shared,'zero-extensions.json');
+ const catalog=require('../src/core/extensions/catalog.cjs').catalog();
+ const legacy=JSON.stringify([{manifest:{...catalog[0],description:'Historical bundled definition'},source:'bundled',enabled:true},{manifest:catalog[1],source:'bundled',enabled:true}]);
+ fs.writeFileSync(file,legacy);
+ const children=[];
+ function launch(profile,mode){
+  const child=spawn(process.execPath,[path.join(__dirname,'profile-probe.cjs'),profile,mode,url],{stdio:['ignore','pipe','pipe']});
+  let output='';child.stdout.on('data',b=>{output+=b;});child.stderr.on('data',b=>{output+=b;});
+  const done=new Promise(resolve=>{child.once('error',e=>resolve({error:e}));child.once('exit',(code,signal)=>resolve({code,signal}));});
+  const entry={child,done,output:()=>output};children.push(entry);return entry;
+ }
+ async function finished(p){const result=await Promise.race([p.done,delay(30000).then(()=>({timeout:true}))]);assert.equal(result.code,0,JSON.stringify(result)+' '+p.output());}
+ try{
+  const primary=launch(shared,'primary');
+  await until(()=>primary.output().includes('PROFILE_PRIMARY_READY'));
+  assert.equal(fs.readFileSync(file+'.phase6.bak','utf8'),legacy);
+  const snapshot=fs.readFileSync(file,'utf8');
+  const secondary=launch(shared,'secondary');await finished(secondary);
+  assert.equal(fs.readFileSync(file,'utf8'),snapshot);
+  const separate=launch(independent,'independent');await finished(separate);assert(separate.output().includes('PROFILE_INDEPENDENT_VERIFIED'));
+  fs.writeFileSync(path.join(shared,'finish-probe'),'done');await finished(primary);
+  const restart=launch(shared,'restart');await finished(restart);assert(restart.output().includes('PROFILE_RESTART_VERIFIED'));
+  console.log('PHASE7_PROFILE_REGRESSION migration quarantine recovery secondary exit independent profile restart verified');
+ }finally{for(const p of children)if(p.child.exitCode===null&&p.child.signalCode===null)p.child.kill();await Promise.all(children.map(p=>p.done));fs.rmSync(root,{recursive:true,force:true});}
+}
+
 let testTeardownReady=false;
 app.on('before-quit',e=>{if(!testTeardownReady)e.preventDefault();});
 const watchdog=setTimeout(()=>{console.error('Desktop watchdog timed out');app.exit(1);},180000);
@@ -520,6 +553,7 @@ console.log('Shutdown regression armed with active watch and pending wait');
 void pendingAtShutdown;
 
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
+await profileRegression(url);
 console.log('Desktop integration assertions passed');}
 main().then(async()=>{
  console.log('TEST_SHUTDOWN begin',webContents.getAllWebContents().length);
