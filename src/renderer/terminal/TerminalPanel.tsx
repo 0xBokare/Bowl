@@ -9,7 +9,7 @@ import {commandSchema,scanSchema} from '../../shared/contracts';
 import {z} from 'zod';
 export interface TerminalHandle{report(r:CommandResult):void;message(text:string,error?:boolean):void;prefill(line:string):void;focus():void}
 type Props={context?:ExpectedContext;privateTab:boolean;apiRef:RefObject<TerminalHandle|null>;settings:Settings;commands:CommandSpec[];rows:ElementReference[];tabs:BrowserTab[];frames:FrameChoice[];busy:boolean;blocked?:boolean;crashed?:boolean;run:(line:string)=>Promise<void>};
-const promptFor=(context?:ExpectedContext,privateTab=false)=>'\x1b[32mzero[tab '+(context?.tabId||'–')+(privateTab?' private':'')+']>\x1b[0m ';
+const promptFor=(context?:ExpectedContext,privateTab=false)=>'\x1b[32m0xB[tab '+(context?.tabId||'–')+(privateTab?' private':'')+']>\x1b[0m ';
 const themes={dark:{background:'#0D1117',foreground:'#E6EDF3',cursor:'#00FF88',selectionBackground:'#254A43',green:'#00FF88',cyan:'#79C0FF',red:'#FF7B72'},light:{background:'#F6F8FA',foreground:'#24292F',cursor:'#087A47',selectionBackground:'#C6EBDD',green:'#087A47',cyan:'#075985',red:'#B42318'}};
 export function TerminalPanel(props:Props){
   const host=useRef<HTMLDivElement>(null),term=useRef<Terminal|null>(null),fit=useRef<FitAddon|null>(null),searchAddon=useRef<SearchAddon|null>(null);

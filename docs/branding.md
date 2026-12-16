@@ -8,8 +8,8 @@ Background #0D1117; surface #161B22; border #30363D; accent #00FF88; primary tex
 
 ## Naming inventory (initial, not exhaustive)
 
-Public: renderer title, new tab, toolbar alt text, Help/About, native menu, floating titles, desktop entry Name, AppImage filename, CI AppImage artifact name. Updated.
-Internal: zero-icon.png, zero-symbol class, zero-brouser executable and desktop filename, packager name, terminal context prompt. Retained intentionally.
+Public: renderer title, new tab, toolbar alt text, Help/About, native menu, floating titles, desktop entry Name, AppImage filename, CI AppImage artifact name, workspace headings, onboarding, automation review text and extension file dialogs. Updated.
+Internal: zero-icon.png, zero-symbol class, zero-brouser executable and desktop filename, packager name, terminal context identifiers. Retained intentionally; visible prompt uses 0xB.
 Compatibility: package and staged productName, default Electron profile, zero-layout.json, window.zero IPC bridge, commands, workflow schema and extension IDs. Retained pending native upgrade verification.
 History: repository URLs, earlier phase reports, PRs, revision-bound artifacts and checksums. Retain unchanged.
 
