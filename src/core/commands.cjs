@@ -91,7 +91,7 @@ class Executor {
       }
       if(existing)throw new CommandError('BUSY',existing.controller.signal.aborted?'Cancellation pending; browser call still draining (tab recover can discard the target)':'An operation is already running on this tab');
       const controller=new AbortController();
-      job={controller,name:entry.name,timedOut:false};
+      job={controller,name:entry.name,timedOut:false,operationId};
       this.jobs.set(tab.id,job);
       timer=setTimeout(()=>{job.timedOut=true;this.abort(tab);},entry.timeout);
       const data=await this.invoke(tab,entry.name,args,controller.signal);
