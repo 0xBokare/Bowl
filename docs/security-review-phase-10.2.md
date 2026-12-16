@@ -18,3 +18,7 @@ On 2026-12-16, official Electron [release metadata](https://releases.electronjs.
 ## Print action implementation follow-up
 
 S102-02 partial remediation: browser-only scoped confirmation, active document and URL revalidation, single pending native job, non-silent options, no printer IPC or automation route. Unit and native cancellation regressions added. Actual output, website-initiated dialog behavior, post-dispatch native job lifecycle and full negative native qualification remain open. Do not infer security from source alone.
+
+## 2026-12-16 continuation
+
+Fixed out-of-scope active-tab eligibility callback, bound print menu dispatch to captured document and focused chrome, blocked chrome session default permissions/downloads and navigation redirects, added outsider IPC probes for exact-context print and site reset. Print lifecycle handles missing printer, native failure and destroyed contents, and explicitly reviewed PDF save. Native media/location probes demonstrate existing streams/watches continue after permission-policy removal; production denial retained. These are targeted remediations, not comprehensive independent audit. New exact-head CI and manual adversarial review remain mandatory.
