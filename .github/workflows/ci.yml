@@ -133,6 +133,15 @@ jobs:
           sudo chown root:root squashfs-root/chrome-sandbox
           sudo chmod 4755 squashfs-root/chrome-sandbox
           xvfb-run -a bash tests/packaged-smoke.sh "$PWD/squashfs-root/AppRun"
+      - name: Build actual Phase 8 unpacked package for default-profile verification
+        if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
+        run: |
+          (cd phase8-baseline && node scripts/package-linux.cjs dir)
+          sudo chown root:root phase8-baseline/dist/linux-unpacked/chrome-sandbox
+          sudo chmod 4755 phase8-baseline/dist/linux-unpacked/chrome-sandbox
+      - name: Verify default packaged profile paths across branding transition
+        if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
+        run: xvfb-run -a bash -e -c 'openbox > /tmp/zero-phase9-package-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; bash tests/packaged-default-profile.sh'
       - name: Generate and validate release inventory
         if: success()
         run: |
