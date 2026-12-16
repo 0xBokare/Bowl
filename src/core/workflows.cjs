@@ -115,7 +115,7 @@ function pause(signal,ms){guard(signal);return new Promise((resolve,reject)=>{co
 async function execute(p,tab,signal,host){
  if(allSteps(p.workflow.steps).some(s=>s.valueFrom))throw new CommandError('INVALID_ARGUMENTS','Runtime parameters not bound');
  const resolveOperations=host.operations||operations,deadline=host.deadline||MAX_DURATION;
- const start=Date.now(),state={operationId:randomUUID(),workflowName:p.workflow.name,origin:p.workflow.origin,tabId:tab.id,executionType:host.executionType||'workflow',capabilities:p.capabilities,status:'running',currentStep:0,completedSteps:0,totalSteps:p.workflow.steps.length,operations:0,elapsedMs:0,events:[]};
+ const start=Date.now(),state={operationId:host.operationId||randomUUID(),workflowName:p.workflow.name,origin:p.workflow.origin,tabId:tab.id,executionType:host.executionType||'workflow',capabilities:p.capabilities,status:'running',currentStep:0,completedSteps:0,totalSteps:p.workflow.steps.length,operations:0,elapsedMs:0,events:[]};
  let document=tab.refs.document;
  const publish=()=>{state.elapsedMs=Date.now()-start;host.progress(structuredClone(state));};
  const checkpoint=()=>{guard(signal);if(Date.now()-start>=deadline)throw new CommandError('TIMEOUT','Workflow deadline exceeded');};
