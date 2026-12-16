@@ -26,6 +26,8 @@ jobs:
           node-version: 22
       - run: node scripts/verify-lock.cjs && npm ci && npm run renderer:build
       - run: |
+          node node_modules/electron/install.js
+          test -f node_modules/electron/dist/chrome-sandbox
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
           source=/etc/apt/sources.list.d/ubuntu.sources
