@@ -2,7 +2,7 @@
 const {z}=require('zod');
 const requestSchema=z.strictObject({text:z.string().max(256),direction:z.enum(['new','next','previous'])});
 const sessions=new WeakMap();
-function clearFind(tab){const s=sessions.get(tab);if(s){s.cancel();sessions.delete(tab);}const c=tab.contents;if(!c.isDestroyed()&&!c.isCrashed())c.stopFindInPage('clearSelection');}
+function clearFind(tab){const s=sessions.get(tab);if(!s)return;s.cancel();sessions.delete(tab);const c=tab.contents;if(!c.isDestroyed()&&!c.isCrashed())c.stopFindInPage('clearSelection');}
 function findPage(tab,input,active){
  const {text,direction}=requestSchema.parse(input);
  if(!active()||tab.retiring||!tab.isInteractive()||tab.contents.isDestroyed()||tab.contents.isCrashed()||!/^https?:\/\//.test(tab.contents.getURL()))throw Error('Find requires the active visible webpage');

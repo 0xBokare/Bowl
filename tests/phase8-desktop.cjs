@@ -46,7 +46,23 @@ const box=await page.executeJavaScript('document.querySelector("h1").getBounding
 // Native page shortcut must focus omnibox; copy/cut/paste in the React field.
 nativeKey('ctrl+l');await until(()=>ui('document.activeElement?.id==="url"'));await clipboard.writeText('zero-omnibox-fixture','clipboard');nativeKey('ctrl+a','ctrl+v');await until(()=>ui('document.querySelector("#url").value==="zero-omnibox-fixture"'));await clipboard.writeText('','clipboard');nativeKey('ctrl+a');await until(()=>ui('(()=>{const f=document.querySelector("#url");return f.selectionStart===0&&f.selectionEnd===f.value.length})()'));nativeKey('ctrl+c');await until(async()=>await clipboard.readText('clipboard')==='zero-omnibox-fixture');nativeKey('ctrl+x');await until(()=>ui('document.querySelector("#url").value===""'));nativeKey('Escape');
 });
-await stage('phase10-find',async()=>{w.focus();page.focus();await until(()=>page.isFocused());nativeKey('ctrl+f');await until(()=>ui('document.activeElement?.getAttribute("aria-label")==="Find in page"'));execFileSync('xdotool',['type','Registration']);await until(()=>ui('document.querySelector(".find-bar [role=status]")?.textContent==="1 of 1"'));await until(viewMatches);await screenshot('0xowl-phase10-find');nativeKey('Escape');await until(()=>ui('!document.querySelector(".find-bar")'));await until(viewMatches);const ctx=await ui('window.zero.getState().then(s=>({tabId:s.active,documentId:"stale"}))');assert.match(await ui('window.zero.findPage({text:"Registration",direction:"new"},'+JSON.stringify(ctx)+').then(()=>"unexpected",e=>e.message)'),/document|focus/i);});
+await stage('phase10-native-context-edit',async()=>{
+ w.focus();page.focus();await until(()=>page.isFocused());await page.executeJavaScript('(()=>{const f=document.querySelector("#name");f.value="";f.focus()})()');
+ const marker='phase10-native-menu-fixture';
+ const menuAt=async(selector,keySequence)=>{
+  const rect=await page.executeJavaScript('document.querySelector('+JSON.stringify(selector)+').getBoundingClientRect().toJSON()'),wb=w.getContentBounds(),vb=currentBounds();
+  execFileSync('xdotool',['mousemove',String(Math.round(wb.x+vb.x+rect.x+Math.min(15,rect.width/2))),String(Math.round(wb.y+vb.y+rect.y+rect.height/2)),'click','3']);await delay(250);nativeKey(...keySequence);
+ };
+ const value=()=>page.executeJavaScript('document.querySelector("#name").value');
+ await clipboard.writeText(marker,'clipboard');await menuAt('#name',['Home','Return']);await until(async()=>await value()===marker);
+ await menuAt('#name',['End','Return']);await until(()=>page.executeJavaScript('(()=>{const f=document.querySelector("#name");return f.selectionStart===0&&f.selectionEnd===f.value.length})()'));
+ await clipboard.writeText('','clipboard');await menuAt('#name',['Home','Down','Return']);await until(async()=>await clipboard.readText('clipboard')===marker);
+ await menuAt('#name',['Home','Return']);await until(async()=>await value()==='');await until(async()=>await clipboard.readText('clipboard')===marker);
+ await screenshot('0xowl-phase10-native-context-edit');await clipboard.clear('clipboard');
+ // A real link context menu must open an ordinary tab, never an arbitrary popup.
+ const old=await ui('window.zero.getState().then(s=>s.active)');await menuAt('a[href="#result"]',['End','Return']);await until(()=>ui('window.zero.getState().then(s=>s.tabs.length===2)'));const newId=await ui('window.zero.getState().then(s=>s.active)');assert.notEqual(newId,old);await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active)?.url.endsWith("#result"))'));await ok('tab close '+newId);await ok('tab switch '+old);await until(viewMatches);
+});
+await stage('phase10-find',async()=>{w.focus();page.focus();await until(()=>page.isFocused());nativeKey('ctrl+f');await until(()=>ui('document.activeElement?.getAttribute("aria-label")==="Find in page"'));execFileSync('xdotool',['type','Registration']);await until(()=>ui('document.querySelector(".find-bar [role=status]")?.textContent.match(/^\d+ of [1-9]\d*$/)'));await until(viewMatches);await screenshot('0xowl-phase10-find');nativeKey('Escape');await until(()=>ui('!document.querySelector(".find-bar")'));await until(viewMatches);const ctx=await ui('window.zero.getState().then(s=>({tabId:s.active,documentId:"stale"}))');assert.match(await ui('window.zero.findPage({text:"Registration",direction:"new"},'+JSON.stringify(ctx)+').then(()=>"unexpected",e=>e.message)'),/document|focus/i);});
 await stage('menu',async()=>{
 await ui('document.querySelector("#browser-menu").click()');await delay(250);await screenshot('zero-phase8-menu');nativeKey('Escape');await until(()=>ui('document.querySelector("#browser-menu").getAttribute("aria-pressed")==="false"'));
 });

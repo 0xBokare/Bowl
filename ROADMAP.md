@@ -20,7 +20,7 @@ Stabilize native import, orderly shutdown, runtime parameters and reviewable app
 Network and security workspaces, local passive evidence, approved inert validation and report exports. Deferred: full HAR, deeper frame/storage/TLS coverage, independent security workflow permissions, persistent encrypted evidence, Phase 4.2 isolated runtime and extensions. No stable release.
 
 ## Phase 6
-Declarative local extension SDK and manager, six bundled packages, reviewed install/update and scoped execution. Deferred: signed publisher trust, archive resources, online marketplace, executable plugins, extension UI APIs, scheduled automation, native HTTPS fixture and isolated Zero Script runtime.
+Declarative local extension SDK and manager, six bundled packages, reviewed install/update and scoped execution. Deferred: signed publisher trust, archive resources, online marketplace, executable plugins, extension UI APIs, scheduled automation, native HTTPS fixture and isolated declarative workflow and script draft runtime.
 
 ## Phase 7 stabilization and candidate preparation
 Verified internal extension/data ownership, context isolation, privacy, onboarding and scan optimization. Current work: supply-chain remediation, native certificate/stability checks, release inventory/SBOM, simulated alpha compatibility and maintainer acceptance. No publication until independent review and remaining release gates accepted. Phase 4.2 executable script runtime remains deferred.
