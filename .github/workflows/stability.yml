@@ -9,7 +9,7 @@ on:
     inputs:
       cycles:
         description: Iterations (1–300)
-        default: '60'
+        default: '300'
         type: string
 permissions:
   contents: read
@@ -36,7 +36,7 @@ jobs:
           sudo apt-get "${opts[@]}" install -y openbox wmctrl
       - name: Run bounded two-logical-CPU synthetic soak
         env:
-          ZERO_SOAK_CYCLES: ${{ inputs.cycles || '60' }}
+          ZERO_SOAK_CYCLES: ${{ inputs.cycles || '300' }}
         run: |
           [[ "$ZERO_SOAK_CYCLES" =~ ^[0-9]+$ ]]
           test "$ZERO_SOAK_CYCLES" -ge 1 && test "$ZERO_SOAK_CYCLES" -le 300

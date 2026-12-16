@@ -109,7 +109,6 @@ jobs:
           /usr/bin/python3 -c 'import json,jsonschema; jsonschema.validate(json.load(open("release-candidate/sbom.spdx.json")),json.load(open("scripts/schemas/spdx-2.3.json")))'
           node scripts/release-inventory.cjs verify release-candidate
           (cd release-candidate && sha256sum -c SHA256SUMS)
-          cp test-diagnostics/npm-audit.json release-candidate/npm-audit.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: success()
         with:
@@ -129,3 +128,22 @@ jobs:
           path: dist/*.AppImage
           if-no-files-found: error
 
+
+  verify-retrieved:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.revision || github.sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: internal-release-candidate
+          path: retrieved-candidate
+      - name: Verify retrieved artifact bytes and build revision
+        run: |
+          node scripts/release-inventory.cjs verify retrieved-candidate
+          (cd retrieved-candidate && sha256sum -c SHA256SUMS)
+          node -e 'const m=require("./retrieved-candidate/release-manifest.json");const actual=require("child_process").execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();if(m.sourceRevision!==actual)throw Error("Retrieved artifact source mismatch");console.log("RETRIEVED_ARTIFACT_VERIFIED "+m.artifacts[0].sha256)'

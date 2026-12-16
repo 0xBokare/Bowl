@@ -40,3 +40,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=Untrusted fixture' 
 certutil -N --empty-password -d "sql:$tmp/home/.pki/nssdb"
 certutil -A -d "sql:$tmp/home/.pki/nssdb" -n 'Zero fixture CA' -t 'C,,' -i "$tmp/ca.crt"
 HOME="$tmp/home" XDG_DATA_HOME="$tmp/home/.local/share" XDG_CONFIG_HOME="$tmp/home/.config" ZERO_HTTPS_FIXTURE="$tmp" timeout --signal=TERM --kill-after=5s 90s ./node_modules/.bin/electron tests/https-fixture.cjs
+
+# Trust removal is tested in a new process to avoid verifier/cache reuse.
+certutil -D -d "sql:$tmp/home/.pki/nssdb" -n 'Zero fixture CA'
+HOME="$tmp/home" XDG_DATA_HOME="$tmp/home/.local/share" XDG_CONFIG_HOME="$tmp/home/.config" ZERO_HTTPS_FIXTURE="$tmp" ZERO_HTTPS_TRUST_REMOVED=1 timeout --signal=TERM --kill-after=5s 90s ./node_modules/.bin/electron tests/https-fixture.cjs

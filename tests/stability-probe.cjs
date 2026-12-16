@@ -21,8 +21,8 @@ async function main(){
   await delay(100);
  }
  await ui('window.zero.workflowLibrary('+JSON.stringify({action:'delete',id:row.id})+')');await ok('extension remove '+id);await ok('data clear');
- const end=metrics(),summary=Object.fromEntries(Object.entries(latencies).map(([k,v])=>{const a=v.slice().sort((x,y)=>x-y);return [k,{count:a.length,median:a[Math.floor(a.length/2)],p95:a[Math.min(a.length-1,Math.ceil(a.length*.95)-1)],max:a.at(-1)}];}));
- const report={completed,failures:0,environment:{cpu:os.cpus()[0]?.model,logicalCPUs:os.cpus().length,availableParallelism:os.availableParallelism(),ramMiB:Math.round(os.totalmem()/1048576),platform:process.platform,electron:process.versions.electron,chromium:process.versions.chrome,revision:process.env.GITHUB_SHA||null},samples,end,summary,limitations:'Synthetic bounded run; aggregate working set may double count shared pages; not proof of leak absence. No physical hardware claim.'};
+ const beforeIdle=metrics();await delay(15000);const end=metrics(),summary=Object.fromEntries(Object.entries(latencies).map(([k,v])=>{const a=v.slice().sort((x,y)=>x-y);return [k,{count:a.length,median:a[Math.floor(a.length/2)],p95:a[Math.min(a.length-1,Math.ceil(a.length*.95)-1)],max:a.at(-1)}];}));
+ const report={completed,failures:0,environment:{cpu:os.cpus()[0]?.model,logicalCPUs:os.cpus().length,availableParallelism:os.availableParallelism(),ramMiB:Math.round(os.totalmem()/1048576),platform:process.platform,electron:process.versions.electron,chromium:process.versions.chrome,revision:process.env.GITHUB_SHA||null},samples,beforeIdle,end,summary,limitations:'Synthetic bounded run; aggregate working set may double count shared pages; not proof of leak absence. No physical hardware claim.'};
  fs.mkdirSync('test-diagnostics',{recursive:true});fs.writeFileSync('test-diagnostics/stability.json',JSON.stringify(report,null,2));console.log('PHASE7_SOAK '+JSON.stringify(report));w.close();
 }
 app.on('will-quit',()=>{server?.closeAllConnections();server?.close();});
