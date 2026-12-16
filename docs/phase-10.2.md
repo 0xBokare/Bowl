@@ -14,3 +14,7 @@ See media-permissions.md, geolocation.md, printing.md, security-review-phase-10.
 ## Implementation follow-up
 
 An explicit Ctrl+P/browser-menu print action now routes through a document-scoped native confirmation and non-silent native print. Policy tests and native confirmation cancellation added; actual print output and native job lifecycle remain unverified. AppImage file scan and device-denial tests remain subject to exact-revision CI.
+
+## 2026-12-16 acceptance continuation
+
+Last fully verified candidate f6e49d2adc4161c275dce638c8c4fd2f68256639: push 49812966450 passed 167 tests and native stages including print confirmation cancellation, retrieved SHA256 0b5e90667a049aacb7766a04c03677c66728b98824d3662646464257f65e7124, candidate 17006324655, AppImage 17008520104. Stability 49812966702 passed. Extended 49815386567 passed isolated media, location, generated PDF and sampled accessibility tests. Permission-policy removal does not stop live tracks or location watches; trusted per-device API absent in pinned Electron. Production device/location grants stay denied. Native printer test 49813824075 failed without default printer; new CUPS fixture, reviewed PDF save and virtual output tests are pending. Further security, notice packaging and native SPDX/retrieval checks are implemented but not fully qualified at writing. Gate A partial; B/C blocked; D partial/blocked; E/F blocked. No merge, rename, signing, tag, version change or release authorized. See PR #12 for exact-head status and evidence.
