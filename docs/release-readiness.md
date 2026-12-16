@@ -6,11 +6,11 @@ Application 0.0.1; proposed 0.1.0-alpha.1. Draft PR #7, no merge/tag/publication
 |---|---|---|---|
 | Existing Phase 7 behavior | Passed | 3c3561c paired CI; all baseline native tests | Integration |
 | Export/migration hardening | Passed | 81322bf paired 49724083361 / 49724092780 | Integration |
-| Supply-chain remediation | Pending | Actual baseline 10 moderate; 49724546601 generated zero-advisory Packager candidate, full migration qualification required | Release |
+| Supply-chain remediation | Pending | Actual baseline 10 moderate; 49725123760 installed Packager candidate zero findings, native and sandboxed launches passed; normal paired CI after adoption required | Release |
 | Alpha compatibility | Passed (simulation) | 81322bf all six bundles, quarantine and downgrade; actual version not changed | Version bump |
 | Native layout / About | Pending | 132 unit tests and push 49724547690 native layout observations; PR native dialog timing failure; fresh pair required | Acceptance |
 | Expired certificates / stability | Pending | New bounded fixtures; actual logs required | Acceptance |
-| Artifact checksums/SPDX | Blocked | 4f82436 build and package passed but npm SBOM rejected incompatible legacy minimatch requirements; alternative packaging qualification pending | Release |
+| Artifact checksums/SPDX | Blocked | Candidate package and manifest generated; SPDX schema rejected documentComment; corrected and normal paired validation pending | Release |
 | Native FUSE / Debian / Kali | Pending | Only extracted Ubuntu CI verified, actual platform acceptance required | Acceptance |
 | Windows/macOS | Not applicable | Unverified future platforms; excluded from Linux candidate | Future |
 | Physical 2-core / 8 GB and soak | Pending | Procedure documented, no physical hardware result | Acceptance |

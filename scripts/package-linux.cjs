@@ -26,7 +26,7 @@ async function main(){
   const verify=path.join(tmp,'verify');fs.mkdirSync(verify);run(image,['--appimage-extract'],{cwd:verify});const extracted=path.join(verify,'squashfs-root');assert(fs.readFileSync(path.join(extracted,'AppRun')).equals(fs.readFileSync(path.join(root,'scripts/AppRun'))));assert(fs.readFileSync(path.join(extracted,'zero-brouser.desktop'),'utf8').includes('Exec=AppRun %U'));assert(fs.statSync(path.join(extracted,'chrome-sandbox')).isFile());
   // Verify prefix bytes directly and publish only verified local output.
   const fd=fs.openSync(image,'r');try{const buf=Buffer.alloc(offset);assert.equal(fs.readSync(fd,buf,0,offset,0),offset);assert(buf.equals(fs.readFileSync(runtime)));}finally{fs.closeSync(fd);}
-  fs.copyFileSync(image,path.join(dist,path.basename(image)));console.log('LINUX_PACKAGER_CANDIDATE '+JSON.stringify({runtime:inputs.runtime,filename:path.basename(image),sha256:await checksum(image)}));
+  fs.copyFileSync(image,path.join(dist,path.basename(image)));console.log('LINUX_PACKAGER_ARTIFACT '+JSON.stringify({runtime:inputs.runtime,filename:path.basename(image),sha256:await checksum(image)}));
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
