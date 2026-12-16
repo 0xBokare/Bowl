@@ -17,7 +17,7 @@ async function main(){
   const {packager}=await import('@electron/packager');const [appdir]=await packager({dir:stage,name:'zero-brouser',executableName:'zero-brouser',platform:'linux',arch:'x64',electronVersion:inputs.electron.version,electronZipDir:zipDir,out,asar:true,prune:false,overwrite:false});
   assert(fs.statSync(path.join(appdir,'zero-brouser')).isFile());assert(fs.statSync(path.join(appdir,'resources/app.asar')).isFile());
   // Include the project's MIT permission notice without replacing upstream Electron/Chromium notices.
-  const notices=[['LICENSE','LICENSE.0xOwl'],['THIRD_PARTY_NOTICES.md','THIRD_PARTY_NOTICES.md']];for(const [source,target] of notices)fs.copyFileSync(path.join(root,source),path.join(appdir,target),fs.constants.COPYFILE_EXCL);
+  const notices=[['LICENSE','LICENSE.0xOwl'],['THIRD_PARTY_NOTICES.md','THIRD_PARTY_NOTICES.md']];if(mode==='image')notices.push(['licenses/AppImage-type2-runtime-20251108.txt','LICENSE.AppImage-runtime']);for(const [source,target] of notices)fs.copyFileSync(path.join(root,source),path.join(appdir,target),fs.constants.COPYFILE_EXCL);
   for(const name of ['LICENSE','LICENSES.chromium.html'])assert(fs.statSync(path.join(appdir,name)).isFile(),'Missing upstream notice '+name);
   fs.mkdirSync(dist,{recursive:true});
   if(mode==='dir'){const target=path.join(dist,'linux-unpacked');fs.rmSync(target,{recursive:true,force:true});fs.cpSync(appdir,target,{recursive:true});return;}
