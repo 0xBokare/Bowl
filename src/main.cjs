@@ -6,6 +6,11 @@ if(['no-sandbox','disable-setuid-sandbox'].some(flag=>app.commandLine.hasSwitch(
   app.exit(1);
 }
 app.enableSandbox();
+// Electron owns the profile lock for the entire process lifetime.
+// Tests set their isolated userData path before loading this module.
+const ownsProfile=app.requestSingleInstanceLock();
+if(!ownsProfile){app.exit(0);}
+
 const path=require('node:path');
 const {createStore}=require('./main/settings/store.cjs');
 const {secureSession}=require('./main/sessions/security.cjs');
@@ -205,7 +210,8 @@ cmd('security report',1,1,async(t,[format],signal)=>{
 const granted=new Set(['page.read','data.read','tab.manage','browser.navigate','page.interact','data.export','network.read','network.capture','security.read','security.test','extension.manage']);
 const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
 registerExtensions({cmd,store:{list:()=>extensionStore.list(),get:id=>extensionStore.get(id),candidate:(...args)=>extensionStore.candidate(...args),install:x=>extensionStore.install(x),setEnabled:(...args)=>extensionStore.setEnabled(...args),remove:id=>extensionStore.remove(id)},executor,tabs,isActive:id=>!closing&&id===active&&tabs.has(id),getWindow:()=>win,dialog,state});
-app.whenReady().then(()=>{store=createStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));scriptStore=createScriptStore(app.getPath('userData'));extensionStore=createExtensionStore(app.getPath('userData'));gateway=createGateway({executor,store:workflowStore,isActive:id=>!closing&&id===active&&tabs.has(id),state});Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
+if(ownsProfile)app.on('second-instance',()=>{if(win&&!win.isDestroyed()&&!closing){if(win.isMinimized())win.restore();win.show();win.focus();}});
+if(ownsProfile)app.whenReady().then(()=>{store=createStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));scriptStore=createScriptStore(app.getPath('userData'));extensionStore=createExtensionStore(app.getPath('userData'));gateway=createGateway({executor,store:workflowStore,isActive:id=>!closing&&id===active&&tabs.has(id),state});Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
 registerIpc({ipcMain,win,clipboard,store,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),isClosing:()=>closing,applyBounds:value=>{if((!value.width||!value.height)&&(bounds.width>0&&bounds.height>0)){current().workflowChallenge=null;current().securityChallenge=null;current().extensionChallenge=null;current().extensionInstall=null;executor.abort(current());void recorder.pause(current());}bounds=value;if(current().retiring||current().contents.isDestroyed())return;const view=current().view;view.setBounds(bounds);view.setVisible(bounds.width>0&&bounds.height>0);}});
 registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>!closing&&isTrustedSender(win.webContents,e)});
