@@ -2,7 +2,7 @@
   "name": "zero-brouser",
   "version": "0.0.1",
   "private": true,
-  "description": "Terminal-first programmable browser",
+  "description": "A terminal-first programmable Chromium browser for developers, automation, data extraction and security research.",
   "main": "src/main.cjs",
   "scripts": {
     "start": "npm run renderer:build && electron .",
