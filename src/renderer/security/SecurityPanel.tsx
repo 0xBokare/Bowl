@@ -1,15 +1,15 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {z} from 'zod';
+import {useRequestScope} from '../components/useRequestScope';
 import {resultSchema} from '../../shared/contracts';
 const findingSchema=z.object({id:z.string(),title:z.string(),category:z.string(),origin:z.string(),observedAt:z.string(),evidence:z.string(),severity:z.string(),confidence:z.string(),explanation:z.string(),remediation:z.string(),verification:z.string(),reference:z.string(),limitations:z.string()});
 type Finding=z.infer<typeof findingSchema>;
 export function SecurityPanel({tabId,documentId,privateTab,onBrowser}:{tabId:number;documentId:string;privateTab:boolean;onBrowser:()=>void}){
  const [findings,setFindings]=useState<Finding[]>([]),[detail,setDetail]=useState<unknown>(null),[category,setCategory]=useState('overview'),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[filter,setFilter]=useState(''),[format,setFormat]=useState('json');
- const alive=useRef(false);
- async function cmd(line:string){const r=resultSchema.parse(await window.zero.command(line));if(r.tabId!==tabId||r.documentId!==documentId)throw Error('Page changed');if(!r.ok)throw Error(r.message);return r.data;}
- async function refresh(){const f=z.array(findingSchema).parse(await cmd('security findings'));if(alive.current)setFindings(f);}
- async function act(line:string,kind?:string){setBusy(true);try{const value=await cmd(line);if(alive.current){if(kind){setDetail(value);setCategory(kind);}setNotice('Completed: '+line);}await refresh();}catch(e){if(alive.current)setNotice(e instanceof Error?e.message:'Security observation unavailable');}finally{if(alive.current)setBusy(false);}}
- useEffect(()=>{alive.current=true;if(!privateTab)void act('security overview','overview');return()=>{alive.current=false;};},[tabId,documentId,privateTab]);
+ const scope=useRequestScope(tabId+':'+documentId+':'+privateTab);
+ async function cmd(line:string){const r=resultSchema.parse(await window.zero.command(line,{tabId,documentId}));if(r.tabId!==tabId||r.documentId!==documentId)throw Error('Page changed');if(!r.ok)throw Error(r.message);return r.data;}
+ async function act(line:string,kind?:string){const token=scope.begin();setBusy(true);try{const value=await scope.run(token,()=>cmd(line));if(kind){setDetail(value);setCategory(kind);}setNotice('Completed: '+line);const f=z.array(findingSchema).parse(await scope.run(token,()=>cmd('security findings')));if(scope.current(token))setFindings(f);}catch(e){if(scope.current(token))setNotice(e instanceof Error?e.message:'Security observation unavailable');}finally{if(scope.current(token))setBusy(false);}}
+ useEffect(()=>{setFindings([]);setDetail(null);setBusy(false);if(!privateTab)void act('security overview','overview');},[tabId,documentId,privateTab]);
  if(privateTab)return <section className="settings-workspace"><h1>Security evidence disabled in private tabs</h1></section>;
  return <section className="settings-workspace security-workspace"><div className="eyebrow">ZERO SECURITY · AUTHORIZED OBSERVATIONS</div><h1>Security workspace</h1><p className="muted">Passive observations, not a comprehensive scanner. Start network capture and reload in Browser before analyzing headers. No secret values, exploitation or automated remote active testing.</p>
  <div className="workflow-actions">{['overview','headers','cookies','forms','storage','transport'].map(kind=><button key={kind} disabled={busy} className={category===kind?'primary':''} onClick={()=>void act('security '+kind,kind)}>{kind[0].toUpperCase()+kind.slice(1)}</button>)}</div>

@@ -15,10 +15,12 @@ const settingsSchema=z.strictObject({
   defaultZoom:z.number().min(0.75).max(2)
 });
 const defaults=Object.freeze({homepage:'https://duckduckgo.com/',searchEngine:'duckduckgo',theme:'dark',terminalFontSize:13,inspectorVisible:true,inspectorWidth:320,terminalHeight:230,activityCollapsed:false,defaultZoom:1});
+const expectedContextSchema=z.strictObject({tabId:z.number().int().positive(),documentId:z.string().min(1).max(256)});
+function requireContext(tab,input){if(input===undefined)return;const expected=expectedContextSchema.parse(input);if(tab.id!==expected.tabId||tab.refs.document!==expected.documentId)throw Error('Active document changed before dispatch');}
 const commandSchema=z.string().min(1).max(4096);
 const boundsSchema=z.strictObject(Object.fromEntries(['x','y','width','height'].map(k=>[k,z.number().int().min(0).max(9999)])));
 const entrySchema=z.strictObject({url:webURL,title:z.string().max(200),visitedAt:z.number().int().nonnegative()});
 const librarySchema=z.strictObject({history:z.array(entrySchema).max(500),bookmarks:z.array(entrySchema).max(500)});
 const libraryActionSchema=z.enum(['toggle-bookmark','clear-history']);
 const copySchema=z.string().max(100000);
-module.exports={settingsSchema,defaults,commandSchema,boundsSchema,librarySchema,libraryActionSchema,copySchema,webURL};
+module.exports={requireContext,settingsSchema,defaults,commandSchema,boundsSchema,librarySchema,libraryActionSchema,copySchema,webURL};
