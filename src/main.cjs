@@ -133,7 +133,7 @@ cmd('help',0,1,(_t,[name])=>{const specs=registry.help();if(!name)return specs;c
 cmd('open',1,1,async(t,[url],s)=>{guard(s);await t.view.webContents.loadURL(safeURL(url));return 'Loaded';},{timeout:30000,sensitive:true});
 cmd('back',0,0,t=>{const n=t.view.webContents.navigationHistory;if(n.canGoBack())n.goBack();return 'Back requested';});
 cmd('forward',0,0,t=>{const n=t.view.webContents.navigationHistory;if(n.canGoForward())n.goForward();return 'Forward requested';});
-cmd('navigation stop',0,0,t=>{t.contents.stop();return 'Loading stopped';},{capabilities:['browser.navigate'],interrupt:true});
+cmd('navigation stop',0,0,t=>{const stopped=executor.stop(t);if(!t.retiring&&!t.contents.isDestroyed()&&!t.contents.isCrashed()&&t.contents.isLoading())t.contents.stop();return stopped;},{capabilities:['browser.navigate'],observation:true});
 cmd('reload',0,0,t=>{t.view.webContents.reload();return 'Reload requested';});
 cmd('demo open',0,0,async(t,_,s)=>{if(t.private)throw new CommandError('DENIED','Demo unavailable in private tabs');guard(s);const url=await demo.open();guard(s);await t.view.webContents.loadURL(url);return 'Loaded local practice page';},{capabilities:['browser.navigate'],description:'Open fixed local practice page',timeout:30000});
 cmd('page title',0,0,t=>t.view.webContents.getTitle());cmd('page url',0,0,t=>redactedURL(t.view.webContents.getURL()));cmd('page info',0,0,t=>({title:t.view.webContents.getTitle(),url:redactedURL(t.view.webContents.getURL())}));

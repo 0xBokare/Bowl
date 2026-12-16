@@ -633,4 +633,4 @@ main().then(async()=>{
  server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
  console.log('TEST_SHUTDOWN fixture-closed');testTeardownReady=true;clearTimeout(watchdog);app.quit();
  // window-all-closed triggers normal app.quit, no forced success exit.
-}).catch(async e=>{console.error(e);await diagnostics().catch(console.error);await physicalProbe().catch(console.error);clearTimeout(watchdog);server.close();app.exit(1);});
+}).catch(async e=>{console.error(e);await Promise.race([(async()=>{await diagnostics().catch(console.error);await physicalProbe().catch(console.error);})(),delay(12000)]);clearTimeout(watchdog);server.close();app.exit(1);});

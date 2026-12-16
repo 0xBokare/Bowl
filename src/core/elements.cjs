@@ -88,7 +88,8 @@ const verifyField=function(expected){
   return this.textContent===''&&Array.from(this.childNodes).every(n=>n.nodeName==='BR'||(n.nodeType===3&&n.textContent===''));
 }.toString();
 const keyCodes={Enter:13,Tab:9,Escape:27,ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,Home:36,End:35,Backspace:8,Delete:46,Space:32};
-async function action(t,verb,target,value,signal,approve){interactive(t);const doc=t.refs.document,row=t.refs.resolve(target);const frame=await discovery.resolveFrame(t,doc,signal,send);if(row.frameId!==frame.frameId||row.frameDocument!==frame.loaderId)throw new CommandError('STALE','Frame document changed');await approve(t,verb,signal,row.frameOrigin,row.frameId,row.frameDocument);check(t,doc,signal);interactive(t);
+async function action(t,verb,target,value,signal,approve){guard(signal);if(target.startsWith('@'))t.refs.resolve(target); // Reject foreign/stale opaque references even if the new tab is blank.
+ interactive(t);const doc=t.refs.document,row=t.refs.resolve(target);const frame=await discovery.resolveFrame(t,doc,signal,send);if(row.frameId!==frame.frameId||row.frameDocument!==frame.loaderId)throw new CommandError('STALE','Frame document changed');await approve(t,verb,signal,row.frameOrigin,row.frameId,row.frameDocument);check(t,doc,signal);interactive(t);
 return withNode(t,row,doc,signal,async id=>{const meta=await call(t,doc,signal,id,inspect,[verb!=='highlight']);if(!meta.connected||!meta.visible||!meta.enabled||meta.sensitive)throw new CommandError('UNAVAILABLE','Element unavailable or sensitive');
 if(verb==='scroll to'){if(!meta.hit)throw new CommandError('UNAVAILABLE','Target not visible after scrolling');return {scrolled:true,verified:'center-hit'};}
 if(verb==='highlight'){await send(t,doc,signal,'Overlay.enable');await send(t,doc,signal,'Overlay.highlightNode',{backendNodeId:row.backendNodeId,highlightConfig:{contentColor:{r:0,g:255,b:136,a:0.25},borderColor:{r:0,g:255,b:136,a:1}}});return 'Highlighted';}
