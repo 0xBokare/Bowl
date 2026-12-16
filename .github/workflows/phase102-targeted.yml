@@ -4,6 +4,7 @@ on:
     branches: [phase-10.2/final-acceptance-integration]
     paths:
       - tests/browser-native.cjs
+      - tests/configure-virtual-printer.sh
       - src/main/browser/printing.cjs
       - scripts/native-inventory.cjs
       - scripts/release-inventory.cjs
@@ -33,16 +34,7 @@ jobs:
           opts=(-o "Dir::Etc::sourcelist=$source" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
           sudo apt-get "${opts[@]}" update
           sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool scrot ffmpeg cups cups-client printer-driver-cups-pdf poppler-utils
-          sudo systemctl start cups
-          sudo cupsctl --debug-logging
-          model=$(lpinfo -m | awk 'tolower($0) ~ /cups-pdf/ {print $1; exit}')
-          test -n "$model"
-          sudo lpadmin -p OwlFixture -E -v cups-pdf:/ -m "$model"
-          sudo lpadmin -d OwlFixture
-          lpstat -d | grep -F OwlFixture
-          mkdir -p "$HOME/PDF"
-          chmod 700 "$HOME/PDF"
-          echo "ZERO_PRINT_PDF_DIR=$HOME/PDF" >> "$GITHUB_ENV"
+          bash tests/configure-virtual-printer.sh
       - name: Verify native cancellation and virtual document output
         run: xvfb-run -a -s '-screen 0 1920x1080x24' bash -e -c 'openbox >/tmp/owl-printer-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; timeout --signal=TERM --kill-after=5s 100s ./node_modules/.bin/electron tests/browser-native.cjs --print-only'
       - name: Preserve synthetic queue evidence
