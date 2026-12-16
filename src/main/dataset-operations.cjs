@@ -25,6 +25,11 @@ function createDatasetOperations(executor){
   return value;
  }
  function summary(t){const d=read(t),m=d.identity();return {...d.summary(),datasetId:m?.datasetId||null,producer:m?.producer||null,revision:m?.revision??null,status:m?'committed':'empty',manualExportAvailable:!!m&&m.producer!=='extension'};}
- return {read,capture,transform,summary};
+ function committedPreview(t,offset,limit){
+  if(t.retiring||t.contents.isDestroyed()||t.contents.isCrashed())throw new CommandError('STALE','Dataset target unavailable');
+  const d=t.dataset,m=d.identity();if(m)scopedDataset(t,d);
+  return {...d.preview(offset,limit),datasetId:m?.datasetId||null,producer:m?.producer||null,revision:m?.revision??null,status:m?'committed':'empty',extensionId:m?.producer==='extension'?m.producerId:null,manualExportAvailable:!!m&&m.producer!=='extension'};
+ }
+ return {read,capture,transform,summary,committedPreview};
 }
 module.exports={createDatasetOperations};

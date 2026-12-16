@@ -47,5 +47,6 @@ function registerExtensions({cmd,store,executor,tabs,isActive,getWindow,dialog,s
  const job=executor.jobs.get(t.id);if(!job)fail('Missing executor lock');const approved=r.dataset;
  job.validateDatasetExport=identity=>{const fresh=dataScope(t,id);if(fresh.r!==r||!fresh.row.manifest.permissions.includes('data.export')||identity!==approved||!t.dataset.matches(approved))fail('Dataset export authorization changed');};
  try{return await executor.invoke(t,'export '+format,[],s,['data.export']);}finally{job.validateDatasetExport=null;}},{...opts,capabilities:['extension.manage','data.export'],timeout:120000,description:'Export reviewed unchanged extension dataset through native save dialog'});
+ return {canExportDataset(t){try{const id=t.dataset.identity()?.producerId;return dataScope(t,id).row.manifest.permissions.includes('data.export');}catch{return false;}}};
 }
 module.exports={registerExtensions};

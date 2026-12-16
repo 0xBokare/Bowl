@@ -49,7 +49,7 @@ function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');r
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
 function snapshot(){
   return {revision,active,tabs:[...tabs].filter(([,t])=>t.retiring||!t.contents.isDestroyed()).map(([id,t])=>{
-    const identity={id,document:t.refs.document,scanGeneration:t.refs.generation,private:t.private,busy:executor.jobs.has(id)||executor.recoveries.has(id),blocked:!!t.retiring||!!executor.jobs.get(id)?.controller.signal.aborted,watch:monitoring.status(t),frameOrigin:t.frameSelection?.origin||null,workflowStatus:t.workflowStatus||null,recorderStatus:recorder.status(t)};
+    const identity={id,document:t.refs.document,scanGeneration:t.refs.generation,private:t.private,busy:executor.jobs.has(id)||executor.recoveries.has(id),blocked:!!t.retiring||!!executor.jobs.get(id)?.controller.signal.aborted,watch:monitoring.status(t),frameOrigin:t.frameSelection?.origin||null,workflowStatus:t.workflowStatus||null,recorderStatus:recorder.status(t),datasetState:{datasetId:t.dataset.identity()?.datasetId||null,revision:t.dataset.identity()?.revision??null,producer:t.dataset.identity()?.producer||null,collecting:!!executor.jobs.get(id)?.datasetOwner||!!executor.jobs.get(id)?.name.startsWith('extract ')}};
     // Electron callbacks can be reentrant during close. Never query a native
     // WebContents or its view while destruction is in progress.
     if(t.retiring)return {...identity,title:'Recovering browser target',url:'',loading:false,crashed:!!t.recoveryWasCrashed};
@@ -162,6 +162,7 @@ for(const kind of ['text','links','images','table'])cmd('extract '+kind,0,0,(t,_
 // Per-tab bounded data, never stored automatically (including private tabs).
 async function collect(t,s,kind,expression){return datasetOps.capture(t,s,kind,()=>extract(t,s,expression));}
 cmd('data list',0,0,t=>datasetOps.summary(t),{capabilities:['data.read']});
+cmd('dataset view',0,2,(t,[offset='0',limit='20'])=>{const view=datasetOps.committedPreview(t,Number(offset),Number(limit));return {...view,exportAvailable:view.manualExportAvailable||!!view.extensionId&&extensionManager.canExportDataset(t)};},{capabilities:['data.read'],observation:true,description:'Read only committed dataset metadata and bounded preview'});
 cmd('data preview',0,2,(t,[offset='0',limit='20'])=>datasetOps.read(t).preview(Number(offset),Number(limit)),{capabilities:['data.read']});
 cmd('data filter',2,2,(t,[key,value])=>datasetOps.transform(t,d=>d.filter(key,value)),{capabilities:['data.read'],sensitive:true});
 cmd('data sort',1,2,(t,[key,direction])=>datasetOps.transform(t,d=>d.sort(key,direction)),{capabilities:['data.read']});
@@ -210,7 +211,7 @@ cmd('security report',1,1,async(t,[format],signal)=>{
 const granted=new Set(['page.read','data.read','tab.manage','browser.navigate','page.interact','data.export','network.read','network.capture','security.read','security.test','extension.manage']);
 const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
 const datasetOps=createDatasetOperations(executor);
-registerExtensions({cmd,store:{list:()=>extensionStore.list(),get:id=>extensionStore.get(id),candidate:(...args)=>extensionStore.candidate(...args),install:x=>extensionStore.install(x),setEnabled:(...args)=>extensionStore.setEnabled(...args),remove:id=>extensionStore.remove(id)},executor,tabs,isActive:id=>!closing&&id===active&&tabs.has(id),getWindow:()=>win,dialog,state});
+const extensionManager=registerExtensions({cmd,store:{list:()=>extensionStore.list(),get:id=>extensionStore.get(id),candidate:(...args)=>extensionStore.candidate(...args),install:x=>extensionStore.install(x),setEnabled:(...args)=>extensionStore.setEnabled(...args),remove:id=>extensionStore.remove(id)},executor,tabs,isActive:id=>!closing&&id===active&&tabs.has(id),getWindow:()=>win,dialog,state});
 if(ownsProfile)app.on('second-instance',()=>{if(win&&!win.isDestroyed()&&!closing){if(win.isMinimized())win.restore();win.show();win.focus();}});
 if(ownsProfile)app.whenReady().then(()=>{store=createStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));scriptStore=createScriptStore(app.getPath('userData'));extensionStore=createExtensionStore(app.getPath('userData'));gateway=createGateway({executor,store:workflowStore,isActive:id=>!closing&&id===active&&tabs.has(id),state});Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
