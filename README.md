@@ -1,15 +1,17 @@
-# Zero Brouser
+# 0xBrowser
+
+![0xBrowser logo](docs/branding/logo-dark.svg)
 
 **Browse. Script. Automate. Investigate.**
 
-A Linux-first, terminal-oriented programmable Chromium browser by [0xBokare](https://github.com/0xBokare). MIT licensed, experimental internal version **0.0.1**. Proposed alpha 0.1.0-alpha.1 is not published. See [release readiness](docs/release-readiness.md) before using or distributing builds.
+A terminal-first programmable Chromium browser for developers, automation, data extraction and security research, by [0xBokare](https://github.com/0xBokare). MIT licensed, experimental internal version **0.0.1**. Proposed alpha 0.1.0-alpha.1 is not published. See [release readiness](docs/release-readiness.md) before using or distributing builds.
 
 ## What works
 
 | Workspace | Function |
 |---|---|
 | Browser and Inspector | Tabs, private sessions, scoped element discovery, same-origin frame selection, reviewed native interaction |
-| Zero Terminal | Registered browser commands, scoped completion, cancellation, local Help |
+| 0xBrowser Terminal | Registered browser commands, scoped completion, cancellation, local Help |
 | Datasets | Bounded extraction, pagination, transforms, explicit native CSV/JSON export and producer ownership |
 | Workflows | Versioned declarative JSON, manual recorder, review and one-use execution approval |
 | Scripts | Edit and validate local JavaScript drafts; **execution disabled** |
@@ -28,7 +30,7 @@ Linux x64: source development and extracted sandboxed AppImage are verified in U
 ```sh
 git clone https://github.com/0xBokare/zero-brouser.git
 cd zero-brouser
-git checkout phase-7/alpha-release-hardening
+git checkout phase-9/0xbrowser-rebranding
 npm ci
 npm start
 ```
@@ -37,7 +39,7 @@ Node 22.13+ (current patched Node 22 recommended), npm and Linux Electron system
 
 ## Quick start
 
-Open Help → Open local demo. Run these registered commands in Zero Terminal, one at a time:
+Open Help → Open local demo. Run these registered commands in 0xBrowser Terminal, one at a time:
 
 ```text
 page info
@@ -71,6 +73,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run test:desktop
+npm run test:phase8
 npm run benchmark
 npm run stability
 npm run build
@@ -83,9 +86,13 @@ Desktop/benchmark/soak need X11 or Xvfb and a window manager. See [testing](docs
 
 Author: **0xBokare**.
 
-## Phase 8 development
+## Phase 9 development
 
-Draft [PR #8](https://github.com/0xBokare/zero-brouser/pull/8) introduces browser-first chrome and independent docked/native-floating tools. Checkout `phase-8/native-browser-experience` for source development only; native qualification and packaging must pass before it is accepted. [Phase 8 status](docs/phase-8.md) · [Interface](docs/browser-interface.md) · [Workspace](docs/workspace-management.md) · [Clipboard](docs/clipboard-behavior.md). The Phase 7 verified artifact is not a Phase 8 build.
+This is an internal development branch, not a release. Phase 9 CI, physical acceptance, profile upgrade checks and screenshots remain required. [Phase 9 report](docs/phase-9.md) · [Branding](docs/branding.md) · [Known issues](docs/known-issues.md) · [Release plan](docs/release-plan.md).
+
+## Historical Phase 8 development
+
+Draft [PR #8](https://github.com/0xBokare/zero-brouser/pull/8) introduces browser-first chrome and independent docked/native-floating tools. The Phase 8 branch passed automated qualification; physical acceptance is pending. [Phase 8 status](docs/phase-8.md) · [Interface](docs/browser-interface.md) · [Workspace](docs/workspace-management.md) · [Clipboard](docs/clipboard-behavior.md). The Phase 7 verified artifact is not a Phase 8 build.
 
 ### Verified Phase 8 internal candidate
 

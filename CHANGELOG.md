@@ -75,6 +75,12 @@
 - Recognized SPDX SBOM with stated native coverage limits, manifest, SHA-256 inventory and artifact retrieval verification; dedicated fail-closed internal candidate workflow.
 - Verified 132/132 tests, paired CI 49726485197 / 49726492789, no public release, version remains 0.0.1.
 
+## Unreleased — Phase 9 draft
+
+- Rebrand visible application surfaces and Linux launcher as 0xBrowser; original vector and deterministic raster icons.
+- New AppImage and CI artifact names; internal identity and profile storage unchanged pending native compatibility qualification.
+- Phase 9 is not released or qualified.
+
 ## Unreleased — Phase 8 draft
 
 - Browser-first shell, local omnibox suggestions, native menu, bounded favicons, tab reorder and connection indicator.
