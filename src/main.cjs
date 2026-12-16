@@ -65,6 +65,7 @@ const {clampBounds}=require('./main/browser/viewport.cjs');
 let layout;
 let win,downloads,permissions,printing,sessionStore,store,workflowStore,scriptStore,extensionStore,gateway,active=0,next=1,revision=0,closing=false;const tabs=new Map(),closedTabs=[],privatePurges=new Set();let bounds={x:0,y:0,width:0,height:0};
 function dialogWindow(){const focused=BrowserWindow.getFocusedWindow();return focused&&layout&&[...layout.windows.values()].includes(focused)?focused:win;}
+const eligible=t=>!!t&&!closing&&!t.retiring&&!t.contents.isDestroyed()&&t.isInteractive()&&!executor.jobs.has(t.id)&&!executor.recoveries.has(t.id);
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
 function snapshot(){
@@ -253,7 +254,7 @@ installEditing(win.webContents,Menu,()=>win);
 win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
 layout=createLayout({root:app.getPath('userData'),win,BrowserWindow,screen,preload:path.join(__dirname,'preload.cjs'),html:path.join(__dirname,'renderer-dist','index.html'),changed:()=>{if(tabs.has(active)){const t=current();authorization.revoke(t);t.workflowChallenge=null;t.extensionChallenge=null;t.extensionInstall=null;t.securityChallenge=null;}state();},onWindow:w=>installEditing(w.webContents,Menu,()=>w)});
 const lookup=c=>[...tabs.values()].find(t=>t.contents===c);
-const eligible=t=>!!t&&!closing&&!t.retiring&&!t.contents.isDestroyed()&&t.isInteractive()&&!executor.jobs.has(t.id)&&!executor.recoveries.has(t.id);
+
 const chromeAction=(t,action)=>{if(closing||t.retiring||executor.jobs.has(t.id)||executor.recoveries.has(t.id))throw Error('Browser action unavailable');if(action==='print')return printing.request(t);if(action==='fullscreen'){win.setFullScreen(!win.isFullScreen());return true;}if(action==='mute'){t.contents.setAudioMuted(!t.contents.isAudioMuted());state();return true;}if(action==='reopen'){if(tabs.size>=24||!closedTabs.length)return false;const url=closedTabs.pop(),id=add(false);void tabs.get(id).contents.loadURL(url).catch(()=>{});return true;}throw Error('Unknown browser action');};
 const focused=t=>t.contents.isFocused()&&win.isFocused();
 const gesture=t=>{const g=t.browserGesture;t.browserGesture=null;return !!g&&g.document===t.refs.document&&Date.now()<=g.expires;};
