@@ -16,3 +16,6 @@ Maintainer reports intermittent clipboard on physical Kali, repetitive approval,
 | Focus | shell keydown cannot see remote WebContents input; xterm captures Tab/Ctrl+C | Native before-input-event routing for browser chrome shortcuts, native editing and terminal escape; avoid website-wide interception |
 
 Security constraints: exact sender and frame checks, child roles restricted to fixed trusted local files and scoped existing command bridge, no remote preload, no permission bypass. Native approval dialogs parented to trusted shell/tool window. Existing Phase 7 full-workspace mode remains available as an explicit expanded tool view, not default. Reuse prior tests; update selectors/layout setup only where semantics intentionally change. Physical X11/Wayland and i3/8GB acceptance remain external.
+
+## Linux X11 reproduction
+Initial Phase 8 native regression at 5e6625f reproduced Ctrl+V failure in a focused WebContentsView (paired CI 49740845120/49740908164). Explicit native edit routing at eab7854 made actual clipboard paste pass, but subsequent selection/copy still failed. The regression retains actual byte equality, selection-range and focused-window checks, and records only boolean/length/shortcut diagnostics, never clipboard text. Physical Kali cause remains unconfirmed.
