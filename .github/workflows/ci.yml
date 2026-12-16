@@ -23,6 +23,11 @@ jobs:
           node-version: 22
       - run: node scripts/verify-lock.cjs
       - run: npm ci
+      - name: Verify npm-generated lock metadata
+        run: |
+          npm install --package-lock-only --ignore-scripts --offline
+          git diff --exit-code -- package-lock.json
+          node scripts/verify-lock.cjs
       - name: Capture installed dependency tree
         run: |
           mkdir -p test-diagnostics

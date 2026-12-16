@@ -6,10 +6,16 @@ if(['no-sandbox','disable-setuid-sandbox'].some(flag=>app.commandLine.hasSwitch(
   app.exit(1);
 }
 app.enableSandbox();
+// Capture the legacy Electron paths before changing the visible runtime name.
+// The source and staged package productName aliases intentionally differ; Electron
+// resolves the existing default or explicit --user-data-dir path before this code.
+const fsProfile=require('node:fs');
+const legacyPaths=['userData','sessionData'].map(key=>[key,app.getPath(key)]);
+for(const [key,dir] of legacyPaths){fsProfile.mkdirSync(dir,{recursive:true,mode:0o700});app.setPath(key,dir);}
 // Electron owns the profile lock for the entire process lifetime.
 // Tests set their isolated userData path before loading this module.
 const ownsProfile=app.requestSingleInstanceLock();
-if(!ownsProfile){app.exit(0);}
+if(!ownsProfile){app.exit(0);}else{app.setName('0xBrowser');}
 
 const path=require('node:path');
 const demo=require('./main/onboarding-demo.cjs').createDemoServer();app.on('will-quit',()=>demo.close());

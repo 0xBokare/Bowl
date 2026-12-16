@@ -1,5 +1,7 @@
 {
-  "name": "zero-brouser",
+  "name": "0xbrowser",
+  "productName": "zero-brouser",
+  "displayName": "0xBrowser",
   "version": "0.0.1",
   "private": true,
   "description": "A terminal-first programmable Chromium browser for developers, automation, data extraction and security research.",

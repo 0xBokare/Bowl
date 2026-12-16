@@ -24,3 +24,29 @@ cp -a "$profile" "$backup"
 probe "$root" "$profile" verify
 probe "$baseline" "$backup" verify
 echo PHASE9_ACTUAL_PHASE8_UPGRADE_AND_OFFLINE_ROLLBACK_VERIFIED
+# Exercise the real Electron source entry points without an explicit userData override.
+export XDG_CONFIG_HOME="$tmp/default-config"
+mkdir -m 700 "$XDG_CONFIG_HOME"
+launch_default(){
+ local source="$1" title="$2" pid window=""
+ "$root/node_modules/.bin/electron" "$source" > "$tmp/default-launch.log" 2>&1 &
+ pid=$!
+ for i in $(seq 1 100); do
+  if ! kill -0 "$pid" 2>/dev/null; then cat "$tmp/default-launch.log"; return 1; fi
+  window=$(wmctrl -lp | awk -v pid="$pid" -v title="$title" '$3 == pid && index($0,title) {print $1; exit}')
+  if [ -n "$window" ]; then break; fi
+  sleep .1
+ done
+ if [ -z "$window" ]; then kill "$pid"; wait "$pid" || true; return 1; fi
+ wmctrl -ic "$window"
+ for i in $(seq 1 200); do if ! kill -0 "$pid" 2>/dev/null; then wait "$pid"; grep -q 'SHUTDOWN_STAGE window-closed' "$tmp/default-launch.log"; return 0; fi; sleep .1; done
+ kill "$pid"; wait "$pid" || true; return 1
+}
+launch_default "$baseline" "Zero Brouser"
+mapfile -t before < <(find "$XDG_CONFIG_HOME" -type f -name zero-layout.json)
+test "${#before[@]}" -eq 1
+launch_default "$root" "0xBrowser"
+mapfile -t after < <(find "$XDG_CONFIG_HOME" -type f -name zero-layout.json)
+test "${#after[@]}" -eq 1
+test "${before[0]}" = "${after[0]}"
+echo PHASE9_DEFAULT_SOURCE_PROFILE_PATH_VERIFIED

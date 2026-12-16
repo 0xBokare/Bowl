@@ -14,7 +14,7 @@ const watchdog=setTimeout(()=>app.exit(1),60000);
 app.whenReady().then(async()=>{
  const w=await until(()=>BrowserWindow.getAllWindows()[0]),ui=s=>w.webContents.executeJavaScript(s);
  await until(()=>ui('Boolean(window.zero && document.querySelector("#tabs button"))').catch(()=>false));
- assert.equal(app.getPath('userData'),profile);
+ assert.equal(app.getPath('userData'),profile);assert.equal(app.getPath('sessionData'),profile);
  const call=(name,...args)=>ui('window.zero.'+name+'('+args.map(x=>JSON.stringify(x)).join(',')+')');
  const ok=async line=>{const result=await call('command',line);assert.equal(result.ok,true,result.code);return result.data;};
  const workflow={version:1,name:'Phase 8 migration fixture',origin:url,steps:[{action:'extract',kind:'table'}]};
@@ -34,7 +34,7 @@ app.whenReady().then(async()=>{
   fs.writeFileSync(record,JSON.stringify({workflowId:flow.id,scriptId:draft.id,appName:app.getName()}),{mode:0o600});
  }else{
   const expected=JSON.parse(fs.readFileSync(record,'utf8'));
-  assert.equal(app.getName(),expected.appName,'Internal runtime identity changed');
+  assert.equal(app.getName(),path.basename(root)==='phase8-baseline'?expected.appName:'0xBrowser','Unexpected runtime identity');
   assert.equal(settings.theme,'light');assert.equal(settings.terminalFontSize,15);assert.equal(settings.onboardingDismissed,true);
   const lib=await call('getLibrary');assert(lib.bookmarks.some(x=>x.url===url+'/'));assert(lib.history.some(x=>x.url===url+'/'));
   const flows=await call('workflowLibrary',{action:'list'});assert.equal(flows.length,1);assert.equal(flows[0].id,expected.workflowId);assert.deepEqual(flows[0].workflow,workflow);
