@@ -6,7 +6,7 @@ const schema=z.strictObject({workspace:mode,terminal:mode,side:z.enum(['left','r
 const defaults={workspace:'hidden',terminal:'hidden',side:'right',tool:'browser'};
 const action=z.discriminatedUnion('action',[z.strictObject({action:z.literal('mode'),kind:z.enum(['workspace','terminal']),mode}),z.strictObject({action:z.literal('side'),side:z.enum(['left','right'])}),z.strictObject({action:z.literal('tool'),tool}),z.strictObject({action:z.literal('reset')})]);
 function constrain(r,area){const width=Math.min(area.width,Math.max(300,r.width)),height=Math.min(area.height,Math.max(200,r.height));return {width,height,x:Math.max(area.x,Math.min(r.x,area.x+area.width-width)),y:Math.max(area.y,Math.min(r.y,area.y+area.height-height))};}
-function createLayout({root,win,BrowserWindow,screen,preload,html,changed}){
+function createLayout({root,win,BrowserWindow,screen,preload,html,changed,onWindow=()=>{}}){
  const file=path.join(root,'zero-layout.json'),windows=new Map();let value={...defaults},closing=false;
  try{if(fs.statSync(file).size<16384)value=schema.parse(JSON.parse(fs.readFileSync(file,'utf8')));}catch{}
  function persist(){const temp=file+'.'+randomUUID()+'.tmp';try{fs.writeFileSync(temp,JSON.stringify(value),{mode:0o600,flag:'wx'});fs.renameSync(temp,file);}finally{try{fs.unlinkSync(temp);}catch{}}}
@@ -14,7 +14,7 @@ function createLayout({root,win,BrowserWindow,screen,preload,html,changed}){
  function remember(kind,w){if(!w.isDestroyed()&&!w.isMinimized()&&!w.isMaximized()){const b=w.getBounds();const parsed=rect.safeParse(b);if(parsed.success)value={...value,[kind+'Rect']:parsed.data};}}
  function dispose(kind){const w=windows.get(kind);if(!w)return;remember(kind,w);windows.delete(kind);if(!w.isDestroyed())w.destroy();}
  function open(kind){if(windows.has(kind)||closing)return;const area=screen.getDisplayMatching(win.getBounds()).workArea,b=constrain(value[kind+'Rect']||{x:area.x+80,y:area.y+90,width:kind==='workspace'?520:780,height:kind==='workspace'?650:360},area);
- const w=new BrowserWindow({...b,minWidth:300,minHeight:200,title:kind==='workspace'?'Zero Workspace':'Zero Terminal',parent:win,show:false,autoHideMenuBar:true,webPreferences:{preload,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});windows.set(kind,w);
+ const w=new BrowserWindow({...b,minWidth:300,minHeight:200,title:kind==='workspace'?'Zero Workspace':'Zero Terminal',parent:win,show:false,autoHideMenuBar:true,webPreferences:{preload,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});windows.set(kind,w);onWindow(w);
  w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',e=>e.preventDefault());w.webContents.on('will-redirect',e=>e.preventDefault());
  w.on('close',()=>{if(windows.get(kind)!==w||closing)return;remember(kind,w);windows.delete(kind);value={...value,[kind]:'hidden'};persist();changed();});
  w.on('closed',()=>{if(windows.get(kind)===w){windows.delete(kind);if(!closing){value={...value,[kind]:'hidden'};persist();changed();}}});

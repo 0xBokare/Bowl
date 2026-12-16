@@ -1,6 +1,7 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('zero',{
+  onChromeShortcut:fn=>{const listener=(_e,action)=>fn(action);ipcRenderer.on('zero:chrome-shortcut',listener);return ()=>ipcRenderer.removeListener('zero:chrome-shortcut',listener);},
   layout:action=>ipcRenderer.invoke('zero:layout',action),
   exit:()=>ipcRenderer.invoke('zero:exit'),
   command:(line,expected)=>ipcRenderer.invoke('zero:command',line,expected),

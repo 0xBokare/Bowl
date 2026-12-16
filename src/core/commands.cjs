@@ -55,6 +55,7 @@ class Executor {
     return true;
   }
   stop(tab) {
+    tab.revokeAutomation?.();
     tab.recoveryChallenge=null;tab.workflowChallenge=null;tab.securityChallenge=null;tab.extensionChallenge=null;tab.extensionInstall=null;const recovery=this.recoveries.get(tab.id);if(recovery)recovery.abort();
     const job=this.jobs.get(tab.id);
     if(job)this.abort(tab);
