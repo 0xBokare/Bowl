@@ -519,8 +519,11 @@ assert.equal(manualData.producer,'manual');assert.notEqual(manualData.datasetId,
 assert.deepEqual((await ok('data preview')).rows,reviewedRows);
 assert.equal((await run('extension export zero.table-exporter csv')).code,'UNAVAILABLE');
 await ui('document.querySelector("[title=Datasets]").click()');await until(()=>ui('Boolean(document.querySelector(".dataset-workspace .dataset-table")&&document.querySelector(".dataset-workspace").textContent.includes("manual"))'));
-await screenshot('zero-phase7-dataset-workspace');await ui('document.querySelector("[title=Browser]").click()');
-console.log('PHASE7_DATASET_REGRESSION identical manual replacement revokes extension export and dataset workspace verified');
+await screenshot('zero-phase7-dataset-workspace');await ui('document.querySelector("[title=Browser]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
+await runExtension('zero.table-exporter');const ownershipDefinition={version:1,name:'Ownership replacement fixture',origin:url,steps:[{action:'extract',kind:'table'}]};const ownershipRow=await ui('window.zero.workflowLibrary('+JSON.stringify({action:'save',id:null,workflow:ownershipDefinition})+')');
+await ok((await ok('workflow prepare '+ownershipRow.id)).command);assert.equal((await ok('data list')).producer,'workflow');assert.equal((await run('extension export zero.table-exporter csv')).code,'UNAVAILABLE');
+await ui('window.zero.workflowLibrary('+JSON.stringify({action:'delete',id:ownershipRow.id})+')');
+console.log('PHASE7_DATASET_REGRESSION manual and workflow replacement revoke extension export; dataset workspace verified');
 const linkResult=await runExtension('zero.link-collector');assert(linkResult.outputs.some(o=>o.operation==='data deduplicate'));const linkPreview=await ok('extension preview zero.link-collector');assert.equal(linkPreview.rows.filter(row=>row.text==='Sample data').length,1);assert(linkPreview.rows.every(row=>row.href===url));
 assert.equal((await run('extension export zero.table-exporter json')).code,'UNAVAILABLE');
 const headersExt=await runExtension('zero.header-analyzer');assert(headersExt.outputs[0].data.available);assert(headersExt.outputs[0].data.findings.some(f=>f.evidence==='x-content-type-options: nosniff'));

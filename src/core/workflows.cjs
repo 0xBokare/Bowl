@@ -149,6 +149,7 @@ async function execute(p,tab,signal,host){
    }else for(const op of resolveOperations(s))await invoke(op,index===0);
    state.completedSteps++;state.events.push({step:index+1,action:s.action,status:'completed'});publish();
   }
+  checkpoint();host.check(tab,p.workflow.origin,document,false);host.finalize?.(document);
   state.status='completed';publish();return structuredClone(state);
  }catch(e){
   state.status=signal.aborted?'cancelled':'failed';state.errorCode=e instanceof CommandError&&/^[A-Z_]{1,40}$/.test(e.code)?e.code:'BROWSER_ERROR';

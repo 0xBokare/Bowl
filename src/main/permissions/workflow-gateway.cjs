@@ -19,6 +19,7 @@ function createGateway({executor,store,isActive,state}){
   tab.workflowScope={origin:p.workflow.origin};job.datasetOwner={producer:'workflow',producerId:id};
   try{const status=await workflow.execute(p,tab,signal,{operationId:job.operationId,
    check:(t,origin,doc,allow)=>checkTarget(t,origin,doc,allow,isActive),
+   finalize:()=>commitDataset(tab,job,signal),
    progress:value=>{tab.workflowStatus=value;state();},
    invoke:async(op,s,caps)=>{
     guard(s);
@@ -28,7 +29,7 @@ function createGateway({executor,store,isActive,state}){
     try{return await executor.invoke(tab,op.name,op.args,s,caps);}
     finally{job.allowNavigation=false;}
    }
-  });guard(signal);if(status.status!=='completed')throw new CommandError('DENIED','Workflow did not complete');checkTarget(tab,p.workflow.origin,tab.refs.document,false,isActive);commitDataset(tab,job,signal);return status;}finally{job.datasetStage=null;job.datasetOwner=null;tab.workflowScope=null;job.allowNavigation=false;state();}
+  });if(status.status!=='completed')throw new CommandError('DENIED','Workflow did not complete');return status;}finally{job.datasetStage=null;job.datasetOwner=null;tab.workflowScope=null;job.allowNavigation=false;state();}
  }
  function navigationAllowed(tab,url,isMainFrame=true){
   if(!tab.workflowScope||!isMainFrame)return true;

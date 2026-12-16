@@ -110,3 +110,26 @@ test('staging is invisible and cannot commit to stale document or aborted operat
 test('removal does not delete a manually replaced dataset',async()=>{
  const x=fixture();await x.extension();await x.ok('extract table');const before=x.tab.dataset.identity();await x.ok('extension remove '+x.pkg.id);assert.equal(x.tab.dataset.identity(),before);
 });
+
+test('cross-tab and private context cannot reuse extension result or export',async()=>{
+ const x=fixture();await x.extension();const before=x.tab.dataset.identity();x.tab.id=2;
+ assert.equal((await x.run('extension export '+x.pkg.id+' csv')).ok,false);assert.equal(x.state.writes.length,0);
+ x.tab.id=1;x.tab.private=true;assert.equal((await x.run('extension prepare '+x.pkg.id)).ok,false);assert.equal((await x.run('extension export '+x.pkg.id+' csv')).ok,false);assert.equal(x.tab.dataset.identity(),before);
+});
+test('malformed extraction never replaces committed dataset and bounds remain enforced',()=>{
+ const d=new Dataset();d.load('table',table,origin,baseOwner);const before=d.identity();
+ assert.throws(()=>d.load('table',[null],origin,baseOwner));assert.equal(d.identity(),before);
+ assert.throws(()=>d.load('links',null,origin,baseOwner));assert.equal(d.identity(),before);
+ const status=d.load('table',[Array.from({length:2200},()=>['x'.repeat(4096),'y'])],origin,baseOwner);
+ assert(status.truncated);assert(d.rows.length<=2000);assert(Buffer.byteLength(d.serialize('json'))<=2*1024*1024);
+});
+test('workflow finalization failure cannot publish completed status',async()=>{
+ const {execute,plan}=require('../src/core/workflows.cjs'),states=[];
+ await assert.rejects(execute(plan({version:1,name:'Finalize fixture',origin,steps:[{action:'scan'}]}),{id:1,refs:{document:'doc'}},new AbortController().signal,{check:()=>{},invoke:async()=>{},progress:s=>states.push(s),finalize:()=>{throw new CommandError('STALE','Scope changed before publication');}}),{code:'STALE'});
+ assert.equal(states.at(-1).status,'failed');assert(!states.some(s=>s.status==='completed'));
+});
+test('committed preview cannot reveal staged extraction',async()=>{
+ const x=fixture();await x.ok('extract table');const before=x.tab.dataset.identity(),controller=new AbortController(),job={controller,operationId:'stage'};
+ x.executor.jobs.set(1,job);stageDataset(x.tab,job).load('table',[[['Secret staged row']]],origin,{...baseOwner,operationId:'stage'});
+ const view=createDatasetOperations(x.executor).committedPreview(x.tab,0,20);assert.equal(view.datasetId,before.datasetId);assert(!JSON.stringify(view).includes('Secret staged row'));x.executor.jobs.delete(1);
+});
