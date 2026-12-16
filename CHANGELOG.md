@@ -52,4 +52,4 @@
 - Trusted operation context and explicit dataset UUID/revision/producer ownership, transactional workflow and extension staging, finalization before success.
 - Revalidate native export against exact dataset identity, document/origin and reviewed extension authority; preserve unrelated data on revocation.
 - Committed dataset workspace, pagination, transformations, export status, and operation monitor integration.
-- Cross-producer, failure-injection, lifecycle and native regression coverage. Final paired CI pending.
+- Cross-producer, failure-injection, lifecycle and native regression coverage. Final paired CI 49717725746 / 49717737024 passed 111/111 tests and all native/package checks; Phase 7.2 closed.

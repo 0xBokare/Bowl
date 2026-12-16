@@ -13,7 +13,8 @@ Keep manifest v1 exact appVersion 0.0.1 and its canonical digest unchanged until
 
 ## Release gates (not yet satisfied)
 - [x] Migration, downgrade, corruption and approval regression tests (Phase 7.1)
-- [ ] Dataset ownership and cancellation; UI context identity tests
+- [x] Dataset ownership and cancellation (Phase 7.2)
+- [ ] UI context identity tests
 - [ ] Privacy/lifecycle and native HTTPS fixture tests
 - [ ] Dependency advisory review and supported Electron verification
 - [ ] Onboarding, terminal help, accessibility and genuine screenshots
@@ -28,5 +29,5 @@ Executable scripts/extensions remain unsupported. Proposed release 0.1.0-alpha.1
 ## Phase 7.1 implementation evidence
 Implemented v2 bounded compatibility, versioned library migration, quarantine, historical digest/downgrade tests, fail-closed manager revocation and Electron profile locking. On ada98f092ef01abb450df5cf3f8fbd3acc7f9295 push CI 49710510227 passed 85 tests, native profile checks, build, packaging and sandbox launches; PR CI 49710516516 failed during replacement review. Corrective test revision 92f8f4944ad0a89740b0ffa2b713899827512f30 waits for enabled review controls and arms shutdown checks after child tests. Both corrective workflows passed (49711484388 and 49711491313); documentation revision bdf189a also passed (49711567650 and 49711574647). Phase 7.1 is closed. Audit: 13 findings (12 moderate, 1 high); remediation deferred to Phase 7.4.
 
-## Phase 7.2 implementation candidate
-Trusted job operation identity; explicit dataset producer, UUID/revision and tab/document/origin scope; transactional workflow/extension staging; finalization before success; identity-based result authorization; native save revalidation; committed Datasets workspace and operation status. Intermediate paired CI 49716991481 / 49717000101 verified 107/107 tests, native identical-content replacement, build, AppImage and sandbox launches. Final expanded tests and native workspace/workflow/dialog assertions await final paired verification. See [dataset ownership](dataset-ownership.md). Version remains 0.0.1.
+## Phase 7.2 completed
+Trusted job operation identity; explicit dataset producer, UUID/revision and tab/document/origin scope; transactional workflow/extension staging; finalization before success; identity-based result authorization; native save revalidation; committed Datasets workspace and operation status. Intermediate paired CI 49716991481 / 49717000101 verified 107/107 tests, native identical-content replacement, build, AppImage and sandbox launches. Final revision 5b3616fcefa8fd5272830832ef6442a1f259ed6c passed paired CI [49717725746](https://github.com/0xBokare/zero-brouser/actions/runs/49717725746) and [49717737024](https://github.com/0xBokare/zero-brouser/actions/runs/49717737024): 111/111 unit tests, native manual/workflow replacement, committed dataset workspace, navigation during native save rejects write, profile regression, build, sandboxed launches and AppImage. [AppImage](https://github.com/0xBokare/zero-brouser/actions/runs/49717737024/artifacts/16962062571). Phase 7.2 closed. See [dataset ownership](dataset-ownership.md). Version remains 0.0.1.
