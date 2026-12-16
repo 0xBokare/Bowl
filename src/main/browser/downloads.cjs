@@ -11,7 +11,7 @@ function absent(p){try{fs.lstatSync(p);return false;}catch(e){if(e.code==='ENOEN
 function stage(destination){if(typeof destination!=='string'||!path.isAbsolute(destination))throw Error('Invalid destination');filename(path.basename(destination));const parent=path.dirname(destination);if(fs.realpathSync(parent)!==parent||!absent(destination))throw Error('Choose a new file in a real directory; overwrite is disabled');const parentId=identity(parent),dir=fs.mkdtempSync(path.join(parent,'.0xowl-download-'));fs.chmodSync(dir,0o700);return {destination,parent,parentId,dir,dirId:identity(dir),file:path.join(dir,'payload')};}
 function cleanup(s){try{if(identity(s.parent)===s.parentId&&identity(s.dir)===s.dirId)fs.rmSync(s.dir,{recursive:true,force:true});}catch{}}
 function publish(s,expected){if(identity(s.parent)!==s.parentId||identity(s.dir)!==s.dirId||!absent(s.destination))throw Error('Destination changed');const f=fs.lstatSync(s.file);if(!f.isFile()||f.isSymbolicLink()||f.nlink!==1||f.size!==expected||f.size>MAX_BYTES)throw Error('Unexpected staged file');fs.chmodSync(s.file,0o600);fs.linkSync(s.file,s.destination);}
-function createDownloads({dialog,shell,window,lookup,eligible,focused,changed,downloadDir,now=Date.now}){
+function createDownloads({dialog,shell,window,lookup,eligible,focused,gesture,changed,downloadDir,now=Date.now}){
  const rows=new Map(),tickets=new WeakMap();let prompting=false,lastPrompt=-Infinity,closed=false;
  const pending=r=>!!r.item;const visible=(r,t)=>!r.hidden&&t&&r.private===t.private&&(!r.private||r.tabId===t.id);
  function explicit(t,url){if(!eligible(t)||!webOrigin(url)||url.length>2048)throw Error('Download context unavailable');tickets.set(t,{url,document:t.refs.document,expires:now()+5000});t.contents.downloadURL(url);}
@@ -21,7 +21,7 @@ function createDownloads({dialog,shell,window,lookup,eligible,focused,changed,do
  function begin(event,item,contents,session,frame){
   const t=lookup(contents),orig=webOrigin(contents?.isDestroyed()?null:contents?.getURL()),chain=item.getURLChain();
   const ticket=t?tickets.get(t):null;const explicitRequest=!!ticket&&ticket.document===t.refs.document&&ticket.expires>=now()&&ticket.url===chain[0];if(t)tickets.delete(t);
-  if(closed||prompting||!t||t.session!==session||!eligible(t)||(!focused(t)&&!explicitRequest)||!orig||(frame&&frame!==contents.mainFrame)||(!explicitRequest&&item.getInitiatorOrigin?.()&&webOrigin(item.getInitiatorOrigin())!==orig)||!Array.isArray(chain)||!chain.length||chain.some(u=>!webOrigin(u))||(webOrigin(chain[0])?.startsWith('https://')&&chain.some(u=>!webOrigin(u)?.startsWith('https://')))||active()>=CONCURRENT||now()-lastPrompt<1000){event.preventDefault();return;}
+  if(closed||prompting||!t||t.session!==session||!eligible(t)||(!explicitRequest&&(!focused(t)||!gesture(t)))||!orig||(frame&&frame!==contents.mainFrame)||(!explicitRequest&&item.getInitiatorOrigin?.()&&webOrigin(item.getInitiatorOrigin())!==orig)||!Array.isArray(chain)||!chain.length||chain.some(u=>!webOrigin(u))||(webOrigin(chain[0])?.startsWith('https://')&&chain.some(u=>!webOrigin(u)?.startsWith('https://')))||active()>=CONCURRENT||now()-lastPrompt<1000){event.preventDefault();return;}
   let name;try{name=filename(item.getFilename());}catch{event.preventDefault();return;}
   const initial=item.getTotalBytes();if(initial>MAX_BYTES){event.preventDefault();return;}
   const doc=t.refs.document;let s;
