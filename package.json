@@ -1,7 +1,7 @@
 {
-  "name": "0xbrowser",
+  "name": "0xowl",
   "productName": "zero-brouser",
-  "displayName": "0xBrowser",
+  "displayName": "0xOwl",
   "version": "0.0.1",
   "private": true,
   "description": "A terminal-first programmable Chromium browser for developers, automation, data extraction and security research.",
