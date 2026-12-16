@@ -465,7 +465,7 @@ const scriptDraft={version:1,name:'Desktop script draft',origin:url,source:'proc
 const scriptFile=path.join(profile,'script-draft.json');fs.writeFileSync(scriptFile,JSON.stringify(scriptDraft));
 const importScript=ui('window.zero.scriptLibrary({action:"import"})');
 let savedScript;
-try{await workflowDialog(/Import Zero Script draft JSON/i,scriptFile,false);savedScript=await importScript;}catch(e){nativeKey('Escape');await importScript.catch(()=>{});throw e;}
+try{await workflowDialog(/Import 0xBrowser Script draft JSON/i,scriptFile,false);savedScript=await importScript;}catch(e){nativeKey('Escape');await importScript.catch(()=>{});throw e;}
 assert(savedScript?.id);assert.deepEqual(savedScript.script,scriptDraft);
 assert((await ok('script list')).some(x=>x.id===savedScript.id));assert.equal((await ok('script validate '+savedScript.id)).valid,true);
 assert.equal((await run('script run '+savedScript.id)).code,'UNAVAILABLE');
@@ -505,8 +505,8 @@ const reportFile=path.join(profile,'security-report.html');const reportExport=ru
 try{await workflowDialog(/Export reviewed security observations/i,reportFile,true);await until(()=>fs.existsSync(reportFile));assert((await reportExport).ok);}catch(e){nativeKey('Escape');await reportExport.catch(()=>{});throw e;}
 const markdownFile=path.join(profile,'security-report.md'),markdownExport=run('security report md');
 try{await workflowDialog(/Export reviewed security observations/i,markdownFile,true);await until(()=>fs.existsSync(markdownFile));assert((await markdownExport).ok);}catch(e){nativeKey('Escape');await markdownExport.catch(()=>{});throw e;}
-const markdown=fs.readFileSync(markdownFile,'utf8');assert(markdown.startsWith('# Zero Security observations\n'));assert(markdown.includes('Evidence&#58;'));assert(markdown.includes('x&#45;content&#45;type&#45;options&#58; nosniff'));assert(!markdown.includes('const json='));assert(!markdown.includes('fixture-secret-592'));
-assert(fs.readFileSync(reportFile,'utf8').includes('Zero Security observations'));assert(!fs.readFileSync(reportFile,'utf8').includes('fixture-secret-592'));
+const markdown=fs.readFileSync(markdownFile,'utf8');assert(markdown.startsWith('# 0xBrowser Security observations\n'));assert(markdown.includes('Evidence&#58;'));assert(markdown.includes('x&#45;content&#45;type&#45;options&#58; nosniff'));assert(!markdown.includes('const json='));assert(!markdown.includes('fixture-secret-592'));
+assert(fs.readFileSync(reportFile,'utf8').includes('0xBrowser Security observations'));assert(!fs.readFileSync(reportFile,'utf8').includes('fixture-secret-592'));
 // Phase 6: all six bundled declarative packages use real browser handlers.
 const initialExtensions=await ok('extension list');assert.equal(initialExtensions.catalog.length,6);assert.equal(initialExtensions.installed.length,0);
 assert.equal((await run('extension prepare zero.table-exporter')).code,'UNAVAILABLE');

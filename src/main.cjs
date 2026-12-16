@@ -199,7 +199,7 @@ cmd('data clear',0,0,t=>{t.extensionResult=null;return t.dataset.clear();},{capa
 for(const format of ['json','csv'])cmd('export '+format,0,0,(t,_,signal)=>exportDataset({
  tab:t,format,signal,isActive:id=>!closing&&active===id&&tabs.get(id)===t,
  authorize:executor.jobs.get(t.id)?.validateDatasetExport,
- selectDestination:({rowCount,privateTab})=>dialog.showSaveDialog(dialogWindow(),{title:'Export '+(privateTab?'private ':'')+'dataset ('+rowCount+' rows)',message:'Review extracted data for sensitive content before sharing.',defaultPath:'zero-data.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]}),
+ selectDestination:({rowCount,privateTab})=>dialog.showSaveDialog(dialogWindow(),{title:'Export '+(privateTab?'private ':'')+'dataset ('+rowCount+' rows)',message:'Review extracted data for sensitive content before sharing.',defaultPath:'0xbrowser-data.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]}),
  write:safeExport
 }),{capabilities:['data.export'],timeout:120000,sensitive:true});
 cmd('element search',1,1,async(t,[query])=>{const {filterElements}=await import('./shared/element-filter.mjs');return filterElements(t.refs.list(),{query});},{capabilities:['page.read'],sensitive:true});
@@ -216,7 +216,7 @@ cmd('network info',1,1,(t,[id])=>network.check(t).info(id),netOpts);
 cmd('network filter',1,5,(t,args)=>{const filter={};for(const arg of args){const i=arg.indexOf('=');const k=arg.slice(0,i),v=arg.slice(i+1);if(i<1||!['query','method','status','type','sort'].includes(k)||v.length>100||Object.hasOwn(filter,k))throw new CommandError('INVALID_ARGUMENTS','Use query=, method=, status=, type=, sort=');filter[k]=v;}if(filter.sort&&!['newest','duration','size'].includes(filter.sort))throw new CommandError('INVALID_ARGUMENTS','Unsupported sort');return network.check(t).list(filter);},netOpts);
 cmd('network export',0,0,async(t,_,signal)=>{
  const c=network.check(t),payload=c.export(),doc=t.refs.document,origin=security.origin(t);
- const selected=await dialog.showSaveDialog(dialogWindow(),{title:'Export redacted network metadata (review capture first)',defaultPath:'zero-network.json',buttonLabel:'Export',filters:[{name:'Zero Network JSON',extensions:['json']}]});
+ const selected=await dialog.showSaveDialog(dialogWindow(),{title:'Export redacted network metadata (review capture first)',defaultPath:'0xbrowser-network.json',buttonLabel:'Export',filters:[{name:'Zero Network JSON',extensions:['json']}]});
  guard(signal);if(selected.canceled||!selected.filePath)throw new CommandError('CANCELLED','Export cancelled');
  const validate=()=>{guard(signal);if(active!==t.id||t.private||t.retiring||closing||t.refs.document!==doc||security.origin(t)!==origin||network.check(t)!==c)throw new CommandError('DENIED','Export scope changed');};
  await safeExport(selected.filePath,payload,validate);return {exported:true,bytes:Buffer.byteLength(payload)};
@@ -230,7 +230,7 @@ cmd('security scope',0,0,t=>localTest.prepare(t),{capabilities:['security.test']
 cmd('security test',1,1,(t,[token],s)=>localTest.execute(t,token,s,executor),{capabilities:['security.test'],sensitive:true,timeout:15000,description:'Execute approved inert local marker checks, never submit'});
 cmd('security report',1,1,async(t,[format],signal)=>{
  const payload=security.report(t,format,process.versions.chrome||'unknown'),scope=security.origin(t),doc=t.refs.document;
- const selected=await dialog.showSaveDialog(dialogWindow(),{title:'Export reviewed security observations (sanitized, not a certification)',defaultPath:'zero-security.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]});
+ const selected=await dialog.showSaveDialog(dialogWindow(),{title:'Export reviewed security observations (sanitized, not a certification)',defaultPath:'0xbrowser-security.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]});
  guard(signal);if(selected.canceled||!selected.filePath)throw new CommandError('CANCELLED','Export cancelled');
  const validate=()=>{guard(signal);if(active!==t.id||t.private||t.retiring||closing||t.refs.document!==doc||security.origin(t)!==scope)throw new CommandError('DENIED','Report scope changed');};
  await safeExport(selected.filePath,payload,validate);return {exported:true,format,bytes:Buffer.byteLength(payload)};

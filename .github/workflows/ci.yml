@@ -28,6 +28,8 @@ jobs:
           npm install --package-lock-only --ignore-scripts --offline
           git diff --exit-code -- package-lock.json
           node scripts/verify-lock.cjs
+      - name: Inventory remaining legacy branding references
+        run: node scripts/branding-audit.cjs
       - name: Capture installed dependency tree
         run: |
           mkdir -p test-diagnostics
