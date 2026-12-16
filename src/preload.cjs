@@ -1,6 +1,8 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('zero',{
+  layout:action=>ipcRenderer.invoke('zero:layout',action),
+  exit:()=>ipcRenderer.invoke('zero:exit'),
   command:(line,expected)=>ipcRenderer.invoke('zero:command',line,expected),
   bounds:bounds=>ipcRenderer.send('zero:bounds',bounds),
   getCommands:()=>ipcRenderer.invoke('zero:get-commands'),

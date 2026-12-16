@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,WebContentsView,ipcMain,session,dialog,Menu,clipboard}=require('electron');
+const {app,BrowserWindow,WebContentsView,ipcMain,session,dialog,Menu,clipboard,screen}=require('electron');
 // Fail closed if an external launcher attempts to disable Chromium's sandbox.
 if(['no-sandbox','disable-setuid-sandbox'].some(flag=>app.commandLine.hasSwitch(flag)||process.argv.includes('--'+flag))){
   console.error('Zero Brouser refuses to run without Chromium sandboxing.');
@@ -46,11 +46,13 @@ const {createWorkflowStore}=require('./main/settings/workflow-store.cjs');
 const {createGateway}=require('./main/permissions/workflow-gateway.cjs');
 const {registerWorkflowLibrary}=require('./main/ipc/workflow-library.cjs');
 const {isTrustedSender}=require('./main/ipc/handlers.cjs');
+const {createLayout}=require('./main/browser/layout.cjs');
+let layout;
 let win,store,workflowStore,scriptStore,extensionStore,gateway,active=0,next=1,revision=0,closing=false;const tabs=new Map();let bounds={x:0,y:110,width:1000,height:500};
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
 function snapshot(){
-  return {about:{version:require('../package.json').version,electron:process.versions.electron,chromium:process.versions.chrome,license:'MIT'},revision,active,tabs:[...tabs].filter(([,t])=>t.retiring||!t.contents.isDestroyed()).map(([id,t])=>{
+  return {layout:layout?.snapshot(),about:{version:require('../package.json').version,electron:process.versions.electron,chromium:process.versions.chrome,license:'MIT'},revision,active,tabs:[...tabs].filter(([,t])=>t.retiring||!t.contents.isDestroyed()).map(([id,t])=>{
     const identity={id,document:t.refs.document,scanGeneration:t.refs.generation,private:t.private,busy:executor.jobs.has(id)||executor.recoveries.has(id),blocked:!!t.retiring||!!executor.jobs.get(id)?.controller.signal.aborted,watch:monitoring.status(t),frameOrigin:t.frameSelection?.origin||null,workflowStatus:t.workflowStatus||null,recorderStatus:recorder.status(t),datasetState:{datasetId:t.dataset.identity()?.datasetId||null,revision:t.dataset.identity()?.revision??null,producer:t.dataset.identity()?.producer||null,collecting:!!executor.jobs.get(id)?.datasetOwner||!!executor.jobs.get(id)?.name.startsWith('extract ')}};
     // Electron callbacks can be reentrant during close. Never query a native
     // WebContents or its view while destruction is in progress.
@@ -59,7 +61,7 @@ function snapshot(){
     return {...identity,title:w.getTitle()||'New tab',url:w.getURL(),loading:w.isLoading(),crashed:w.isCrashed(),canGoBack:w.navigationHistory.canGoBack(),canGoForward:w.navigationHistory.canGoForward()};
   })};
 }
-function state(){revision++;if(!closing&&win&&!win.isDestroyed()&&!win.webContents.isDestroyed())win.webContents.send('zero:state',snapshot());}
+function state(){revision++;if(!closing&&win&&!win.isDestroyed()&&!win.webContents.isDestroyed()){const value=snapshot();win.webContents.send('zero:state',value);layout?.broadcast('zero:state',value);}}
 function show(id){if(tabs.get(active)?.retiring||tabs.get(id)?.retiring)throw new CommandError('RECOVERY_BLOCKED','Tab topology locked during target disposal; close the application if blocked');if(!tabs.has(id))throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(tabs.has(active)){if(active!==id){recovery.revokeChallenge(current());current().workflowChallenge=null;current().securityChallenge=null;current().extensionChallenge=null;current().extensionInstall=null;void recorder.pause(current());}if(active!==id&&!['tab new','tab private','tab switch','tab close'].includes(executor.jobs.get(active)?.name))executor.abort(current());win.contentView.removeChildView(current().view);}active=id;win.contentView.addChildView(current().view);current().view.setBounds(bounds);current().view.setVisible(bounds.width>0&&bounds.height>0);state();}
 function add(isPrivate=false){if(tabs.size>=24)throw new CommandError('LIMIT','Maximum 24 tabs; close one first');if(closing||tabs.get(active)?.retiring)throw new CommandError('RECOVERY_BLOCKED','Cannot create tab while disposing target');const id=next++,partition=isPrivate?'zero-private-'+id:'persist:zero';secureSession(session.fromPartition(partition));const view=new WebContentsView({webPreferences:{partition,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});const t={id,view,contents:view.webContents,session:view.webContents.session,refs:new References(id),private:isPrivate,network:new network.Capture(),findings:[],dataset:new Dataset(),isInteractive:()=>!closing&&!t.retiring&&active===id&&bounds.width>0&&bounds.height>0,screenOrigin:()=>{const b=win.getContentBounds(),v=view.getBounds();return {x:b.x+v.x,y:b.y+v.y};}};tabs.set(id,t);const w=view.webContents;
 w.setZoomFactor(store.settings().defaultZoom);
@@ -120,6 +122,7 @@ cmd('help',0,1,(_t,[name])=>{const specs=registry.help();if(!name)return specs;c
 cmd('open',1,1,async(t,[url],s)=>{guard(s);await t.view.webContents.loadURL(safeURL(url));return 'Loaded';},{timeout:30000,sensitive:true});
 cmd('back',0,0,t=>{const n=t.view.webContents.navigationHistory;if(n.canGoBack())n.goBack();return 'Back requested';});
 cmd('forward',0,0,t=>{const n=t.view.webContents.navigationHistory;if(n.canGoForward())n.goForward();return 'Forward requested';});
+cmd('navigation stop',0,0,t=>{t.contents.stop();return 'Loading stopped';},{capabilities:['browser.navigate'],interrupt:true});
 cmd('reload',0,0,t=>{t.view.webContents.reload();return 'Reload requested';});
 cmd('demo open',0,0,async(t,_,s)=>{if(t.private)throw new CommandError('DENIED','Demo unavailable in private tabs');guard(s);const url=await demo.open();guard(s);await t.view.webContents.loadURL(url);return 'Loaded local practice page';},{capabilities:['browser.navigate'],description:'Open fixed local practice page',timeout:30000});
 cmd('page title',0,0,t=>t.view.webContents.getTitle());cmd('page url',0,0,t=>redactedURL(t.view.webContents.getURL()));cmd('page info',0,0,t=>({title:t.view.webContents.getTitle(),url:redactedURL(t.view.webContents.getURL())}));
@@ -218,15 +221,17 @@ const extensionManager=registerExtensions({cmd,store:{list:()=>extensionStore.li
 if(ownsProfile)app.on('second-instance',()=>{if(win&&!win.isDestroyed()&&!closing){if(win.isMinimized())win.restore();win.show();win.focus();}});
 if(ownsProfile)app.whenReady().then(()=>{store=createStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));scriptStore=createScriptStore(app.getPath('userData'));extensionStore=createExtensionStore(app.getPath('userData'));gateway=createGateway({executor,store:workflowStore,isActive:id=>!closing&&id===active&&tabs.has(id),state});Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
-registerIpc({ipcMain,win,clipboard,store,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),isClosing:()=>closing,applyBounds:value=>{if((!value.width||!value.height)&&(bounds.width>0&&bounds.height>0)){current().workflowChallenge=null;current().securityChallenge=null;current().extensionChallenge=null;current().extensionInstall=null;executor.abort(current());void recorder.pause(current());}bounds=value;if(current().retiring||current().contents.isDestroyed())return;const view=current().view;view.setBounds(bounds);view.setVisible(bounds.width>0&&bounds.height>0);}});
-registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>!closing&&isTrustedSender(win.webContents,e)});
-registerScriptLibrary({ipcMain,win,dialog,executor,current,store:scriptStore,isTrusted:e=>!closing&&isTrustedSender(win.webContents,e)});
-win.loadFile(path.join(__dirname,'renderer-dist','index.html'));win.webContents.once('did-finish-load',()=>{add();});let shutdownComplete=false;
+layout=createLayout({root:app.getPath('userData'),win,BrowserWindow,screen,preload:path.join(__dirname,'preload.cjs'),html:path.join(__dirname,'renderer-dist','index.html'),changed:state});
+registerIpc({ipcMain,win,layout,clipboard,store,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),isClosing:()=>closing,applyBounds:value=>{if((!value.width||!value.height)&&(bounds.width>0&&bounds.height>0)){current().workflowChallenge=null;current().securityChallenge=null;current().extensionChallenge=null;current().extensionInstall=null;executor.abort(current());void recorder.pause(current());}bounds=value;if(current().retiring||current().contents.isDestroyed())return;const view=current().view;view.setBounds(bounds);view.setVisible(bounds.width>0&&bounds.height>0);}});
+registerWorkflowLibrary({ipcMain,win,dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace')});
+registerScriptLibrary({ipcMain,win,dialog,executor,current,store:scriptStore,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace')});
+win.loadFile(path.join(__dirname,'renderer-dist','index.html'));win.webContents.once('did-finish-load',()=>{add();layout.restore();});let shutdownComplete=false;
 win.on('close',e=>{
  if(shutdownComplete)return;
  e.preventDefault();
  if(closing)return;
  closing=true;
+ layout.shutdown();
  console.info('SHUTDOWN_STAGE begin',tabs.size,executor.jobs.size,executor.recoveries.size);
  setImmediate(async()=>{
   try{
