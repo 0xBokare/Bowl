@@ -6,7 +6,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,ms=12000){const end=Date.now()+ms;while(Date.now()<end){const v=await fn();if(v)return v;await sleep(100);}throw Error('Accessibility probe timed out');}
 const x=(...args)=>execFileSync('xdotool',args,{timeout:3000});
 function capture(name){fs.mkdirSync('test-diagnostics',{recursive:true});execFileSync('scrot',['-o',path.resolve('test-diagnostics',name+'.png')]);}
-const ratio=(a,b)=>{const lum=x=>{const v=x.match(/[\da-f]{2}/gi).map(h=>parseInt(h,16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2];};const l=[lum(a),lum(b)].sort((a,b)=>a-b);return (l[1]+.05)/(l[0]+.05);};
+const ratio=(a,b)=>{const lum=x=>{assert.match(x,/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i);const hex=x.length===4?x.slice(1).split('').map(k=>k+k).join(''):x.slice(1);const v=hex.match(/[\da-f]{2}/gi).map(h=>parseInt(h,16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2];};const l=[lum(a),lum(b)].sort((a,b)=>a-b);return (l[1]+.05)/(l[0]+.05);};
 async function main(){
  require('../src/main.cjs');await app.whenReady();const w=await until(()=>BrowserWindow.getAllWindows()[0]);const ui=s=>w.webContents.executeJavaScript(s);
  await until(()=>ui('Boolean(window.zero&&document.querySelector("#tabs button"))').catch(()=>false));w.focus();w.webContents.focus();
@@ -38,7 +38,7 @@ async function main(){
  await ui('(()=>{const el=document.querySelector("select[aria-label=Theme]");el.value="light";el.dispatchEvent(new Event("change",{bubbles:true}));})()');
  await ui('Array.from(document.querySelectorAll(".settings-workspace button")).find(b=>b.textContent==="Save settings").click()');
  await until(()=>ui('document.documentElement.dataset.theme==="light"'));const light=await colors();contrast.light={text:ratio(light['--text'],light['--surface']),muted:ratio(light['--muted'],light['--surface']),focus:ratio(light['--accent'],light['--surface'])};capture('phase102-a11y-light-theme');
- for(const c of Object.values(contrast)){assert(c.text>=4.5);assert(c.muted>=4.5);assert(c.focus>=3);}
+ console.log('PHASE102_CONTRAST '+JSON.stringify({dark,light,contrast}));for(const c of Object.values(contrast)){assert(c.text>=4.5);assert(c.muted>=4.5);assert(c.focus>=3);}
  const report={layouts,focus,keyboard:{omnibox:true,siteInformation:true,downloads:true,escapeRestoration:true},sampledAxNames:names.filter(n=>['Site information and permissions','Address and search','Downloads (Ctrl+J)'].includes(n.name)),contrast,limitations:'Sampled browser chrome and theme tokens, not full WCAG, Orca, physical scaling or accessibility certification.'};
  fs.writeFileSync('test-diagnostics/phase102-accessibility.json',JSON.stringify(report,null,2));console.log('PHASE102_ACCESSIBILITY '+JSON.stringify(report));const closed=new Promise(r=>w.once('closed',r));w.close();await closed;
 }
