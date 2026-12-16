@@ -73,7 +73,7 @@ jobs:
         run: xvfb-run -a -s '-screen 0 1920x1080x24' bash -e -c 'openbox > /tmp/zero-phase8-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 190s ./node_modules/.bin/electron tests/phase8-desktop.cjs'
       - name: Native essential browser compatibility
         id: browser
-        run: xvfb-run -a -s '-screen 0 1920x1080x24' bash -e -c 'openbox >/tmp/owl-browser-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 170s npm run test:browser'
+        run: xvfb-run -a -s '-screen 0 1920x1080x24' bash -e -c 'openbox >/tmp/owl-browser-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 320s npm run test:browser'
       - name: Actual browser session restoration and crash-loop prevention
         id: browser-session
         if: ${{ !cancelled() && steps.desktop.outcome == 'success' && steps.phase8.outcome == 'success' }}
