@@ -602,7 +602,17 @@ for(const [width,height] of [[1024,768],[1280,720],[1366,768],[1920,1080]]){
  const layout=await ui('(()=>({width:innerWidth,height:innerHeight,sidebar:!!document.querySelector(".activity"),terminal:document.querySelector("#terminal").getBoundingClientRect().height,workspace:document.querySelector("#viewport").getBoundingClientRect().height,controls:[...document.querySelectorAll(".activity button")].every(b=>b.textContent.trim()||b.title)}))()');
  assert(layout.sidebar&&layout.controls&&layout.terminal>0&&layout.workspace>0);console.log('PHASE7_LAYOUT '+JSON.stringify({requested:[width,height],actual:layout}));await screenshot('zero-release-help-'+width+'x'+height);
 }
-w.setSize(1000,700);await ui('document.querySelector("[title=Browser]").click()');await until(()=>ui('document.querySelector("[title=Browser]").getAttribute("aria-pressed")==="true"'));
+w.setSize(1000,700);
+const accessibility=[];
+for(const title of ['Browser','Workflows','Scripts','Operations','Network','Security','Extensions','Datasets','History and bookmarks','Settings','Help']){
+ await ui('document.querySelector('+JSON.stringify('[title="'+title+'"]')+').click()');
+ await until(()=>ui('document.querySelector('+JSON.stringify('[title="'+title+'"]')+').getAttribute("aria-pressed")==="true"'));
+ await delay(100);
+ const observation=await ui(`(()=>{const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';const name=e=>(e.getAttribute('aria-label')||[...(e.labels||[])].map(l=>l.textContent).join(' ')||e.getAttribute('title')||e.textContent||e.getAttribute('placeholder')||'').trim();const controls=[...document.querySelectorAll('#viewport button,#viewport input,#viewport select,#viewport textarea,.activity button')].filter(visible);const missing=controls.filter(e=>!name(e)).map(e=>({tag:e.tagName,type:e.type}));const button=document.querySelector('.activity button[aria-pressed=true]');button.focus();const focus=getComputedStyle(button).outlineStyle!=='none';return {heading:document.querySelector('#viewport h1')?.textContent||'',controls:controls.length,missing,focus,active:document.activeElement===button};})()`);
+ accessibility.push({workspace:title,...observation});assert(observation.active&&observation.focus,'Workspace control focus must be visible');await screenshot('zero-release-workspace-'+title.toLowerCase().replaceAll(' ','-'));
+}
+fs.writeFileSync(path.join('test-diagnostics','accessibility-observations.json'),JSON.stringify(accessibility,null,2));console.log('PHASE7_ACCESSIBILITY '+JSON.stringify(accessibility));
+await ui('document.querySelector("[title=Browser]").click()');await until(()=>ui('document.querySelector("[title=Browser]").getAttribute("aria-pressed")==="true"'));
 console.log('PHASE7_ABOUT_LAYOUT_REGRESSION runtime versions and responsive workspace checked');
 await profileRegression(url);
 await ok('network start'); // Teardown must dispose active capture as well.
