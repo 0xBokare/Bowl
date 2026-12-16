@@ -510,6 +510,15 @@ await ok('extension filter zero.table-exporter column1 Alpha');await ok('extensi
 const extensionCSV=path.join(profile,'extension-table.csv'),csvPromise=run('extension export zero.table-exporter csv');
 try{await workflowDialog(/Export dataset/i,extensionCSV,true);await until(()=>fs.existsSync(extensionCSV));assert((await csvPromise).ok);}catch(e){nativeKey('Escape');await csvPromise.catch(()=>{});throw e;}
 assert(fs.readFileSync(extensionCSV,'utf8').includes('Alpha'));assert(!fs.readFileSync(extensionCSV,'utf8').includes('Beta'));
+// Phase 7.2: equal-content replacement is not extension authorization.
+await runExtension('zero.table-exporter');
+const reviewedRows=(await ok('extension preview zero.table-exporter')).rows;
+const reviewedData=await ok('data list');assert.equal(reviewedData.producer,'extension');
+await ok('extract table');const manualData=await ok('data list');
+assert.equal(manualData.producer,'manual');assert.notEqual(manualData.datasetId,reviewedData.datasetId);
+assert.deepEqual((await ok('data preview')).rows,reviewedRows);
+assert.equal((await run('extension export zero.table-exporter csv')).code,'UNAVAILABLE');
+console.log('PHASE7_DATASET_REGRESSION identical manual replacement revokes extension export');
 const linkResult=await runExtension('zero.link-collector');assert(linkResult.outputs.some(o=>o.operation==='data deduplicate'));const linkPreview=await ok('extension preview zero.link-collector');assert.equal(linkPreview.rows.filter(row=>row.text==='Sample data').length,1);assert(linkPreview.rows.every(row=>row.href===url));
 assert.equal((await run('extension export zero.table-exporter json')).code,'UNAVAILABLE');
 const headersExt=await runExtension('zero.header-analyzer');assert(headersExt.outputs[0].data.available);assert(headersExt.outputs[0].data.findings.some(f=>f.evidence==='x-content-type-options: nosniff'));
