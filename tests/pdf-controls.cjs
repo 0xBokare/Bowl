@@ -20,8 +20,8 @@ async function main(){
  const point=(rx,ry)=>{const b=w.getContentBounds(),v=w.contentView.children.find(c=>c.webContents===page).getBounds();return [String(Math.round(b.x+v.x+v.width*rx)),String(Math.round(b.y+v.y+v.height*ry))];};
  const click=async(rx,ry)=>{x('mousemove',...point(rx,ry));await delay(100);x('click','1');await delay(400);};
  const focus=async()=>{w.focus();page.focus();await until(()=>page.isFocused());};await focus();capture('viewer');
- await probe('text-selection-copy',async()=>{await click(.125,.43);clipboard.writeText('synthetic clipboard sentinel','clipboard');await focus();x('mousemove',...point(.329,.139));await delay(80);x('mousedown','1');try{for(let i=1;i<=12;i++){x('mousemove',...point(.329+(.55-.329)*i/12,.139));await delay(60);}}finally{x('mouseup','1');}await delay(150);x('key','ctrl+c');await until(()=>clipboard.readText('clipboard').replace(/\s+/g,' ').includes('0xOwl fixture page 2'),4000);capture('selected-text');});
- clipboard.clear('clipboard');
+ await probe('text-selection-copy',async()=>{await click(.125,.43);await clipboard.writeText('synthetic clipboard sentinel','clipboard');await focus();x('mousemove',...point(.329,.139));await delay(80);x('mousedown','1');try{for(let i=1;i<=12;i++){x('mousemove',...point(.329+(.55-.329)*i/12,.139));await delay(60);}}finally{x('mouseup','1');}await delay(150);x('key','ctrl+c');await until(async()=>String(await clipboard.readText('clipboard')).replace(/\s+/g,' ').includes('0xOwl fixture page 2'),4000);capture('selected-text');});
+ await clipboard.clear('clipboard');
  await probe('find-in-pdf',async()=>{await focus();x('key','ctrl+f');await until(()=>ui('document.activeElement?.getAttribute("aria-label")==="Find in page"'));x('type','fixture page 2');const result=await until(()=>ui('document.querySelector(".find-bar [role=status]")?.textContent.match(/^[1-9]\\d* of [1-9]\\d*$/)?.[0]'),5000);assert.match(result,/of 1$/);capture('find');});
  if(await ui('Boolean(document.querySelector(".find-bar"))')){w.focus();w.webContents.focus();await ui('document.querySelector("[aria-label=\\"Close find\\"]").click()');await delay(300);}
  // A real native Save As dialog is required; do not allow the test to write through the viewer directly.
@@ -30,6 +30,6 @@ async function main(){
  await probe('print-dialog-cancellation',async()=>{await focus();const baseline=new Set(execFileSync('wmctrl',['-l']).toString().split('\n').filter(Boolean).map(l=>l.split(/\s+/)[0]));await click(.943,.036);const line=await until(()=>execFileSync('wmctrl',['-l']).toString().split('\n').find(l=>l&&!baseline.has(l.split(/\s+/)[0])&&/\bprint\b/i.test(l)),5000);const id=line.split(/\s+/)[0];capture('print-dialog');execFileSync('wmctrl',['-ia',id]);x('key','Escape');await until(()=>!execFileSync('wmctrl',['-l']).toString().split('\n').some(l=>l.split(/\s+/)[0]===id),5000);assert(!w.isDestroyed());});
  // A failed compatibility probe is not a success claim. Diagnostic workflow exits
  // successfully only to preserve the individual result matrix, not to qualify missing features.
- clipboard.clear('clipboard');const closed=new Promise(r=>w.once('closed',r));w.close();await closed;app.quit();
+ await clipboard.clear('clipboard');const closed=new Promise(r=>w.once('closed',r));w.close();await closed;app.quit();
 }
 const watchdog=setTimeout(()=>{console.error('PDF_CONTROL_WATCHDOG');app.exit(1);},90000);watchdog.unref();main().catch(e=>{console.error(e.message);app.exit(1);});
