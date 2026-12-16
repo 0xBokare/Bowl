@@ -1,0 +1,7 @@
+# Native printing — supported scope
+
+At de290296eee5befaaebc5a288ef469f46144309d the [extended PDF probe](https://github.com/0xBokare/zero-brouser/actions/runs/49799309911) passed native PDF print dialog opening/cancellation. This is not actual output; ordinary webpage printing, print to PDF, queue errors, physical printer and private printing remain unqualified.
+
+Review Electron [WebContents print API](https://www.electronjs.org/docs/latest/api/web-contents#contentsprintoptions-callback) against installed pinned runtime. A browser chrome Ctrl+P/menu route must bind to the active exact document, native confirmation, non-silent print and no guest/automation privileged printer API. Audit native window.print separately; prevent unwanted background jobs, stale approvals and private document metadata logging. Native choices only; do not fabricate preview/options.
+
+Use a local two-page HTML/PDF fixture with page-specific markers. Verify cancel creates no job; select virtual PDF destination if available and inspect actual generated PDF text and page count; test page range/orientation/copies only if supported, missing queue, queue error, tab switch/navigation while dialog open and private cleanup. A CUPS virtual printer result is virtual, never physical. Maintainer must print harmless fixture to actual hardware, inspect pages and record revision, printer class and result without exposing printer identifiers or document contents. No silent print or arbitrary automation capability.
