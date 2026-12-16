@@ -36,7 +36,7 @@ function createStore(root){
     saveSettings(input){const safe=settingsSchema.parse(input);write(settingsFile,safe);settings=safe;return structuredClone(settings);},
     library:snapshot,
     record({private:isPrivate,url,title}){
-      if(isPrivate)return false;
+      if(isPrivate||!settings.rememberHistory)return false;
       const item=entry(url,title);if(!item)return false;
       updateLibrary({...library,history:[item,...library.history.filter(r=>r.url!==item.url)].slice(0,500)});return true;
     },

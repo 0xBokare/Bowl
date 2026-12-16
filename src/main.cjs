@@ -188,10 +188,10 @@ cmd('network summary',0,0,t=>{const c=network.check(t),origin=security.origin(t)
 cmd('network info',1,1,(t,[id])=>network.check(t).info(id),netOpts);
 cmd('network filter',1,5,(t,args)=>{const filter={};for(const arg of args){const i=arg.indexOf('=');const k=arg.slice(0,i),v=arg.slice(i+1);if(i<1||!['query','method','status','type','sort'].includes(k)||v.length>100||Object.hasOwn(filter,k))throw new CommandError('INVALID_ARGUMENTS','Use query=, method=, status=, type=, sort=');filter[k]=v;}if(filter.sort&&!['newest','duration','size'].includes(filter.sort))throw new CommandError('INVALID_ARGUMENTS','Unsupported sort');return network.check(t).list(filter);},netOpts);
 cmd('network export',0,0,async(t,_,signal)=>{
- const c=network.check(t),payload=c.export();
+ const c=network.check(t),payload=c.export(),doc=t.refs.document,origin=security.origin(t);
  const selected=await dialog.showSaveDialog(win,{title:'Export redacted network metadata (review capture first)',defaultPath:'zero-network.json',buttonLabel:'Export',filters:[{name:'Zero Network JSON',extensions:['json']}]});
  guard(signal);if(selected.canceled||!selected.filePath)throw new CommandError('CANCELLED','Export cancelled');
- if(active!==t.id||t.private||t.retiring||closing)throw new CommandError('DENIED','Export scope changed');
+ if(active!==t.id||t.private||t.retiring||closing||t.refs.document!==doc||security.origin(t)!==origin||network.check(t)!==c)throw new CommandError('DENIED','Export scope changed');
  await fs.writeFile(selected.filePath,payload,{encoding:'utf8',mode:0o600});return {exported:true,bytes:Buffer.byteLength(payload)};
 },{capabilities:['data.export','network.read'],timeout:120000,sensitive:true,description:'Export reviewed redacted Zero Network JSON through native dialog'});
 const secOpts={capabilities:['security.read'],description:'Passive bounded security observations; not a vulnerability scan'};

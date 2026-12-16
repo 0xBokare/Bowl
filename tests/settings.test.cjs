@@ -32,3 +32,6 @@ test('private history and bookmarks are excluded from persistent storage',t=>{
   assert.equal(createStore(root).library().bookmarks.length,1);
   store.clearHistory();assert.equal(createStore(root).library().history.length,0);
 });
+
+test('history opt-out persists and does not erase bookmarks or previous history',t=>{const root=temp(t),store=createStore(root);const page={private:false,url:'https://example.com/old',title:'Old'};store.record(page);store.bookmark(page);store.saveSettings({...defaults,rememberHistory:false});const again=createStore(root);assert.equal(again.record({...page,url:'https://example.com/new'}),false);assert.equal(again.library().history.length,1);assert.equal(again.library().bookmarks.length,1);});
+test('older settings gain default history preference without resetting appearance',t=>{const root=temp(t);const old={...defaults,theme:'light'};delete old.rememberHistory;fs.writeFileSync(path.join(root,'zero-settings.json'),JSON.stringify(old));const s=createStore(root).settings();assert.equal(s.theme,'light');assert.equal(s.rememberHistory,true);});
