@@ -1,0 +1,26 @@
+# Phase 7 — Alpha hardening
+
+Status: started; not release-ready. Baseline: 67fd0703b16f75d247bb8848c72b2b3859a66633. PRs #4, #5, #6 remain stacked and unmerged. Target PR base: phase-6/extension-sdk. No merge or publication authorization.
+
+## Compatibility policy (proposed)
+Keep manifest v1 exact appVersion 0.0.1 and its canonical digest unchanged until migration is implemented. Introduce a separately versioned manifest format with a bounded, explicitly reviewed compatibility range grammar and prerelease semantics. Reject malformed ranges. Never reinterpret legacy permissions or silently accept changed packages. Persist approved package identity and digest; a digest is not a publisher signature. Quarantine incompatible or changed bundled rows individually, disabled, without deleting their original definitions. Require fresh review of changed definitions and permissions. Revoke all affected execution approvals. Preserve original storage on migration failure; use validated temporary files and atomic replacement, with a recoverable backup. Downgrades must fail closed without rewriting unknown formats.
+
+## Initial source findings
+- manifest.cjs couples compatibility to a literal application version.
+- store.cjs rejects the whole library for a changed bundled digest; storage is an unversioned array.
+- manager.cjs uses dataset content digest as a cleanup proxy; identical content does not prove ownership. Track dataset generation, producer, extension version/digest, tab, document and origin. Revoke export on any replacement or failed execution.
+- manager.cjs invalidates all extension result references on any library change; scope invalidation and separately revoke pending approvals.
+
+## Release gates (not yet satisfied)
+- [ ] Migration, downgrade, corruption and approval regression tests
+- [ ] Dataset ownership and cancellation; UI context identity tests
+- [ ] Privacy/lifecycle and native HTTPS fixture tests
+- [ ] Dependency advisory review and supported Electron verification
+- [ ] Onboarding, terminal help, accessibility and genuine screenshots
+- [ ] Measured performance and tested platform inventory
+- [ ] npm ci, typecheck, lint, unit, native desktop, build and sandboxed Linux packaging
+- [ ] Artifact startup/shutdown, checksums, SBOM, provenance and version consistency
+- [ ] Accurate user and release documentation
+- [ ] Maintainer integration and publication decisions
+
+Executable scripts/extensions remain unsupported. Proposed release 0.1.0-alpha.1; do not bump until compatibility is validated. No independent audit, physical hardware benchmark, or public alpha readiness is claimed.
