@@ -43,11 +43,13 @@ jobs:
           sudo apt-get "${opts[@]}" update
           sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool squashfs-tools scrot libnss3-tools openssl
       - name: Run desktop test with a focused X11 window
+        id: desktop
         run: |
           xvfb-run -a bash -e -c 'openbox > /tmp/zero-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 330s npm run test:desktop'
       - name: Verify isolated HTTPS certificate trust and rejection
         run: xvfb-run -a bash -e -c 'openbox > /tmp/zero-https-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; bash tests/https-fixture.sh'
       - name: Run bounded synthetic performance benchmark
+        if: ${{ !cancelled() && steps.desktop.outcome == 'success' }}
         run: xvfb-run -a bash -e -c 'openbox > /tmp/zero-bench-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 250s node scripts/benchmark.cjs'
       - name: Upload desktop and audit diagnostics
         if: always()
@@ -56,13 +58,21 @@ jobs:
           name: stabilization-diagnostics
           path: test-diagnostics/
       - run: npm run build
+        id: build
+        if: ${{ !cancelled() && steps.desktop.outcome == 'success' }}
       - name: Launch unpacked application with sandbox enabled
+        id: unpacked
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           sudo chown root:root dist/linux-unpacked/chrome-sandbox
           sudo chmod 4755 dist/linux-unpacked/chrome-sandbox
           xvfb-run -a bash tests/packaged-smoke.sh "$PWD/dist/linux-unpacked/zero-brouser"
       - run: npm run package:linux
+        id: package
+        if: ${{ !cancelled() && steps.unpacked.outcome == 'success' }}
       - name: Check packaged AppImage launcher for disabled sandbox
+        id: launcher
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         run: |
           image=$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)
           test -n "$image"
@@ -70,6 +80,8 @@ jobs:
           "$image" --appimage-extract >/dev/null
           if grep -R --include='AppRun' --include='*.sh' --include='*.desktop' -n -- '--no-sandbox' squashfs-root; then echo 'Unsafe launcher: refusing to distribute'; exit 1; fi
       - name: Launch extracted AppImage with sandbox enabled
+        id: extracted
+        if: ${{ !cancelled() && steps.launcher.outcome == 'success' }}
         run: |
           sudo chown root:root squashfs-root/chrome-sandbox
           sudo chmod 4755 squashfs-root/chrome-sandbox
@@ -81,6 +93,7 @@ jobs:
           name: packaging-diagnostics
           path: test-diagnostics/
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.extracted.outcome == 'success' && success() }}
         with:
           name: zero-brouser-linux
           path: dist/*.AppImage

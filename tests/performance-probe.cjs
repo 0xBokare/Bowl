@@ -22,7 +22,8 @@ async function main(){
  for(let i=0;i<3;i++){await measure('scan500',()=>ok('page scan 500'));await measure('extract100Rows',()=>ok('extract table'));}
  const active=(await ui('window.zero.getState()')).active;
  const additional=await measure('newTab',()=>ok('tab new'));await ok('open '+origin);await delay(700);const secondTab=metrics();await measure('closeTab',()=>ok('tab close '+additional));await ok('tab switch '+active);await delay(700);const afterClose=metrics();
- for(let i=0;i<3;i++){await measure('reloadWithoutCapture',()=>ok('reload'));await ok('network start');await measure('reloadWithCapture',()=>ok('reload'));await ok('network stop');}
+ const target=await until(()=>w.contentView.children.find(v=>v.webContents?.getURL().startsWith(origin)));async function reload(){const loaded=new Promise(resolve=>target.webContents.once('did-finish-load',resolve));await ok('reload');await loaded;}
+ for(let i=0;i<3;i++){await measure('reloadWithoutCapture',reload);await ok('network start');await measure('reloadWithCapture',reload);await ok('network stop');}
  const definition={version:1,name:'Benchmark extraction',origin,steps:[{action:'extract',kind:'table'}]};
  const row=await ui('window.zero.workflowLibrary('+JSON.stringify({action:'save',id:null,workflow:definition})+')');
  for(let i=0;i<3;i++){const approval=await ok('workflow prepare '+row.id);await measure('workflowExtraction',()=>ok(approval.command));}
@@ -33,7 +34,7 @@ async function main(){
  for(let i=0;i<3;i++){const approval=await ok('extension prepare '+id);await measure('extensionExtraction',()=>ok(approval.command));}
  for(let i=0;i<10;i++)await measure('repeatedNavigation',()=>ok('open '+origin+'/?iteration='+i));
  const afterBrowsing=metrics();
- const report={environment:{platform:os.platform(),release:os.release(),arch:os.arch(),cpu:os.cpus()[0]?.model,logicalCPUs:os.cpus().length,ramMiB:Math.round(os.totalmem()/1024/1024),electron:process.versions.electron,chromium:process.versions.chrome,node:process.versions.node,commit:process.env.GITHUB_SHA||'local-unrecorded'},fixture:{buttons:450,tableRows:100,scanLimit:500,networkReloadPairs:3,browsingIterations:10},startupSinceMainMs:Math.round(performance.now()-started),measures,idle,secondTab,afterClose,afterBrowsing};
+ const report={environment:{platform:os.platform(),release:os.release(),arch:os.arch(),cpu:os.cpus()[0]?.model,logicalCPUs:os.cpus().length,ramMiB:Math.round(os.totalmem()/1024/1024),electron:process.versions.electron,chromium:process.versions.chrome,node:process.versions.node,commit:process.env.GITHUB_SHA||'local-unrecorded'},fixture:{buttons:450,tableRows:100,scanLimit:500,networkReloadPairs:3,browsingIterations:10},elapsedSinceMainMs:Math.round(performance.now()-started),measures,idle,secondTab,afterClose,afterBrowsing};
  console.log('BENCH_MEASURE '+JSON.stringify(report));console.log('BENCH_SHUTDOWN_BEGIN');w.close();
 }
 app.on('will-quit',()=>{server?.closeAllConnections();server?.close();});
