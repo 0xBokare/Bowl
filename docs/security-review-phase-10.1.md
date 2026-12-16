@@ -17,3 +17,5 @@ This is an internal engineering review, not independent assurance. Source change
 | Supply chain | No new runtime dependencies; pinned Electron 45.7.0, npm lock and historical checks; ffmpeg fixture generation is CI-only; native inventory and independent advisories review remain gates |
 
 Retain Chromium sandbox, context isolation, disabled remote Node/preload, default TLS, no unrestricted CDP, shell, filesystem, guest JS or sensitive action approval relaxation. Verify actual bytes and origin isolation; do not claim legal/security certification. See threat-model.md, website-permissions.md, download-manager.md and testing.md.
+
+Follow-up review: release terminal DownloadItem listeners and cancel closure, bound completed records; normal private tab close explicitly purges ephemeral session after destruction. No new privileged PDF bridge or permission categories. Native fixture origin/storage tests, private/multi-file and download batches require qualification. Electron permission check callbacks may have no WebContents, and media stream revocation is not established; default deny remains. See https://www.electronjs.org/docs/latest/api/session.

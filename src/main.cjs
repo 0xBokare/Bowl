@@ -41,7 +41,7 @@ const extraction=require('./core/extraction.cjs');
 const fs=require('node:fs/promises');
 const {safeExport}=require('./main/safe-export.cjs');
 const recovery=require('./core/recovery.cjs');
-const {shutdownTargets}=require('./main/browser/shutdown.cjs');
+const {shutdownTargets,bounded}=require('./main/browser/shutdown.cjs');
 const workflows=require('./core/workflows.cjs');
 const network=require('./core/network/capture.cjs');
 const security=require('./core/security/analysis.cjs');
@@ -62,7 +62,7 @@ const {installEditing,installPageShortcuts}=require('./main/browser/editing.cjs'
 const {iconData}=require('./main/browser/favicon.cjs');
 const {clampBounds}=require('./main/browser/viewport.cjs');
 let layout;
-let win,downloads,permissions,sessionStore,store,workflowStore,scriptStore,extensionStore,gateway,active=0,next=1,revision=0,closing=false;const tabs=new Map(),closedTabs=[];let bounds={x:0,y:0,width:0,height:0};
+let win,downloads,permissions,sessionStore,store,workflowStore,scriptStore,extensionStore,gateway,active=0,next=1,revision=0,closing=false;const tabs=new Map(),closedTabs=[],privatePurges=new Set();let bounds={x:0,y:0,width:0,height:0};
 function dialogWindow(){const focused=BrowserWindow.getFocusedWindow();return focused&&layout&&[...layout.windows.values()].includes(focused)?focused:win;}
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
@@ -100,7 +100,7 @@ w.debugger.on('message',(_event,method,params)=>{if(t.retiring||closing)return;t
 w.debugger.on('detach',()=>{if(t.retiring||closing)return;t.network.pause('stopped');void recorder.pause(t);monitoring.invalidate(t);recovery.revokeChallenge(t);t.workflowChallenge=null;t.securityChallenge=null;t.extensionChallenge=null;t.extensionInstall=null;t.extensionResult=null;t.dataset.clear();const dataJob=executor.jobs.get(t.id);if(dataJob)dataJob.datasetStage=null;t.findings=[];t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t);state();});
 for(const event of ['did-navigate','page-title-updated','did-start-loading','did-stop-loading','did-fail-load','media-started-playing','media-paused','audio-state-changed'])w.on(event,()=>{if(!t.retiring&&!closing){if(active===id)displayPage(t);state();}});
 if(activate)show(id);return id;}
-function close(id){const old=tabs.get(id);if(!old)throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(old.retiring||executor.recoveries.has(id))throw new CommandError('BUSY','Target recovery is in progress');if(executor.jobs.has(id)&&executor.jobs.get(id).name!=='tab close')throw new CommandError('BUSY','Tab has pending operation; cancel and wait for it to drain before closing');if(id===active)win.contentView.removeChildView(old.view);if(!old.private&&!old.contents.isDestroyed()&&!old.contents.isCrashed()){const url=restoreURL(old.pendingRestore||old.contents.getURL());if(url){closedTabs.push(url);if(closedTabs.length>10)closedTabs.shift();}}permissions.revoke(old);downloads.disposeTab(old);clearFind(old);old.faviconFetch?.abort();old.network.pause('stopped');old.network.clear();old.dataset.clear();old.extensionResult=null;void recorder.discard(old);monitoring.invalidate(old);tabs.delete(id);old.view.webContents.close();if(id===active){active=0;if(tabs.size)show(tabs.keys().next().value);else add();}state();return 'Closed';}
+async function close(id){const old=tabs.get(id);if(!old)throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(old.retiring||executor.recoveries.has(id))throw new CommandError('BUSY','Target recovery is in progress');if(executor.jobs.has(id)&&executor.jobs.get(id).name!=='tab close')throw new CommandError('BUSY','Tab has pending operation; cancel and wait for it to drain before closing');if(id===active)win.contentView.removeChildView(old.view);if(!old.private&&!old.contents.isDestroyed()&&!old.contents.isCrashed()){const url=restoreURL(old.pendingRestore||old.contents.getURL());if(url){closedTabs.push(url);if(closedTabs.length>10)closedTabs.shift();}}permissions.revoke(old);downloads.disposeTab(old);clearFind(old);old.faviconFetch?.abort();old.network.pause('stopped');old.network.clear();old.dataset.clear();old.extensionResult=null;void recorder.discard(old);monitoring.invalidate(old);tabs.delete(id);let purge;if(old.private){const ses=old.session;if(ses.isPersistent())throw Error('Refusing to clear persistent session');purge=(async()=>{if(!await recovery.awaitDestruction(old.contents,()=>old.contents.close({waitForBeforeUnload:false}),5000))throw Error('Private tab destruction not confirmed');await bounded((async()=>{await ses.clearData();await ses.clearAuthCache();await ses.closeAllConnections();})(),5000,'Private tab cleanup');})();privatePurges.add(purge);purge.then(()=>privatePurges.delete(purge),()=>privatePurges.delete(purge));}else old.view.webContents.close();if(id===active){active=0;if(tabs.size)show(tabs.keys().next().value);else add();}state();if(purge)await purge;return 'Closed';}
 async function recoverTarget(t,signal,confirmation){
   const w=t.contents,job=executor.jobs.get(t.id);
   guard(signal);
@@ -273,7 +273,7 @@ win.on('close',e=>{
  console.info('SHUTDOWN_STAGE begin',tabs.size,executor.jobs.size,executor.recoveries.size);
  setImmediate(async()=>{
   try{
-   await downloads.shutdown();await shutdownTargets({tabs,executor,detach:t=>{if(win.contentView.children.includes(t.view))win.contentView.removeChildView(t.view);},trace:(stage,id)=>console.info('SHUTDOWN_STAGE',stage,id)});
+   await downloads.shutdown();await Promise.all([...privatePurges]);await shutdownTargets({tabs,executor,detach:t=>{if(win.contentView.children.includes(t.view))win.contentView.removeChildView(t.view);},trace:(stage,id)=>console.info('SHUTDOWN_STAGE',stage,id)});
    try{sessionStore.save(store.settings().startupMode==='restore',cleanSession,cleanActive);}catch{console.warn('Session snapshot unavailable');}
    shutdownComplete=true;console.info('SHUTDOWN_STAGE close-window');win.close();
   }catch(error){console.error('SHUTDOWN_FAILED',error.message);app.exit(1);}

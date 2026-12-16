@@ -16,3 +16,5 @@ Library provides separate confirmed clear-history, clear-bookmarks and HTTP-cach
 
 ## Phase 10.1
 Download records memory-only; private records only their tab and cleared on close, explicitly saved files remain on disk. Owned temporary transfer staging may remain after abnormal termination. No URLs with query/fragment persisted by session restore; conservative root-only opt-in, clean shutdown and consume before navigation; hostname itself may reveal interests. Notification decision memory-only/active document, expires; no device or background grants. Site info shows root-matching cookie count only. Clear supported site storage uses exact origin and explicit native confirmation; cookies are excluded because domains share them. No clipboard, credentials, automation approvals or capture restoration.
+
+Follow-up: normal closure of a private tab now awaits WebContents destruction and explicit ephemeral session data/auth-cache/connection cleanup. Shutdown drains outstanding private purges. No persistent session is purged. Native regression checks synthetic private cookies are removed and site storage reset preserves a distinct origin. Qualification follows exact CI.
