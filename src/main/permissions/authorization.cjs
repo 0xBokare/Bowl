@@ -17,7 +17,7 @@ function createAuthorization({dialog,getWindow,isActive,now=Date.now}){
   if(fixtureScopes.has(current.origin))return;
   const cls=sessionClass(verb),eligible=!tab.private&&classes.includes(cls)&&!!frameId&&!!frameDocument;
   const record=sessions.get(tab);if(eligible&&valid(tab,record)&&same(record,current)){record.remaining--;return;}
-  if(record&&!valid(tab,record))revoke(tab);
+  if(record)revoke(tab);
   const result=await dialog.showMessageBox(getWindow(),{signal,type:'warning',buttons:eligible?['Deny','Allow once','Allow reviewed session']:['Deny','Allow once'],defaultId:0,cancelId:0,message:'Allow '+verb+' on '+current.origin+'?',detail:'Zero automation · tab '+tab.id+'\n'+(eligible?'Session permits focus, hover and scroll only, on this document/frame, up to 12 actions within 60 seconds. These can trigger page events. Clicks, typing, selection, key presses and exports need separate approval.':'This action is outside the reusable session scope and may change website state. Independent approval is required.')});
   guard(signal);if(![1,2].includes(result.response)||result.response===2&&!eligible||!same(current,scope(tab,frameOrigin,frameId,frameDocument))||!isActive(tab.id)||tab.isInteractive&&!tab.isInteractive())throw new CommandError('DENIED','Action not approved or page changed');
   if(result.response===2)sessions.set(tab,{...current,expires:now()+60000,remaining:11});

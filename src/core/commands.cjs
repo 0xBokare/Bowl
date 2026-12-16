@@ -48,6 +48,7 @@ function publicError(e) {
 class Executor {
   constructor(registry,authorize=()=>true){this.registry=registry;this.authorize=authorize;this.jobs=new Map();this.recoveries=new Map();}
   abort(tab,{navigation=false}={}) {
+    tab.revokeAutomation?.();
     const job=this.jobs.get(tab.id);
     if(!job||navigation&&(['open','demo open','back','forward','reload'].includes(job.name)||job.name==='workflow run'&&job.allowNavigation))return false;
     job.controller.abort();

@@ -24,7 +24,7 @@ app.whenReady().then(async()=>{
   assert.equal(rows.installed.length,2);
   assert.equal(rows.installed.find(r=>r.manifest.id==='zero.table-exporter').reviewRequired,true);
   assert.equal(rows.installed.find(r=>r.manifest.id==='zero.link-collector').enabled,true);
-  stage='quarantine UI';await ui('document.querySelector("[title=Extensions]").click()');
+  stage='quarantine UI';await ui('window.zero.layout({action:"mode",kind:"workspace",mode:"docked"})');await until(()=>ui('Boolean(document.querySelector("[title=Extensions]"))'));await ui('document.querySelector("[title=Extensions]").click()');
   await until(()=>ui('document.querySelector(".extension-workspace")?.textContent.includes("Quarantined")'));
   await ui('Array.from(document.querySelectorAll(".extension-workspace .library-row")).find(b=>b.textContent.includes("Quarantined")).click()');
   await until(()=>ui('document.querySelector(".extension-workspace")?.textContent.includes("Bundled definition changed")'));

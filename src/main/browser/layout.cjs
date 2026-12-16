@@ -24,7 +24,7 @@ function createLayout({root,win,BrowserWindow,screen,preload,html,changed,onWind
  function apply(input,caller='main'){const a=action.parse(input);if(closing)throw Error('Layout closing');if(caller!=='main'&&!(caller==='workspace'&&a.action==='tool'&&!['library','settings','help'].includes(a.tool))&&(a.action!=='mode'||a.kind!==caller||a.mode==='floating'))throw Error('Tool layout action denied');if(a.action==='reset'){for(const k of windows.keys())dispose(k);value={...defaults};}else if(a.action==='mode'){if(a.mode!=='floating')dispose(a.kind);value={...value,[a.kind]:a.mode};if(a.mode==='floating')open(a.kind);}else if(a.action==='side')value={...value,side:a.side};else value={...value,tool:a.tool};persist();changed();return structuredClone(value);}
  function restore(){for(const k of ['workspace','terminal'])if(value[k]==='floating')open(k);}
  function broadcast(name,data){for(const w of windows.values())if(!w.isDestroyed()&&!w.webContents.isDestroyed())w.webContents.send(name,data);}
- function shutdown(){closing=true;for(const k of windows.keys())dispose(k);persist();}
+ function shutdown(){closing=true;for(const k of windows.keys())dispose(k);try{persist();}catch{console.warn('Layout preferences could not be saved');}}
  return {snapshot:()=>structuredClone(value),role,apply,restore,broadcast,shutdown,windows};
 }
 module.exports={createLayout,constrain,schema,defaults,action};
