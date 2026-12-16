@@ -64,6 +64,18 @@ jobs:
         id: phase8
         if: ${{ !cancelled() }}
         run: xvfb-run -a -s '-screen 0 1920x1080x24' bash -e -c 'openbox > /tmp/zero-phase8-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 190s ./node_modules/.bin/electron tests/phase8-desktop.cjs'
+      - name: Check out verified Phase 8 source for real profile upgrade
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: fa3a8c674cc3d5ca7c31ddd07b7d50b52220ecfc
+          path: phase8-baseline
+          persist-credentials: false
+      - name: Build pinned Phase 8 renderer
+        run: |
+          ln -s "$PWD/node_modules" phase8-baseline/node_modules
+          (cd phase8-baseline && npm run renderer:build)
+      - name: Native Phase 8 profile upgrade and rollback
+        run: xvfb-run -a bash -e -c 'openbox > /tmp/zero-phase9-upgrade-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; bash tests/phase9-profile-upgrade.sh'
       - name: Verify isolated HTTPS certificate trust and rejection
         run: xvfb-run -a bash -e -c 'openbox > /tmp/zero-https-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; bash tests/https-fixture.sh'
       - name: Run bounded synthetic performance benchmark
