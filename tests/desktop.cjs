@@ -594,6 +594,16 @@ await ui('Array.from(document.querySelectorAll(".extension-workspace .library-ro
 await ui('document.querySelector("[title=Network]").click();document.querySelector("[title=Security]").click();document.querySelector("[title=Browser]").click()');
 await until(()=>ui('document.querySelector("[title=Browser]").getAttribute("aria-pressed")==="true" && !document.querySelector(".security-workspace")'));
 await screenshot('zero-phase7-context-ui');console.log('PHASE7_UI_CONTEXT_REGRESSION stale tab and document dispatch denied; stale result disabled; rapid workspace switch verified');
+// About information and native compact-window controls are measured from the actual renderer.
+const about=(await ui('window.zero.getState()')).about;assert.equal(about.version,require('../package.json').version);assert.equal(about.electron,process.versions.electron);assert.equal(about.chromium,process.versions.chrome);
+await ui('document.querySelector("[title=Help]").click()');await until(()=>ui('document.querySelector(".help-workspace")?.textContent.includes("About Zero Brouser")'));
+for(const [width,height] of [[1024,768],[1280,720],[1366,768],[1920,1080]]){
+ w.setContentSize(width,height);await delay(180);
+ const layout=await ui('(()=>({width:innerWidth,height:innerHeight,sidebar:!!document.querySelector(".activity"),terminal:document.querySelector("#terminal").getBoundingClientRect().height,workspace:document.querySelector("#viewport").getBoundingClientRect().height,controls:[...document.querySelectorAll(".activity button")].every(b=>b.textContent.trim()||b.title)}))()');
+ assert(layout.sidebar&&layout.controls&&layout.terminal>0&&layout.workspace>0);console.log('PHASE7_LAYOUT '+JSON.stringify({requested:[width,height],actual:layout}));await screenshot('zero-release-help-'+width+'x'+height);
+}
+w.setSize(1000,700);await ui('document.querySelector("[title=Browser]").click()');await until(()=>ui('document.querySelector("[title=Browser]").getAttribute("aria-pressed")==="true"'));
+console.log('PHASE7_ABOUT_LAYOUT_REGRESSION runtime versions and responsive workspace checked');
 await profileRegression(url);
 await ok('network start'); // Teardown must dispose active capture as well.
 await ok('page watch start');

@@ -46,7 +46,8 @@ function createStore(root){
       const exists=library.bookmarks.some(r=>r.url===item.url);
       return updateLibrary({...library,bookmarks:exists?library.bookmarks.filter(r=>r.url!==item.url):[item,...library.bookmarks].slice(0,500)});
     },
-    clearHistory(){return updateLibrary({...library,history:[]});}
+    clearHistory(){return updateLibrary({...library,history:[]});},
+    clearBookmarks(){return updateLibrary({...library,bookmarks:[]});}
   };
 }
 module.exports={createStore,entry};

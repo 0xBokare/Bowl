@@ -3,6 +3,7 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'test-diagnostics/packaging-candidates');fs.mkdirSync(out,{recursive:true});
 function npm(args,cwd){return cp.execFileSync('npm',args,{cwd,encoding:'utf8',timeout:120000,maxBuffer:12*1024*1024});}
+// Re-run with bundled lock entries checked against their integrity-pinned parent.
 const versions={};for(const name of ['electron-builder','@electron/packager','@electron/asar','glob'])versions[name]=JSON.parse(npm(['view',name,'version','dependencies','engines','--json'],root));
 fs.writeFileSync(path.join(out,'registry.json'),JSON.stringify(versions,null,2));console.log('PACKAGING_REGISTRY '+JSON.stringify(versions));
 for(const [label,dependency] of [['builder',{'electron-builder':versions['electron-builder'].version}],['packager',{'@electron/packager':versions['@electron/packager'].version}]]){

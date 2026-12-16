@@ -50,7 +50,7 @@ let win,store,workflowStore,scriptStore,extensionStore,gateway,active=0,next=1,r
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
 function snapshot(){
-  return {revision,active,tabs:[...tabs].filter(([,t])=>t.retiring||!t.contents.isDestroyed()).map(([id,t])=>{
+  return {about:{version:require('../package.json').version,electron:process.versions.electron,chromium:process.versions.chrome,license:'MIT'},revision,active,tabs:[...tabs].filter(([,t])=>t.retiring||!t.contents.isDestroyed()).map(([id,t])=>{
     const identity={id,document:t.refs.document,scanGeneration:t.refs.generation,private:t.private,busy:executor.jobs.has(id)||executor.recoveries.has(id),blocked:!!t.retiring||!!executor.jobs.get(id)?.controller.signal.aborted,watch:monitoring.status(t),frameOrigin:t.frameSelection?.origin||null,workflowStatus:t.workflowStatus||null,recorderStatus:recorder.status(t),datasetState:{datasetId:t.dataset.identity()?.datasetId||null,revision:t.dataset.identity()?.revision??null,producer:t.dataset.identity()?.producer||null,collecting:!!executor.jobs.get(id)?.datasetOwner||!!executor.jobs.get(id)?.name.startsWith('extract ')}};
     // Electron callbacks can be reentrant during close. Never query a native
     // WebContents or its view while destruction is in progress.
