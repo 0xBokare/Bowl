@@ -572,6 +572,17 @@ try{
  assert.equal((await ok('data list')).rowCount,0);
  console.log('PHASE7_EXPORT_DIALOG_REGRESSION navigation during native save rejects write');
 }catch(e){nativeKey('Escape');await staleDatasetExport.catch(()=>{});throw e;}
+// Phase 7.3: actual IPC denies an obsolete renderer context after switching and navigation.
+const uiScopeState=await ui('window.zero.getState()');const uiScopeTab=uiScopeState.tabs.find(t=>t.id===uiScopeState.active);const oldUiScope={tabId:uiScopeTab.id,documentId:uiScopeTab.document};
+const newUiTab=await ok('tab new');assert.notEqual(newUiTab,oldUiScope.tabId);
+await assert.rejects(ui('window.zero.command("page title",'+JSON.stringify(oldUiScope)+')'),/Active document changed/);
+await ok('tab close '+newUiTab);await ok('tab switch '+oldUiScope.tabId);await workflowPage.loadURL(url+'/zero-security-lab.html');
+await assert.rejects(ui('window.zero.command("page title",'+JSON.stringify(oldUiScope)+')'),/Active document changed/);
+await ui('document.querySelector("[title=Extensions]").click()');await until(()=>ui('document.querySelectorAll(".extension-workspace .library-row").length===6'));
+await ui('Array.from(document.querySelectorAll(".extension-workspace .library-row")).find(b=>b.textContent.includes("Table Exporter")).click()');assert(await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Review result").disabled'));
+await ui('document.querySelector("[title=Network]").click();document.querySelector("[title=Security]").click();document.querySelector("[title=Browser]").click()');
+await until(()=>ui('document.querySelector("[title=Browser]").getAttribute("aria-pressed")==="true" && !document.querySelector(".security-workspace")'));
+await screenshot('zero-phase7-context-ui');console.log('PHASE7_UI_CONTEXT_REGRESSION stale tab and document dispatch denied; stale result disabled; rapid workspace switch verified');
 await profileRegression(url);
 await ok('network start'); // Teardown must dispose active capture as well.
 await ok('page watch start');

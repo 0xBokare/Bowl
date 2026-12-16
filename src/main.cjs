@@ -54,7 +54,7 @@ function snapshot(){
     // WebContents or its view while destruction is in progress.
     if(t.retiring)return {...identity,title:'Recovering browser target',url:'',loading:false,crashed:!!t.recoveryWasCrashed};
     const w=t.contents;
-    return {...identity,title:w.getTitle()||'New tab',url:w.getURL(),loading:w.isLoading(),crashed:w.isCrashed()};
+    return {...identity,title:w.getTitle()||'New tab',url:w.getURL(),loading:w.isLoading(),crashed:w.isCrashed(),canGoBack:w.navigationHistory.canGoBack(),canGoForward:w.navigationHistory.canGoForward()};
   })};
 }
 function state(){revision++;if(!closing&&win&&!win.isDestroyed()&&!win.webContents.isDestroyed())win.webContents.send('zero:state',snapshot());}
