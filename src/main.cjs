@@ -23,7 +23,8 @@ const elements=require('./core/elements.cjs');
 const discovery=require('./core/discovery.cjs');
 const monitoring=require('./core/monitor.cjs');
 const waiting=require('./core/waiting.cjs');
-const {Dataset,currentDataset,scopedDataset,stageDataset}=require('./core/datasets.cjs');
+const {Dataset}=require('./core/datasets.cjs');
+const {createDatasetOperations}=require('./main/dataset-operations.cjs');
 const {exportDataset}=require('./main/dataset-export.cjs');
 const extraction=require('./core/extraction.cjs');
 const fs=require('node:fs/promises');
@@ -92,7 +93,7 @@ async function recoverTarget(t,signal,confirmation){
     dispatchClose:target=>{
       // The old job is already aborted or absent; do not send additional
       // browser/CDP requests into a target being retired.
-      target.network.pause('stopped');target.network.clear();target.watch=null;target.recorder=null;target.refs.invalidate();target.dataset.clear();
+      target.network.pause('stopped');target.network.clear();target.watch=null;target.recorder=null;target.refs.invalidate();target.dataset.clear();target.extensionResult=null;if(job)job.datasetStage=null;
       console.info('RECOVERY_STAGE',target.id,'detach-view');
       win.contentView.removeChildView(target.view);
       console.info('RECOVERY_STAGE',target.id,'close-contents');
@@ -135,7 +136,7 @@ cmd('page watch status',0,0,t=>monitoring.status(t),{capabilities:['page.read']}
 for(const condition of ['visible','enabled','hidden','exists','text','url'])cmd('wait '+condition,1,2,(t,[target,ms],s)=>waiting.waitFor(t,condition,target,waiting.timeout(ms),s),{capabilities:['page.read'],timeout:35000,sensitive:true});
 for(const direction of ['up','down','top','bottom'])cmd('scroll '+direction,0,0,(t,_,s)=>elements.scroll(t,direction,s,approve));
 cmd('scroll to',1,1,(t,[target],s)=>elements.action(t,'scroll to',target,undefined,s,approve),{sensitive:true});
-cmd('extract element',1,1,async(t,[target],s)=>{const doc=t.refs.document,row=t.refs.resolve(target);const text=await elements.withNode(t,row,doc,s,async id=>{const meta=await elements.call(t,doc,s,id,elements.inspect,[false]);if(!meta.connected||meta.sensitive||['input','textarea','select','form'].includes(meta.tag)||meta.editable)throw new CommandError('UNAVAILABLE','Restricted or editable element extraction');return elements.call(t,doc,s,id,'function(){if(this.querySelector("input,textarea,select,[contenteditable],[autocomplete],[role=textbox]"))return "";return (this.innerText||"").slice(0,4096)}');});guard(s);if(t.refs.document!==doc)throw new CommandError('STALE','Extraction document changed');publishExtraction(t,'element',text);return text;},{capabilities:['data.read'],sensitive:true});
+cmd('extract element',1,1,async(t,[target],s)=>{const row=t.refs.resolve(target);return datasetOps.capture(t,s,'element',doc=>elements.withNode(t,row,doc,s,async id=>{const meta=await elements.call(t,doc,s,id,elements.inspect,[false]);if(!meta.connected||meta.sensitive||['input','textarea','select','form'].includes(meta.tag)||meta.editable)throw new CommandError('UNAVAILABLE','Restricted or editable element extraction');return elements.call(t,doc,s,id,'function(){if(this.querySelector("input,textarea,select,[contenteditable],[autocomplete],[role=textbox]"))return "";return (this.innerText||"").slice(0,4096)}');}));},{capabilities:['data.read'],sensitive:true});
 cmd('wait',1,1,(t,[target],s)=>elements.wait(t,target,s),{timeout:10000,sensitive:true});
 cmd('fill',2,2,(t,[target,value],s)=>elements.action(t,'fill',target,value,s,approve),{sensitive:true});
 cmd('record start',0,0,(t,_,s)=>recorder.start(t,s),{capabilities:['page.read'],description:'Opt in to manual main-frame recording; typed values omitted'});
@@ -159,17 +160,13 @@ cmd('tab new',0,0,()=>add());cmd('tab private',0,0,()=>add(true));cmd('tab list'
 async function extract(t,s,expression){const doc=t.refs.document,{contextId}=await elements.world(t,doc,s);const r=await elements.send(t,doc,s,'Runtime.evaluate',{expression,contextId,returnByValue:true});if(r.exceptionDetails)throw new CommandError('BROWSER_ERROR','Extraction failed');return r.result.value;}
 for(const kind of ['text','links','images','table'])cmd('extract '+kind,0,0,(t,_,s)=>collect(t,s,kind,extraction.expression(kind)));
 // Per-tab bounded data, never stored automatically (including private tabs).
-function datasetOwner(t){const job=executor.jobs.get(t.id);if(!job)throw new CommandError('DENIED','Dataset operation requires executor lock');return {...(job.datasetOwner||{producer:'manual',producerId:null}),operationId:job.operationId,tabId:t.id,documentId:t.refs.document};}
-async function collect(t,s,kind,expression){const doc=t.refs.document;const value=await extract(t,s,expression);guard(s);if(t.refs.document!==doc)throw new CommandError('STALE','Extraction document changed');publishExtraction(t,kind,value);return value;}
-function publishExtraction(t,kind,value){const job=executor.jobs.get(t.id),owner=datasetOwner(t);const d=job.datasetOwner?stageDataset(t,job):t.dataset;d.load(kind,value,t.contents.getURL(),owner);if(!job.datasetOwner)t.extensionResult=null;}
-function readDataset(t){const d=currentDataset(t,executor.jobs.get(t.id));if(d.identity())scopedDataset(t,d);return d;}
-function transformDataset(t,fn){const job=executor.jobs.get(t.id);const original=readDataset(t);const d=job.datasetOwner?stageDataset(t,job):original.fork();const value=fn(d);if(d.identity()&&!job.preserveDatasetOwner)d.adopt(datasetOwner(t));if(!job.datasetOwner){t.dataset=d;if(!job.preserveDatasetOwner)t.extensionResult=null;}return value;}
-cmd('data list',0,0,t=>({...readDataset(t).summary(),producer:readDataset(t).identity()?.producer||null,revision:readDataset(t).identity()?.revision||null}),{capabilities:['data.read']});
-cmd('data preview',0,2,(t,[offset='0',limit='20'])=>readDataset(t).preview(Number(offset),Number(limit)),{capabilities:['data.read']});
-cmd('data filter',2,2,(t,[key,value])=>transformDataset(t,d=>d.filter(key,value)),{capabilities:['data.read'],sensitive:true});
-cmd('data sort',1,2,(t,[key,direction])=>transformDataset(t,d=>d.sort(key,direction)),{capabilities:['data.read']});
-cmd('data deduplicate',0,0,t=>transformDataset(t,d=>d.deduplicate()),{capabilities:['data.read']});
-cmd('data columns',1,10,(t,args)=>transformDataset(t,d=>d.select(args)),{capabilities:['data.read']});
+async function collect(t,s,kind,expression){return datasetOps.capture(t,s,kind,()=>extract(t,s,expression));}
+cmd('data list',0,0,t=>datasetOps.summary(t),{capabilities:['data.read']});
+cmd('data preview',0,2,(t,[offset='0',limit='20'])=>datasetOps.read(t).preview(Number(offset),Number(limit)),{capabilities:['data.read']});
+cmd('data filter',2,2,(t,[key,value])=>datasetOps.transform(t,d=>d.filter(key,value)),{capabilities:['data.read'],sensitive:true});
+cmd('data sort',1,2,(t,[key,direction])=>datasetOps.transform(t,d=>d.sort(key,direction)),{capabilities:['data.read']});
+cmd('data deduplicate',0,0,t=>datasetOps.transform(t,d=>d.deduplicate()),{capabilities:['data.read']});
+cmd('data columns',1,10,(t,args)=>datasetOps.transform(t,d=>d.select(args)),{capabilities:['data.read']});
 cmd('data clear',0,0,t=>{t.extensionResult=null;return t.dataset.clear();},{capabilities:['data.read']});
 for(const format of ['json','csv'])cmd('export '+format,0,0,(t,_,signal)=>exportDataset({
  tab:t,format,signal,isActive:id=>!closing&&active===id&&tabs.get(id)===t,
@@ -212,6 +209,7 @@ cmd('security report',1,1,async(t,[format],signal)=>{
 },{capabilities:['security.read','data.export'],timeout:120000,sensitive:true});
 const granted=new Set(['page.read','data.read','tab.manage','browser.navigate','page.interact','data.export','network.read','network.capture','security.read','security.test','extension.manage']);
 const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
+const datasetOps=createDatasetOperations(executor);
 registerExtensions({cmd,store:{list:()=>extensionStore.list(),get:id=>extensionStore.get(id),candidate:(...args)=>extensionStore.candidate(...args),install:x=>extensionStore.install(x),setEnabled:(...args)=>extensionStore.setEnabled(...args),remove:id=>extensionStore.remove(id)},executor,tabs,isActive:id=>!closing&&id===active&&tabs.has(id),getWindow:()=>win,dialog,state});
 if(ownsProfile)app.on('second-instance',()=>{if(win&&!win.isDestroyed()&&!closing){if(win.isMinimized())win.restore();win.show();win.focus();}});
 if(ownsProfile)app.whenReady().then(()=>{store=createStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));scriptStore=createScriptStore(app.getPath('userData'));extensionStore=createExtensionStore(app.getPath('userData'));gateway=createGateway({executor,store:workflowStore,isActive:id=>!closing&&id===active&&tabs.has(id),state});Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
