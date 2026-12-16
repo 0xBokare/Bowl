@@ -2,7 +2,7 @@
 const {app,BrowserWindow,WebContentsView,ipcMain,session,dialog,Menu,clipboard,screen,nativeImage}=require('electron');
 // Fail closed if an external launcher attempts to disable Chromium's sandbox.
 if(['no-sandbox','disable-setuid-sandbox'].some(flag=>app.commandLine.hasSwitch(flag)||process.argv.includes('--'+flag))){
-  console.error('Zero Brouser refuses to run without Chromium sandboxing.');
+  console.error('0xBrowser refuses to run without Chromium sandboxing.');
   app.exit(1);
 }
 app.enableSandbox();
@@ -234,7 +234,7 @@ const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
 const datasetOps=createDatasetOperations(executor);
 const extensionManager=registerExtensions({cmd,store:{list:()=>extensionStore.list(),get:id=>extensionStore.get(id),candidate:(...args)=>extensionStore.candidate(...args),install:x=>extensionStore.install(x),setEnabled:(...args)=>extensionStore.setEnabled(...args),remove:id=>extensionStore.remove(id)},executor,tabs,isActive:id=>!closing&&id===active&&tabs.has(id),getWindow:dialogWindow,dialog,state});
 if(ownsProfile)app.on('second-instance',()=>{if(win&&!win.isDestroyed()&&!closing){if(win.isMinimized())win.restore();win.show();win.focus();}});
-if(ownsProfile)app.whenReady().then(()=>{store=createStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));scriptStore=createScriptStore(app.getPath('userData'));extensionStore=createExtensionStore(app.getPath('userData'));gateway=createGateway({executor,store:workflowStore,isActive:id=>!closing&&id===active&&tabs.has(id),state});Menu.setApplicationMenu(null);win=new BrowserWindow({width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
+if(ownsProfile)app.whenReady().then(()=>{store=createStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));scriptStore=createScriptStore(app.getPath('userData'));extensionStore=createExtensionStore(app.getPath('userData'));gateway=createGateway({executor,store:workflowStore,isActive:id=>!closing&&id===active&&tabs.has(id),state});Menu.setApplicationMenu(null);win=new BrowserWindow({title:'0xBrowser',width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 installEditing(win.webContents,Menu,()=>win);
 win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
 layout=createLayout({root:app.getPath('userData'),win,BrowserWindow,screen,preload:path.join(__dirname,'preload.cjs'),html:path.join(__dirname,'renderer-dist','index.html'),changed:()=>{if(tabs.has(active)){const t=current();authorization.revoke(t);t.workflowChallenge=null;t.extensionChallenge=null;t.extensionInstall=null;t.securityChallenge=null;}state();},onWindow:w=>installEditing(w.webContents,Menu,()=>w)});

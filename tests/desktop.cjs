@@ -596,7 +596,7 @@ await until(()=>ui('document.querySelector("[title=Browser]").getAttribute("aria
 await screenshot('zero-phase7-context-ui');console.log('PHASE7_UI_CONTEXT_REGRESSION stale tab and document dispatch denied; stale result disabled; rapid workspace switch verified');
 // About information and native compact-window controls are measured from the actual renderer.
 const about=(await ui('window.zero.getState()')).about;assert.equal(about.version,require('../package.json').version);assert.equal(about.electron,process.versions.electron);assert.equal(about.chromium,process.versions.chrome);
-await ui('document.querySelector("[title=Help]").click()');await until(()=>ui('document.querySelector(".help-workspace")?.textContent.includes("About Zero Brouser")'));
+await ui('document.querySelector("[title=Help]").click()');await until(()=>ui('document.querySelector(".help-workspace")?.textContent.includes("About 0xBrowser")'));
 for(const [width,height] of [[1024,768],[1280,720],[1366,768],[1920,1080]]){
  w.setContentSize(width,height);await delay(180);
  const layout=await ui('(()=>({width:innerWidth,height:innerHeight,sidebar:!!document.querySelector(".activity"),terminal:document.querySelector("#terminal").getBoundingClientRect().height,workspace:document.querySelector("#viewport").getBoundingClientRect().height,controls:[...document.querySelectorAll(".activity button")].every(b=>b.textContent.trim()||b.title)}))()');
