@@ -1,7 +1,7 @@
 import {z} from 'zod';
 export const workflowStatusSchema=z.object({operationId:z.string(),workflowName:z.string(),origin:z.string(),tabId:z.number(),executionType:z.enum(['workflow','extension']).optional(),capabilities:z.array(z.string()).optional(),status:z.enum(['running','completed','failed','cancelled']),currentStep:z.number(),completedSteps:z.number(),totalSteps:z.number(),operations:z.number(),elapsedMs:z.number(),events:z.array(z.object({step:z.number(),action:z.string(),status:z.string()})),errorCode:z.string().optional()});
 export type WorkflowStatus=z.infer<typeof workflowStatusSchema>;
-export const workflowApprovalSchema=z.object({approvalRequired:z.literal(true),command:z.string(),origin:z.string(),workflowName:z.string(),capabilities:z.array(z.string()),steps:z.array(z.string()),operationCount:z.number(),deadlineMs:z.number(),warning:z.string()});
+export const workflowApprovalSchema=z.object({approvalRequired:z.literal(true),command:z.string(),origin:z.string(),workflowName:z.string(),capabilities:z.array(z.string()),steps:z.array(z.string()),operationCount:z.number(),deadlineMs:z.number(),planDigest:z.string().regex(/^[a-f0-9]{64}$/),tabId:z.number().int().positive(),documentId:z.string().min(1).max(256),expiresAt:z.number().int(),warning:z.string()});
 export type WorkflowApproval=z.infer<typeof workflowApprovalSchema>;
 export type ScriptLibraryRequest={action:'list'|'import'}|{action:'validate';script:unknown}|{action:'save';id:string|null;script:unknown}|{action:'delete'|'export';id:string};
 export type WorkflowLibraryRequest={action:'list'|'import'|'recording'}|{action:'validate';workflow:unknown}|{action:'save';id:string|null;workflow:unknown}|{action:'delete'|'export';id:string};
