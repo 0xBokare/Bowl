@@ -74,3 +74,10 @@
 - Runtime About, compact layout and workspace focus correction, terminal escape, 300-cycle stability and genuine screenshots.
 - Recognized SPDX SBOM with stated native coverage limits, manifest, SHA-256 inventory and artifact retrieval verification; dedicated fail-closed internal candidate workflow.
 - Verified 132/132 tests, paired CI 49726485197 / 49726492789, no public release, version remains 0.0.1.
+
+## Unreleased — Phase 8 draft
+
+- Browser-first shell, local omnibox suggestions, native menu, bounded favicons, tab reorder and connection indicator.
+- Independent persisted hidden/docked/floating workspace and console; native child lifecycle, resize and role checks; tag-only DOM inspector.
+- Focus-aware native clipboard paths and terminal selection/history handling; bounded reviewed focus/hover/scroll sessions.
+- Dedicated native qualification and genuine screenshot/per-mode memory diagnostics. Mandatory desktop checks remain under validation; no release/version change.

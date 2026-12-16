@@ -82,3 +82,7 @@ Desktop/benchmark/soak need X11 or Xvfb and a window manager. See [testing](docs
 [Architecture](docs/architecture.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security reporting](SECURITY.md) · [License](LICENSE).
 
 Author: **0xBokare**.
+
+## Phase 8 development
+
+Draft [PR #8](https://github.com/0xBokare/zero-brouser/pull/8) introduces browser-first chrome and independent docked/native-floating tools. Checkout `phase-8/native-browser-experience` for source development only; native qualification and packaging must pass before it is accepted. [Phase 8 status](docs/phase-8.md) · [Interface](docs/browser-interface.md) · [Workspace](docs/workspace-management.md) · [Clipboard](docs/clipboard-behavior.md). The Phase 7 verified artifact is not a Phase 8 build.
