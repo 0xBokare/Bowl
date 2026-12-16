@@ -1,0 +1,7 @@
+'use strict';
+// Independent X11 dialog driver: Electron's sync native save dialog blocks the JS main loop.
+const {execFileSync}=require('node:child_process'),fs=require('node:fs'),path=require('node:path');
+const [pattern,mode,target,screenshot]=process.argv.slice(2),re=new RegExp(pattern,'i');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));const x=(...args)=>execFileSync('xdotool',args,{timeout:3000}).toString().trim();
+async function main(){let id;for(let i=0;i<100;i++){try{const a=x('getactivewindow');if(re.test(x('getwindowname',a))){id=a;break;}}catch{}await sleep(100);}if(!id)throw Error('Native dialog not found: '+pattern);await sleep(300);if(screenshot){fs.mkdirSync('test-diagnostics',{recursive:true});execFileSync('scrot',['-o',path.resolve('test-diagnostics',screenshot+'.png')]);}if(mode==='cancel'){x('key','Escape');return;}if(mode==='allow'||mode==='block'){x('key',mode==='allow'?'Right':'Return');if(mode==='allow')x('key','Return');return;}x('key','ctrl+l','ctrl+a');x('type','--clearmodifiers',target);await sleep(300);const geo=x('getwindowgeometry','--shell',id),width=Number(/WIDTH=(\d+)/.exec(geo)?.[1]),height=Number(/HEIGHT=(\d+)/.exec(geo)?.[1]);if(width<100||height<100)throw Error('Native dialog geometry unavailable');x('mousemove','--window',id,String(width-50),String(height-25),'click','1');}
+main().catch(e=>{console.error(e.message);process.exitCode=1;});
