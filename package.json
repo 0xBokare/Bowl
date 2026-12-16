@@ -51,5 +51,18 @@
   },
   "dependencies": {
     "zod": "4.6.7"
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "semver": "7.8.6",
+      "minimatch": "11.0.8",
+      "tar": "8.1.9"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.8"
+    },
+    "node-gyp": {
+      "tar": "8.1.9"
+    }
   }
 }
