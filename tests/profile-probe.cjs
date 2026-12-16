@@ -13,6 +13,9 @@ app.whenReady().then(async()=>{
  if(mode==='secondary')throw Error('Secondary reached ready');
  let w;await until(()=>Boolean(w=BrowserWindow.getAllWindows()[0]));
  const ui=s=>w.webContents.executeJavaScript(s);
+ const button=label=>'Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==='+JSON.stringify(label)+')';
+ async function clickReady(label){await until(()=>ui('Boolean('+button(label)+'&&!'+button(label)+'.disabled)'));await ui(button(label)+'.click()');}
+ async function diagnostic(){return ui('({notice:document.querySelector(".extension-workspace > p[role=status]")?.textContent,buttons:Array.from(document.querySelectorAll(".extension-workspace button")).map(b=>({label:b.textContent,disabled:b.disabled}))})');}
  await until(()=>ui('Boolean(window.zero && document.querySelector("#tabs button"))').catch(()=>false));
  const ok=async line=>{const r=await ui('window.zero.command('+JSON.stringify(line)+')');assert.equal(r.ok,true,JSON.stringify(r));return r.data;};
  stage='navigation';await ok('open '+url);stage='migration';
@@ -27,10 +30,11 @@ app.whenReady().then(async()=>{
   await until(()=>ui('document.querySelector(".extension-workspace")?.textContent.includes("Bundled definition changed")'));
   assert(await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Review run").disabled'));
   assert(await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Enable").disabled'));
-  stage='replacement review';await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Review replacement package").click()');
+  stage='replacement review';try{await clickReady('Review replacement package');
   await until(()=>ui('document.querySelector(".extension-workspace")?.textContent.includes("Explicit approval")'));
-  await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Confirm reviewed action").click()');
-  await until(async()=>!(await ok('extension info zero.table-exporter')).reviewRequired);
+  stage='replacement confirmation';await clickReady('Confirm reviewed action');
+  stage='replacement refresh';await until(()=>ui('Boolean('+button('Enable')+'&&!'+button('Enable')+'.disabled&&!'+button('Confirm reviewed action')+')'));}catch(e){report('failure',{message:e.message,ui:await diagnostic().catch(()=>null)});throw e;}
+  assert.equal((await ok('extension info zero.table-exporter')).reviewRequired,false);
   assert.equal((await ok('extension info zero.table-exporter')).enabled,false);
   stage='execution';await ok('extension enable zero.table-exporter');
   const review=await ok('extension prepare zero.table-exporter');
