@@ -547,6 +547,7 @@ await ui('document.querySelector("[title=Browser]").click()');await until(()=>w.
 const detachApproval=await ok('extension prepare zero.page-auditor');workflowPage.debugger.detach();assert.equal((await run(detachApproval.command)).code,'DENIED');
 console.log('Phase 6 six real built-in extensions, local native install/update, permission review, cancellation, tab scope, export and manager UI verified');
 await ok('network start');workflowPage.debugger.detach();await until(async()=> (await ok('network status')).mode==='stopped');await ok('network start');await ok('network stop');console.log('Phase 5 native network capture, redirects, failure, redaction, tab privacy, passive findings, authorized markers and report exports verified');
+await profileRegression(url);
 await ok('network start'); // Teardown must dispose active capture as well.
 await ok('page watch start');
 const pendingAtShutdown=run('wait text "Never appears during shutdown" 15000').catch(()=>null);
@@ -555,7 +556,6 @@ console.log('Shutdown regression armed with active watch and pending wait');
 void pendingAtShutdown;
 
 console.log('Phase 3 native shadow, frame, keyboard, watch, waits, datasets and guards verified');
-await profileRegression(url);
 console.log('Desktop integration assertions passed');}
 main().then(async()=>{
  console.log('TEST_SHUTDOWN begin',webContents.getAllWebContents().length);
