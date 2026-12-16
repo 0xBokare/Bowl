@@ -65,16 +65,7 @@ jobs:
           sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool squashfs-tools binutils scrot libnss3-tools openssl python3-jsonschema ffmpeg python3-gi gir1.2-gtk-3.0 cups cups-client printer-driver-cups-pdf poppler-utils
       - name: Configure an isolated virtual PDF printer for native print qualification
         run: |
-          sudo systemctl start cups
-          model=$(lpinfo -m | awk 'tolower($0) ~ /cups-pdf/ {print $1; exit}')
-          test -n "$model"
-          sudo lpadmin -p OwlFixture -E -v cups-pdf:/ -m "$model"
-          sudo lpadmin -d OwlFixture
-          lpstat -p OwlFixture
-          lpstat -d | grep -F OwlFixture
-          mkdir -p "$HOME/PDF"
-          chmod 700 "$HOME/PDF"
-          echo "ZERO_PRINT_PDF_DIR=$HOME/PDF" >> "$GITHUB_ENV"
+          bash tests/configure-virtual-printer.sh
       - name: Run desktop test with a focused X11 window
         id: desktop
         run: |
