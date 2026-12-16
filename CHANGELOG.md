@@ -66,4 +66,4 @@
 
 ### Phase 7.5 — onboarding and instrumentation
 - Persistent dismissible welcome guide, searchable trusted command registry, explicit loopback practice page, tab context and catalog completion, browser shortcuts.
-- Reproducible native synthetic benchmarks and bounded independent inspection batches. 119 tests verified before optimization; final optimized revision pending paired validation.
+- Reproducible native synthetic benchmarks and bounded independent inspection batches. Final paired CI 49721385396 / 49721390868 verified 121 tests, all native and Linux packaging gates; measured scan latency 54.7% lower on matching runner CPU models. Internal scope verified; remaining dependency and release gates documented.

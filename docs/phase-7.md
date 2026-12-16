@@ -15,11 +15,13 @@ Keep manifest v1 exact appVersion 0.0.1 and its canonical digest unchanged until
 - [x] Migration, downgrade, corruption and approval regression tests (Phase 7.1)
 - [x] Dataset ownership and cancellation (Phase 7.2)
 - [x] UI context identity tests (Phase 7.3)
-- [ ] Privacy/lifecycle and native HTTPS fixture tests
-- [ ] Dependency advisory review and supported Electron verification
-- [ ] Onboarding, terminal help, accessibility and genuine screenshots
-- [ ] Measured performance and tested platform inventory
-- [ ] npm ci, typecheck, lint, unit, native desktop, build and sandboxed Linux packaging
+- [x] Privacy/lifecycle and native HTTPS fixture tests (isolated loopback)
+- [x] Dependency advisory review and supported Electron verification (remaining packaging findings block release)
+- [x] Onboarding, terminal help and genuine screenshots
+- [ ] Comprehensive accessibility audit
+- [x] Synthetic Linux performance measurements
+- [ ] Physical low-end and cross-platform performance validation
+- [x] npm ci, typecheck, lint, unit, native desktop, build and sandboxed Linux packaging
 - [ ] Artifact startup/shutdown, checksums, SBOM, provenance and version consistency
 - [ ] Accurate user and release documentation
 - [ ] Maintainer integration and publication decisions
@@ -39,4 +41,6 @@ Revision 2917d99ebb2dd266a52c1b013281fb681083e227: paired [push 49719091068](htt
 8bc62c9 passed paired CI 49720982206/49720990840 with 119/119 tests and actual installed audit 10 moderate, zero high/critical (baseline 13). Native isolated TLS/hostname/untrusted-cert, private terminal/history, existing authorization and sandbox packaging checks passed. Internal review, privacy, dependency report written. Remaining packaging advisories and independent review remain public-release blockers.
 
 ## Phase 7.5 — onboarding, terminal and performance
-The verified 8bc62c9 revision includes persisted first-run dismissal and reopened Help, explicit synthetic demo, registry examples, context-aware catalog completion, browser shortcuts, benchmark and native onboarding tests. Follow-up d4ed05a optimizes scan batching with drainage/order tests; final paired validation and benchmark comparison are required before recording the optimized result.
+The verified 8bc62c9 revision includes persisted first-run dismissal and reopened Help, explicit synthetic demo, registry examples, context-aware catalog completion, browser shortcuts, benchmark and native onboarding tests. Follow-up d4ed05a optimizes scan batching with drainage/order tests; paired validation passed. Final application revision d4ed05ad199e8f62fca5c45a041ba0b60a7db770 passed paired [push CI 49721385396](https://github.com/0xBokare/zero-brouser/actions/runs/49721385396) and [PR CI 49721390868](https://github.com/0xBokare/zero-brouser/actions/runs/49721390868): 121/121 unit tests, zero failures, all native dataset/export/UI/profile/privacy/HTTPS/onboarding gates, benchmark, production build, sandboxed launches and AppImage. [AppImage](https://github.com/0xBokare/zero-brouser/actions/runs/49721390868/artifacts/16963843405) · [Diagnostics](https://github.com/0xBokare/zero-brouser/actions/runs/49721390868/artifacts/16963738366).
+
+Phase 7.5 implemented scope is verified. Scan median 290.51 to 131.73 ms on matching CPU models in separate CI runs (54.7% lower latency; runner variance applies). Phases 7.2–7.5 implementation and internal regression gates verified; no public alpha readiness claim. Remaining gates: 10 moderate packaging dependency findings, independent security and comprehensive accessibility reviews, physical low-end device/long-duration and cross-platform validation, artifact checksums/SBOM/provenance and maintainer release decisions. Version 0.0.1 retained.
