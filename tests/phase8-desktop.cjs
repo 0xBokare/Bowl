@@ -82,8 +82,11 @@ await stage('phase9-floating-clipboard',async()=>{
   await clipboard.writeText('','clipboard');nativeKey('ctrl+shift+a','ctrl+shift+c');await until(async()=> (await clipboard.readText('clipboard')).includes('0.0.1'));
  }
  // Changing focus must not grant background clipboard access.
- w.focus();w.webContents.focus();await until(()=>w.webContents.isFocused());
- assert.match(await floatingUi('window.zero.paste().then(()=>"unexpected",e=>e.message)'),/focused tool/);
+ w.focus();w.webContents.focus();await until(()=>w.isFocused()&&w.webContents.isFocused()&&!floatTerminal.isFocused());
+ const sentinel='OWL_CLIPBOARD_DENIAL_SENTINEL';await clipboard.writeText(sentinel,'clipboard');
+ const blocked=await floatingUi('window.zero.paste().then(value=>({denied:false,value}),e=>({denied:true,message:e.message}))');
+ assert.equal(blocked.denied,true,'Background read returned a value');assert.equal(Object.hasOwn(blocked,'value'),false);assert.match(blocked.message,/focused tool|Clipboard context changed/);
+ assert.equal(clipboard.readText('clipboard'),sentinel);
  await clipboard.clear('clipboard');
 });
 await setMode('terminal','docked');await until(()=>floatTerminal.isDestroyed());await setMode('terminal','hidden');await until(()=>ui('!document.querySelector("#terminal")'));await until(viewMatches);assert.deepEqual(currentBounds(),browserOnly);measurements.allClosed=measure();
