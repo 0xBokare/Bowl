@@ -152,6 +152,15 @@ await stage('phase11-running-terminal-handoff',async()=>{
  await focusTerminal();await clipboard.writeText('help','clipboard');nativeKey('ctrl+shift+v');await until(()=>ui('document.querySelector(".terminal-tools").textContent.includes("4 chars")'));await ui('document.querySelector("[aria-label=\'Close terminal\']").click()');await until(async()=> (await layoutState()).terminal==='hidden');await setMode('terminal','docked');await until(()=>ui('document.querySelector(".terminal-tools")?.textContent.includes("4 chars")&&document.querySelector("#terminal")?.textContent.includes("OK wait text")'));
  }finally{await layoutCall({action:'reset'});await until(viewMatches);}
 });
+await stage('phase11-terminal-layout-snapshot',async()=>{
+ try{
+ await layoutCall({action:'reset'});await setMode('terminal','docked');await focusTerminal();await until(()=>ui('document.querySelector(".terminal-panel")?.dataset.terminalReady==="true"'));
+ await clipboard.writeText('version','clipboard');nativeKey('ctrl+shift+v');await until(()=>ui('document.querySelector(".terminal-tools").textContent.includes("7 chars")'));nativeKey('Return');await until(()=>ui('document.querySelector("#terminal").textContent.includes("0.0.1")'));await clipboard.writeText('help','clipboard');nativeKey('ctrl+shift+v');await until(()=>ui('document.querySelector(".terminal-tools").textContent.includes("4 chars")'));
+ await layoutCall({action:'preset',preset:'browser'});await until(()=>ui('!document.querySelector("#terminal")'));await layoutCall({action:'preset',preset:'developer'});await until(()=>ui('document.querySelector(".terminal-tools")?.textContent.includes("4 chars")&&document.querySelector("#terminal")?.textContent.includes("0.0.1")'));
+ await layoutCall({action:'mode',kind:'terminal',mode:'floating'});const child=await until(()=>BrowserWindow.getAllWindows().find(x=>x!==w&&x.getTitle()==='0xOwl Terminal'));await until(()=>child.isVisible()&&child.webContents.executeJavaScript('document.querySelector(".terminal-tools")?.textContent.includes("4 chars")&&document.querySelector("#terminal")?.textContent.includes("0.0.1")').catch(()=>false));
+ child.close();await until(()=>child.isDestroyed());await until(async()=> (await layoutState()).terminal==='hidden');await setMode('terminal','docked');await until(()=>ui('document.querySelector(".terminal-tools")?.textContent.includes("4 chars")&&document.querySelector("#terminal")?.textContent.includes("0.0.1")'));await screenshot('0xowl-phase11-terminal-preset-and-native-close');
+ }finally{await layoutCall({action:'reset'});await until(viewMatches);}
+});
 await stage('phase11-panel-groups',async()=>{
  try{
  await layoutCall({action:'reset'});await until(viewMatches);const baseline=currentBounds();
