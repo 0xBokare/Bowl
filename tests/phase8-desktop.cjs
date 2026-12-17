@@ -86,8 +86,8 @@ await stage('phase11-native-drag',async()=>{
  const r=await ui('(()=>{const title=document.querySelector("[data-dock-kind='+kind+']").getBoundingClientRect(),area=document.querySelector("'+(kind==='terminal'?'.workspace-column':'#workspace')+'").getBoundingClientRect();return {title:title.toJSON(),area:area.toJSON()};})()'),wb=w.getContentBounds();
  const x=invalid?r.area.x+r.area.width/2:edge==='left'?r.area.x+8:edge==='right'?r.area.right-8:r.area.x+r.area.width/2;
  const y=invalid?r.area.y+r.area.height/2:edge==='top'?r.area.y+8:edge==='bottom'?r.area.bottom-8:r.area.y+r.area.height/2;
- w.focus();move(wb.x+r.title.x+r.title.width/2,wb.y+r.title.y+r.title.height/2);mouse('mousedown');
- try{move(wb.x+x,wb.y+y);await until(()=>ui('document.querySelector(".dock-preview-indicator")?.textContent.includes('+JSON.stringify(invalid?'Move to an edge':'Dock '+edge)+')'));await screenshot('0xowl-phase11-drag-'+kind+'-'+(cancel?'cancel':invalid?'invalid':edge));if(cancel)nativeKey('Escape');}
+ w.focus();w.webContents.focus();move(wb.x+r.title.x+r.title.width/2,wb.y+r.title.y+r.title.height/2);mouse('mousedown');
+ try{move(wb.x+x,wb.y+y);await until(()=>ui('document.querySelector(".dock-preview-indicator")?.textContent.includes('+JSON.stringify(invalid?'Move to an edge':'Dock '+edge)+')'));await screenshot('0xowl-phase11-drag-'+kind+'-'+(cancel?'cancel':invalid?'invalid':edge));if(cancel){await until(()=>ui('document.activeElement?.dataset.dockKind==='+JSON.stringify(kind)));nativeKey('Escape');await until(()=>ui('!document.querySelector(".dock-preview-indicator")'));}}
  finally{mouse('mouseup');}
  await until(()=>ui('!document.querySelector(".dock-preview-indicator")'));
  }
@@ -126,7 +126,7 @@ await stage('phase9-floating-clipboard',async()=>{
  assert.equal(await clipboard.readText('clipboard'),sentinel);
  await clipboard.clear('clipboard');
 });
-await setMode('terminal','docked');await until(()=>floatTerminal.isDestroyed());await setMode('terminal','hidden');await until(()=>ui('!document.querySelector("#terminal")'));await until(viewMatches);assert.deepEqual(currentBounds(),browserOnly);measurements.allClosed=measure();
+await setMode('terminal','docked');await until(()=>floatTerminal.isDestroyed());await setMode('terminal','hidden');await until(()=>ui('!document.querySelector("#terminal")'));await until(viewMatches);console.log('PHASE11_GEOMETRY_RECOVERY '+JSON.stringify({bounds:currentBounds(),baseline:browserOnly,chrome:await ui('(()=>({suggestions:!!document.querySelector("#omnibox-suggestions"),find:!!document.querySelector(".find-bar"),focus:document.activeElement?.id,workspace:!!document.querySelector(".phase8-workspace"),terminal:!!document.querySelector("#terminal")}))()')}));assert.deepEqual(currentBounds(),browserOnly);measurements.allClosed=measure();
 await layoutCall({action:'reset'});assert.equal((await layoutState()).workspace,'hidden');assert.equal((await layoutState()).terminal,'hidden');await clipboard.clear('clipboard');fs.mkdirSync('test-diagnostics',{recursive:true});fs.writeFileSync('test-diagnostics/phase8-layout-memory.json',JSON.stringify(measurements,null,2));console.log('PHASE8_NATIVE_LAYOUT_CLIPBOARD '+JSON.stringify(measurements));
 });
 
