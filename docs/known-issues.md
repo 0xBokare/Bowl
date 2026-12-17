@@ -22,4 +22,8 @@ The Phase 10 and early 10.1 notes above are historical, not current restrictions
 
 ## Phase 10.3 current
 
-Native printing is verified virtually at f7479c4, not physical; CUPS Unicode extraction may be garbled. Camera/mic/location remain denied; proposed deferrals need approval. Electron 45.7.0 baseline superseded by 45.8.0 security release; new runtime CI/advisory review pending. See authoritative phase-10.3.md for remaining gates.
+Native printing is verified virtually at f7479c4, not physical; CUPS Unicode extraction may be garbled. Camera/mic/location remain denied; deferrals approved 2026-12-17. Electron 45.7.0 baseline superseded by 45.8.0 security release; new runtime CI/advisory review pending. See authoritative phase-10.3.md for remaining gates.
+
+## Approved first-alpha limitations
+
+Maintainer decision recorded 2026-12-17 (0xBokare): camera, microphone and geolocation are explicitly deferred for the first alpha of 0xOwl 0.0.1. Production access remains denied in normal and private sessions; no provider, credentials, synthetic devices or coordinates are enabled. This is a scope decision, not positive-device qualification or a waiver of denial regressions. Reopening requires separate approval and safe lifecycle qualification. No authorization to merge, rename, sign, attest, tag or publish.

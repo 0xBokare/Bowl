@@ -41,3 +41,9 @@ Phase 10.1 de290296eee5befaaebc5a288ef469f46144309d exact push 49799309914 and P
 ## Current Phase 10.3 freeze
 
 Authoritative status: phase-10.3.md. f7479c4 baseline passed but Electron 45.8.0 security upgrade requires new qualification. Product remains 0.0.1, no alpha version bump. No public release, merge, signing or rename.
+
+## Approved alpha scope decision — 2026-12-17
+
+Maintainer decision recorded 2026-12-17 (0xBokare): camera, microphone and geolocation are explicitly deferred for the first alpha of 0xOwl 0.0.1. Production access remains denied in normal and private sessions; no provider, credentials, synthetic devices or coordinates are enabled. This is a scope decision, not positive-device qualification or a waiver of denial regressions. Reopening requires separate approval and safe lifecycle qualification. No authorization to merge, rename, sign, attest, tag or publish.
+
+These deferrals remove positive camera/microphone/geolocation qualification from first-alpha gates, but not production default-denial regression requirements. All other release gates remain in effect; see phase-10.3.md.

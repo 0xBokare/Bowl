@@ -5,8 +5,8 @@ Version 0.0.1. Baseline f7479c4156a342942c40d0d7e0081198722a98b8 passed [push](h
 |---|---|---|---|---|---|---|
 | Baseline tests/native/profile/sandbox | Passed | 3dc1652 push 49963276966, 172/12/20 | exact newest revision CI pending | High | Engineering | Yes on new revision |
 | Runtime upgrade | Partial | 3dc1652 verified 45.8.0 / 156.0.8078.149 / 24.24.0 | later Chromium fixes applicability/backports and native component advisory review | High | Engineering | Yes |
-| Camera/mic | Blocked | 49815386567 synthetic tracks survive revoke | deferral or trusted real lifecycle | High | Maintainer/engineering | Yes until decision |
-| Geolocation | Blocked | same watch survived revoke | deferral or real provider/cancellation | High | Maintainer/engineering | Yes until decision |
+| Camera/mic | Explicitly deferred | Maintainer approval 2026-12-17; 49815386567 synthetic tracks survive revoke | Retain production denial; positive lifecycle qualification in later phase | High if enabled | Engineering | No (denial regression remains mandatory) |
+| Geolocation | Explicitly deferred | Maintainer approval 2026-12-17; synthetic watch survived revoke | Retain production denial; provider/cancellation qualification in later phase | High if enabled | Engineering | No (denial regression remains mandatory) |
 | Hardware/display denial | Passed | 3dc1652 full CI native denial; 2 added unit tests | repeat newest revision | High | Engineering | Yes on new revision |
 | Printing | Partial | 49963277003 CUPS; 49963570296 direct Chromium PDF Unicode/table/fonts/two pages | physical printer and driver-specific extraction | Medium | Engineering/maintainer | Yes |
 | Accessibility | Partial | 68cd799 extended 49963570296 focus/arrow/reduced-motion/4 sizes | full keyboard, scaling, actual Orca speech | High | Reviewer/engineering | Yes |
@@ -22,7 +22,7 @@ Version 0.0.1. Baseline f7479c4156a342942c40d0d7e0081198722a98b8 passed [push](h
 | Public alpha | Blocked | no approval | all mandatory gates | High | Maintainer | Yes |
 | Executable JS, AI, marketplace, SDK expansion, Windows/macOS | Explicitly deferred | Phase 10.3 scope freeze | later phases | Low | Maintainer | No |
 
-Device deferrals are recommendations, not approved completion. No production fake devices or keys, no sandbox bypass, merge, rename, tag, signing or publication. This matrix supersedes stale pending baseline statements.
+Maintainer decision recorded 2026-12-17 (0xBokare): camera, microphone and geolocation are explicitly deferred for the first alpha of 0xOwl 0.0.1. Production access remains denied in normal and private sessions; no provider, credentials, synthetic devices or coordinates are enabled. This is a scope decision, not positive-device qualification or a waiver of denial regressions. Reopening requires separate approval and safe lifecycle qualification. No authorization to merge, rename, sign, attest, tag or publish. No production fake devices or keys, no sandbox bypass, merge, rename, tag, signing or publication. This matrix supersedes stale pending baseline statements.
 
 ## Verified evidence checkpoint — 2026-12-17
 
@@ -31,3 +31,4 @@ Device deferrals are recommendations, not approved completion. No production fak
 - [Bounded soak](https://github.com/0xBokare/zero-brouser/actions/runs/49962153473) on d5b8f3e: 300/300, zero failures; AMD EPYC 9V74, four host logical CPUs, two available to workload, 15984 MiB RAM; aggregate RSS 528080 KiB initial, 971644 KiB after workload, 826588 KiB after idle; processes 4→5, one BrowserWindow and two live WebContents. Not physical hardware or leak-free assurance.
 - Intermediate run 49962779084 failed floating minimize timeout. Later 3dc1652 push passed. 68cd799 adds visibility synchronization before native minimize, preserving assertions; latest [push](https://github.com/0xBokare/zero-brouser/actions/runs/49963570565), [PR](https://github.com/0xBokare/zero-brouser/actions/runs/49963576771), [soak](https://github.com/0xBokare/zero-brouser/actions/runs/49963570412) not yet fully verified at this checkpoint. Do not equate prior artifact with latest head.
 - Draft [PR #13](https://github.com/0xBokare/zero-brouser/pull/13). No merge, rename, signing, tag or publication. Remaining engineering/security/accessibility and legal gates as above; physical and independent sign-offs cannot be inferred from CI.
+
