@@ -47,6 +47,7 @@ export function App(){
  const addGroup=()=>{const tool=availableGroupTools()[0];if(tool)layoutAction({action:'group-add',tool,side:'left'});else setNotice('All tools already assigned');};
  const toggle=(kind:'workspace'|'terminal')=>mode(kind,layout[kind]==='hidden'?'docked':'hidden');
  const prefill=(line:string)=>{const t=stateRef.current.tabs.find(t=>t.id===stateRef.current.active);if(!t)return;if(!toolWindow&&layout.terminal==='docked'&&terminal.current){terminal.current.prefill(line);return;}void window.zero.terminalPrefill(line,{tabId:t.id,documentId:t.document}).catch(()=>setNotice('Terminal prefill unavailable'));};
+ useEffect(()=>window.zero.onTerminalSnapshotRequest((id,expected)=>{const t=stateRef.current.tabs.find(t=>t.id===stateRef.current.active);if(t?.id!==expected.tabId||t.document!==expected.documentId)return;if(terminal.current)void terminal.current.snapshotForLayout(id,expected);else void window.zero.terminalSnapshotReply(id,null,expected).catch(()=>{});}),[]);
  useEffect(()=>window.zero.onTerminalPrefill((line,expected)=>{const t=stateRef.current.tabs.find(t=>t.id===stateRef.current.active);if(t?.id!==expected.tabId||t.document!==expected.documentId)return;if(terminal.current)terminal.current.prefill(line);else setPendingPrefill(line);}),[]);
  useEffect(()=>{if(pendingPrefill&&terminal.current&&layout.terminal==='docked'){terminal.current.prefill(pendingPrefill);setPendingPrefill(null);}},[pendingPrefill,layout.terminal]);
  useEffect(()=>{if(layout.tool!==workspaceRef.current)setWorkspace(layout.tool);},[layout.tool]);

@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('zero',{
   clearFind:expected=>ipcRenderer.invoke('zero:clear-find',expected),
   browserMenu:point=>ipcRenderer.invoke('zero:browser-menu',point),
   edit:method=>ipcRenderer.invoke('zero:edit',method),
+  onTerminalSnapshotRequest:fn=>{const listener=(_e,id,expected)=>fn(id,expected);ipcRenderer.on('zero:terminal-snapshot-request',listener);return ()=>ipcRenderer.removeListener('zero:terminal-snapshot-request',listener);},
+  terminalSnapshotReply:(id,data,expected)=>ipcRenderer.invoke('zero:terminal-snapshot-reply',id,data,expected),
   terminalCommand:(line,expected)=>ipcRenderer.invoke('zero:terminal-command',line,expected),
   terminalResults:(after,expected)=>ipcRenderer.invoke('zero:terminal-results',after,expected),
   onTerminalResultsReady:fn=>{const listener=()=>fn();ipcRenderer.on('zero:terminal-results-ready',listener);return ()=>ipcRenderer.removeListener('zero:terminal-results-ready',listener);},
