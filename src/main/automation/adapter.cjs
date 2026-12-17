@@ -5,7 +5,7 @@ const {guard}=require('../../core/commands.cjs');
 const elements=require('../../core/elements.cjs');
 const {safeURL}=require('../../core.cjs');
 const originOf=t=>{try{const u=new URL(t.contents.getURL());return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password?u.origin:null;}catch{return null;}};
-function safeRow(row){if(!row||row.sensitive)return null;return {ref:row.id,tag:String(row.tag||'').slice(0,32),role:String(row.type||'').slice(0,64),name:String(row.name||'').slice(0,200),visible:!!row.visible,enabled:!!row.enabled,frame:'main',generation:row.scanGeneration};}
+function safeRow(row){if(!row||row.sensitive||!row.visible)return null;return {ref:row.id,tag:String(row.tag||'').slice(0,32),role:String(row.type||'').slice(0,64),name:String(row.name||'').slice(0,200),visible:!!row.visible,enabled:!!row.enabled,frame:'main',generation:row.scanGeneration};}
 function createAdapter({tabs,current,isActive,isClosing,executor,dialog,window,state,version}){
  function validate(scope,visible=true){const t=tabs.get(scope.tabId);
   if(!t||t!==scope.tab||isClosing()||t.retiring||t.contents.isDestroyed()||t.contents.isCrashed()||executor.recoveries.has(t.id))throw error('BROWSER_UNAVAILABLE');
@@ -39,7 +39,7 @@ function createAdapter({tabs,current,isActive,isClosing,executor,dialog,window,s
    if(method==='element.find'){const matches=rows(t,scope).filter(x=>x.name.toLowerCase()===p.name.toLowerCase()&&(!p.role||x.role===p.role));return {elements:matches};}
    if(p.ref){const row=ref(t,scope,p.ref);
     if(method==='element.info'||method==='element.exists'){
-     const actual=await elements.withNode(t,row,scope.documentId,signal,id=>elements.call(t,scope.documentId,signal,id,elements.inspect,[false]));check();if(!actual.connected||actual.sensitive)throw error('STALE_ELEMENT');return method==='element.exists'?{exists:true}:{...safeRow(row),visible:!!actual.visible,enabled:!!actual.enabled};
+     const actual=await elements.withNode(t,row,scope.documentId,signal,id=>elements.call(t,scope.documentId,signal,id,elements.inspect,[false]));check();if(!actual.connected||actual.sensitive)throw error('STALE_ELEMENT');return method==='element.exists'?{exists:true}:{...safeRow({...row,visible:true}),visible:!!actual.visible,enabled:!!actual.enabled};
     }
     if(spec.kind==='mutation')t.protocolReview={signal,label,method,ref:p.ref,name:safeRow(row).name,value:p.value,check};
    }
