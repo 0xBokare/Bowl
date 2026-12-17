@@ -1,4 +1,4 @@
-# Physical acceptance — not tested
+# Physical acceptance — partial smoke test
 
 Target: Kali Linux x64, Intel Core i3-4130, 8 GB RAM, SSD. Use [exact candidate](../release/current-candidate.md) and [original procedure](../physical-acceptance-phase-10.3.md). Download complete ZIP, verify SHA256SUMS and expected SHA-256 from independent candidate record. Record artifact and source SHA, date, OS/kernel, desktop, X11/Wayland, scaling, CPU/RAM, storage and printer model. Do not run as root, bypass sandbox or install unreviewed dependencies.
 
@@ -6,7 +6,7 @@ Use a disposable non-root profile, preserve/backup the original profile; migrate
 
 | ID | Task / observable expected result | Status |
 |---|---|---|
-| P01 | Verify digest, launch AppImage, extracted fallback if needed, sandbox and exit | Not tested |
+| P01 | Verify digest, launch AppImage, extracted fallback if needed, sandbox and exit | Partial — basic AppImage use reported; digest, exact build, launch mode and sandbox/exit evidence not supplied |
 | P02 | Tabs/address/navigation, history/bookmarks, back/forward, private isolation and restore | Not tested |
 | P03 | Download and upload with explicit approval, cancel, file chooser, safe destination | Not tested |
 | P04 | Clipboard and native keyboard/mouse, resize, drag, dock/floating terminal and panels | Not tested |
@@ -33,3 +33,7 @@ Use the exact Phase 11 [development build](https://github.com/0xBokare/zero-brou
 | P16 | Keyboard-only and actual Orca speech review of group tab selection, placement controls, overlays, terminal restoration, search, focus and reduced motion | Not tested |
 
 Use the [native gallery](../assets/screenshots/README.md) for comparison, not as physical evidence. Record exact expected/actual, reproduction and sanitized evidence for each failure.
+
+## Maintainer-reported smoke test — 2026-12-17
+
+The maintainer reported testing the basics of the AppImage on their Linux system. This is a direct maintainer observation, not a remotely reproduced physical test. No exact tested SHA, artifact digest, OS/kernel version, display server, detailed task results, screenshots, timing, or physical printer output were supplied. Record P01 as partial; P02–P16 remain unverified individually. Do not infer complete physical acceptance or release authorization. Use the checklist above to record further evidence against the chosen artifact.

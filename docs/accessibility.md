@@ -30,3 +30,7 @@ See [design system](ui-design-system.md) for calculated dark-palette contrast. N
 ## Phase 11 native evidence
 
 At `bc71c73`, the [full native CI](https://github.com/0xBokare/zero-brouser/actions/runs/50015921773) passed compact navigation focus, terminal search and keyboard placement/resize checks, native overlay focus and the full workspace suite. Evidence is sampled synthetic X11. Physical Wayland, scaling, real Orca speech, complete keyboard task paths and independent assessment are still required; see P11–P16 in [physical testing](maintainer/physical-testing.md).
+
+### Phase 11 continuation
+
+Group tabs now expose tab/panel relationships and Home/End/arrow navigation, with one selected tab in the tab order. Splitters support axis-specific arrow keys, Home/End limits, Escape/pointer cancellation and visible focus. The extended native probe exercises the actual Chromium AX tree and overlay keyboard geometry, not an emulated claim of Orca speech. See [extended run](https://github.com/0xBokare/zero-brouser/actions/runs/50023884679) for results. Physical screen reader and independent acceptance remain open.
