@@ -8,6 +8,7 @@ import socket
 import sys
 import uuid
 import warnings
+import time
 
 MAX = 262144
 
@@ -30,10 +31,34 @@ class Client:
         self.closed = False
 
     def exchange(self, message):
+        try:
+            return self._exchange(message)
+        except RemoteError as exc:
+            if exc.code in ('INVALID_RESPONSE', 'CONNECTION_CLOSED'):
+                self.invalidate()
+            raise
+        except OSError:
+            self.invalidate()
+            raise RemoteError('CONNECTION_CLOSED') from None
+
+    def invalidate(self):
+        if not self.closed:
+            self.closed = True
+            self.token = None
+            self.stream.close()
+            self.sock.close()
+
+    def _exchange(self, message):
         if self.closed:
             raise RemoteError('CONNECTION_CLOSED')
         self.sock.sendall((json.dumps(message, separators=(",", ":")) + "\n").encode())
+        deadline = time.monotonic() + 65
         while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                self.invalidate()
+                raise RemoteError('CLIENT_TIMEOUT')
+            self.sock.settimeout(remaining)
             line = self.stream.readline(MAX + 1)
             if not line or len(line) > MAX or not line.endswith(b"\n"):
                 raise RemoteError("CONNECTION_CLOSED")
@@ -85,10 +110,7 @@ class Client:
         except (RemoteError, OSError):
             pass
         finally:
-            self.stream.close()
-            self.sock.close()
-            self.token = None
-            self.closed = True
+            self.invalidate()
 
     def __enter__(self):
         return self
