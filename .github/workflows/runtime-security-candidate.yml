@@ -25,7 +25,6 @@ jobs:
           node -e 'const a=require("/tmp/old-lock.json"),b=require("./package-lock.json");console.log("RUNTIME_LOCK_DELTA "+JSON.stringify({remove:Object.keys(a.packages).filter(k=>!Object.hasOwn(b.packages,k)),set:Object.fromEntries(Object.entries(b.packages).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(a.packages[k])))}))'
           curl --fail --location --silent --show-error --proto '=https' --proto-redir '=https' https://github.com/electron/electron/releases/download/v45.8.0/SHASUMS256.txt > /tmp/electron-sums.txt
           python3 -c 'import re; s=open("/tmp/electron-sums.txt").read(); m=re.search(r"(?m)^([a-f0-9]{64})\s+\*?electron-v45\.8\.0-linux-x64\.zip\s*$",s); assert m, "Missing official checksum"; print("ELECTRON_UPSTREAM_SHA256 "+m[1])'
-          curl --fail --silent --show-error https://api.github.com/repos/electron/electron/releases/tags/v45.8.0 | python3 -c 'import json,sys; a=next(x for x in json.load(sys.stdin)["assets"] if x["name"]=="electron-v45.8.0-linux-x64.zip"); print("ELECTRON_ASSET "+json.dumps({k:a.get(k) for k in ["id","digest","browser_download_url"]}))'
           mkdir -p test-diagnostics/runtime-upgrade
           cp package.json package-lock.json /tmp/electron-sums.txt test-diagnostics/runtime-upgrade/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
