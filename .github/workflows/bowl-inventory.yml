@@ -1,0 +1,26 @@
+name: Bowl branding inventory
+on:
+  push:
+    branches: [phase-14.1/bowl-rebranding]
+    paths: ['.github/workflows/bowl-inventory.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          python3 - <<'PY'
+          import subprocess,re,json
+          from pathlib import Path
+          for f in subprocess.check_output(['git','ls-files','-z']).decode().split('\0'):
+              if not f or not f.startswith(('src/','scripts/','tests/','.github/','demo/')) or not f.endswith(('.cjs','.mjs','.mts','.tsx','.ts','.js','.py','.sh','.html','.json','.yml')): continue
+              if f.startswith(('scripts/schemas/','scripts/owl-art.cjs')): continue
+              s=Path(f).read_text()
+              for i,l in enumerate(s.splitlines(),1):
+                  for m in re.finditer(r'0xowl|0xO >|zero brouser|zero browser|zero terminal|zero-brouser|owl-art',l,re.I):
+                      print('BOWL_INVENTORY '+json.dumps([f,i,l[max(0,m.start()-85):m.end()+85]]))
+          PY
