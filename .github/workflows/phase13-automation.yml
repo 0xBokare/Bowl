@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/verify-lock.cjs && npm ci && npm run lint && npm run typecheck && npm run renderer:build
-      - run: mkdir -p test-diagnostics && node scripts/protocol-schema.cjs > test-diagnostics/protocol-v1-schema.json
+      - run: mkdir -p test-diagnostics && node scripts/protocol-schema.cjs > test-diagnostics/protocol-v1-schema.json && node scripts/protocol-schema.cjs --manifest > test-diagnostics/protocol-v1-manifest.json && node scripts/protocol-schema.cjs | cmp - test-diagnostics/protocol-v1-schema.json
       - run: python3 -m py_compile tests/reference-clients/python.py && node --test tests/automation-protocol.test.cjs
       - run: |
           node node_modules/electron/install.js
