@@ -38,7 +38,7 @@ def signal_session(session, sig):
             pass
 
 def main():
-    if sys.platform != "linux" or len(sys.argv) < 4:
+    if sys.platform != "linux" or len(sys.argv) < 3:
         raise RuntimeError("Linux PTY backend unavailable")
     cwd, executable, *args = sys.argv[1:]
     if not os.path.isabs(executable) or not os.path.isabs(cwd):
