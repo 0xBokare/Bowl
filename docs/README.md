@@ -46,6 +46,6 @@
 
 ## Maintainer and historical records
 
-[Physical testing](maintainer/physical-testing.md) · [Acceptance](maintainer/acceptance.md) · [Integration](maintainer/integration-plan.md) · [Documentation audit](maintainer/documentation-audit.md) · [Repository presentation proposal](maintainer/repository-presentation.md) · [Architecture decisions](decisions/README.md) · [History index](history/README.md).
+[Physical testing](maintainer/physical-testing.md) · [Acceptance](maintainer/acceptance.md) · [Integration](maintainer/integration-plan.md) · [Documentation audit](maintainer/documentation-audit.md) · [Documentation style](maintainer/documentation-style.md) · [Repository presentation proposal](maintainer/repository-presentation.md) · [Architecture decisions](decisions/README.md) · [History index](history/README.md).
 
 Every CI claim belongs to an exact source revision. The current guides do not supersede security gates or create release authorization.

@@ -2,6 +2,10 @@
 
 Baseline: `f68ac8bc91ccbbd38c760f28abd06f7789fcc7c9`, 102 tracked root/docs Markdown files. Prior README mixed current guidance with multiple historical milestones, pointed at a stale development branch and did not expose a central documentation index. The old terminal reference began with obsolete feature restrictions and a retired prompt. Installation and root security policy also contained historical status as if current. These have been replaced by current guides while original exact bytes remain in Git history. Existing phase and review reports retain their original paths.
 
+## Verified baseline audit result
+
+[Detailed 102-file audit](baseline-markdown-audit.md) records actual headings, character and section counts, lexical flags, duplicate headings and local target results. Run 49969950884 passed: 102 baseline files read; 74 flagged; zero detected local link failures. Current docs validation checked 153 Markdown files (57 maintained), 126 command entries and capabilities, 39 prompt examples, 15 lifecycle diagrams and eight screenshot hashes, with zero detected link/check errors. This is not a complete manual semantic review.
+
 ## Inventory and classification
 
 Path and category below are based on the exact Git tree. The detailed automated audit reads every baseline Markdown file from Git and reports headings, sizes, candidate legacy/stale text, duplicate titles, broken local links/anchors and image paths. Run `node scripts/docs-check.cjs --baseline` (requires baseline commit in local history) and inspect `test-diagnostics/docs-audit.json` / Markdown report. Lexical flags do not establish semantic correctness; human line-by-line review of every legacy document remains a separate gate. External links are not fetched. Current guides supersede obsolete statements; historical data remains revision-bound.
