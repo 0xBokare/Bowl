@@ -62,7 +62,7 @@ const {clearFind}=require('./main/browser/find.cjs');
 const {installEditing,installPageShortcuts}=require('./main/browser/editing.cjs');
 const {iconData}=require('./main/browser/favicon.cjs');
 const {clampBounds}=require('./main/browser/viewport.cjs');
-let layout;
+let layout,terminalSync=()=>{};
 let win,downloads,permissions,printing,sessionStore,store,workflowStore,scriptStore,extensionStore,gateway,active=0,next=1,revision=0,closing=false;const tabs=new Map(),closedTabs=[],privatePurges=new Set();let bounds={x:0,y:0,width:0,height:0};
 function dialogWindow(){const focused=BrowserWindow.getFocusedWindow();return focused&&layout&&[...layout.windows.values()].includes(focused)?focused:win;}
 const eligible=t=>!!t&&!closing&&!t.retiring&&!t.contents.isDestroyed()&&t.isInteractive()&&!executor.jobs.has(t.id)&&!executor.recoveries.has(t.id);
@@ -79,7 +79,7 @@ function snapshot(){
     return {...identity,title:w.getTitle()||'New tab',favicon:t.private?undefined:t.favicon,connection:t.connection||'none',url:w.getURL(),loading:w.isLoading(),audible:w.isCurrentlyAudible(),muted:w.isAudioMuted(),crashed:w.isCrashed(),canGoBack:w.navigationHistory.canGoBack(),canGoForward:w.navigationHistory.canGoForward()};
   })};
 }
-function state(){revision++;if(!closing&&win&&!win.isDestroyed()&&!win.webContents.isDestroyed()){const value=snapshot();win.webContents.send('zero:state',value);layout?.broadcast('zero:state',value);}}
+function state(){terminalSync();revision++;if(!closing&&win&&!win.isDestroyed()&&!win.webContents.isDestroyed()){const value=snapshot();win.webContents.send('zero:state',value);layout?.broadcast('zero:state',value);}}
 // The shell owns the available viewport, even when a new tab has no website.
 // Suppress only the blank native surface; a reviewed workflow may navigate from a visible blank tab.
 function displayPage(t,b=bounds){if(t.retiring||t.contents.isDestroyed())return;const url=t.contents.getURL();t.view.setBounds(b);t.view.setVisible(b.width>0&&b.height>0&&!!url&&url!=='about:blank');}
@@ -262,7 +262,7 @@ const gesture=t=>{const g=t.browserGesture;t.browserGesture=null;return !!g&&g.d
 downloads=createDownloads({dialog,shell,window:()=>win,lookup,eligible,focused,gesture,changed:()=>{if(!closing&&!win.isDestroyed())win.webContents.send('zero:downloads-changed');},downloadDir:()=>app.getPath('downloads')});
 permissions=createPermissions({dialog,window:()=>win,lookup,eligible,focused,gesture});
 printing=createPrinting({dialog,window:()=>win,eligible});
-registerIpc({ipcMain,win,layout,Menu,clipboard,store,downloads,permissions,sessionStore,chromeAction,dialog,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),isClosing:()=>closing,applyBounds:value=>{if((!value.width||!value.height)&&(bounds.width>0&&bounds.height>0)){clearFind(current());authorization.revoke(current());current().workflowChallenge=null;current().securityChallenge=null;current().extensionChallenge=null;current().extensionInstall=null;executor.abort(current());void recorder.pause(current());}bounds=value;displayPage(current());layout?.setViewport(value);}});
+terminalSync=registerIpc({ipcMain,win,layout,Menu,clipboard,store,downloads,permissions,sessionStore,chromeAction,dialog,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),isClosing:()=>closing,applyBounds:value=>{if((!value.width||!value.height)&&(bounds.width>0&&bounds.height>0)){clearFind(current());authorization.revoke(current());current().workflowChallenge=null;current().securityChallenge=null;current().extensionChallenge=null;current().extensionInstall=null;executor.abort(current());void recorder.pause(current());}bounds=value;displayPage(current());layout?.setViewport(value);}});
 registerWorkflowLibrary({ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>layout.role(e)==='workspace',dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace'&&layout.visible('workspace'))});
 registerScriptLibrary({ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>layout.role(e)==='workspace',dialog,executor,current,store:scriptStore,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace'&&layout.visible('workspace'))});
 win.on('resize',()=>{if(!closing&&tabs.has(active)&&!current().retiring){const b=clampBounds(bounds,win.getContentSize());displayPage(current(),b);layout?.setViewport(b);}});
