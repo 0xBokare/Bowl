@@ -51,7 +51,7 @@ xdotool mousemove --window "$window" 355 "$((height-195))" click 1
 wait "$dialog"
 sleep 2
 marker="$profile/phase12-shell-proof.txt"
-xdotool type --delay 30 --clearmodifiers "printf '%s\\n' PHASE12_PACKAGED_OK > '$marker'; cat '$marker'"
+xdotool type --delay 10 --clearmodifiers "test -t 0 && test -t 1 && test \"\$(id -u)\" -ne 0 && test -z \"\$APPDIR\" && test \"\$TERM\" = xterm-256color && command -v apt dpkg python3 node git && apt --version && dpkg --print-architecture && python3 --version && node --version && printf '%s\\n' PHASE12_PACKAGED_OK > '$marker'; cat '$marker'"
 xdotool key Return
 for i in $(seq 1 100); do if [ -f "$marker" ] && grep -Fxq PHASE12_PACKAGED_OK "$marker"; then break; fi; sleep .1; done
 grep -Fx PHASE12_PACKAGED_OK "$marker"
