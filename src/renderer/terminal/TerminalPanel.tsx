@@ -8,7 +8,7 @@ import {sanitize,mayRemember,displayInput,completions,commandLabel} from '../../
 import type {BrowserTab,CommandResult,CommandSpec,ElementReference,Settings,FrameChoice,ExpectedContext} from '../../shared/contracts';
 import {commandSchema,scanSchema} from '../../shared/contracts';
 import {z} from 'zod';
-export interface TerminalHandle{report(r:CommandResult):void;message(text:string,error?:boolean):void;prefill(line:string):void;focus():void;transfer(target:'docked'|'floating'):Promise<void>}
+export interface TerminalHandle{report(r:CommandResult):void;message(text:string,error?:boolean):void;prefill(line:string):void;focus():void;transfer(target:'docked'|'floating'|'overlay'):Promise<void>}
 type Props={titleContent?:ReactNode;headerActions?:ReactNode;context?:ExpectedContext;privateTab:boolean;apiRef:RefObject<TerminalHandle|null>;settings:Settings;commands:CommandSpec[];rows:ElementReference[];tabs:BrowserTab[];frames:FrameChoice[];busy:boolean;blocked?:boolean;crashed?:boolean;run:(line:string)=>Promise<void>};
 const promptFor=()=> '\x1b[32m0xO >\x1b[0m ';
 const themes={dark:{background:'#111318',foreground:'#E6E8EC',cursor:'#76C7A5',selectionBackground:'#303B4D',green:'#76C7A5',cyan:'#8CB4F5',red:'#F08080'},light:{background:'#F6F8FA',foreground:'#24292F',cursor:'#087A47',selectionBackground:'#C6EBDD',green:'#087A47',cyan:'#075985',red:'#B42318'}};

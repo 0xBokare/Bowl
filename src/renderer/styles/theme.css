@@ -89,3 +89,6 @@ input:not([type=checkbox]):not([type=range]),select{border:1px solid var(--borde
 
 /* A programmatically focused drag handle retains Escape ownership while crossing the native page. */
 .dock-title:focus-visible,.compact-tool-select:focus{outline:2px solid var(--focus);outline-offset:-2px}.dock-title:focus:not(:focus-visible){outline:none}
+
+/* Native embedded view chrome; the view itself is layered by Electron, not CSS. */
+.embedded-overlay{border:1px solid var(--focus);position:relative;box-sizing:border-box}.overlay-move{cursor:move;touch-action:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}.overlay-resize{position:absolute;z-index:5;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none;padding:0;border-radius:4px 0 0 0}.embedded-overlay .tool-content,.embedded-overlay .terminal-panel{padding-bottom:22px}
