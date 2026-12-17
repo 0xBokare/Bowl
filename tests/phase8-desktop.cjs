@@ -83,6 +83,7 @@ await stage('phase11-native-drag',async()=>{
  const move=(x,y)=>execFileSync('xdotool',['mousemove',String(Math.round(x)),String(Math.round(y))],{timeout:3000});
  const mouse=action=>execFileSync('xdotool',[action,'1'],{timeout:3000});
  async function drag(kind,edge,{cancel=false,invalid=false}={}){
+ await until(()=>ui('!!document.querySelector("[data-dock-kind='+kind+']")'));
  const r=await ui('(()=>{const title=document.querySelector("[data-dock-kind='+kind+']").getBoundingClientRect(),area=document.querySelector("'+(kind==='terminal'?'.workspace-column':'#workspace')+'").getBoundingClientRect();return {title:title.toJSON(),area:area.toJSON()};})()'),wb=w.getContentBounds();
  const x=invalid?r.area.x+r.area.width/2:edge==='left'?r.area.x+8:edge==='right'?r.area.right-8:r.area.x+r.area.width/2;
  const y=invalid?r.area.y+r.area.height/2:edge==='top'?r.area.y+8:edge==='bottom'?r.area.bottom-8:r.area.y+r.area.height/2;

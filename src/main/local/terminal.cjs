@@ -7,7 +7,7 @@ function helperPath(){const file=path.join(__dirname,'pty-helper.py');return fil
 function available(){return process.platform==='linux'&&!!executable('/usr/bin/python3')&&fs.existsSync(helperPath());}
 // Strip OSC, DCS, APC, PM and SOS strings across arbitrary chunk boundaries.
 // Keep ordinary ANSI and CSI for TTY applications. No clickable hyperlinks/OSC clipboard.
-function outputFilter(){let state='normal';return text=>{let out='';for(const c of text){if(state==='string'){if(c==='\x07'||c==='\x9c')state='normal';else if(c==='\x1b')state='stringEsc';continue;}if(state==='stringEsc'){state=c==='\\'?'normal':c==='\x1b'?'stringEsc':'string';continue;}if(state==='esc'){if(']P_^X'.includes(c)){state='string';continue;}out+='\x1b'+c;state='normal';continue;}if(c==='\x1b'){state='esc';continue;}if(['\x90','\x98','\x9d','\x9e','\x9f'].includes(c)){state='string';continue;}if(c==='\x9c')continue;out+=c;}return out;};}
+function outputFilter(){let state='normal';return text=>{let out='';for(const c of text){if(state==='string'){if(c==='\x07'||c==='\x9c')state='normal';else if(c==='\x1b')state='stringEsc';continue;}if(state==='stringEsc'){state=c==='\\'?'normal':c==='\x1b'?'stringEsc':'string';continue;}if(state==='esc'){if(c==='\x1b')continue;if(']P_^X'.includes(c)){state='string';continue;}out+='\x1b'+c;state='normal';continue;}if(c==='\x1b'){state='esc';continue;}if(['\x90','\x98','\x9d','\x9e','\x9f'].includes(c)){state='string';continue;}if(c==='\x9c')continue;out+=c;}return out;};}
 function createTerminalManager({changed=()=>{},spawnProcess=spawn}={}){
  const sessions=new Map();let profile='console',active=null,timer=null,closing=false;
  function notify(){if(closing||timer)return;timer=setTimeout(()=>{timer=null;changed();},35);timer.unref?.();}
