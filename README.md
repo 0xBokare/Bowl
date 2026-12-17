@@ -34,6 +34,12 @@ Camera, microphone and geolocation are **explicitly deferred** for the first alp
 
 Graphite Dark, single compact terminal header, on-demand search, independent four-edge placement, presets, tabbed split/center groups, native embedded floating panels, detached group windows and bounded normal-tab terminal continuity are implemented on the feature branch. See the documented resource, security and acceptance limits. See [design system](docs/ui-design-system.md), [workspace layout](docs/workspace-layout.md) and [audit](docs/phase-11-ui-audit.md).
 
+## Phase 12 local development preview
+
+The feature branch adds a genuine Linux System Terminal alongside the existing 0xO > browser console, multiple local shell/interpreter sessions, a single-folder project workspace, bounded file explorer, CodeMirror source editor, explicit local file execution and workspace trust. The Linux PTY backend requires system CPython 3; no native addon or automatic interpreter installation. Local code has normal OS permissions and does not automatically connect to browser tabs. Phase 12 native and packaging acceptance is tracked separately; the gallery below remains the verified Phase 11 baseline.
+
+[Native terminal](docs/native-terminal.md) · [Project workspace](docs/project-workspace.md) · [Workspace trust](docs/workspace-trust.md) · [SDK roadmap](docs/sdk-roadmap.md) · [Official SDK repository](https://github.com/0xBokare/0xOwl-SDK) (not implemented).
+
 ## Application screenshots
 
 ![0xOwl Graphite developer layout with native browser, inspector and terminal](docs/assets/screenshots/developer-layout.webp)

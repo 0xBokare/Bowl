@@ -38,3 +38,6 @@ See [architecture](architecture.md), [threat model](threat-model.md), and [testi
 
 ## Qualification record
 The complete native layout suite, including terminal preset/native-close snapshots and independent group overlays, passed at `bc71c73` in both [push CI](https://github.com/0xBokare/zero-brouser/actions/runs/50015921773) and [PR CI](https://github.com/0xBokare/zero-brouser/actions/runs/50015930317). The [maintainer checklist](maintainer/physical-testing.md) identifies physical and independent acceptance still needed.
+
+## Phase 12 local tools
+The primary terminal selector switches between the existing browser console and real system sessions. Process identity belongs to the main process, independent of the renderer. Four-edge docking, maximize, embedded floating and native detached placement are reused. Native terminal splits/center placement are not implemented in this iteration. Project is a main-only dockable/expandable tool; it cannot be moved into external tool windows. See [native terminal](native-terminal.md) and [local project](project-workspace.md).
