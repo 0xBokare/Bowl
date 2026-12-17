@@ -54,6 +54,8 @@ Graphite Dark, single compact terminal header, on-demand search, independent fou
 
 ## Installation
 
+**Phase 11 development build:** [Linux x64 artifact](https://github.com/0xBokare/zero-brouser/actions/runs/50015921773/artifacts/17099286016) from fully qualified code revision `bc71c73bba7e8721b19c4cc5bab273d6203526c3`. [Full CI](https://github.com/0xBokare/zero-brouser/actions/runs/50015921773) and [bounded stability](https://github.com/0xBokare/zero-brouser/actions/runs/50015921862) passed. This is a temporary internal development artifact, not a signed public release or replacement for the separately pinned release-candidate record. Verify the artifact's supplied checksums before launch.
+
 The verified internal Linux x64 package is available as a temporary [GitHub Actions candidate artifact](https://github.com/0xBokare/zero-brouser/actions/runs/49974708861/artifacts/17079813193). GitHub may require sign-in; artifacts expire. Verify the exact digest using [the current candidate record](docs/release/current-candidate.md), then launch as an ordinary non-root user. Do not disable Chromium sandboxing.
 
 For source development, use Node.js 22.13+ (patched Node 22 recommended), npm, a graphical Linux session and Electron system libraries.

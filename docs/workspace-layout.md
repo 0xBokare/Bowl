@@ -35,3 +35,6 @@ Normal-tab placement changes stage a same-document, memory-only handoff of bound
 For capture provenance and additional views, see the [native gallery](assets/screenshots/README.md).
 
 See [architecture](architecture.md), [threat model](threat-model.md), and [testing](testing.md) for exact-revision evidence. Physical multi-monitor, Wayland, assistive-technology and independent visual/security acceptance remain open.
+
+## Qualification record
+The complete native layout suite, including terminal preset/native-close snapshots and independent group overlays, passed at `bc71c73` in both [push CI](https://github.com/0xBokare/zero-brouser/actions/runs/50015921773) and [PR CI](https://github.com/0xBokare/zero-brouser/actions/runs/50015930317). The [maintainer checklist](maintainer/physical-testing.md) identifies physical and independent acceptance still needed.

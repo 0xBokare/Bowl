@@ -18,3 +18,18 @@ Use a disposable non-root profile, preserve/backup the original profile; migrate
 | P10 | Cold/warm startup, responsiveness, CPU/RAM under normal use, 30 minute repeated workload, shutdown | Not tested |
 
 For each ID record expected, actual, pass/fail/blocked, exact revision/hash, reproduction steps, duration and sanitized screenshot/log. For P06 retain actual page/photo and printer settings; virtual CUPS does not qualify physical output. P07 verify denial, do not enable camera/microphone/geolocation. Report unexpected behavior; stop if sandbox or privacy boundary fails. No fabricated acceptance. Sign/date the result and explicitly state the scope of approval.
+
+## Phase 11 additional physical qualification
+
+Use the exact Phase 11 [development build](https://github.com/0xBokare/zero-brouser/actions/runs/50015921773/artifacts/17099286016) at `bc71c73bba7e8721b19c4cc5bab273d6203526c3`, verifying its supplied checksums. Record the actual chosen build and environment. Repeat P01–P10 and the following; these are **not tested on physical hardware**.
+
+| ID | Expected observable result | Status |
+|---|---|---|
+| P11 | Dock both primary groups to every edge; drag and resize with keyboard and mouse, Escape cancels, native page remains correctly bounded | Not tested |
+| P12 | Float terminal/inspector and auxiliary groups above the actual browser; clicks do not reach underlying page; move/resize, detach and reattach, recover page geometry | Not tested |
+| P13 | Create four additional groups, merge, split, center and restore; persist placement across restart; check small windows for clipping | Not tested |
+| P14 | Execute a harmless local wait command, move the active terminal, verify a single result; preserve input/output across hide/reopen and preset/native-close; private or stale document data must not reappear | Not tested |
+| P15 | Repeat with X11 and Wayland when available, display scaling and a second monitor; remove/reconnect monitor and verify reachable detached windows | Not tested |
+| P16 | Keyboard-only and actual Orca speech review of group tab selection, placement controls, overlays, terminal restoration, search, focus and reduced motion | Not tested |
+
+Use the [native gallery](../assets/screenshots/README.md) for comparison, not as physical evidence. Record exact expected/actual, reproduction and sanitized evidence for each failure.

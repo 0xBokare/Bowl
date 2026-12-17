@@ -26,3 +26,7 @@ Previous extended sampled AX, keyboard focus and contrast remain revision-bound,
 
 ## Phase 11 draft
 See [design system](ui-design-system.md) for calculated dark-palette contrast. Named controls, on-demand search, keyboard-adjustable splitters and edge selectors provide keyboard alternatives. Full rendered contrast, screen reader, scaling and physical Wayland acceptance remain open. WCAG AA is a target, not certification.
+
+## Phase 11 native evidence
+
+At `bc71c73`, the [full native CI](https://github.com/0xBokare/zero-brouser/actions/runs/50015921773) passed compact navigation focus, terminal search and keyboard placement/resize checks, native overlay focus and the full workspace suite. Evidence is sampled synthetic X11. Physical Wayland, scaling, real Orca speech, complete keyboard task paths and independent assessment are still required; see P11–P16 in [physical testing](maintainer/physical-testing.md).
