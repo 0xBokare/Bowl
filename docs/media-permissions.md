@@ -11,3 +11,7 @@ Native matrix: HTTPS local fixture; separate camera, microphone and combined get
 ## 2026-12-16 native capability evidence
 
 Extended CI 49815386567 at c65656a7a5f679cd3ed40e92165193639ae6f539 passed isolated fake-device camera, microphone and combined stream probes (actual video frame and audio analyser sample). Removing the permission decision left all existing tracks live; fixture stop ended them. Destruction and fresh-document denial were observed, not independent physical cessation. Electron 45.7.0 has no isCapturingAudio/isCapturingVideo API; isBeingCaptured and playback/audibility are not per-device indicators. Production camera/mic remain denied; no guest bridge, fake devices in production, or claim of trusted active indicators. Physical capture, production positive permission, full lifecycle and independent review remain open.
+
+## Phase 10.3 decision proposal
+
+Retain deny policy; exact pinned Electron session docs expose media request/check and independent display/device handlers. Record deletion leaves tracks live; fixture stop and destroyed contents are not proof of physical capture cessation. Explicit display-media and hardware selector denial added; new normal/private native regression. A destructive revoke design would need user consent, independent trusted capture-state observer, teardown/recreate proof for switch/navigation/expiry/crash/shutdown and private partition handling. Do not substitute a permission grant, audibility or playback indicator. Recommend alpha deferral pending maintainer approval; repeat isolated probe on 45.8.0.

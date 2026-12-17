@@ -11,3 +11,7 @@ Test one-shot and watch separately: allow/deny, timeout/unavailable, determinist
 ## 2026-12-16 qualification
 
 Extended CI 49815386567 passed isolated Chromium synthetic override: unavailable provider, one-time location, watch updates, watch continuation after policy revocation, fixture clearWatch and fresh-document denial. The continuing watch demonstrates that policy revocation is not cancellation. No actual provider, key, physical coordinates or production active-watch indicator was verified. Production remains denied.
+
+## Phase 10.3 provider decision proposal
+
+Electron documents GOOGLE_API_KEY for network-based location; Google requires key restrictions and disclosed network observation/IP handling. GeoClue may use an OS-configured provider, but no supported pinned Electron integration or independently verified cancellation has been established. No production provider/key or simulated coordinates. Isolated override proves watch continuation after policy change, not real accuracy/offline behavior. Recommend explicit alpha deferral, retaining deny for normal/private; re-run synthetic probe on 45.8.0. Revisit with provider ownership, no silent network metadata transmission, actual trusted cancellation and lifecycle.

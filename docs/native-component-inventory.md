@@ -11,3 +11,7 @@ Packaging now copies project MIT and third-party notice index alongside preserve
 ## Targeted artifact verification
 
 At exact revision 4eb7e45c7651e239aa3e520b53b6cfafa654788c, targeted run [49818366411](https://github.com/0xBokare/zero-brouser/actions/runs/49818366411) completed both inventory and separate retrieval jobs. Actual artifact 127597048 bytes; SHA-256 04edefbd710a85a83a20deb6ec7f809f21245c8b6c7f827d6406f39e397c8c6b. Both scans observed 85 regular files and six ELF files; verified SPDX payload checksums and schema. Notices: LICENSE, LICENSE.0xOwl, LICENSES.chromium.html and THIRD_PARTY_NOTICES.md. This targeted candidate predates the added pinned runtime notice and is not the final fully qualified candidate. Source-declared runtime components and the mimalloc notice gap are recorded in THIRD_PARTY_NOTICES.md. Do not infer full licensing compliance.
+
+## Phase 10.3
+
+f7479c4 retrieval verified 87 files, six ELF and six notice files; previous pending notes superseded. New Electron 45.8.0 and Node 24.24.0 source-pinned notice plus libfuse/squashfuse source tag notices require new package/retrieval. See THIRD_PARTY_NOTICES.md. Exact runtime static dependencies (musl/zstd/zlib/mimalloc), actual bundled component/license mapping and source/relink obligations remain unresolved.
