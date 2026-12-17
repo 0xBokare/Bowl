@@ -153,7 +153,7 @@ console.log('TERMINAL_KEY_DIAGNOSTICS',JSON.stringify({keys:await ui('window.ter
 assert.equal(cancelled.code,'CANCELLED','Native terminal Ctrl+C cancels pending operation');
 await until(viewMatches);
 const oldBounds=w.contentView.children.find(v=>v.webContents===page).getBounds();
-await ui(`document.querySelector('[aria-label="Resize inspector"]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))`);
+await ui(`document.querySelector('[aria-label="Resize workspace"]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))`);
 await until(()=>{const b=w.contentView.children.find(v=>v.webContents===page).getBounds();return b.width<oldBounds.width;});
 await until(viewMatches);
 const oldHeight=w.contentView.children.find(v=>v.webContents===page).getBounds().height;

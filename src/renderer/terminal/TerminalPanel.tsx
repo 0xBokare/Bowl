@@ -9,7 +9,7 @@ import type {BrowserTab,CommandResult,CommandSpec,ElementReference,Settings,Fram
 import {commandSchema,scanSchema} from '../../shared/contracts';
 import {z} from 'zod';
 export interface TerminalHandle{report(r:CommandResult):void;message(text:string,error?:boolean):void;prefill(line:string):void;focus():void}
-type Props={headerActions?:ReactNode;context?:ExpectedContext;privateTab:boolean;apiRef:RefObject<TerminalHandle|null>;settings:Settings;commands:CommandSpec[];rows:ElementReference[];tabs:BrowserTab[];frames:FrameChoice[];busy:boolean;blocked?:boolean;crashed?:boolean;run:(line:string)=>Promise<void>};
+type Props={titleContent?:ReactNode;headerActions?:ReactNode;context?:ExpectedContext;privateTab:boolean;apiRef:RefObject<TerminalHandle|null>;settings:Settings;commands:CommandSpec[];rows:ElementReference[];tabs:BrowserTab[];frames:FrameChoice[];busy:boolean;blocked?:boolean;crashed?:boolean;run:(line:string)=>Promise<void>};
 const promptFor=()=> '\x1b[32m0xO >\x1b[0m ';
 const themes={dark:{background:'#111318',foreground:'#E6E8EC',cursor:'#76C7A5',selectionBackground:'#303B4D',green:'#76C7A5',cyan:'#8CB4F5',red:'#F08080'},light:{background:'#F6F8FA',foreground:'#24292F',cursor:'#087A47',selectionBackground:'#C6EBDD',green:'#087A47',cyan:'#075985',red:'#B42318'}};
 export function TerminalPanel(props:Props){
@@ -42,7 +42,7 @@ export function TerminalPanel(props:Props){
   function find(previous=false){const addon=searchAddon.current;if(!query||!addon){setStatus('');return;}const options={regex:false};setStatus((previous?addon.findPrevious(sanitize(query),options):addon.findNext(sanitize(query),options))?'Match found':'No match');}
   return <section className="terminal-panel" aria-label="Terminal">
     <div className="tool-title terminal-title terminal-tools">
-      <strong>Terminal</strong><span className="terminal-session muted" title={'Tab '+(props.context?.tabId??'–')}>Tab {props.context?.tabId??'–'}{props.privateTab?' · Private':''}</span>
+      <strong>{props.titleContent??'Terminal'}</strong><span className="terminal-session muted" title={'Tab '+(props.context?.tabId??'–')}>Tab {props.context?.tabId??'–'}{props.privateTab?' · Private':''}</span>
       {props.blocked?<span className="busy" role="status">Cancellation draining</span>:props.busy?<span className="busy" role="status">Operation active</span>:null}
       <span className="tool-spacer"/><span className="terminal-input-length muted" aria-hidden="true">{length} chars</span>
       {(props.busy||props.blocked)&&<button onClick={()=>void props.run('stop')}>Cancel</button>}
