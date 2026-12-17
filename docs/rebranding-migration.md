@@ -9,3 +9,5 @@ Do not run an unqualified build on the only copy of a real profile. Before any f
 ## Phase 14.1 — Bowl
 
 Bowl changes runtime display name only. Source productName zero-brouser, staged productName Zero Brouser, npm bootstrap name 0xowl, executable and desktop file identifier, profile paths, storage names and IPC namespaces are retained. No copy, delete, credential migration or new authority. Current synthetic upgrade probes retain earlier expected brand names and explicitly check Bowl for the current checkout. Physical profile upgrade remains to be tested with an offline backup.
+
+The exact Phase 13 checkpoint dd4a8a1 is now also a synthetic migration source in CI. The separate probe verifies settings, bookmarks/history, workflows, drafts, extensions, cookies/localStorage, floating layout, existing terminal preferences, recent project records and no automatic session or server grant. Old and current packaged default profile paths are compared. Do not run against personal profiles.

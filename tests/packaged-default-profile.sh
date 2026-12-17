@@ -26,15 +26,17 @@ launch(){
  done
  cat "$logfile"; return 1
 }
-launch "$PWD/phase8-baseline/dist/linux-unpacked/zero-brouser" "Zero Brouser" "test-diagnostics/phase8-packaged-profile.log"
+baseline="${1:-$PWD/phase8-baseline/dist/linux-unpacked/zero-brouser}"
+legacyTitle="${2:-Zero Brouser}"
+launch "$baseline" "$legacyTitle" "test-diagnostics/legacy-packaged-profile.log"
 mapfile -t before < <(find "$XDG_CONFIG_HOME" -type f -name zero-layout.json)
-printf 'Phase 8 packaged profile paths: %s\n' "${before[@]}"
+printf 'Legacy packaged profile paths: %s\n' "${before[@]}"
 test "${#before[@]}" -eq 1
-launch "$PWD/dist/linux-unpacked/zero-brouser" "Bowl" "test-diagnostics/0xowl-unpacked-profile.log"
+launch "$PWD/dist/linux-unpacked/zero-brouser" "Bowl" "test-diagnostics/bowl-unpacked-profile.log"
 mapfile -t after < <(find "$XDG_CONFIG_HOME" -type f -name zero-layout.json)
 test "${#after[@]}" -eq 1
 test "${before[0]}" = "${after[0]}"
-launch "$PWD/squashfs-root/AppRun" "Bowl" "test-diagnostics/0xowl-extracted-profile.log"
+launch "$PWD/squashfs-root/AppRun" "Bowl" "test-diagnostics/bowl-extracted-profile.log"
 mapfile -t extracted < <(find "$XDG_CONFIG_HOME" -type f -name zero-layout.json)
 test "${#extracted[@]}" -eq 1
 test "${before[0]}" = "${extracted[0]}"
