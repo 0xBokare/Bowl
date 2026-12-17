@@ -1,6 +1,6 @@
 # Bowl
 
-<p align="center"><img src="docs/branding/approved-logo.svg" alt="Bowl symbol and wordmark" width="280"></p>
+<p align="center"><img src="docs/branding/approved-logo.svg" alt="Bowl overhead symbol and wordmark" width="280"></p>
 
 **A browser with a built-in terminal.** Bowl is a programmable Chromium browser that combines everyday browsing with semantic automation, data extraction, developer tooling and security investigation.
 
@@ -16,7 +16,7 @@ Use a browser and a command-driven workspace in the same application: inspect a 
 
 **Development status:** experimental internal candidate, version 0.0.1. No public release has been published. Linux x64 automated qualification exists; physical acceptance, complete accessibility, independent security review, legal and distribution gates remain open. See [current acceptance](docs/release/current-candidate.md) before downloading.
 
-The existing browser/SDK repository URLs intentionally remain unchanged. The [Bowl identity migration](docs/bowl-identity-migration.md) and [future repository rename checklist](docs/repository-rename-checklist.md) explain retained internal identifiers. Older screenshots and candidate records below are historical pre-Bowl evidence, not new visual qualification.
+The existing browser/SDK repository URLs intentionally remain unchanged. The [Bowl identity migration](docs/bowl-identity-migration.md) and [future repository rename checklist](docs/repository-rename-checklist.md) explain retained internal identifiers. The current overhead logo supersedes the Phase 14.1 side-view design. Older screenshots and candidate records below are historical evidence, not visual qualification of the overhead symbol. See [Phase 14.2 acceptance](docs/phase14.2-acceptance.md).
 
 ## Capabilities
 
