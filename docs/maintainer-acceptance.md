@@ -67,3 +67,7 @@ Use updated physical-testing.md report template. Native download/upload, permiss
 ## Phase 10.2
 
 Use physical-acceptance-phase-10.2.md to record actual revision-bound Kali, FUSE, device, printer, display/accessibility, profile and performance results. No hardware result prefilled. Independent review, name/legal, supply chain, integration and explicit publication authorization remain separate gates.
+
+## Phase 10.3 physical package (not signed off)
+
+See physical-acceptance-phase-10.3.md for commands, disposable profile, rollback and bug report. Use only an explicitly qualified exact revision from phase-10.3.md; do not use superseded Electron 45.7.0 candidate for public browsing. No physical results, review, deferral or release approvals recorded.
