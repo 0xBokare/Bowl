@@ -55,11 +55,11 @@ def main():
             signal.signal(signal.SIGTERM, signal.SIG_DFL)
             signal.signal(signal.SIGINT, signal.SIG_DFL)
             os.chdir(cwd)
-            resize(0, 80, 24)
             os.execve(executable, [executable, *args], os.environ)
         except Exception as err:
             os.write(2, ("Unable to start interpreter: " + str(err) + "\r\n").encode(errors="replace"))
             os._exit(127)
+    resize(master, 80, 24)
     os.set_blocking(master, False)
     os.set_blocking(0, False)
     emit({"kind": "ready", "pid": pid})
