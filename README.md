@@ -32,7 +32,17 @@ Camera, microphone and geolocation are **explicitly deferred** for the first alp
 
 ## Application screenshots
 
-[Verified native screenshot gallery](docs/assets/screenshots/README.md). Screenshots are sourced from actual synthetic fixture runs, not design mockups.
+![Browser-only native view with a synthetic local registration page](docs/assets/screenshots/browser-overview.webp)
+
+*Browser-only interface, captured in native CI using the local fixture.*
+
+| Terminal | Developer inspector |
+|---|---|
+| ![Docked terminal with the 0xO prompt](docs/assets/screenshots/terminal-workspace.webp) | ![Docked tag-only DOM inspector](docs/assets/screenshots/element-inspector.webp) |
+
+![Redacted Network Inspector and integrated terminal](docs/assets/screenshots/network-monitor.webp)
+
+*Network workspace, synthetic loopback capture. [Full gallery](docs/assets/screenshots/README.md) includes security, workflows, datasets and extensions, with source revision and image checksums. These are genuine native captures, not mockups.*
 
 ## Installation
 
