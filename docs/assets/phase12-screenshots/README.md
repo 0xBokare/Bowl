@@ -74,4 +74,6 @@ All images below are captures of the actual Linux Electron application running t
 
 ![Native workspace trust confirmation](trust-dialog.webp)
 
-Packaged AppImage terminal evidence is tracked separately in the [acceptance report](../../phase12-acceptance.md).
+## Packaged AppImage terminal
+
+[Actual packaged execution screenshot and diagnostics](https://github.com/0xBokare/zero-brouser/actions/runs/50037773584/artifacts/17107958708) — `phase12-packaged-terminal.png`, from successful extracted AppImage UI smoke test at c9a4d05. The Bash command produced the verified proof file and printed `PHASE12_PACKAGED_OK`. The original PNG is available in the artifact, not a development-build mockup. See the [acceptance report](../../phase12-acceptance.md) for build SHA-256.

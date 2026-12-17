@@ -46,6 +46,8 @@ Real native acceptance captures, including the original console, local project w
 
 ![Browser, project and real Bash terminal](docs/assets/phase12-screenshots/browser-project-terminal.webp)
 
+[Verified packaged AppImage terminal screenshot and logs](https://github.com/0xBokare/zero-brouser/actions/runs/50037773584/artifacts/17107958708) · [Unsigned CI AppImage candidate](https://github.com/0xBokare/zero-brouser/actions/runs/50037773584/artifacts/17106644336) · [Build verification and limitations](docs/phase12-acceptance.md).
+
 | Native project and Python | Detached native Bash |
 |---|---|
 | ![Python local script execution](docs/assets/phase12-screenshots/python-execution.webp) | ![Detached terminal](docs/assets/phase12-screenshots/bash-detached.webp) |
