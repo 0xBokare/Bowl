@@ -30,11 +30,11 @@ launch "$PWD/phase8-baseline/dist/linux-unpacked/zero-brouser" "Zero Brouser" "t
 mapfile -t before < <(find "$XDG_CONFIG_HOME" -type f -name zero-layout.json)
 printf 'Phase 8 packaged profile paths: %s\n' "${before[@]}"
 test "${#before[@]}" -eq 1
-launch "$PWD/dist/linux-unpacked/zero-brouser" "0xOwl" "test-diagnostics/0xowl-unpacked-profile.log"
+launch "$PWD/dist/linux-unpacked/zero-brouser" "Bowl" "test-diagnostics/0xowl-unpacked-profile.log"
 mapfile -t after < <(find "$XDG_CONFIG_HOME" -type f -name zero-layout.json)
 test "${#after[@]}" -eq 1
 test "${before[0]}" = "${after[0]}"
-launch "$PWD/squashfs-root/AppRun" "0xOwl" "test-diagnostics/0xowl-extracted-profile.log"
+launch "$PWD/squashfs-root/AppRun" "Bowl" "test-diagnostics/0xowl-extracted-profile.log"
 mapfile -t extracted < <(find "$XDG_CONFIG_HOME" -type f -name zero-layout.json)
 test "${#extracted[@]}" -eq 1
 test "${before[0]}" = "${extracted[0]}"

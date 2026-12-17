@@ -1,8 +1,8 @@
-# 0xOwl
+# Bowl
 
-<p align="center"><img src="docs/branding/approved-logo.svg" alt="0xOwl approved owl mark and wordmark" width="280"></p>
+<p align="center"><img src="docs/branding/approved-logo.svg" alt="Bowl symbol and wordmark" width="280"></p>
 
-0xOwl is a terminal-first programmable Chromium browser that combines everyday browsing with semantic automation, data extraction, developer tooling and security investigation.
+**A browser with a built-in terminal.** Bowl is a programmable Chromium browser that combines everyday browsing with semantic automation, data extraction, developer tooling and security investigation.
 
 **Browse. Script. Automate. Investigate.**
 
@@ -21,7 +21,7 @@ Use a browser and a command-driven workspace in the same application: inspect a 
 | Workspace | Implemented scope |
 |---|---|
 | Browser | Tabs, back/forward, history/bookmarks, private browsing, find, native uploads/downloads, limited PDF/media playback, optional root-only session restoration, reviewed print and PDF save |
-| Terminal and inspector | `0xO >`, 126 registered command names including disabled script-runtime entries, scoped semantic discovery, supported same-origin frames, reviewed interaction |
+| Terminal and inspector | `bowl >`, 126 registered command names including disabled script-runtime entries, scoped semantic discovery, supported same-origin frames, reviewed interaction |
 | Data | Text/link/image metadata/table extraction, in-memory transforms, producer-owned dataset previews and reviewed CSV/JSON exports |
 | Workflows | Strict declarative JSON, bounded execution, parameter review, opt-in manual recorder; no executable JavaScript |
 | Network and security | Opt-in redacted network metadata; passive headers/cookies/forms/storage/transport observations; fixed authorized loopback checks |
@@ -36,9 +36,9 @@ Graphite Dark, single compact terminal header, on-demand search, independent fou
 
 ## Phase 12 local development preview
 
-The feature branch adds a genuine Linux System Terminal alongside the existing 0xO > browser console, multiple local shell/interpreter sessions with horizontal/vertical splits and center placement, a single-folder project workspace, bounded file explorer with recursive filename search and directory-change notifications, CodeMirror source editor with per-file editing state and external conflict handling, explicit local file execution with interpreter/cwd selection, and workspace trust. The Linux PTY backend requires system CPython 3; no native addon or automatic interpreter installation. Local code has normal OS permissions and does not automatically connect to browser tabs. Phase 12.1 hosted native qualification and exact-revision packaging status are tracked in the [acceptance report](docs/phase12-acceptance.md); physical and independent review remain outstanding. The original screenshot gallery remains a historical verified baseline.
+The feature branch adds a genuine Linux System Terminal alongside the existing bowl > browser console, multiple local shell/interpreter sessions with horizontal/vertical splits and center placement, a single-folder project workspace, bounded file explorer with recursive filename search and directory-change notifications, CodeMirror source editor with per-file editing state and external conflict handling, explicit local file execution with interpreter/cwd selection, and workspace trust. The Linux PTY backend requires system CPython 3; no native addon or automatic interpreter installation. Local code has normal OS permissions and does not automatically connect to browser tabs. Phase 12.1 hosted native qualification and exact-revision packaging status are tracked in the [acceptance report](docs/phase12-acceptance.md); physical and independent review remain outstanding. The original screenshot gallery remains a historical verified baseline.
 
-[Native terminal](docs/native-terminal.md) · [Project workspace](docs/project-workspace.md) · [Workspace trust](docs/workspace-trust.md) · [SDK roadmap](docs/sdk-roadmap.md) · [Official SDK repository](https://github.com/0xBokare/0xOwl-SDK) (not implemented).
+[Native terminal](docs/native-terminal.md) · [Project workspace](docs/project-workspace.md) · [Workspace trust](docs/workspace-trust.md) · [SDK roadmap](docs/sdk-roadmap.md) · [Official SDK repository](https://github.com/0xBokare/0xOwl-SDK). The independent SDK has hosted integration qualification; see its rebranding branch.
 
 ## Phase 12 native development screenshots
 
@@ -54,7 +54,7 @@ Real native acceptance captures, including the original console, local project w
 
 ## Application screenshots
 
-![0xOwl Graphite developer layout with native browser, inspector and terminal](docs/assets/screenshots/developer-layout.webp)
+![Historical 0xOwl Graphite developer layout with native browser, inspector and terminal](docs/assets/screenshots/developer-layout.webp)
 
 *Developer preset — native Chromium page, workspace and compact terminal.*
 
@@ -68,7 +68,7 @@ Real native acceptance captures, including the original console, local project w
 
 *Security Analyst preset — network metadata and terminal.*
 
-[Explore the full native screenshot gallery](docs/assets/screenshots/README.md) · [Learn workspace placement](docs/workspace-layout.md). These are genuine Phase 11 native X11 captures from [fully verified revision 7d66014](https://github.com/0xBokare/zero-brouser/actions/runs/50012643786), using synthetic local fixtures. The gallery records image checksums and source provenance.
+[Explore the full native screenshot gallery](docs/assets/screenshots/README.md) · [Learn workspace placement](docs/workspace-layout.md). These are historical pre-Bowl Phase 11 native X11 captures from [fully verified revision 7d66014](https://github.com/0xBokare/zero-brouser/actions/runs/50012643786), using synthetic local fixtures. The gallery records image checksums and source provenance.
 
 ## Installation
 
@@ -93,12 +93,12 @@ See [installation and FUSE troubleshooting](docs/getting-started/installation.md
 Open the terminal (Ctrl+backtick or the browser controls), then use the built-in practice page. The displayed prompt is shown for context; type only the command after it.
 
 ```text
-0xO > demo open
-0xO > help "page scan"
-0xO > page scan 100
-0xO > element list 0 10
-0xO > extract table
-0xO > dataset view 0 20
+bowl > demo open
+bowl > help "page scan"
+bowl > page scan 100
+bowl > element list 0 10
+bowl > extract table
+bowl > dataset view 0 20
 ```
 
 Inspect a returned reference using `element info` followed by that reference. Review the data and explicitly select a save destination if you run `export csv`. Close the terminal with its header control. See [first-use guide](docs/getting-started/quick-start.md) and [command reference](docs/reference/terminal-commands.md).
@@ -143,7 +143,7 @@ Chromium sandboxing, context isolation, restricted local IPC, exact origin/docum
 
 ## Documentation
 
-| Start using 0xOwl | Develop and review |
+| Start using Bowl | Develop and review |
 |---|---|
 | [Installation](docs/getting-started/installation.md) | [Development setup](docs/developer-guide/development-setup.md) |
 | [Browser interface](docs/user-guide/browser-interface.md) | [Architecture](docs/developer-guide/architecture.md) |
@@ -190,7 +190,7 @@ Repository name remains `zero-brouser` until separately authorized and cleared. 
 
 ### Phase 12.2 native host terminal qualification
 
-System Terminal is the real Linux shell, not the 0xOwl Console command interpreter. It supports normal host filesystem access, installed tools, manual virtual environments and ordinary sudo/package-manager commands under OS permissions. No command-name whitelist, automatic installations, application-owned elevation or browser SDK credentials. Choose the default account shell or a preferred profile; the explicit mode/profile preference is remembered without starting a process automatically. Run File also accepts an explicitly authorized absolute interpreter path. See [Kali terminal quick start](docs/native-terminal.md), [Phase 12.2 evidence and limitations](docs/phase12-acceptance.md), and [physical checklist](docs/maintainer/physical-testing.md).
+System Terminal is the real Linux shell, not the Bowl Console command interpreter. It supports normal host filesystem access, installed tools, manual virtual environments and ordinary sudo/package-manager commands under OS permissions. No command-name whitelist, automatic installations, application-owned elevation or browser SDK credentials. Choose the default account shell or a preferred profile; the explicit mode/profile preference is remembered without starting a process automatically. Run File also accepts an explicitly authorized absolute interpreter path. See [Kali terminal quick start](docs/native-terminal.md), [Phase 12.2 evidence and limitations](docs/phase12-acceptance.md), and [physical checklist](docs/maintainer/physical-testing.md).
 
 ## Experimental local automation (Phase 13)
 

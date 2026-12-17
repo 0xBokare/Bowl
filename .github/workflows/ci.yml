@@ -160,9 +160,9 @@ jobs:
         run: |
           mkdir -p test-diagnostics/launcher-icons
           cp squashfs-root/zero-brouser.desktop test-diagnostics/launcher-icons/
-          for size in 16 32 48 64 128 256 512; do
-            cp "squashfs-root/usr/share/icons/hicolor/${size}x${size}/apps/zero-brouser.png" "test-diagnostics/launcher-icons/0xowl-$size.png"
-            cmp "src/assets/0xowl-$size.png" "test-diagnostics/launcher-icons/0xowl-$size.png"
+          for size in 16 24 32 48 64 128 256 512; do
+            cp "squashfs-root/usr/share/icons/hicolor/${size}x${size}/apps/zero-brouser.png" "test-diagnostics/launcher-icons/bowl-$size.png"
+            cmp "src/assets/bowl-$size.png" "test-diagnostics/launcher-icons/bowl-$size.png"
           done
       - name: Launch extracted AppImage with sandbox enabled
         id: extracted
@@ -211,7 +211,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() && steps.extracted.outcome == 'success' && success() }}
         with:
-          name: 0xowl-linux
+          name: bowl-linux
           path: dist/*.AppImage
           if-no-files-found: error
 
