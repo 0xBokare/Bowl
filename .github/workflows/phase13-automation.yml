@@ -51,6 +51,7 @@ jobs:
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y openbox wmctrl xdotool scrot squashfs-tools binutils python3-pyatspi at-spi2-core dbus-x11 xclip
+      - run: node node_modules/electron/install.js
       - run: npm run build && npm run package:linux
       - name: Verify both packaged application forms
         run: |
