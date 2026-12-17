@@ -187,3 +187,7 @@ MIT project license: [LICENSE](LICENSE). Distributed third-party components have
 Developed by **0xBokare** · [GitHub](https://github.com/0xBokare) · [LinkedIn](https://www.linkedin.com/in/0xBokare/).
 
 Repository name remains `zero-brouser` until separately authorized and cleared. [Historical README at Phase 10.3](https://github.com/0xBokare/zero-brouser/blob/ec11e0032200b9feca6293342a60f2b48f4881ff/README.md).
+
+### Phase 12.2 native host terminal qualification
+
+System Terminal is the real Linux shell, not the 0xOwl Console command interpreter. It supports normal host filesystem access, installed tools, manual virtual environments and ordinary sudo/package-manager commands under OS permissions. No command-name whitelist, automatic installations, application-owned elevation or browser SDK credentials. Choose the default account shell or a preferred profile; the explicit mode/profile preference is remembered without starting a process automatically. Run File also accepts an explicitly authorized absolute interpreter path. See [Kali terminal quick start](docs/native-terminal.md), [Phase 12.2 evidence and limitations](docs/phase12-acceptance.md), and [physical checklist](docs/maintainer/physical-testing.md).
