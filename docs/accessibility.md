@@ -34,3 +34,15 @@ At `bc71c73`, the [full native CI](https://github.com/0xBokare/zero-brouser/acti
 ### Phase 11 continuation
 
 Group tabs now expose tab/panel relationships and Home/End/arrow navigation, with one selected tab in the tab order. Splitters support axis-specific arrow keys, Home/End limits, Escape/pointer cancellation and visible focus. The extended native probe exercises the actual Chromium AX tree and overlay keyboard geometry, not an emulated claim of Orca speech. See [extended run](https://github.com/0xBokare/zero-brouser/actions/runs/50023884679) for results. Physical screen reader and independent acceptance remain open.
+
+### Measured extended native results — e141baa
+
+[Extended CI 50023884679](https://github.com/0xBokare/zero-brouser/actions/runs/50023884679) passed. 11 named browser controls at each requested 1024×768, 1280×720, 1366×768 and 1920×1080 window (last actual 1919×1079). Group tabs and named tabpanel observed in the actual Chromium AX tree; one selected tab in the tab order; Home/End/arrow navigation moved focus; separator bounds and overlay keyboard geometry passed. Visible focus was 2px; reduced-motion emulation returned 0.00001s transition/animation durations.
+
+| Sampled token contrast against surface | Dark | Light |
+|---|---:|---:|
+| Primary text | 14.21:1 | 14.65:1 |
+| Muted text | 6.86:1 | 6.39:1 |
+| Focus | 8.27:1 | 6.95:1 |
+
+No claim of full rendered WCAG conformance, physical scaling or actual Orca speech.
