@@ -5,7 +5,7 @@ const {guard}=require('../../core/commands.cjs');
 const elements=require('../../core/elements.cjs'),extraction=require('../../core/extraction.cjs');
 const {safeURL}=require('../../core.cjs');
 const originOf=t=>{try{const u=new URL(t.contents.getURL());return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password?u.origin:null;}catch{return null;}};
-function safeRow(row){if(!row||row.sensitive||!row.visible)return null;return {ref:row.id,tag:String(row.tag||'').slice(0,32),role:String(row.type||'').slice(0,64),name:String(row.name||'').slice(0,200),visible:!!row.visible,enabled:!!row.enabled,frame:'main',generation:row.scanGeneration};}
+function safeRow(row){if(!row||row.sensitive||row.protocolRestrictedName||!row.visible)return null;return {ref:row.id,tag:String(row.tag||'').slice(0,32),role:String(row.type||'').slice(0,64),name:String(row.name||'').slice(0,200),visible:!!row.visible,enabled:!!row.enabled,frame:'main',generation:row.scanGeneration};}
 function createAdapter({tabs,current,isActive,isClosing,executor,dialog,window,state,version}){
  function validate(scope,visible=true){const t=tabs.get(scope.tabId);
   if(!t||t!==scope.tab||isClosing()||t.retiring||t.contents.isDestroyed()||t.contents.isCrashed()||executor.recoveries.has(t.id))throw error('BROWSER_UNAVAILABLE');
@@ -16,7 +16,7 @@ function createAdapter({tabs,current,isActive,isClosing,executor,dialog,window,s
   if(visible&&!t.isInteractive())throw error('TARGET_NOT_AUTHORIZED');return t;
  }
  function capture(){const t=current();if(t.private)throw error('PRIVATE_TAB_DENIED');const origin=originOf(t);if(!origin||t.contents.isLoading())throw error('TARGET_NOT_AUTHORIZED');const scope={tab:t,tabId:t.id,documentId:t.refs.document,origin,references:new Set(),generation:null,navigationDispatched:false};validate(scope,false);return scope;}
- function ref(t,scope,value){if(scope.generation!==t.refs.generation||!scope.references.has(value))throw error('STALE_ELEMENT');let row;try{row=t.refs.resolve(value);}catch{throw error('STALE_ELEMENT');}if(row.sensitive||row.frameOrigin!==scope.origin||row.documentId!==scope.documentId)throw error('STALE_ELEMENT');return row;}
+ function ref(t,scope,value){if(scope.generation!==t.refs.generation||!scope.references.has(value))throw error('STALE_ELEMENT');let row;try{row=t.refs.resolve(value);}catch{throw error('STALE_ELEMENT');}if(row.sensitive||row.protocolRestrictedName||row.frameOrigin!==scope.origin||row.documentId!==scope.documentId)throw error('STALE_ELEMENT');return row;}
  function rows(t,scope){if(scope.generation!==t.refs.generation)throw error('STALE_ELEMENT');return t.refs.list().filter(x=>scope.references.has(x.id)&&x.frameOrigin===scope.origin).map(safeRow).filter(Boolean);}
  const meta=t=>({tabId:t.id,documentId:t.refs.document,origin:originOf(t),title:String(t.contents.getTitle()).slice(0,512)});
  async function perform(scope,method,p,spec,external,label){
@@ -38,7 +38,7 @@ function createAdapter({tabs,current,isActive,isClosing,executor,dialog,window,s
    if(method==='element.list')return {elements:rows(t,scope).slice(p.offset,p.offset+p.limit)};
    if(method==='element.find'){const matches=rows(t,scope).filter(x=>x.name.toLowerCase()===p.name.toLowerCase()&&(!p.role||x.role===p.role));return {elements:matches};}
    if(p.ref){const row=ref(t,scope,p.ref);
-    const live=async()=>{try{return await elements.withNode(t,row,scope.documentId,signal,async id=>{const actual=await elements.call(t,scope.documentId,signal,id,elements.inspect,[false]);if(!actual.connected||actual.sensitive)throw error('STALE_ELEMENT');if(actual.visible){const ax=await elements.send(t,scope.documentId,signal,'Accessibility.getPartialAXTree',{backendNodeId:row.backendNodeId,fetchRelatives:false});elements.assertSemanticIdentity(row,ax.nodes[0],actual.tag);}return actual;});}catch(e){check();if(e.code==='STALE_ELEMENT'||e.code==='STALE'||!e.code)throw error('STALE_ELEMENT');throw e;}};
+    const live=async()=>{try{return await elements.withNode(t,row,scope.documentId,signal,async id=>{const actual=await elements.call(t,scope.documentId,signal,id,elements.inspect,[false]);if(!actual.connected||actual.sensitive||actual.protocolRestrictedName||actual.inputType==='hidden')throw error('STALE_ELEMENT');if(actual.visible){const ax=await elements.send(t,scope.documentId,signal,'Accessibility.getPartialAXTree',{backendNodeId:row.backendNodeId,fetchRelatives:false});elements.assertSemanticIdentity(row,ax.nodes[0],actual.tag);}return actual;});}catch(e){check();if(e.code==='STALE_ELEMENT'||e.code==='STALE'||!e.code)throw error('STALE_ELEMENT');throw e;}};
     if(method==='element.info'||method==='element.exists'){
      const actual=await live();check();if(!actual.connected||actual.sensitive)throw error('STALE_ELEMENT');return method==='element.exists'?{exists:true}:{...safeRow({...row,visible:true}),visible:!!actual.visible,enabled:!!actual.enabled};
     }
