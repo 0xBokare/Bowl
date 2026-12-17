@@ -18,10 +18,10 @@ function inventoryAsar(file){const stat=fs.lstatSync(file);if(!stat.isFile()||st
  if(Object.hasOwn(item,'link')){if(typeof item.link!=='string'||item.link.length>4096||path.posix.isAbsolute(item.link)||item.link.split('/').some(x=>x==='..'||x===''||x==='.')||/[\\\x00-\x1f\x7f]/.test(item.link))throw Error('Unsafe ASAR link');files.push({path:rel,type:'link',target:item.link});continue;}
  const size=item.size;if(!Number.isSafeInteger(size)||size<0||(bytes+=size)>MAX_BYTES)throw Error('Invalid ASAR size');const metadata=/(^|\/)package\.json$/.test(rel)&&size<=256*1024;let evidence;
  if(item.unpacked===true)evidence=insideUnpacked(file+'.unpacked',next,size,metadata);
- else{if(typeof item.offset!=='string'||! /^(0|[1-9]\d*)$/.test(item.offset))throw Error('Invalid ASAR offset');const offset=Number(item.offset);if(!Number.isSafeInteger(offset)||offset>stat.size-start||size>stat.size-start-offset)throw Error('ASAR payload outside archive');if(size)ranges.push([offset,offset+size]);evidence=hashRange(fd,start+offset,size,metadata);}
+ else{if(typeof item.offset!=='string'||! /^(0|[1-9]\d*)$/.test(item.offset))throw Error('Invalid ASAR offset');const offset=Number(item.offset);if(!Number.isSafeInteger(offset)||offset>stat.size-start||size>stat.size-start-offset)throw Error('ASAR payload outside archive');if(size)ranges.push([offset,offset+size,rel]);evidence=hashRange(fd,start+offset,size,metadata);}
  files.push({path:rel,type:'file',bytes:size,unpacked:item.unpacked===true,...evidence});
  }}
- walk(header.files,[]);ranges.sort((a,b)=>a[0]-b[0]);for(let i=1;i<ranges.length;i++)if(ranges[i][0]<ranges[i-1][1])throw Error('Overlapping ASAR entries');
- return {schemaVersion:1,files:files.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0),totalMemberBytes:bytes,limitations:'Member bytes and package.json declarations, not verified license conclusions. Links recorded without following. Bundled renderer code and static native libraries still need separate attribution.'};
+ walk(header.files,[]);ranges.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);let sharedRanges=0;for(let i=1;i<ranges.length;i++){const a=ranges[i-1],b=ranges[i];if(a[0]===b[0]&&a[1]===b[1]){sharedRanges++;continue;}if(b[0]<a[1])throw Error('Partially overlapping ASAR entries: '+a[2]+' and '+b[2]);}
+ return {schemaVersion:1,files:files.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0),totalMemberBytes:bytes,sharedRanges,limitations:'Member bytes and package.json declarations, not verified license conclusions. Links recorded without following. Bundled renderer code and static native libraries still need separate attribution.'};
  }finally{fs.closeSync(fd);}}
 module.exports={inventoryAsar};
