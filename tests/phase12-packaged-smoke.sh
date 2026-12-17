@@ -2,10 +2,11 @@
 # Exercise the extracted AppImage's actual UI using X11, without debugging ports or privileged test APIs.
 set -euo pipefail
 binary="$1"
+label="${2:-phase12-packaged}"
 test -x "$binary"
 profile=$(mktemp -d)
 mkdir -p test-diagnostics
-log=test-diagnostics/phase12-packaged.log
+log="test-diagnostics/$label.log"
 openbox >/tmp/owl-phase12-packaged-wm.log 2>&1 &
 wm=$!
 pid=""
@@ -39,11 +40,11 @@ width=$(sed -n 's/^WIDTH=//p' <<<"$geometry")
 height=$(sed -n 's/^HEIGHT=//p' <<<"$geometry")
 test "$width" -ge 1200
 test "$height" -ge 800
-scrot -o test-diagnostics/phase12-packaged-console.png
+scrot -o "test-diagnostics/$label-console.png"
 # Profile selector lies in the console header near the right; bottom dock defaults to 230px.
 xdotool mousemove --window "$window" "$((width-265))" "$((height-235))" click 1 key End Return
 sleep 1
-scrot -o test-diagnostics/phase12-packaged-system-selection.png
+scrot -o "test-diagnostics/$label-system-selection.png"
 # New session button follows the two profile/session selectors in the native header.
 node tests/native-browser-dialog.cjs 'Native local execution' allow &
 dialog=$!
@@ -56,7 +57,7 @@ xdotool key Return
 for i in $(seq 1 100); do if [ -f "$marker" ] && grep -Fxq PHASE12_PACKAGED_OK "$marker"; then break; fi; sleep .1; done
 grep -Fx PHASE12_PACKAGED_OK "$marker"
 sleep 1
-scrot -o test-diagnostics/phase12-packaged-terminal.png
+scrot -o "test-diagnostics/$label-terminal.png"
 wmctrl -ic "$window"
 for i in $(seq 1 150); do
   if ! kill -0 "$pid" 2>/dev/null; then

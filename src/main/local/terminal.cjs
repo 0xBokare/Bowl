@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawn}=require('node:child_process'),{randomUUID}=require('node:crypto'),{StringDecoder}=require('node:string_decoder');
 const MAX_SESSIONS=6,MAX_OUTPUT=262144,MAX_INPUT=16384;
-function executable(p){try{const r=fs.realpathSync(p);if(!fs.statSync(r).isFile())return null;fs.accessSync(r,fs.constants.X_OK);return r;}catch{return null;}}
+function executable(p){try{const r=fs.realpathSync(p);if(!fs.statSync(r).isFile())return null;fs.accessSync(p,fs.constants.X_OK);return p;}catch{return null;}}
 // Explicit custom executable consent uses its lexical path (venv symlinks
 // matter to Python) and rechecks the selected target identity before launch.
 function inspectInterpreter(input){

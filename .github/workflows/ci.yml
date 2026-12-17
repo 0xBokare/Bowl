@@ -134,6 +134,7 @@ jobs:
           sudo chown root:root dist/linux-unpacked/chrome-sandbox
           sudo chmod 4755 dist/linux-unpacked/chrome-sandbox
           xvfb-run -a bash tests/packaged-smoke.sh "$PWD/dist/linux-unpacked/zero-brouser"
+          xvfb-run -a -s '-screen 0 1600x1000x24' bash tests/phase12-packaged-smoke.sh "$PWD/dist/linux-unpacked/zero-brouser" phase12-unpacked
       - run: npm run package:linux
         id: package
         if: ${{ !cancelled() && steps.unpacked.outcome == 'success' }}

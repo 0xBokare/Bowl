@@ -3,7 +3,7 @@
 // to explicitly authorized GitHub-hosted disposable Linux jobs.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict');
 const {execFileSync,spawnSync}=require('node:child_process');
-const {createTerminalManager,available,profiles}=require('../src/main/local/terminal.cjs');
+const {createTerminalManager,available,profiles,inspectInterpreter}=require('../src/main/local/terminal.cjs');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,label,ms=15000){const end=Date.now()+ms;while(Date.now()<end){if(fn())return;await delay(40);}throw Error('Host parity timeout: '+label);}
 function installed(pkg){const p=spawnSync('/usr/bin/dpkg-query',['-W','-f=${Status}',pkg],{encoding:'utf8'});return p.status===0&&p.stdout.trim()==='install ok installed';}
@@ -31,6 +31,8 @@ async function main(){
   await run('python','printf \'import sys; print("PYTHON_OK", sys.argv[1])\\n\' > demo.py && python3 demo.py "arg with spaces" | grep -Fx "PYTHON_OK arg with spaces"');
   await run('node','printf \'console.log("NODE_OK", process.argv[2])\\n\' > demo.mjs && node demo.mjs "arg with spaces" | grep -Fx "NODE_OK arg with spaces"');
   await run('venv','python3 -m venv .venv && . .venv/bin/activate && python -c "import sys; assert sys.prefix != sys.base_prefix" && python -m pip --version',90000);
+  const customScript=path.join(root,'venv-proof.py');fs.writeFileSync(customScript,'import sys\nassert sys.prefix != sys.base_prefix\nprint("CUSTOM_VENV_OK")\n');
+  const custom=inspectInterpreter(path.join(root,'.venv/bin/python'));const selected=m.create({profile:'python',cwd:root,script:customScript,interpreter:custom});await until(()=>m.get(selected.id).status==='exited','explicit venv interpreter');assert.equal(m.get(selected.id).exitCode,0);assert(m.read(selected.id,0).entries.map(e=>e.text).join('').includes('CUSTOM_VENV_OK'));await m.close(selected.id);m.select(session.id);results.push({label:'custom_venv',exit:0});console.log('HOST_PARITY_PASS custom_venv 0');
   await run('venv_continuity','test "$VIRTUAL_ENV" = "$PWD/.venv" && test "$(command -v python)" = "$VIRTUAL_ENV/bin/python" && deactivate && test -z "$VIRTUAL_ENV"');
   await run('git','git init -q && git add demo.py && git status --porcelain | grep -Fx "A  demo.py"');
   await run('package_info','apt --version && apt-cache policy tree && dpkg --print-architecture && dpkg-query -W bash && npm --version');
@@ -67,6 +69,23 @@ async function main(){
    await delay(200);after=cursor();send("printf '\\nOWL_%s:%s\\n' 'sudo_interrupt' \"$?\"\n");
    await until(()=>/(?:^|\r?\n)OWL_sudo_interrupt:\d+\r?\n/.test(out(after)),'sudo foreground exit code');
    const exit=Number(out(after).match(/(?:^|\r?\n)OWL_sudo_interrupt:(\d+)\r?\n/)[1]);assert.equal(exit,130);results.push({label:'sudo_interrupt',exit,elapsedMs:Date.now()-interruptStart});console.log('HOST_PARITY_PASS sudo_interrupt '+exit);
+
+   // Verify cleanup claims against an actual elevated child, without elevating
+   // Electron or sending privileged cleanup signals. Fixture expires by itself.
+   for(const mode of ['close','helper_loss']){
+    const fixture=m.create({profile:'bash',cwd:root});const read=()=>m.read(fixture.id,0).entries.map(e=>e.text).join('');
+    await until(()=>m.get(fixture.id).pid&&read().length>0,'elevated '+mode+' shell');
+    const marker=path.join(root,'sudo-'+mode+'.pid');
+    m.input(fixture.id,"sudo -n /bin/sh -c 'echo $$ > \"$1\"; exec /bin/sleep 8' sh "+JSON.stringify(marker)+"\n");
+    await until(()=>fs.existsSync(marker)&&Number(fs.readFileSync(marker,'utf8'))>1,'elevated '+mode+' PID');
+    const pid=Number(fs.readFileSync(marker,'utf8')),proc='/proc/'+pid+'/status';
+    assert.match(fs.readFileSync(proc,'utf8'),/^Uid:\s+0\s+0\s+0\s+0/m);
+    const running=()=>{try{return !/^State:\s+Z/m.test(fs.readFileSync(proc,'utf8'));}catch(e){if(e.code==='ENOENT')return false;throw e;}};
+    if(mode==='close')await m.stop(fixture.id);else{m.get(fixture.id).child.kill('SIGKILL');await until(()=>m.get(fixture.id).status==='exited','helper lost');}
+    const cleanup=m.get(fixture.id).cleanup,survived=running();if(survived||mode==='helper_loss')assert.equal(cleanup,'unconfirmed');
+    if(cleanup==='unconfirmed'){await assert.rejects(m.close(fixture.id),/cleanup unconfirmed/);await until(()=>!running(),'bounded fixture natural exit',12000);await m.close(fixture.id,{dismiss:true});}else await m.close(fixture.id);
+    results.push({label:'elevated_'+mode,cleanup,survived});console.log('HOST_PARITY_PASS elevated_'+mode+' '+cleanup+' survivor='+survived);
+   }m.select(session.id);
 
   }else results.push({label:'sudo_and_package_install',status:'NOT TESTED: disposable CI not authorized'});
   send('exit 7\n');await until(()=>m.get(session.id).status==='exited','exit status');assert.equal(m.get(session.id).exitCode,7);assert.equal(m.get(session.id).cleanup,'confirmed');await m.close(session.id);
