@@ -49,8 +49,17 @@ async function main(){
    assert.equal(process.env.GITHUB_ACTIONS,'true');assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
    await run('sudo_noninteractive','sudo -n -v && test "$(sudo -n id -u)" = 0');
    // This is deliberately noninteractive sudo; no password authentication claim.
-   after=cursor();send("sudo -n /bin/sleep 20; printf '\\nOWL_%s:%s\\n' 'sudo_interrupt' \"$?\"\n");await delay(1000);send('\x03');
-   await until(()=>/(?:^|\r?\n)OWL_sudo_interrupt:(?:130|1)\r?\n/.test(out(after)),'sudo foreground cancellation');results.push({label:'sudo_interrupt',verified:true});
+   const pidFile=path.join(root,'sudo-fixture.pid');
+   after=cursor();send("sudo -n /bin/sh -c 'echo $ > \"$1\"; exec /bin/sleep 20' sh "+JSON.stringify(pidFile)+"\n");
+   await until(()=>fs.existsSync(pidFile)&&Number(fs.readFileSync(pidFile,'utf8'))>1,'elevated foreground startup');
+   const elevated=Number(fs.readFileSync(pidFile,'utf8'));const statusPath='/proc/'+elevated+'/status';assert.match(fs.readFileSync(statusPath,'utf8'),/^Uid:\s+0\s+0\s+0\s+0/m);
+   const interruptStart=Date.now();send('\x03');
+   await until(()=>{try{return /^State:\s+Z/m.test(fs.readFileSync(statusPath,'utf8'));}catch(e){if(e.code==='ENOENT')return true;throw e;}},'elevated foreground process exited after Ctrl+C',6000);
+   // Interactive Bash may discard commands following an interrupted foreground job.
+   // Read its status on a separate input line, not a chained command.
+   await delay(200);after=cursor();send("printf '\\nOWL_%s:%s\\n' 'sudo_interrupt' \"$?\"\n");
+   await until(()=>/(?:^|\r?\n)OWL_sudo_interrupt:\d+\r?\n/.test(out(after)),'sudo foreground exit code');
+   const exit=Number(out(after).match(/(?:^|\r?\n)OWL_sudo_interrupt:(\d+)\r?\n/)[1]);assert.equal(exit,130);results.push({label:'sudo_interrupt',exit,elapsedMs:Date.now()-interruptStart});console.log('HOST_PARITY_PASS sudo_interrupt '+exit);
    const pkg=['tree','hello','figlet'].find(x=>!installed(x));assert(pkg,'No absent approved harmless fixture package');
    await run('package_install','sudo -n apt-get -o DPkg::Lock::Timeout=30 install -y --no-install-recommends '+pkg,180000);
    assert(installed(pkg),'Host package DB did not record installation');
