@@ -1,0 +1,11 @@
+# Phase 10.5 — final closure checkpoint
+
+Product 0xOwl 0.0.1, MIT, Linux x64. Base 34a0ce7a412627636247609b6572f607ec556a9d (Phase 10.4 push/PR passed). Branch phase-10.5/final-closure. This is a closure phase, not a feature expansion or release.
+
+Implemented notification-only session delegation, actual ASAR member inventory + SPDX checksums + independent retrieval, exact-dedup support with regression, shared print fixture comparison, native guest permission/scope/examples probe. Initial targeted inventory failed on legitimate exact dedup; corrected in 349f337. Print marker wrapped; corrected in 0b4d804a70a60d4bd74d35e815c7bb9a1c2e3d8a. Initial extended probe syntax failure corrected 753d7ab; next run failed detached background timeout. 81dbccc distinguishes noncompletion from denial; any inconclusive result remains unqualified. No failure is erased.
+
+Same-source 0b4d804a70a60d4bd74d35e815c7bb9a1c2e3d8a: full [49973124403](https://github.com/0xBokare/zero-brouser/actions/runs/49973124403), stability [49973124485](https://github.com/0xBokare/zero-brouser/actions/runs/49973124485), targeted [49973124543](https://github.com/0xBokare/zero-brouser/actions/runs/49973124543) passed. 179 unit tests, 12 historical stages, 20 essential stages, 300 cycles. Benchmark hosted AMD EPYC, startup 434/441 ms, shutdown 40/35 ms; aggregate idle 704128/699068 KiB. Soak hosted Intel Xeon 6975P-C, two available CPUs, 15702 MiB RAM, initial 528412 KiB; before idle 945064 KiB, after idle 756664 KiB, one window/two live contents. These are synthetic measurements, not physical Kali qualification or leak-free proof.
+
+Direct PDF 17118 bytes, one page, Unicode/table marker, embedded/subset CID TrueType; virtual CUPS 765 bytes, Type 3 Custom, extracted dingbats, 120 matching raster rows at 794x1123. Physical printer remains untested.
+
+Authoritative decision: [final acceptance](release/final-acceptance.md). [Exact artifact and hash](release/current-candidate.md). [Stack plan](maintainer/integration-plan.md). [Physical tests](maintainer/physical-testing.md). [Independent review](independent-security-review.md). No approvals assumed. Historical evidence stays intact; do not create a new phase simply to rename unfinished gates.
