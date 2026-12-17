@@ -1,5 +1,5 @@
 'use strict';
-const {requireContext,commandSchema,boundsSchema,settingsSchema,libraryActionSchema,copySchema}=require('./contracts.cjs');
+const {requireContext,commandSchema,prefillSchema,boundsSchema,settingsSchema,libraryActionSchema,copySchema}=require('./contracts.cjs');
 const {clampBounds}=require('../browser/viewport.cjs');
 const {findPage,clearFind}=require('../browser/find.cjs');
 const {performEdit}=require('../browser/editing.cjs');
@@ -24,7 +24,7 @@ function registerIpc({ipcMain,win,layout,Menu,clipboard,store,downloads,permissi
   ipcMain.handle('zero:exit',e=>{mainOnly(e);win.close();});
   ipcMain.handle('zero:edit',(e,method)=>{requireTrusted(e);performEdit(e.sender,method);return true;});
   ipcMain.handle('zero:terminal-history',(e,line,expected)=>{requireTrusted(e);if(role(e)==='workspace'||!expected)throw Error('Terminal context required');const t=current();requireContext(t,expected);if(t.private)return [];if(t.terminalHistory?.doc!==t.refs.document)t.terminalHistory={doc:t.refs.document,lines:[]};if(line!==null){if(typeof line!=='string'||!mayRemember(line))throw Error('Unsafe terminal history');t.terminalHistory.lines.push(line);t.terminalHistory.lines=t.terminalHistory.lines.slice(-100);}return [...t.terminalHistory.lines];});
-  ipcMain.handle('zero:terminal-prefill',(e,line,expected)=>{requireTrusted(e);if(role(e)==='terminal'||!expected)throw Error('Workspace context required');const t=current();requireContext(t,expected);const value=commandSchema.parse(line);if(/[\\x00-\\x1f\\x7f]/.test(value))throw Error('Invalid prefill');if(layout.snapshot().terminal==='hidden')layout.apply({action:'mode',kind:'terminal',mode:'docked'});const destination=layout.windows.get('terminal')?.webContents||win.webContents;destination.send('zero:terminal-prefill',value,expected);return true;});
+  ipcMain.handle('zero:terminal-prefill',(e,line,expected)=>{requireTrusted(e);if(role(e)==='terminal'||!expected)throw Error('Workspace context required');const t=current();requireContext(t,expected);const value=prefillSchema.parse(line);if(layout.snapshot().terminal==='hidden')layout.apply({action:'mode',kind:'terminal',mode:'docked'});const destination=layout.windows.get('terminal')?.webContents||win.webContents;destination.send('zero:terminal-prefill',value,expected);return true;});
   function requireTrusted(e){if(!trusted(e))throw Error('Untrusted IPC sender');}
   ipcMain.handle('zero:command',async(e,line,expected)=>{requireTrusted(e);const t=current();if(role(e)!=='main'&&!expected)throw Error('Tool command requires document context');if(role(e)!=='main'&&!layout.visible(role(e)))throw Error('Tool window is not visible');requireContext(t,expected);const parsed=commandSchema.safeParse(line);if(!parsed.success)return {ok:false,code:'INVALID_INPUT',message:'Invalid command payload',operationId:require('node:crypto').randomUUID(),tabId:t.id,documentId:t.refs.document,scanGeneration:t.refs.generation,durationMs:0};const pending=executor.run(t,parsed.data);state();try{return await pending;}finally{state();}});
   ipcMain.handle('zero:get-state',e=>{requireTrusted(e);return snapshot();});
