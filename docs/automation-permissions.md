@@ -1,3 +1,7 @@
 # Permissions
 
 Grant the requested set or deny. Metadata is the default reference-client capability. Discovery, extraction, interaction, navigation and events are separate opt-ins. A connection grant does not grant writes: every interaction/navigation invokes a native one-use review with unverified client label, origin and requested operation/element/value. Revalidate scope before/after review and before native dispatch. Existing executor locks and restrictions remain in force; external clients cannot use pre-approved console sessions to bypass action review. One selected normal tab, one document, one origin, main frame only. Tab switch, new document, origin change, private tab, recovery, close or unsafe visibility prevents continued access. Same-origin navigation and reload end authorization; no inherited grant. No generic coordinates, arbitrary evaluation or hidden sensitive inputs. Visible content may itself contain confidential information; approve extraction only on an appropriate page.
+
+## Phase 13.1 semantics
+
+Each issued reference is validated against the live node and semantic identity before action review and again after approval before scrolling/dispatch. Hidden referenced accessible labels and sensitive fields are not issued. Cached find/list can be stale; empty results are not proof of absence. A detached reference errors; exists does not return false. No automatic reference replacement. See [method matrix](../protocol/method-matrix.md).

@@ -195,3 +195,7 @@ System Terminal is the real Linux shell, not the 0xOwl Console command interpret
 ## Experimental local automation (Phase 13)
 
 Opt-in authenticated Linux Unix socket with explicit pairing and reviewed operations. [User guide](docs/automation-server.md) · [Protocol v1](protocol/specification.md) · [Acceptance](docs/phase13-acceptance.md). Internal Python/Node clients only; official SDK is deferred.
+
+## Phase 13.1 — SDK handoff
+
+Experimental local protocol now has a generated input/result/event/error contract, method matrix and conformance fixtures. See [SDK handoff](docs/sdk-handoff-phase14.md) and [exact-revision acceptance](docs/phase13-acceptance.md). No published SDK packages or release.

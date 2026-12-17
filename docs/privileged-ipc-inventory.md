@@ -61,3 +61,7 @@ Phase 12.2 within the existing strict local channels: preferred-profile stores a
 ## Phase 13
 
 Trusted focused main renderer automationServer IPC manages local service, pairing, approval, revocation and activity; no guest exposure. External protocol only fixed registry, never generic IPC. See [permissions](automation-permissions.md).
+
+## Phase 13.1
+
+No additional privileged channel. The existing focused trusted main-renderer automationServer IPC displays quota/connection/drain counters only. Runtime result and event validation does not expose generic IPC, shell, CDP or project filesystem capabilities.

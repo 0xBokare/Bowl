@@ -15,3 +15,7 @@ Phase 12.2 qualifies the real user-controlled Linux shell and host tools; runnin
 ## Phase 13 implementation
 
 Browser-side experimental protocol and internal reference clients exist; [v1 specification](../protocol/specification.md) is authoritative. Phase 14 owns production clients, schema conformance, exception types, event/cancellation handling, docs, packaging and independent review. SDK repository not modified.
+
+## Phase 14 handoff
+
+See [detailed handoff](sdk-handoff-phase14.md). Consume generated contracts from a verified browser checkout with revision/digest, not independently hand-maintained definitions. No production packages or SDK repository changes during Phase 13.1.

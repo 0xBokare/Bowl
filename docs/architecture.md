@@ -63,3 +63,7 @@ System Terminal forwards bounded focused input bytes through the existing CPytho
 ## Phase 13 local protocol
 
 Main-process Unix socket, strict schemas, per-connection capability authorization, existing executor and native review. See [ADR 0003](adr-0003-automation-protocol.md).
+
+## Phase 13.1
+
+Authority is revalidated on guarded native dispatch, including expiry and socket identity. Public result/event schemas are shared by runtime validation and deterministic export. Track active/draining operations and preserve executor ownership. [Method matrix](../protocol/method-matrix.md).

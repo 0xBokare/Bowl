@@ -150,3 +150,7 @@ The dedicated native workflow preflights JavaScript and shell syntax before Elec
 ## Phase 13
 
 [Actual native and packaged protocol qualification](automation-testing.md) and [acceptance record](phase13-acceptance.md).
+
+## Phase 13.1 protocol completion
+
+[Method conformance](../protocol/method-matrix.md), [event registry](../protocol/event-registry.md), [acceptance](phase13-acceptance.md). Phase 12 native regression runs on each Phase 13 branch push for exact-revision preservation.
