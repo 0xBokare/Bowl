@@ -18,6 +18,7 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/verify-lock.cjs && npm ci && npm run lint && npm run typecheck && npm run renderer:build
+      - run: mkdir -p test-diagnostics && node scripts/protocol-schema.cjs > test-diagnostics/protocol-v1-schema.json
       - run: python3 -m py_compile tests/reference-clients/python.py && node --test tests/automation-protocol.test.cjs
       - run: |
           node node_modules/electron/install.js
@@ -35,3 +36,47 @@ jobs:
           name: phase13-native-evidence
           path: test-diagnostics/
           if-no-files-found: warn
+
+  packaged:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: node scripts/verify-lock.cjs && npm ci
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y openbox wmctrl xdotool scrot squashfs-tools binutils python3-pyatspi at-spi2-core dbus-x11 xclip
+      - run: npm run build && npm run package:linux
+      - name: Verify both packaged application forms
+        run: |
+          image=$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)
+          test -n "$image"
+          chmod +x "$image"
+          "$image" --appimage-extract >/dev/null
+          for root in dist/linux-unpacked squashfs-root; do
+            sudo chown root:root "$root/chrome-sandbox"
+            sudo chmod 4755 "$root/chrome-sandbox"
+          done
+          for target in dist/linux-unpacked/zero-brouser squashfs-root/AppRun; do
+            label=phase13-$(dirname "$target" | tr / -)
+            dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' bash -e -c 'openbox >/tmp/owl13-package-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; NO_AT_BRIDGE=0 ACCESSIBILITY_ENABLED=1 timeout --signal=TERM --kill-after=10s 180s /usr/bin/python3 tests/phase13-packaged.py "$1" "$2"' _ "$PWD/$target" "$label"
+          done
+          mkdir -p test-diagnostics
+          sha256sum "$image" | tee test-diagnostics/phase13-package-sha256.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: phase13-packaged-evidence
+          path: test-diagnostics/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: phase13-qualified-appimage
+          path: dist/*.AppImage
+          if-no-files-found: error

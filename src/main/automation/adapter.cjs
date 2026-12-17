@@ -51,7 +51,12 @@ function createAdapter({tabs,current,isActive,isClosing,executor,dialog,window,s
     const choice=await dialog.showMessageBox(window(),{signal,type:'warning',title:'0xOwl automation navigation',message:'Allow external application navigation?',detail:'Unverified client: '+label+'\nTab '+scope.tabId+' · '+scope.origin+'\n'+(p.url||'Reload current document')+'\nDocument authorization ends when navigation begins.',buttons:['Deny','Allow once'],defaultId:0,cancelId:0});
     check();if(choice.response!==1)throw error('USER_DENIED');
     job.name=command;scope.navigationDispatched=true;t.protocolNavigationOrigin=scope.origin;
-    await executor.invoke(t,command,spec.args(p),signal,['browser.navigate']);
+    if(method==='page.reload'){
+     const w=t.contents;let stopped=false,gone=false;const stop=()=>{stopped=true;},crash=()=>{gone=true;};
+     w.on('did-stop-loading',stop);w.on('render-process-gone',crash);w.on('destroyed',crash);
+     try{await executor.invoke(t,command,spec.args(p),signal,['browser.navigate']);while(!stopped&&!gone){if(signal.aborted&&(w.isDestroyed()||w.isCrashed()||!w.isLoading()))break;await new Promise(r=>setTimeout(r,50));}if(gone)throw error('BROWSER_UNAVAILABLE');guard(signal);}
+     finally{w.removeListener('did-stop-loading',stop);w.removeListener('render-process-gone',crash);w.removeListener('destroyed',crash);}
+    }else await executor.invoke(t,command,spec.args(p),signal,['browser.navigate']);
     return {dispatched:true,authorizationEnds:true,verified:null};
    }
    // Use the existing fixed extraction engine and executor lock, but do not

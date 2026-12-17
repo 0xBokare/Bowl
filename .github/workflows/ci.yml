@@ -62,7 +62,8 @@ jobs:
           test -f "$source"
           opts=(-o "Dir::Etc::sourcelist=$source" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
           sudo apt-get "${opts[@]}" update
-          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool squashfs-tools binutils scrot libnss3-tools openssl python3-jsonschema ffmpeg python3-gi gir1.2-gtk-3.0 python3-pyatspi at-spi2-core dbus-x11 xclip cups cups-client printer-driver-cups-pdf poppler-utils
+          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool squashfs-tools binutils scrot libnss3-tools openssl python3-jsonschema ffmpeg python3-gi gir1.2-gtk-3.0 cups cups-client printer-driver-cups-pdf poppler-utils
+      - run: npm run renderer:build
       - name: Configure an isolated virtual PDF printer for native print qualification
         run: |
           bash tests/configure-virtual-printer.sh
@@ -135,6 +136,9 @@ jobs:
           sudo chmod 4755 dist/linux-unpacked/chrome-sandbox
           xvfb-run -a bash tests/packaged-smoke.sh "$PWD/dist/linux-unpacked/zero-brouser"
           xvfb-run -a -s '-screen 0 1600x1000x24' bash tests/phase12-packaged-smoke.sh "$PWD/dist/linux-unpacked/zero-brouser" phase12-unpacked
+      - name: Install packaged protocol accessibility test tools
+        if: ${{ !cancelled() && steps.unpacked.outcome == 'success' }}
+        run: sudo apt-get install -y python3-pyatspi at-spi2-core dbus-x11 xclip
       - name: Phase 13 unpacked automation protocol via actual desktop accessibility
         if: ${{ !cancelled() && steps.unpacked.outcome == 'success' }}
         run: |
