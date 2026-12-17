@@ -22,7 +22,7 @@ Quit other instances first and confirm the disposable directory is actually used
 ```sh
 git clone https://github.com/0xBokare/zero-brouser.git
 cd zero-brouser
-git checkout --detach 0b4d804a70a60d4bd74d35e815c7bb9a1c2e3d8a
+git checkout --detach ec11e0032200b9feca6293342a60f2b48f4881ff
 npm ci
 npm start
 ```

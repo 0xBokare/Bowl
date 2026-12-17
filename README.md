@@ -46,14 +46,14 @@ Camera, microphone and geolocation are **explicitly deferred** for the first alp
 
 ## Installation
 
-The verified internal Linux x64 package is available as a temporary [GitHub Actions candidate artifact](https://github.com/0xBokare/zero-brouser/actions/runs/49973124403/artifacts/17079523573). GitHub may require sign-in; artifacts expire. Verify the exact digest using [the current candidate record](docs/release/current-candidate.md), then launch as an ordinary non-root user. Do not disable Chromium sandboxing.
+The verified internal Linux x64 package is available as a temporary [GitHub Actions candidate artifact](https://github.com/0xBokare/zero-brouser/actions/runs/49974708861/artifacts/17079813193). GitHub may require sign-in; artifacts expire. Verify the exact digest using [the current candidate record](docs/release/current-candidate.md), then launch as an ordinary non-root user. Do not disable Chromium sandboxing.
 
 For source development, use Node.js 22.13+ (patched Node 22 recommended), npm, a graphical Linux session and Electron system libraries.
 
 ```sh
 git clone https://github.com/0xBokare/zero-brouser.git
 cd zero-brouser
-git checkout --detach 0b4d804a70a60d4bd74d35e815c7bb9a1c2e3d8a
+git checkout --detach ec11e0032200b9feca6293342a60f2b48f4881ff
 npm ci
 npm start
 ```
@@ -158,4 +158,4 @@ MIT project license: [LICENSE](LICENSE). Distributed third-party components have
 
 Developed by **0xBokare** · [GitHub](https://github.com/0xBokare) · [LinkedIn](https://www.linkedin.com/in/0xBokare/).
 
-Repository name remains `zero-brouser` until separately authorized and cleared. [Historical README at Phase 10.3](https://github.com/0xBokare/zero-brouser/blob/0b4d804a70a60d4bd74d35e815c7bb9a1c2e3d8a/README.md).
+Repository name remains `zero-brouser` until separately authorized and cleared. [Historical README at Phase 10.3](https://github.com/0xBokare/zero-brouser/blob/ec11e0032200b9feca6293342a60f2b48f4881ff/README.md).

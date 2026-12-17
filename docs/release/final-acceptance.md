@@ -25,3 +25,5 @@ Checkpoint 2026-12-17; exact qualified internal candidate: [current candidate](c
 | Future executable JS, AI, marketplace, SDK expansion, Windows/macOS | Explicitly deferred | First-alpha scope freeze | Separate future milestone only | No |
 
 See [Phase 10.5 handoff](../phase-10.5.md) for failure history and exact evidence. Historical phase documents retain their original meaning. No inferred approvals or invented results.
+
+Latest retrieval checkpoint: ec11e003, full push [49974708861](https://github.com/0xBokare/zero-brouser/actions/runs/49974708861) and extended [49974708860](https://github.com/0xBokare/zero-brouser/actions/runs/49974708860) passed; earlier same-source targeted/soak are recorded above, not silently attributed to ec11e003. PR #15 remains draft. Current documentation source is newer; no exact-head final acceptance or publication implied.
