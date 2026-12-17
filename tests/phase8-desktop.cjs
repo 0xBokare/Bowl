@@ -200,6 +200,11 @@ await stage('phase9-floating-clipboard',async()=>{
  const floatingUi=script=>floatTerminal.webContents.executeJavaScript(script);
  floatTerminal.focus();floatTerminal.webContents.focus();await floatingUi('document.querySelector("#terminal textarea").focus()');
  await until(()=>floatTerminal.webContents.isFocused()&&floatingUi('document.activeElement===document.querySelector("#terminal textarea")'));
+ // The terminal may contain a restored draft from a previous layout.
+ await until(()=>floatingUi('document.querySelector(".terminal-panel")?.dataset.terminalReady==="true"'));
+ await until(()=>floatTerminal.isFocused()&&floatTerminal.webContents.isFocused());
+ nativeKey('ctrl+c');await until(()=>floatingUi('document.querySelector(".terminal-tools").textContent.includes("0 chars")'));
+ await until(()=>ui('window.zero.getState().then(s=>!s.tabs.find(t=>t.id===s.active)?.busy)'));
  for(let i=0;i<2;i++){
   await clipboard.writeText('version','clipboard');nativeKey('ctrl+shift+v');
   await until(()=>floatingUi('document.querySelector(".terminal-tools").textContent.includes("7 chars")'));nativeKey('Return');
