@@ -47,7 +47,7 @@ async function main(){
    await input(pair.code+'\n');const d=dialog('allow',label.toLowerCase()+'-review');await approvePending();await d;
    for(let i=1;i<4;i++)await dialog('allow');
    await until(async()=> (await output()).slice(before).includes(marker+'_CLIENT_PASS'),label+' native client completion',25000);
-   const text=(await output()).slice(before);assert(text.includes(marker+'_TITLE'));assert(text.includes(marker+'_DISCOVERY'));assert(text.includes(marker+'_TABLE'));assert(text.includes(marker+'_FIXTURE_PASS'));assert(!text.includes(pair.code),'Pairing credential echoed in native terminal');
+   const text=(await output()).slice(before);assert(text.includes(marker+'_TITLE'));assert(text.includes(marker+'_DISCOVERY'));assert(text.includes(marker+'_TABLE'));assert(text.includes(marker+'_PROCESSED'));assert(text.includes(marker+'_FIXTURE_PASS'));assert(!text.includes(pair.code),'Pairing credential echoed in native terminal');
    assert.equal(await count(),label==='Python'?2:4);report.clients.push({language:label,nativePty:true,fixtureOperations:4,success:true});await shot(label.toLowerCase()+'-terminal');
    await until(async()=> (await status()).clients.length===0,'client disconnect');
   }
