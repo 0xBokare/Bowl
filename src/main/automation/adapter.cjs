@@ -2,7 +2,7 @@
 const {randomUUID}=require('node:crypto');
 const {error}=require('../../core/protocol/schemas.cjs');
 const {guard}=require('../../core/commands.cjs');
-const elements=require('../../core/elements.cjs');
+const elements=require('../../core/elements.cjs'),extraction=require('../../core/extraction.cjs');
 const {safeURL}=require('../../core.cjs');
 const originOf=t=>{try{const u=new URL(t.contents.getURL());return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password?u.origin:null;}catch{return null;}};
 function safeRow(row){if(!row||row.sensitive||!row.visible)return null;return {ref:row.id,tag:String(row.tag||'').slice(0,32),role:String(row.type||'').slice(0,64),name:String(row.name||'').slice(0,200),visible:!!row.visible,enabled:!!row.enabled,frame:'main',generation:row.scanGeneration};}
@@ -26,7 +26,7 @@ function createAdapter({tabs,current,isActive,isClosing,executor,dialog,window,s
   let deadline=false;const cancel=()=>{if(executor.jobs.get(t.id)===job){executor.abort(t);if(job.name==='open'||job.name==='reload')try{t.contents.stop();}catch{}}else controller.abort();};
   const check=()=>{guard(signal);validate(scope,true);};
   const previousGuard=t.protocolGuard,previousReview=t.protocolReview;
-  executor.jobs.set(t.id,job);t.protocolGuard=check;external.addEventListener('abort',cancel,{once:true});if(external.aborted)cancel();
+  executor.jobs.set(t.id,job);t.protocolGuard={signal,check};external.addEventListener('abort',cancel,{once:true});if(external.aborted)cancel();
   const timer=setTimeout(()=>{deadline=true;cancel();},spec.kind==='navigation'?30000:method==='page.scan'?30000:method.startsWith('wait.')?p.timeoutMs+2000:20000);timer.unref();
   try{
    check();state();
@@ -53,6 +53,16 @@ function createAdapter({tabs,current,isActive,isClosing,executor,dialog,window,s
     job.name=command;scope.navigationDispatched=true;t.protocolNavigationOrigin=scope.origin;
     await executor.invoke(t,command,spec.args(p),signal,['browser.navigate']);
     return {dispatched:true,authorizationEnds:true,verified:null};
+   }
+   // Use the existing fixed extraction engine and executor lock, but do not
+   // overwrite a user's browser dataset as a side effect of an external read.
+   if(method.startsWith('data.extract')||method==='wait.text'){
+    const kind=method==='wait.text'?'text':{ 'data.extractText':'text','data.extractLinks':'links','data.extractImages':'images','data.extractTable':'table'}[method];
+    if(!kind)throw error('UNSUPPORTED_METHOD');
+    const world=await elements.world(t,scope.documentId,signal);
+    const read=async()=>{const r=await elements.send(t,scope.documentId,signal,'Runtime.evaluate',{expression:extraction.expression(kind,true),contextId:world.contextId,returnByValue:true});if(r.exceptionDetails)throw error('BROWSER_UNAVAILABLE');check();return r.result.value;};
+    if(method!=='wait.text')return await read();
+    const start=Date.now();while(Date.now()-start<p.timeoutMs){if(String(await read()).includes(p.text))return {matched:true,elapsedMs:Date.now()-start};await new Promise(r=>setTimeout(r,100));check();}throw error('OPERATION_TIMEOUT');
    }
    if(!command)throw error('UNSUPPORTED_METHOD');
    const result=await executor.invoke(t,command,spec.args(p),signal,['page.read','page.interact','data.read']);

@@ -7,12 +7,12 @@ function equal(value,hash){return typeof value==='string'&&/^[a-f0-9]{64}$/.test
 function createServer({adapter,now=Date.now,changed=()=>{}}){
  const instance=randomUUID(),connections=new Set(),sockets=new Set(),activity=[],draining=new Set();let server=null,dir=null,socketPath=null,socketIdentity=null,dirIdentity=null,pair=null,transition=false,timer=null,enableDone=null;
  function notify(){try{changed();}catch{}}
- function record(c,method,id,status,start){activity.push({client:c.label||'Unpaired',method,id,tabId:c.scope?.tabId??null,status,durationMs:Math.max(0,now()-start)});if(activity.length>100)activity.shift();}
+ function record(c,method,id,status,start){activity.push({client:c.label||'Unpaired',method,id:createHash('sha256').update(id).digest('hex').slice(0,16),tabId:c.scope?.tabId??null,status,durationMs:Math.max(0,now()-start)});if(activity.length>100)activity.shift();}
  function send(c,value){if(c.closed||c.socket.destroyed)return false;let data;try{data=Buffer.from(JSON.stringify(value)+'\n');}catch{return false;}if(data.length>limits.response)return false;if(c.socket.writableLength+data.length>limits.response*2){end(c,'RATE_LIMITED');return false;}c.socket.write(data);return true;}
- function reply(c,id,result){if(!send(c,{version:1,id,result}))if(!c.closed)fail(c,id,error('PAYLOAD_TOO_LARGE'));}
+ function reply(c,id,result){if(send(c,{version:1,id,result}))return true;if(!c.closed)fail(c,id,error('PAYLOAD_TOO_LARGE'));return false;}
  function fail(c,id,e){send(c,{version:1,id,error:publicError(e)});}
  function event(c,name,data={}){if(c.subscribed)send(c,{version:1,event:name,sequence:++c.seq,data});}
- function end(c,reason='SESSION_REVOKED',drain=false){if(c.closed)return;if(drain&&c.operation){reply(c,c.operation.id,{dispatched:true,authorizationEnds:true,verified:null});}if(reason==='SESSION_EXPIRED'||reason==='SESSION_REVOKED')event(c,reason==='SESSION_EXPIRED'?'session.expired':'session.revoked',{reason});c.closed=true;connections.delete(c);if(c.pending){c.pending=null;}if(c.operation&&!drain)c.operation.controller.abort();if(c.operation&&drain)draining.add(c.operation.controller);if(!c.socket.destroyed){const payload=JSON.stringify({version:1,event:'session.ended',sequence:++c.seq,data:{reason}})+'\n';if(c.socket.writableLength<limits.response)c.socket.end(payload);else c.socket.destroy();const t=setTimeout(()=>c.socket.destroy(),200);t.unref();}notify();}
+ function end(c,reason='SESSION_REVOKED',drain=false){if(c.closed)return;if(drain&&c.operation){reply(c,c.operation.id,{dispatched:true,authorizationEnds:true,verified:null});if(c.closed)return;}if(reason==='SESSION_EXPIRED'||reason==='SESSION_REVOKED')event(c,reason==='SESSION_EXPIRED'?'session.expired':'session.revoked',{reason});if(c.closed)return;c.closed=true;connections.delete(c);if(c.pending){c.pending=null;}if(c.operation&&!drain)c.operation.controller.abort();if(c.operation&&drain)draining.add(c.operation.controller);if(!c.socket.destroyed){const payload=JSON.stringify({version:1,event:'session.ended',sequence:++c.seq,data:{reason}})+'\n';if(c.socket.writableLength<limits.response)c.socket.end(payload);else c.socket.destroy();const t=setTimeout(()=>c.socket.destroy(),200);t.unref();}notify();}
  function scopeInfo(scope){return {tabId:scope.tabId,documentId:scope.documentId,origin:scope.origin};}
  function info(c){return {id:c.session,label:c.label,target:scopeInfo(c.scope),capabilities:[...c.caps],expires:c.expires,operation:c.operation?{id:c.operation.id,method:c.operation.method}:null};}
  function sweep(){const time=now();if(pair&&pair.expires<=time)pair=null;for(const c of [...connections]){
@@ -26,7 +26,7 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
   try{adapter.validate(c.scope,false);if([...connections].filter(x=>x.session).length>=limits.clients)throw error('RATE_LIMITED');const value=token();c.session=randomUUID();c.hash=digest(value);c.expires=now()+limits.sessionMs;c.ids=new Set([pending.requestId]);c.mutations=0;c.subscribed=false;c.scope.references=new Set();reply(c,pending.requestId,{session:c.session,token:value,instance,...info(c)});notify();return true;}catch(e){fail(c,pending.requestId,e);end(c,publicError(e).code);return false;}}
  function revoke(id){for(const c of [...connections])if(c.session===id||c.pending?.id===id)end(c);}
  function stopAll(){pair=null;for(const c of [...connections])end(c);for(const controller of draining)controller.abort();notify();}
- async function handle(c,raw){if(c.closed)return;sweep();if(c.closed)return;let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));}catch{fail(c,null,error('INVALID_REQUEST'));end(c,'INVALID_REQUEST');return;}
+ async function handle(c,raw){if(c.closed)return;if(!socketValid()){end(c,'BROWSER_UNAVAILABLE');return;}sweep();if(c.closed)return;let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));}catch{fail(c,null,error('INVALID_REQUEST'));end(c,'INVALID_REQUEST');return;}
   const id=typeof input?.id==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(input.id)?input.id:null;
   if(input?.version!==1){fail(c,id,error('UNSUPPORTED_VERSION'));end(c,'UNSUPPORTED_VERSION');return;}
   const start=now();if(start-c.rateStart>=1000){c.rateStart=start;c.rate=0;}if(++c.rate>limits.rate){fail(c,id,error('RATE_LIMITED'));end(c,'RATE_LIMITED');return;}
@@ -36,7 +36,7 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
    c.scope=ticket.scope;c.label=p.label;c.caps=new Set(p.capabilities);c.deadline=now()+limits.approvalMs;c.pending={id:randomUUID(),requestId:id};notify();return;}
   const parsed=request.safeParse(input);if(!parsed.success){fail(c,id,error('INVALID_REQUEST'));return;}
   const q=parsed.data;if(q.instance!==instance||q.session!==c.session||!equal(q.token,c.hash)){fail(c,id,error('AUTHENTICATION_FAILED'));end(c,'AUTHENTICATION_FAILED');return;}
-  if(c.ids.has(id)){fail(c,id,error('INVALID_REQUEST'));return;}if(c.ids.size>=limits.requests){fail(c,id,error('RATE_LIMITED'));end(c,'RATE_LIMITED');return;}c.ids.add(id);
+  if(c.ids.has(id)){if(c.operation?.id===id){end(c,'INVALID_REQUEST');return;}fail(c,id,error('INVALID_REQUEST'));return;}if(c.ids.size>=limits.requests){fail(c,id,error('RATE_LIMITED'));end(c,'RATE_LIMITED');return;}c.ids.add(id);
   const spec=methods[q.method];if(!spec){fail(c,id,error('UNSUPPORTED_METHOD'));return;}
   const params=spec.params.safeParse(q.params);if(!params.success){fail(c,id,error('INVALID_REQUEST'));return;}
   if(spec.capability&&!c.caps.has(spec.capability)){fail(c,id,error('CAPABILITY_DENIED'));record(c,q.method,id,'CAPABILITY_DENIED',start);return;}
@@ -50,7 +50,7 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
   if(spec.kind!=='read'&&c.mutations>=limits.mutations){fail(c,id,error('RATE_LIMITED'));return;}
   if(spec.kind!=='read')c.mutations++;
   const controller=new AbortController(),operation={id,method:q.method,controller,navigation:spec.kind==='navigation'};c.operation=operation;notify();event(c,'operation.started',{id,method:q.method});let resultStatus='completed';
-  try{const result=await adapter.perform(c.scope,q.method,params.data,spec,controller.signal,c.label);if(!c.closed){if(controller.signal.aborted)throw error('OPERATION_CANCELLED');if(spec.kind==='navigation'){reply(c,id,result);event(c,'operation.completed',{id});end(c,'DOCUMENT_CHANGED',true);}else{adapter.validate(c.scope,false);reply(c,id,result);event(c,'operation.completed',{id});}}}
+  try{const result=await adapter.perform(c.scope,q.method,params.data,spec,controller.signal,c.label);if(!c.closed){if(controller.signal.aborted)throw error('OPERATION_CANCELLED');if(spec.kind==='navigation'){reply(c,id,result);event(c,'operation.completed',{id});end(c,'DOCUMENT_CHANGED');}else{adapter.validate(c.scope,false);if(reply(c,id,result))event(c,'operation.completed',{id});else{resultStatus='PAYLOAD_TOO_LARGE';event(c,'operation.failed',{id,code:resultStatus});}}}}
   catch(e){resultStatus=publicError(e).code;if(!c.closed){fail(c,id,e);event(c,'operation.failed',{id,code:resultStatus});}}
   finally{draining.delete(controller);if(c.operation===operation)c.operation=null;record(c,q.method,id,resultStatus,start);notify();}
  }
