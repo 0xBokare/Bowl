@@ -23,7 +23,7 @@ import {ExtensionPanel} from '../extensions/ExtensionPanel';
 import {DatasetPanel} from '../datasets/DatasetPanel';
 import {HelpPanel} from '../help/HelpPanel';
 const toolWindow=new URLSearchParams(location.search).get('toolWindow');
-const initialLayout:Layout={workspace:'hidden',terminal:'hidden',side:'right',terminalSide:'bottom',preset:'browser',tool:'browser'};
+const initialLayout:Layout={schemaVersion:1,workspace:'hidden',terminal:'hidden',side:'right',terminalSide:'bottom',preset:'browser',tool:'browser'};
 const initial:BrowserState={revision:-1,active:0,tabs:[]};
 const defaults:Settings={homepage:'https://duckduckgo.com/',startupMode:'new',searchEngine:'duckduckgo',theme:'dark',terminalFontSize:13,inspectorVisible:true,inspectorWidth:320,terminalHeight:230,activityCollapsed:false,rememberHistory:true,onboardingDismissed:false,defaultZoom:1};
 export function App(){
