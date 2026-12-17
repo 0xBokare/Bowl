@@ -28,11 +28,11 @@ function available(){return process.platform==='linux'&&!!executable('/usr/bin/p
 // Strip OSC, DCS, APC, PM and SOS strings across arbitrary chunk boundaries.
 // Keep ordinary ANSI and CSI for TTY applications. No clickable hyperlinks/OSC clipboard.
 function outputFilter(){let state='normal';return text=>{let out='';for(const c of text){if(state==='string'){if(c==='\x07'||c==='\x9c')state='normal';else if(c==='\x1b')state='stringEsc';continue;}if(state==='stringEsc'){state=c==='\\'?'normal':c==='\x1b'?'stringEsc':'string';continue;}if(state==='esc'){if(c==='\x1b')continue;if(']P_^X'.includes(c)){state='string';continue;}out+='\x1b'+c;state='normal';continue;}if(c==='\x1b'){state='esc';continue;}if(['\x90','\x98','\x9d','\x9e','\x9f'].includes(c)){state='string';continue;}if(c==='\x9c')continue;out+=c;}return out;};}
-function createTerminalManager({changed=()=>{},spawnProcess=spawn}={}){
- const sessions=new Map();let profile='console',active=null,timer=null,closing=false,groups=[],direction='horizontal',maximized=null;
+function createTerminalManager({changed=()=>{},spawnProcess=spawn,preferences={},savePreferences=()=>{}}={}){
+ const sessions=new Map();let profile=preferences.view==='system'?'system':'console',preferredView=profile,preferredProfile=['default','bash','zsh','fish','python','node'].includes(preferences.profile)?preferences.profile:'default',active=null,timer=null,closing=false,groups=[],direction='horizontal',maximized=null;
  function notify(){if(closing||timer)return;timer=setTimeout(()=>{timer=null;changed();},35);timer.unref?.();}
  function meta(s){return {id:s.id,name:s.name,profile:s.profile,cwd:s.cwd,status:s.status,exitCode:s.exitCode,pid:s.pid,generation:s.generation,script:s.script||null,interpreter:s.interpreter?.path||null,cleanup:s.cleanup||null};}
- function state(){return {available:available(),profiles:Object.keys(profiles()),profile,active,groups:groups.map(g=>({...g,sessions:[...g.sessions]})),direction,maximized,sessions:[...sessions.values()].map(meta)};}
+ function state(){return {available:available(),profiles:Object.keys(profiles()),profile,preferredProfile,active,groups:groups.map(g=>({...g,sessions:[...g.sessions]})),direction,maximized,sessions:[...sessions.values()].map(meta)};}
  function get(id){const s=sessions.get(id);if(!s)throw Error('Unknown terminal session');return s;}
  function append(s,text){if(!text)return;for(let i=0;i<text.length;i+=8192){const chunk=text.slice(i,i+8192);s.entries.push({seq:++s.seq,text:chunk});s.length+=chunk.length;}while(s.length>MAX_OUTPUT&&s.entries.length){s.length-=s.entries.shift().text.length;}notify();}
  function send(s,m){if(s.status!=='running'||!s.child||s.child.stdin.destroyed)throw Error('Terminal is not running');if(s.child.stdin.writableLength>65536)throw Error('Terminal input is busy');s.child.stdin.write(JSON.stringify(m)+'\n');}
@@ -48,7 +48,9 @@ function createTerminalManager({changed=()=>{},spawnProcess=spawn}={}){
  function size(id,weight){if(!Number.isInteger(weight)||weight<10||weight>90)throw Error('Invalid group size');group(id).weight=weight;notify();}
  function create({profile:p,cwd,script=null,interpreter=null}){if(sessions.size>=MAX_SESSIONS)throw Error('Maximum six terminal sessions; close an unused session');const id=randomUUID(),s={id,name:(script?path.basename(script):p)+' '+(sessions.size+1),profile:p,cwd,script,interpreter};start(s);sessions.set(id,s);let g=containing(active);if(!g){g={id:randomUUID(),sessions:[],active:null,weight:50};groups.push(g);}g.sessions.push(id);select(id);return meta(s);}
  function select(id){get(id);const g=containing(id);g.active=id;active=id;if(maximized&&maximized!==g.id)maximized=g.id;profile='system';notify();}
- function setProfile(value){if(!['console','system'].includes(value))throw Error('Unknown terminal view');profile=value;notify();}
+ function persistPreference(){savePreferences({view:preferredView,profile:preferredProfile});}
+ function setProfile(value){if(!['console','system'].includes(value))throw Error('Unknown terminal view');profile=value;preferredView=value;persistPreference();notify();}
+ function setPreferredProfile(value){if(!profiles()[value])throw Error('Selected interpreter is unavailable');preferredProfile=value;persistPreference();notify();}
  function read(id,after){const s=get(id);return {entries:s.entries.filter(e=>e.seq>after),first:s.entries[0]?.seq??s.seq+1,last:s.seq,session:meta(s)};}
  function input(id,text){if(id!==active||profile!=='system')throw Error('Select terminal first');const b=Buffer.from(text,'utf8');if(b.length>MAX_INPUT)throw Error('Terminal input too large');send(get(id),{kind:'input',data:b.toString('base64')});}
  function resize(id,cols,rows){if(!visible(id))throw Error('Select terminal first');const s=get(id);if(s.status==='running')send(s,{kind:'resize',cols,rows});}
@@ -59,6 +61,6 @@ function createTerminalManager({changed=()=>{},spawnProcess=spawn}={}){
  async function closeAll(){const result=await Promise.allSettled([...sessions.keys()].map(close));if(result.some(r=>r.status==='rejected'))throw Error('Some terminal processes could not be confirmed stopped');}
  function restart(id){const s=get(id);if(s.status!=='exited')throw Error('Close running terminal before restart');if(s.cleanup==='unconfirmed')throw Error('Cleanup unconfirmed; inspect external processes and dismiss session before starting another');start(s);select(id);}
  async function shutdown(){closing=true;clearTimeout(timer);await closeAll();}
- return {state,create,select,setProfile,read,input,resize,rename,stop,close,restart,closeAll,shutdown,get,available,visible,split,move,arrange,maximize,size};
+ return {state,create,select,setProfile,setPreferredProfile,read,input,resize,rename,stop,close,restart,closeAll,shutdown,get,available,visible,split,move,arrange,maximize,size};
 }
 module.exports={createTerminalManager,profiles,available,outputFilter,helperPath,hostEnvironment,inspectInterpreter};

@@ -35,14 +35,15 @@ echo PHASE10_ACTUAL_APPROVED_PHASE9_PROFILE_VERIFIED
 export XDG_CONFIG_HOME="$tmp/default-config"
 mkdir -m 700 "$XDG_CONFIG_HOME"
 launch_default(){
- local source="$1" title="$2" pid window="" rc=0
+ local source="$1" title="$2" pid electron_pid="" window="" rc=0
  echo "Default profile launch: $title ($source)"
  # Bound the entire Electron process group, including a shutdown that ignores TERM.
- timeout --signal=TERM --kill-after=5s 45s "$root/node_modules/.bin/electron" "$source" > "$tmp/default-launch.log" 2>&1 &
+ timeout --signal=TERM --kill-after=5s 45s "$root/node_modules/electron/dist/electron" "$source" > "$tmp/default-launch.log" 2>&1 &
  pid=$!
  for i in $(seq 1 100); do
   if ! kill -0 "$pid" 2>/dev/null; then cat "$tmp/default-launch.log"; wait "$pid" || true; return 1; fi
-  if ! window=$(timeout --kill-after=2s 5s wmctrl -l | awk -v title="$title" '!found && index($0,title) {print $1; found=1}'); then
+  electron_pid=$(ps -o pid= --ppid "$pid" | awk 'NR==1 {print $1}')
+  if ! window=$(timeout --kill-after=2s 5s wmctrl -lp | awk -v title="$title" -v owner="$electron_pid" '!found && owner!="" && $3==owner && index($0,title) {print $1; found=1}'); then
    echo "Window enumeration failed for $title"; break
   fi
   if [ -n "$window" ]; then break; fi
@@ -54,6 +55,11 @@ launch_default(){
   kill "$pid" 2>/dev/null || true; wait "$pid" || true
   echo "No matching window for $title"; return 1
  fi
+ # A title can appear before did-finish-load creates the initial browser tab.
+ # Give the actual owning visible window a bounded initialization interval.
+ timeout --kill-after=2s 5s wmctrl -ia "$window"
+ sleep 1
+ if ! kill -0 "$pid" 2>/dev/null; then cat "$tmp/default-launch.log"; wait "$pid" || true; return 1; fi
  if ! timeout --kill-after=2s 5s wmctrl -ic "$window"; then
   kill "$pid" 2>/dev/null || true; wait "$pid" || true
   cat "$tmp/default-launch.log"; return 1
