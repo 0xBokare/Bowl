@@ -7,4 +7,4 @@ Ctrl+C requests cancellation; Ctrl+L clears terminal; Ctrl+Shift+C/V copy/paste 
 If BUSY or stale reference occurs, cancel and wait for drain, then rescan. Recovery is explicit and may dispose a target; see [command reference](../reference/terminal-commands.md) and [clipboard behavior](../clipboard-behavior.md).
 
 ## Phase 11 draft
-Single header, contextual actions, Ctrl+Shift+F search and four-edge docking. Detach is native and recreates xterm on reattachment. See [workspace layout](../workspace-layout.md).
+Single header, contextual actions, Ctrl+Shift+F search and four-edge docking. Detach is native and recreates xterm; explicit idle normal-tab detach/reattach stages a bounded plain-text handoff. Private tabs, running operations and preset-driven moves are not covered. See [workspace layout](../workspace-layout.md).

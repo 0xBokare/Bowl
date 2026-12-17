@@ -48,3 +48,7 @@ Device grant is not an active capture indicator or stream termination. Deny medi
 
 ## Phase 11 layout
 Bounded schema-validated layout metadata only. Existing main-only layout restrictions and child role/document checks remain; no terminal output, credentials or network payloads persist through layout settings. Native windows retain sandbox, context isolation and navigation denial. Camera, microphone and geolocation remain denied in production. Visibility changes may revoke automation authorization. Independent security review remains open.
+
+### Native terminal handoff
+
+A bounded handoff is accepted only from the focused current trusted terminal owner, scoped to the active tab/document, denied for private or busy targets, and consumed only by the destination owner. It expires after 15 seconds, is single-use, sanitizes output and never writes terminal state to disk. Layout mutations discard pending handoffs. No raw command execution or page-origin privilege is added. The handoff may contain sensitive normal-tab text in memory; full security acceptance is pending.
