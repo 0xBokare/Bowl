@@ -1,8 +1,8 @@
 import {useRef,useState} from 'react';
 import type {PointerEvent,KeyboardEvent} from 'react';
-export function OverlayHandle({kind,resize=false,label}:{kind:'workspace'|'terminal';resize?:boolean;label:string}){
+export function OverlayHandle({kind,groupId,resize=false,label}:{kind:'workspace'|'terminal'|'group';groupId?:string;resize?:boolean;label:string}){
  const drag=useRef<{id:number;x:number;y:number}|null>(null),[moving,setMoving]=useState(false);
- function apply(x:number,y:number){void window.zero.layout({action:'overlay-geometry',kind,dx:resize?0:Math.round(x),dy:resize?0:Math.round(y),dw:resize?Math.round(x):0,dh:resize?Math.round(y):0}).catch(()=>{});}
+ function apply(x:number,y:number){const delta={dx:resize?0:Math.round(x),dy:resize?0:Math.round(y),dw:resize?Math.round(x):0,dh:resize?Math.round(y):0};if(kind==='group'){if(groupId)void window.zero.layout({action:'group-geometry',id:groupId,...delta}).catch(()=>{});}else void window.zero.layout({action:'overlay-geometry',kind,...delta}).catch(()=>{});}
  function cancel(){drag.current=null;setMoving(false);}
  function start(e:PointerEvent<HTMLButtonElement>){if(e.button!==0||!e.isPrimary)return;e.currentTarget.focus();e.currentTarget.setPointerCapture(e.pointerId);drag.current={id:e.pointerId,x:e.screenX,y:e.screenY};setMoving(true);e.preventDefault();}
  function finish(e:PointerEvent<HTMLButtonElement>){const d=drag.current;if(!d||d.id!==e.pointerId)return;cancel();apply(e.screenX-d.x,e.screenY-d.y);}

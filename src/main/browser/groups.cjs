@@ -1,15 +1,17 @@
 'use strict';
 const {z}=require('zod'),{randomUUID}=require('node:crypto');
 const groupTool=z.enum(['workflows','operations','scripts','network','security','extensions','datasets','library','settings','help']);
-const side=z.enum(['left','right','top','bottom','center']),id=z.string().uuid(),size=z.number().int().min(140).max(600);
-const group=z.strictObject({id,tabs:z.array(groupTool).min(1).max(10),active:groupTool,side,size}).refine(g=>g.tabs.includes(g.active)&&new Set(g.tabs).size===g.tabs.length);
+const side=z.enum(['left','right','top','bottom','center','overlay','detached']),id=z.string().uuid(),size=z.number().int().min(140).max(600);
+const rect=z.strictObject({x:z.number().int().min(-30000).max(30000),y:z.number().int().min(-30000).max(30000),width:z.number().int().min(300).max(4000),height:z.number().int().min(200).max(3000)});
+const external=g=>['overlay','detached'].includes(g.side),mainOnly=t=>['library','settings','help'].includes(t);
+const group=z.strictObject({id,tabs:z.array(groupTool).min(1).max(10),active:groupTool,side,size,overlayRect:rect.optional(),detachedRect:rect.optional()}).refine(g=>g.tabs.includes(g.active)&&new Set(g.tabs).size===g.tabs.length&&(!external(g)||!g.tabs.some(mainOnly)));
 const groups=z.array(group).max(4).refine(gs=>new Set(gs.map(g=>g.id)).size===gs.length&&new Set(gs.flatMap(g=>g.tabs)).size===gs.flatMap(g=>g.tabs).length&&gs.filter(g=>g.side==='center').length<=1);
 const groupActions=[
  z.strictObject({action:z.literal('group-add'),tool:groupTool,side}),z.strictObject({action:z.literal('group-select'),id,tool:groupTool}),
  z.strictObject({action:z.literal('group-tab-add'),id,tool:groupTool}),z.strictObject({action:z.literal('group-tab-remove'),id,tool:groupTool}),
  z.strictObject({action:z.literal('group-remove'),id}),z.strictObject({action:z.literal('group-place'),id,side}),
  z.strictObject({action:z.literal('group-size'),id,size}),z.strictObject({action:z.literal('group-merge'),id,target:id}),
- z.strictObject({action:z.literal('group-split'),id,tool:groupTool,side}),z.strictObject({action:z.literal('group-center'),open:z.boolean()})];
+ z.strictObject({action:z.literal('group-split'),id,tool:groupTool,side}),z.strictObject({action:z.literal('group-center'),open:z.boolean()}),z.strictObject({action:z.literal('group-geometry'),id,dx:z.number().int().min(-4000).max(4000),dy:z.number().int().min(-4000).max(4000),dw:z.number().int().min(-1600).max(1600),dh:z.number().int().min(-1200).max(1200)}),z.strictObject({action:z.literal('group-open-inspector'),id})];
 function applyGroup(value,a){
  let gs=structuredClone(value.groups||[]),centerOpen=!!value.centerOpen;
  const find=id=>{const g=gs.find(x=>x.id===id);if(!g)throw Error('Unknown panel group');return g;};
@@ -35,4 +37,4 @@ function applyGroup(value,a){
  if(!gs.some(g=>g.side==='center'))centerOpen=false;
  return {...value,groups:groups.parse(gs),centerOpen,preset:'custom'};
 }
-module.exports={groupTool,groups,groupActions,applyGroup};
+module.exports={groupTool,groups,groupActions,applyGroup,external,mainOnly};
