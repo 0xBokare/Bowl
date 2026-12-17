@@ -48,10 +48,17 @@ async function main(){
   if(process.env.OWL_DISPOSABLE_PACKAGE_TEST==='1'){
    assert.equal(process.env.GITHUB_ACTIONS,'true');assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
    await run('sudo_noninteractive','sudo -n -v && test "$(sudo -n id -u)" = 0');
+   const pkg=['tree','hello','figlet'].find(x=>!installed(x));assert(pkg,'No absent approved harmless fixture package');
+   await run('package_install','sudo -n apt-get -o DPkg::Lock::Timeout=30 install -y --no-install-recommends '+pkg,180000);
+   assert(installed(pkg),'Host package DB did not record installation');
+   const flag=pkg==='figlet'?'-v':'--version';
+   await run('package_verify',pkg+' '+flag+' && dpkg-query -W '+pkg);
+   const external=execFileSync('/usr/bin/'+pkg,[flag],{encoding:'utf8',timeout:5000});assert(external.length>0);
+   results.push({label:'actual_package_install',package:pkg,hostDatabase:true,externalExecutable:true,passwordAuth:false});
    // This is deliberately noninteractive sudo; no password authentication claim.
    const pidFile=path.join(root,'sudo-fixture.pid');
-   after=cursor();send("sudo -n /bin/sh -c 'echo $ > \"$1\"; exec /bin/sleep 20' sh "+JSON.stringify(pidFile)+"\n");
-   await until(()=>fs.existsSync(pidFile)&&Number(fs.readFileSync(pidFile,'utf8'))>1,'elevated foreground startup');
+   after=cursor();send("sudo -n /bin/sh -c 'echo $$ > \"$1\"; exec /bin/sleep 20' sh "+JSON.stringify(pidFile)+"\n");
+   try{await until(()=>fs.existsSync(pidFile)&&Number(fs.readFileSync(pidFile,'utf8'))>1,'elevated foreground startup');}catch(e){console.error('ELEVATED_FIXTURE_DIAGNOSTIC '+JSON.stringify(out(after).slice(-1500)));throw e;}
    const elevated=Number(fs.readFileSync(pidFile,'utf8'));const statusPath='/proc/'+elevated+'/status';assert.match(fs.readFileSync(statusPath,'utf8'),/^Uid:\s+0\s+0\s+0\s+0/m);
    const interruptStart=Date.now();send('\x03');
    await until(()=>{try{return /^State:\s+Z/m.test(fs.readFileSync(statusPath,'utf8'));}catch(e){if(e.code==='ENOENT')return true;throw e;}},'elevated foreground process exited after Ctrl+C',6000);
@@ -60,16 +67,10 @@ async function main(){
    await delay(200);after=cursor();send("printf '\\nOWL_%s:%s\\n' 'sudo_interrupt' \"$?\"\n");
    await until(()=>/(?:^|\r?\n)OWL_sudo_interrupt:\d+\r?\n/.test(out(after)),'sudo foreground exit code');
    const exit=Number(out(after).match(/(?:^|\r?\n)OWL_sudo_interrupt:(\d+)\r?\n/)[1]);assert.equal(exit,130);results.push({label:'sudo_interrupt',exit,elapsedMs:Date.now()-interruptStart});console.log('HOST_PARITY_PASS sudo_interrupt '+exit);
-   const pkg=['tree','hello','figlet'].find(x=>!installed(x));assert(pkg,'No absent approved harmless fixture package');
-   await run('package_install','sudo -n apt-get -o DPkg::Lock::Timeout=30 install -y --no-install-recommends '+pkg,180000);
-   assert(installed(pkg),'Host package DB did not record installation');
-   const flag=pkg==='figlet'?'-v':'--version';
-   await run('package_verify',pkg+' '+flag+' && dpkg-query -W '+pkg);
-   const external=execFileSync('/usr/bin/'+pkg,[flag],{encoding:'utf8',timeout:5000});assert(external.length>0);
-   results.push({label:'actual_package_install',package:pkg,hostDatabase:true,externalExecutable:true,passwordAuth:false});
+
   }else results.push({label:'sudo_and_package_install',status:'NOT TESTED: disposable CI not authorized'});
   send('exit 7\n');await until(()=>m.get(session.id).status==='exited','exit status');assert.equal(m.get(session.id).exitCode,7);assert.equal(m.get(session.id).cleanup,'confirmed');await m.close(session.id);
   fs.mkdirSync('test-diagnostics',{recursive:true});fs.writeFileSync('test-diagnostics/phase12-host-parity.json',JSON.stringify({results,platform:process.platform,release:os.release(),uid:process.getuid()},null,2));console.log('PHASE12_HOST_PARITY_PASS '+JSON.stringify(results));
- }finally{await m.shutdown();fs.rmSync(root,{recursive:true,force:true});}
+ }finally{fs.mkdirSync('test-diagnostics',{recursive:true});fs.writeFileSync('test-diagnostics/phase12-host-parity-partial.json',JSON.stringify({results,platform:process.platform,release:os.release(),uid:process.getuid()},null,2));try{await m.shutdown();}finally{fs.rmSync(root,{recursive:true,force:true});}}
 }
 main().catch(e=>{console.error(e.stack);process.exitCode=1;});
