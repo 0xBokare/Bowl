@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('zero',{
   clearFind:expected=>ipcRenderer.invoke('zero:clear-find',expected),
   browserMenu:point=>ipcRenderer.invoke('zero:browser-menu',point),
   edit:method=>ipcRenderer.invoke('zero:edit',method),
+  terminalTransfer:(target,data,expected)=>ipcRenderer.invoke('zero:terminal-transfer',target,data,expected),
+  terminalTakeTransfer:expected=>ipcRenderer.invoke('zero:terminal-take-transfer',expected),
   terminalHistory:(line,expected)=>ipcRenderer.invoke('zero:terminal-history',line,expected),
   terminalPrefill:(line,expected)=>ipcRenderer.invoke('zero:terminal-prefill',line,expected),
   onTerminalPrefill:fn=>{const listener=(_e,line,expected)=>fn(line,expected);ipcRenderer.on('zero:terminal-prefill',listener);return ()=>ipcRenderer.removeListener('zero:terminal-prefill',listener);},
