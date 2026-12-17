@@ -193,6 +193,7 @@ const symbol=(variant='dark')=>wrap(100,100,'Bowl',paths(variant));
 const text=(x,y,size,value,fill='#E6E8EC')=>'<text x="'+x+'" y="'+y+'" font-family="system-ui,sans-serif" font-size="'+size+'" font-weight="650" fill="'+fill+'">'+value+'</text>';
 function vectors(){const icon=symbol();return {
  'src/renderer/assets/icon.svg':icon,
+ 'src/renderer/assets/icon-light.svg':symbol('light'),
  'docs/branding/bowl-symbol.svg':icon,
  'docs/branding/logo-dark.svg':icon,
  'docs/branding/logo-light.svg':symbol('light'),

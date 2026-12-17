@@ -28,6 +28,10 @@ for i in $(seq 1 100); do
       echo 'Packaged browser launched without sandbox'; exit 1
     fi
     echo 'Packaged Bowl window observed'
+    wmctrl -ia "$window"
+    sleep 1
+    kill -0 "$pid"
+    scrot -o "test-diagnostics/bowl-packaged-launch-$label.png"
     wmctrl -ic "$window"
     for n in $(seq 1 200); do
       if ! kill -0 "$pid" 2>/dev/null; then
