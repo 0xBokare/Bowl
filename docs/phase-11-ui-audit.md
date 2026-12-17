@@ -8,8 +8,8 @@ Base 214981e3753c98e0c8031b8117390eabebcab821, phase-10.5/final-closure (stacked
 | Neon accents | theme.css | Graphite neutral selection |
 | Crowded navigation | App.tsx | Compact tool selector |
 | Restricted placement | App.tsx, layout.cjs | Independent edge placement and presets |
-| Floating means native child window | layout.cjs, main.cjs | Distinguish detach; preserve sandbox |
-| Cross-window terminal recreation | TerminalPanel.tsx | Same-instance dock-to-dock; cross-window transfer unresolved |
+| Floating meant native child window | layout.cjs, overlay.cjs, main.cjs | Separate embedded native overlay and detached window; preserve sandbox |
+| Cross-window terminal recreation | TerminalPanel.tsx, terminal-transfer.cjs, terminal-journal.cjs, terminal-snapshot.cjs | Same-instance dock-to-dock; bounded scoped handoff, sequenced results and snapshot broker |
 | Repeated tool headings | Workflows, Network, Security and other panels | Compact headings/actions, resizable network details |
 
 Research: [VS Code](https://code.visualstudio.com/docs/configure/custom-layout), [terminal appearance](https://code.visualstudio.com/docs/terminal/appearance), [terminal basics](https://code.visualstudio.com/docs/terminal/basics), [DevTools](https://developer.chrome.com/docs/devtools/customize), [JetBrains](https://www.jetbrains.com/help/idea/viewing-modes.html), [Dockview](https://dockview.dev/docs/), [floating groups](https://dockview.dev/docs/core/groups/floatingGroups/), [popouts](https://dockview.dev/docs/core/groups/popoutGroups/), [minimalism](https://www.nngroup.com/articles/aesthetic-minimalist-design/), [Electron security](https://www.electronjs.org/docs/latest/tutorial/security), [WCAG](https://www.w3.org/TR/WCAG22/).
@@ -17,3 +17,5 @@ Research: [VS Code](https://code.visualstudio.com/docs/configure/custom-layout),
 Existing layout implementation was extended without a new dependency. Dockview alone would not solve native surface layering or cross-renderer state transfer. No claim of equivalent docking is made.
 
 [Before diagnostics](https://github.com/0xBokare/zero-brouser/actions/runs/49994890360/artifacts/17088387429) and [after diagnostics at 8b10202](https://github.com/0xBokare/zero-brouser/actions/runs/49995779203/artifacts/17089173787) contain genuine native CI screenshots. Individual images were not retrieved for visual comparison; complete visual acceptance is open.
+
+Advanced composition adds four bounded auxiliary groups, center tabs, real native sibling overlays, detached group windows, independent split sizes and merge previews. These are intentionally resource-bounded; Elements remains primary, terminal separate, and main-only tools cannot be external. Full visual/physical accessibility acceptance is not inferred from synthetic tests.
