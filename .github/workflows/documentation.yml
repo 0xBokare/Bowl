@@ -17,6 +17,10 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/docs-check.cjs --baseline
+      - name: Emit baseline audit metadata (no document bodies)
+        if: always()
+        run: |
+          test ! -f test-diagnostics/docs-audit.md || cat test-diagnostics/docs-audit.md
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
