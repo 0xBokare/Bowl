@@ -30,7 +30,13 @@ Use a browser and a command-driven workspace in the same application: inspect a 
 
 Camera, microphone and geolocation are **explicitly deferred** for the first alpha and denied in production. Screen capture and other independent hardware access are denied. PDF/printing support is limited to qualified paths, not complete Chromium/driver parity. See [known limitations](docs/release/known-issues.md).
 
-## Application screenshots
+## Phase 11 development preview
+
+Graphite Dark, single compact terminal header, on-demand search, independent four-edge placement and presets are implemented on the feature branch. Arbitrary grouping, in-window floats and cross-window terminal continuity remain unresolved. See [design system](docs/ui-design-system.md), [workspace layout](docs/workspace-layout.md) and [audit](docs/phase-11-ui-audit.md).
+
+Actual [before](https://github.com/0xBokare/zero-brouser/actions/runs/49994890360/artifacts/17088387429) and [Phase 11 edge-placement](https://github.com/0xBokare/zero-brouser/actions/runs/49995779203/artifacts/17089173787) CI screenshot bundles are available. The gallery below depicts the earlier verified candidate, not all Phase 11 changes.
+
+## Application screenshots (earlier verified candidate)
 
 ![Browser-only native view with a synthetic local registration page](docs/assets/screenshots/browser-overview.webp)
 

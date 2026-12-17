@@ -18,3 +18,6 @@ Use the exact [verified candidate](release/current-candidate.md) or an explicitl
 Current runtime is Electron 45.8.0. Native CI uses the actual pinned binary, an isolated sandboxed graphical environment and native input tools. Physical Kali/FUSE/Wayland remain unqualified. Historical pointer-routing investigation and old runtime setup remain in [prior troubleshooting record](https://github.com/0xBokare/zero-brouser/blob/f68ac8bc91ccbbd38c760f28abd06f7789fcc7c9/docs/troubleshooting.md).
 
 [Report a bug](https://github.com/0xBokare/zero-brouser/issues) with version, exact SHA/digest, OS, steps, sanitized evidence. See [security policy](../SECURITY.md) for private vulnerability reporting.
+
+## Phase 11 layout
+Use Reset layout in the browser menu to recover the default. Select an edge if dragging is inconvenient. Escape cancels a pending drag. Ctrl+Shift+F opens terminal search. Detach is native; reattachment can lose transient output/input. Never disable sandboxing to work around native layering. See [workspace layout](workspace-layout.md).

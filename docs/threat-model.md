@@ -45,3 +45,6 @@ See security-review-phase-10.1.md for reviewed download admission/staging/public
 ## Phase 10.2 additional threats
 
 Device grant is not an active capture indicator or stream termination. Deny media/location until exact foreground main-frame origin/session/document, actual native activity and stream/watch stop semantics qualify. Provider transmission and credentials require review. Printing must bind trusted confirmation to actual active document, never silently print or expose native queue IPC. Supply-chain file inventory must bind to exact AppImage digest, not infer component licenses; attestation privileges isolated from untrusted PRs. Independent review and physical acceptance still required.
+
+## Phase 11 layout
+Bounded schema-validated layout metadata only. Existing main-only layout restrictions and child role/document checks remain; no terminal output, credentials or network payloads persist through layout settings. Native windows retain sandbox, context isolation and navigation denial. Camera, microphone and geolocation remain denied in production. Visibility changes may revoke automation authorization. Independent security review remains open.

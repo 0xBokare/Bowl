@@ -23,3 +23,6 @@ Existing four-size sampled focus/AX/contrast evidence remains revision-specific.
 
 ## Phase 10.5 qualification boundary
 Previous extended sampled AX, keyboard focus and contrast remain revision-bound, not WCAG conformance certification. Real Orca speech, exhaustive tasks, physical display scaling and desktop integration require independent testing. Detached-view permission timeout is not accessibility evidence. See [physical checklist](maintainer/physical-testing.md) and [final acceptance](release/final-acceptance.md).
+
+## Phase 11 draft
+See [design system](ui-design-system.md) for calculated dark-palette contrast. Named controls, on-demand search, keyboard-adjustable splitters and edge selectors provide keyboard alternatives. Full rendered contrast, screen reader, scaling and physical Wayland acceptance remain open. WCAG AA is a target, not certification.
