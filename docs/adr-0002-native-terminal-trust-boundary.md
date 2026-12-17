@@ -19,3 +19,5 @@ CodeMirror 6 is the preferred modular offline editor (smaller modular architectu
 ## Future protocol boundary
 
 Phase 13 will specify an authenticated, opt-in, scoped local transport with capability and tab/document binding, expiration, revocation, bounded operations and audit. Phase 14 will implement separately reviewed Python and JS/TS SDK clients. No callable SDK exists now.
+
+Phase 12.1 retains the CPython PTY helper and CodeMirror. Group visibility authorizes bounded read/resize for each visible group's selected session, not all sessions; input remains focused and globally selected. Directory watches and filename search remain inside the descriptor-relative project service, with explicit bounded resources, cancellation and root invalidation. No protocol, SDK or arbitrary remote browser IPC is introduced. See [qualification](phase12-acceptance.md).
