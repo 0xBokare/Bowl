@@ -24,7 +24,7 @@ function createAdapter({tabs,current,isActive,isClosing,executor,dialog,window,s
   if(executor.jobs.has(t.id)||executor.recoveries.has(t.id))throw error('OPERATION_BUSY');
   const controller=new AbortController(),signal=controller.signal,job={controller,name:'protocol '+method,operationId:randomUUID(),timedOut:false,protocol:true};
   let deadline=false;const cancel=()=>{if(executor.jobs.get(t.id)===job){executor.abort(t);if(job.name==='open'||job.name==='reload')try{t.contents.stop();}catch{}}else controller.abort();};
-  const check=()=>{guard(signal);validate(scope,true);};
+  const check=()=>{guard(signal);scope.authority?.();validate(scope,true);};
   const previousGuard=t.protocolGuard,previousReview=t.protocolReview;
   executor.jobs.set(t.id,job);t.protocolGuard={signal,check};external.addEventListener('abort',cancel,{once:true});if(external.aborted)cancel();
   const timer=setTimeout(()=>{deadline=true;cancel();},spec.kind==='navigation'?30000:method==='page.scan'?30000:method.startsWith('wait.')?p.timeoutMs+2000:20000);timer.unref();
@@ -38,9 +38,16 @@ function createAdapter({tabs,current,isActive,isClosing,executor,dialog,window,s
    if(method==='element.list')return {elements:rows(t,scope).slice(p.offset,p.offset+p.limit)};
    if(method==='element.find'){const matches=rows(t,scope).filter(x=>x.name.toLowerCase()===p.name.toLowerCase()&&(!p.role||x.role===p.role));return {elements:matches};}
    if(p.ref){const row=ref(t,scope,p.ref);
+    const live=async()=>{try{return await elements.withNode(t,row,scope.documentId,signal,async id=>{const actual=await elements.call(t,scope.documentId,signal,id,elements.inspect,[false]);if(!actual.connected||actual.sensitive)throw error('STALE_ELEMENT');const ax=await elements.send(t,scope.documentId,signal,'Accessibility.getPartialAXTree',{backendNodeId:row.backendNodeId,fetchRelatives:false});elements.assertSemanticIdentity(row,ax.nodes[0],actual.tag);return actual;});}catch(e){check();if(e.code==='STALE_ELEMENT'||e.code==='STALE'||!e.code)throw error('STALE_ELEMENT');throw e;}};
     if(method==='element.info'||method==='element.exists'){
-     const actual=await elements.withNode(t,row,scope.documentId,signal,id=>elements.call(t,scope.documentId,signal,id,elements.inspect,[false]));check();if(!actual.connected||actual.sensitive)throw error('STALE_ELEMENT');return method==='element.exists'?{exists:true}:{...safeRow({...row,visible:true}),visible:!!actual.visible,enabled:!!actual.enabled};
+     const actual=await live();check();if(!actual.connected||actual.sensitive)throw error('STALE_ELEMENT');return method==='element.exists'?{exists:true}:{...safeRow({...row,visible:true}),visible:!!actual.visible,enabled:!!actual.enabled};
     }
+    if(method.startsWith('wait.')){
+     const condition=method.slice(5),start=Date.now();
+     while(Date.now()-start<p.timeoutMs){const actual=await live();check();const matched=condition==='exists'||condition==='visible'&&actual.visible||condition==='hidden'&&!actual.visible||condition==='enabled'&&actual.enabled;if(matched&&Date.now()-start<=p.timeoutMs)return {condition,matched:true,elapsedMs:Date.now()-start};await new Promise(r=>setTimeout(r,100));check();}
+     throw error('OPERATION_TIMEOUT');
+    }
+    if(spec.kind==='mutation'){const actual=await live();if(!actual.visible||!actual.enabled)throw error('ELEMENT_NOT_INTERACTABLE');}
     if(spec.kind==='mutation')t.protocolReview={signal,label,method,ref:p.ref,name:safeRow(row).name,value:p.value,check};
    }
    if(method==='page.scroll')t.protocolReview={signal,label,method,direction:p.direction,check};

@@ -22,3 +22,7 @@ Earlier general full CI 1d653afca50d6ed07c2f2b0796641e0cfbd53205 run 50069662219
 | Final exact-head push/PR all jobs | PARTIAL |
 | SDK conformance and publication | DEFERRED Phase 14 |
 | Physical Kali / independent security and accessibility / release | BLOCKED pending separate verification and authorization |
+
+## Phase 13 final baseline (verified before Phase 13.1)
+
+Revision 6ab47ba6875732191fcb67047d3b790b78933fa3: full push [50073276682](https://github.com/0xBokare/zero-brouser/actions/runs/50073276682), full PR [50073293154](https://github.com/0xBokare/zero-brouser/actions/runs/50073293154), native/packaged push 50073276835 and PR 50073293471 all passed. 221/223 automated tests (two skips), zero reported npm audit vulnerabilities. Retrieved push AppImage SHA-256 181a76434f632af9d07f5cfe607ee76fe569d3917cf9d91d64bf5e7d0d65f99a; independent PR build 773cad9be67ba4b45754bbd12bf942840bcfa22168a90448cfb488333f93d216. Dedicated packaged candidate was a separate build. Earlier pending records are historical. Physical and independent gates remain open.
