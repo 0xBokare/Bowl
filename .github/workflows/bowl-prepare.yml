@@ -1,0 +1,18 @@
+name: Prepare reviewed Bowl text and vector migration
+on:
+  push:
+    branches: [phase-14.1/bowl-rebranding]
+    paths: ['.github/workflows/bowl-prepare.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        group: [source, tests, docs, vectors]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 scripts/prepare-bowl-brand.py ${{ matrix.group }}
