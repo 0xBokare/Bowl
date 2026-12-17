@@ -128,6 +128,19 @@
       "sourceRun": 49970251698,
       "sourceArtifact": 17077977649,
       "reviewRun": 49974816164
+    },
+    {
+      "path": "printing.webp",
+      "original": "phase102-virtual-print-dialog.png",
+      "dimensions": "1600×900",
+      "bytes": 28446,
+      "sha256": "b84f44c5ed89bbdf67a57718bbfa043abab95e74cbde7b8c80f991c501914443",
+      "alt": "Native system print dialog with virtual OwlFixture printer over synthetic Unicode and table fixture",
+      "blob": "0fd9089152bd3fe86258765d298eb5a69f877573",
+      "sourceRevision": "0b4d804a70a60d4bd74d35e815c7bb9a1c2e3d8a",
+      "sourceRun": 49973124543,
+      "sourceArtifact": 17079122013,
+      "reviewRun": 49975187278
     }
   ]
 }

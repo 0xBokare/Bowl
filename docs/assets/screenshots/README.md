@@ -79,3 +79,9 @@ Original: `zero-settings-light.png`; 1200×850; 53102 bytes; SHA-256 `386b5d90c2
 ![Site information showing notification permission and camera, microphone, geolocation blocked](site-permissions.webp)
 
 Original: `phase101-site-info.png`; 1600×900; 38126 bytes; SHA-256 `07545732446645217bcd3be066b4e5ca041f4c542a5df59e26bdd649541a51c2`.
+
+### Printing (virtual printer)
+
+![Native system print dialog on synthetic Unicode and table fixture](printing.webp)
+
+Source `0b4d804a70a60d4bd74d35e815c7bb9a1c2e3d8a`; [targeted run](https://github.com/0xBokare/zero-brouser/actions/runs/49973124543), artifact 17079122013, [review](https://github.com/0xBokare/zero-brouser/actions/runs/49975187278). Original phase102-virtual-print-dialog.png; 1600×900; 28446 bytes; SHA-256 `b84f44c5ed89bbdf67a57718bbfa043abab95e74cbde7b8c80f991c501914443`. Actual virtual CUPS native dialog, not a physical printer result. Visually inspected; no private data.
