@@ -3,7 +3,7 @@ Version 0.0.1. Baseline f7479c4156a342942c40d0d7e0081198722a98b8 passed [push](h
 
 | Requirement | Status | Evidence | Remaining work | Severity | Owner | Alpha blocker? |
 |---|---|---|---|---|---|---|
-| Baseline tests/native/profile/sandbox | Passed | 3dc1652 push 49963276966, 172/12/20 | exact newest revision CI pending | High | Engineering | Yes on new revision |
+| Baseline tests/native/profile/sandbox | Passed | b4fa6b3 push 49964774356 and PR 49964780770, 172/12/20 | new clipboard fix exact CI pending | High | Engineering | Yes on new revision |
 | Runtime upgrade | Partial | 3dc1652 verified 45.8.0 / 156.0.8078.149 / 24.24.0 | later Chromium fixes applicability/backports and native component advisory review | High | Engineering | Yes |
 | Camera/mic | Explicitly deferred | Maintainer approval 2026-12-17; 49815386567 synthetic tracks survive revoke | Retain production denial; positive lifecycle qualification in later phase | High if enabled | Engineering | No (denial regression remains mandatory) |
 | Geolocation | Explicitly deferred | Maintainer approval 2026-12-17; synthetic watch survived revoke | Retain production denial; provider/cancellation qualification in later phase | High if enabled | Engineering | No (denial regression remains mandatory) |
@@ -16,7 +16,7 @@ Version 0.0.1. Baseline f7479c4156a342942c40d0d7e0081198722a98b8 passed [push](h
 | Naming/logo | Blocked | Owl Browser/OwlXBrowser overlap | qualified clearance | High | Legal/maintainer | Yes |
 | Provenance | Partial | unsigned baseline retrieval | authorized protected workflow, signing policy | High | Maintainer | Yes |
 | Physical acceptance | Not tested | hosted CI only | Kali/real printer/X11/Wayland | High | Maintainer | Yes |
-| Performance | Partial | d5b8f3e 49962153473 300/300 | newest soak and physical | Medium | Engineering/maintainer | Yes |
+| Performance | Partial | 68cd799 49963570412 300/300 | new clipboard soak and physical | Medium | Engineering/maintainer | Yes |
 | Integration | Blocked | #4–13 drafts, prior stack CI green, zero reviews | staged authorization and checks | High | Maintainer | Yes |
 | Rename | Blocked | proposed only | separate approval/legal | Medium | Maintainer | Before rename |
 | Public alpha | Blocked | no approval | all mandatory gates | High | Maintainer | Yes |
@@ -32,3 +32,7 @@ Maintainer decision recorded 2026-12-17 (0xBokare): camera, microphone and geolo
 - Intermediate run 49962779084 failed floating minimize timeout. Later 3dc1652 push passed. 68cd799 adds visibility synchronization before native minimize, preserving assertions; latest [push](https://github.com/0xBokare/zero-brouser/actions/runs/49963570565), [PR](https://github.com/0xBokare/zero-brouser/actions/runs/49963576771), [soak](https://github.com/0xBokare/zero-brouser/actions/runs/49963570412) not yet fully verified at this checkpoint. Do not equate prior artifact with latest head.
 - Draft [PR #13](https://github.com/0xBokare/zero-brouser/pull/13). No merge, rename, signing, tag or publication. Remaining engineering/security/accessibility and legal gates as above; physical and independent sign-offs cannot be inferred from CI.
 
+
+## Continuation checkpoint
+
+Deferral-only revision b4fa6b33b81bf0e4c03d7f875792e2842fa28fed passed [push CI](https://github.com/0xBokare/zero-brouser/actions/runs/49964774356) and [PR CI](https://github.com/0xBokare/zero-brouser/actions/runs/49964780770). [Complete candidate](https://github.com/0xBokare/zero-brouser/actions/runs/49964774356/artifacts/17075846527), [AppImage](https://github.com/0xBokare/zero-brouser/actions/runs/49964774356/artifacts/17075059940), [diagnostics](https://github.com/0xBokare/zero-brouser/actions/runs/49964774356/artifacts/17074354272), verified SHA256 4b5115bb4b4c209bee23a3e172d10003da3ff54ca9db19a0134b879690a33bc1, 90 files, six ELF, nine notices. Unsigned/not attested. Code checkpoint 68cd799 also passed push, PR, extended and soak. Subsequent 720be9e clipboard focus hardening and regression tests require exact new [push](https://github.com/0xBokare/zero-brouser/actions/runs/49965603830), [PR](https://github.com/0xBokare/zero-brouser/actions/runs/49965611279) and [stability](https://github.com/0xBokare/zero-brouser/actions/runs/49965603923) qualification. Prior f14a2ee push failed due to denial-message mismatch; no data disclosure in that fixture. Upstream native source recipe and advisory refresh documented, not complete release clearance. Approved camera/mic/location deferrals remain unchanged. No privileged operation authorized.
