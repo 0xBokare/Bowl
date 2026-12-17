@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import type {ComponentProps,ReactNode} from 'react';
+import type {ComponentProps} from 'react';
 import {Terminal} from '@xterm/xterm';
 import {FitAddon} from '@xterm/addon-fit';
 import {SearchAddon} from '@xterm/addon-search';

@@ -116,6 +116,10 @@ def main():
                 else:
                     eof = True
             # Keep leader unreaped until cleanup so its session ID cannot be reused.
+            # If the shell exits while a background child retains the TTY, end the session.
+            if os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None:
+                if master not in read:
+                    eof = True
     finally:
         try:
             for sig, wait in [(signal.SIGHUP, .15), (signal.SIGTERM, .25), (signal.SIGKILL, .05)]:
