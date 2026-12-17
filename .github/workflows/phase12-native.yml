@@ -27,13 +27,15 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/verify-lock.cjs && npm ci && npm run typecheck && npm run renderer:build
-      - run: node --test tests/local-terminal.test.cjs tests/local-project.test.cjs
       - run: |
           node node_modules/electron/install.js
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
           sudo apt-get update -qq
-          sudo apt-get install -y openbox wmctrl xdotool scrot
+          sudo apt-get install -y openbox wmctrl xdotool scrot zsh fish
+      - name: Require installed optional native shell profiles
+        run: node -e 'const p=require("./src/main/local/terminal.cjs").profiles(); for(const n of ["default","zsh","fish"])if(!p[n])throw Error("Required shell missing: "+n); console.log(p)'
+      - run: node --test tests/local-terminal.test.cjs tests/local-project.test.cjs
       - name: Native project chooser, editor, shell, REPL and layout acceptance
         run: xvfb-run -a -s '-screen 0 1600x1000x24' bash -e -c 'openbox >/tmp/owl-phase12-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 180s ./node_modules/.bin/electron tests/phase12-desktop.cjs'
       - name: Require complete acceptance report

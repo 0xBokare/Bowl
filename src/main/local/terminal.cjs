@@ -25,10 +25,11 @@ function createTerminalManager({changed=()=>{},spawnProcess=spawn}={}){
  function resize(id,cols,rows){if(id!==active||profile!=='system')throw Error('Select terminal first');const s=get(id);if(s.status==='running')send(s,{kind:'resize',cols,rows});}
  function rename(id,name){get(id).name=name;notify();}
  async function terminate(s){if(!s.child)return;const child=s.child;s.status='closing';try{child.stdin.end(JSON.stringify({kind:'close'})+'\n');}catch{}let timeout;await Promise.race([s.done,new Promise(resolve=>{timeout=setTimeout(()=>{child.kill('SIGTERM');resolve();},2000);})]);clearTimeout(timeout);if(s.child){await Promise.race([s.done,new Promise(resolve=>{timeout=setTimeout(resolve,1500);})]);clearTimeout(timeout);}if(s.child)throw Error('Terminal cleanup not confirmed');}
+ async function stop(id){const s=get(id);if(s.status!=='running')throw Error('Terminal is not running');await terminate(s);return meta(s);}
  async function close(id){const s=get(id);await terminate(s);sessions.delete(id);if(active===id)active=sessions.keys().next().value||null;notify();}
  async function closeAll(){const result=await Promise.allSettled([...sessions.keys()].map(close));if(result.some(r=>r.status==='rejected'))throw Error('Some terminal processes could not be confirmed stopped');}
  function restart(id){const s=get(id);if(s.status!=='exited')throw Error('Close running terminal before restart');start(s);active=id;profile='system';notify();}
  async function shutdown(){closing=true;clearTimeout(timer);await closeAll();}
- return {state,create,select,setProfile,read,input,resize,rename,close,restart,closeAll,shutdown,get,available};
+ return {state,create,select,setProfile,read,input,resize,rename,stop,close,restart,closeAll,shutdown,get,available};
 }
 module.exports={createTerminalManager,profiles,available,outputFilter,helperPath};
