@@ -1,0 +1,13 @@
+# Phase 10.3 internal security assessment
+Internal review, not certification. Baseline f7479c4 green, new implementation fb1854e064c3e2f960baeacc2b8b72233c86e293. See privileged-ipc-inventory.md and runtime-vulnerability-review.md.
+
+| ID | Severity | Impact and controlled reproduction | Remediation/regression | Status |
+|---|---|---|---|---|
+| S103-01 | High | Node 24.23.0 and Chromium .129 predate security patches; compare actual versions, no exploit | Pin 45.8.0 via registry delta, official ZIP hash, Node 24.24 notice; full regression | Partial, exact CI and further advisories |
+| S103-02 | Medium | Independent device/display hooks absent, no confirmed bypass; mock and native local fixture | Explicit device false, display null/system picker off, cancel HID/USB/serial selection; unit/native normal/private | Partial pending CI |
+| S103-03 | Medium | Prefill escaped regex accepted LF/NUL and rejected printable x/digits; reproduce local string | Printable control refinement; regression accepts URLs and rejects LF CR TAB NUL ESC DEL | Partial pending CI |
+| S103-04 | High if enabled | Synthetic live tracks/watch survive policy revoke; indicator missing | Keep devices/location denied; recommend alpha deferral | Blocked |
+| S103-05 | Medium | CUPS raster valid but text mapping corrupt; guest window.print and queue errors incomplete | Non-silent exact-document confirmation, expanded Unicode PDF test | Partial |
+| S103-06 | High release gate | Static native identities and license/advisory scope unknown | Pinned inputs, native hashes, source notices, review | Blocked |
+
+Source-reviewed main/floating chrome sandbox, context isolation, no Node, navigation/redirect/popup deny; guest separate partition/no preload; permission handlers; IPC sender/frame/schema and role/focus; clipboard editing, bounded find and terminal dispatch; script/workflow bounded import and scoped export; PDF staged write and exact document recheck. Historical tests cover TLS trust/rejection, profile migration, automation/extension scopes, private storage, downloads and shutdown. Complete line-by-line executor/workflow/extension, resource exhaustion, TLS/profile store, temporary file races and release infrastructure review remains open. Independent review needed. No external attack or certification.
