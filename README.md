@@ -1,6 +1,6 @@
 # 0xOwl
 
-<p align="center"><img src="docs/branding/banner.svg" alt="0xOwl — Browse. Script. Automate. Investigate." width="760"></p>
+<p align="center"><img src="docs/branding/approved-logo.svg" alt="0xOwl approved owl mark and wordmark" width="280"></p>
 
 0xOwl is a terminal-first programmable Chromium browser that combines everyday browsing with semantic automation, data extraction, developer tooling and security investigation.
 
