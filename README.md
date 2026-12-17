@@ -40,6 +40,16 @@ The feature branch adds a genuine Linux System Terminal alongside the existing 0
 
 [Native terminal](docs/native-terminal.md) · [Project workspace](docs/project-workspace.md) · [Workspace trust](docs/workspace-trust.md) · [SDK roadmap](docs/sdk-roadmap.md) · [Official SDK repository](https://github.com/0xBokare/0xOwl-SDK) (not implemented).
 
+## Phase 12 native development screenshots
+
+Real native acceptance captures, including the original console, local project workspace, Bash terminal, Python/Node execution and preserved terminal placement. See the [complete Phase 12 gallery](docs/assets/phase12-screenshots/README.md) and [acceptance report](docs/phase12-acceptance.md).
+
+![Browser, project and real Bash terminal](docs/assets/phase12-screenshots/browser-project-terminal.webp)
+
+| Native project and Python | Detached native Bash |
+|---|---|
+| ![Python local script execution](docs/assets/phase12-screenshots/python-execution.webp) | ![Detached terminal](docs/assets/phase12-screenshots/bash-detached.webp) |
+
 ## Application screenshots
 
 ![0xOwl Graphite developer layout with native browser, inspector and terminal](docs/assets/screenshots/developer-layout.webp)

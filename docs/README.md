@@ -54,3 +54,6 @@
 [Physical testing](maintainer/physical-testing.md) · [Acceptance](maintainer/acceptance.md) · [Integration](maintainer/integration-plan.md) · [Documentation audit](maintainer/documentation-audit.md) · [Documentation style](maintainer/documentation-style.md) · [Repository presentation proposal](maintainer/repository-presentation.md) · [Architecture decisions](decisions/README.md) · [History index](history/README.md).
 
 Every CI claim belongs to an exact source revision. The current guides do not supersede security gates or create release authorization.
+
+- [Phase 12 acceptance and evidence](phase12-acceptance.md)
+- [Phase 12 native screenshot gallery](assets/phase12-screenshots/README.md)
