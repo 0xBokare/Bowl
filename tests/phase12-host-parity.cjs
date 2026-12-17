@@ -39,7 +39,7 @@ async function main(){
   // Exercise actual TTY suspension, foreground resume and Ctrl+C.
   let after=cursor();send('sleep 20\n');await delay(350);send('\x1a');await until(()=>/Stopped/i.test(out(after)),'Ctrl+Z stopped job');after=cursor();send('fg\n');await delay(300);send('\x03');await run('job_control','test "$(jobs -pr | wc -l)" -eq 0');
   // Full-screen programs: assert terminal output and return to the real shell.
-  for(const [name,cmd,ready,quit] of [['nano','nano demo.py',/GNU nano/i,'\x18'],['vim','vim -Nu NONE -n -i NONE demo.py',/demo\.py|\x1b\[\?1049h/,':q\n'],['top','top -d 0.2',/Tasks:|top -/,'q'],['less','less -+F demo.py',/PYTHON_OK/,'q']]){
+  for(const [name,cmd,ready,quit] of [['nano','nano demo.py',/GNU nano/i,'\x18'],['vim','vim -Nu NONE -n -i NONE demo.py',/\x1b\[\?1049h/,':q\n'],['top','top -d 0.2',/Tasks:/,'q'],['less','less -+F demo.py',/PYTHON_OK/,'q']]){
    after=cursor();send('LC_ALL=C '+cmd+"; printf '\\nOWL_%s:%s\\n' '"+name+"' \"$?\"\n");
    await until(()=>ready.test(out(after)),name+' fullscreen');m.resize(session.id,110,35);await delay(200);send(quit);
    await until(()=>new RegExp('(?:^|\\r?\\n)OWL_'+name+':0\\r?\\n').test(out(after)),name+' exit');
