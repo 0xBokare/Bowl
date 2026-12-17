@@ -26,7 +26,7 @@ Use a browser and a command-driven workspace in the same application: inspect a 
 | Workflows | Strict declarative JSON, bounded execution, parameter review, opt-in manual recorder; no executable JavaScript |
 | Network and security | Opt-in redacted network metadata; passive headers/cookies/forms/storage/transport observations; fixed authorized loopback checks |
 | Extensions | Six bundled declarative packages, reviewed local JSON installation, explicit capability and execution review |
-| Workspaces | Browser-first layout, docked/floating inspector and terminal, developer panels, settings and library |
+| Workspaces | Four-edge docking, independent split/tab groups, center tools, native floating and detached views, saved presets and bounded terminal continuity |
 
 Camera, microphone and geolocation are **explicitly deferred** for the first alpha and denied in production. Screen capture and other independent hardware access are denied. PDF/printing support is limited to qualified paths, not complete Chromium/driver parity. See [known limitations](docs/release/known-issues.md).
 
@@ -34,21 +34,23 @@ Camera, microphone and geolocation are **explicitly deferred** for the first alp
 
 Graphite Dark, single compact terminal header, on-demand search, independent four-edge placement, presets, tabbed split/center groups, native embedded floating panels, detached group windows and bounded normal-tab terminal continuity are implemented on the feature branch. See the documented resource, security and acceptance limits. See [design system](docs/ui-design-system.md), [workspace layout](docs/workspace-layout.md) and [audit](docs/phase-11-ui-audit.md).
 
-Actual [before](https://github.com/0xBokare/zero-brouser/actions/runs/49994890360/artifacts/17088387429) and [Phase 11 edge-placement](https://github.com/0xBokare/zero-brouser/actions/runs/49995779203/artifacts/17089173787) CI screenshot bundles are available. The gallery below depicts the earlier verified candidate, not all Phase 11 changes.
+## Application screenshots
 
-## Application screenshots (earlier verified candidate)
+![0xOwl Graphite developer layout with native browser, inspector and terminal](docs/assets/screenshots/developer-layout.webp)
 
-![Browser-only native view with a synthetic local registration page](docs/assets/screenshots/browser-overview.webp)
+*Developer preset — native Chromium page, workspace and compact terminal.*
 
-*Browser-only interface, captured in native CI using the local fixture.*
-
-| Terminal | Developer inspector |
+| Flexible docked groups | Native in-window floating |
 |---|---|
-| ![Docked terminal with the 0xO prompt](docs/assets/screenshots/terminal-workspace.webp) | ![Docked tag-only DOM inspector](docs/assets/screenshots/element-inspector.webp) |
+| ![Independent left and bottom tool groups](docs/assets/screenshots/split-groups.webp) | ![Floating inspector and terminal over the real browser](docs/assets/screenshots/floating-both.webp) |
+| **Terminal and search** | **Detached terminal** |
+| ![Compact docked terminal with on-demand search](docs/assets/screenshots/terminal-workspace.webp) | ![Detached native terminal after a running command handoff](docs/assets/screenshots/detached-terminal.webp) |
 
-![Redacted Network Inspector and integrated terminal](docs/assets/screenshots/network-monitor.webp)
+![Network workspace and terminal in the Security Analyst preset](docs/assets/screenshots/network-monitor.webp)
 
-*Network workspace, synthetic loopback capture. [Full gallery](docs/assets/screenshots/README.md) includes security, workflows, datasets and extensions, with source revision and image checksums. These are genuine native captures, not mockups.*
+*Security Analyst preset — network metadata and terminal.*
+
+[Explore the full native screenshot gallery](docs/assets/screenshots/README.md) · [Learn workspace placement](docs/workspace-layout.md). These are genuine Phase 11 native X11 captures from [fully verified revision 7d66014](https://github.com/0xBokare/zero-brouser/actions/runs/50012643786), using synthetic local fixtures. The gallery records image checksums and source provenance.
 
 ## Installation
 

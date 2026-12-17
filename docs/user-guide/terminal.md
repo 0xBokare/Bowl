@@ -8,3 +8,9 @@ If BUSY or stale reference occurs, cancel and wait for drain, then rescan. Recov
 
 ## Phase 11 draft
 Single header, contextual actions, Ctrl+Shift+F search and four-edge docking. Float in window creates an embedded native view and Detach creates a native window. Normal-tab placement, preset and native-close transitions use a bounded plaintext snapshot and sequenced result relay. Hide/reopen recovery is time-limited; private tabs and unavailable renderers do not transfer. See [workspace layout](../workspace-layout.md).
+
+![Compact terminal with on-demand search](../assets/screenshots/terminal-workspace.webp)
+
+![Native detached terminal during continuity qualification](../assets/screenshots/detached-terminal.webp)
+
+[Native screenshot gallery](../assets/screenshots/README.md).

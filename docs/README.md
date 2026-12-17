@@ -15,6 +15,7 @@
 | Guide | Purpose |
 |---|---|
 | [Browser interface](user-guide/browser-interface.md) | Tabs, menus, address bar and workspaces |
+| [Adaptive workspace](workspace-layout.md) | Dock, split, group, float, detach and restore panels |
 | [Terminal](user-guide/terminal.md) | Input, help, shortcuts and cancellation |
 | [Automation](user-guide/automation.md) | Discovery, targeting and approvals |
 | [Workflows](user-guide/workflows.md) | Save, validate, review, execute and record |

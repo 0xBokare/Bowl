@@ -22,3 +22,11 @@ The proposed muted #858D9A was lightened because contrast against selected surfa
 UI defaults near 13px; terminal size is configurable. Shared tokens live in src/renderer/styles/theme.css. Prefer a single panel title, contextual actions, accessible names and visible focus. No external fonts or copied assets.
 
 See [workspace layout](workspace-layout.md), [audit](phase-11-ui-audit.md), and [testing](testing.md). Phase 11 remains a draft.
+
+## Native implementation reference
+
+![Graphite developer preset](assets/screenshots/developer-layout.webp)
+
+![Native floating panels](assets/screenshots/floating-both.webp)
+
+See [verified gallery and source hashes](assets/screenshots/README.md).
