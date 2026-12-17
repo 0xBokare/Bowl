@@ -30,6 +30,37 @@ def members(session):
             except (ProcessLookupError, PermissionError):
                 pass
 
+def process_snapshot():
+    # Read identity and ancestry, not command lines or environments.
+    result = {}
+    for name in os.listdir("/proc"):
+        if not name.isdecimal():
+            continue
+        try:
+            with open("/proc/" + name + "/stat", encoding="utf-8") as stream:
+                fields = stream.read().rsplit(")", 1)[1].split()
+            result[int(name)] = (fields[0], int(fields[1]), int(fields[3]), fields[19])
+        except (OSError, ValueError, IndexError):
+            continue
+    return result
+
+def observed_descendants(session):
+    records = process_snapshot()
+    ids = {session}
+    while True:
+        additions = {pid for pid, record in records.items()
+                     if record[1] in ids or record[2] == session} - ids
+        if not additions:
+            break
+        ids.update(additions)
+    return {pid: records[pid][3] for pid in ids if pid in records and pid != session}
+
+def still_alive(observed, session):
+    records = process_snapshot()
+    return any(record[0] not in ("Z", "X") and
+               ((pid in observed and observed[pid] == record[3]) or record[2] == session)
+               for pid, record in records.items() if pid != session)
+
 def signal_session(session, sig):
     for pid in members(session):
         try:
@@ -121,6 +152,7 @@ def main():
                 if master not in read:
                     eof = True
     finally:
+        observed = observed_descendants(pid)
         try:
             for sig, wait in [(signal.SIGHUP, .15), (signal.SIGTERM, .25), (signal.SIGKILL, .05)]:
                 signal_session(pid, sig)
@@ -131,9 +163,16 @@ def main():
                 _, status = os.waitpid(pid, 0)
             except ChildProcessError:
                 status = None
+        # Hangup may stop an elevated foreground process, but an ordinary
+        # user cannot guarantee signals to another UID or separate OS session.
+        for _ in range(10):
+            if not still_alive(observed, pid):
+                break
+            time.sleep(.05)
+        cleanup = "unconfirmed" if still_alive(observed, pid) else "confirmed"
         code = os.waitstatus_to_exitcode(status) if status is not None else -1
         try:
-            emit({"kind": "exit", "code": code})
+            emit({"kind": "exit", "code": code, "cleanup": cleanup})
         except BrokenPipeError:
             pass
 

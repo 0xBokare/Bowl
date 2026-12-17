@@ -283,7 +283,7 @@ win.on('close',e=>{
    await local.shutdown();await downloads.shutdown();await Promise.all([...privatePurges]);await shutdownTargets({tabs,executor,detach:t=>{if(win.contentView.children.includes(t.view))win.contentView.removeChildView(t.view);},trace:(stage,id)=>console.info('SHUTDOWN_STAGE',stage,id)});
    try{sessionStore.save(store.settings().startupMode==='restore',cleanSession,cleanActive);}catch{console.warn('Session snapshot unavailable');}
    shutdownComplete=true;console.info('SHUTDOWN_STAGE close-window');win.close();
-  }catch(error){console.error('SHUTDOWN_FAILED',error.message);app.exit(1);}
+  }catch(error){console.error('SHUTDOWN_FAILED',error.message);if(/terminal processes|terminal cleanup/i.test(error.message))dialog.showErrorBox('0xOwl: cleanup not confirmed','Some terminal processes could not be confirmed stopped. Inspect surviving processes from an external system terminal or process monitor. The browser will exit with an error.');app.exit(1);}
  });
 });
 win.on('closed',()=>console.info('SHUTDOWN_STAGE window-closed'));});app.on('window-all-closed',()=>app.quit());
