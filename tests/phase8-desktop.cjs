@@ -175,6 +175,13 @@ await stage('phase11-panel-groups',async()=>{
  await ui('document.querySelector(".aux-center-tabs button").click()');await until(async()=>!(await layoutState()).centerOpen&&currentBounds().width>0&&await viewMatches());await layoutCall({action:'save-custom'});await layoutCall({action:'reset'});await until(()=>ui('!document.querySelector(".aux-group")'));await until(viewMatches);await layoutCall({action:'preset',preset:'developer'});await layoutCall({action:'group-add',tool:'network',side:'top'});await until(()=>ui('!!document.querySelector(".aux-group")'));await layoutCall({action:'save-custom'});await layoutCall({action:'preset',preset:'browser'});await layoutCall({action:'restore-custom'});await until(()=>ui('!!document.querySelector(".aux-group .network-workspace")'));assert.equal((await layoutState()).groups[0].side,'top');
  }finally{await layoutCall({action:'reset'});await until(viewMatches);}
 });
+await stage('phase11-main-only-tool-boundary',async()=>{
+ try{
+ await layoutCall({action:'reset'});await layoutCall({action:'mode',kind:'workspace',mode:'docked'});await layoutCall({action:'tool',tool:'settings'});
+ await assert.rejects(layoutCall({action:'mode',kind:'workspace',mode:'overlay'}),/Main-only/);await assert.rejects(layoutCall({action:'mode',kind:'workspace',mode:'floating'}),/Main-only/);
+ await layoutCall({action:'tool',tool:'browser'});await layoutCall({action:'mode',kind:'workspace',mode:'overlay'});await assert.rejects(layoutCall({action:'tool',tool:'settings'}),/Main-only/);
+ }finally{await layoutCall({action:'reset'});await until(viewMatches);}
+});
 await stage('phase11-independent-native-groups',async()=>{
  const find=id=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL().includes('toolWindow=group')&&v.webContents.getURL().includes('groupId='+id));
  try{
