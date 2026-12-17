@@ -86,7 +86,7 @@ await stage('phase9-floating-clipboard',async()=>{
  const sentinel='OWL_CLIPBOARD_DENIAL_SENTINEL';await clipboard.writeText(sentinel,'clipboard');
  const blocked=await floatingUi('window.zero.paste().then(value=>({denied:false,value}),e=>({denied:true,message:e.message}))');
  assert.equal(blocked.denied,true,'Background read returned a value');assert.equal(Object.hasOwn(blocked,'value'),false);assert.match(blocked.message,/focused tool|Clipboard context changed/);
- assert.equal(clipboard.readText('clipboard'),sentinel);
+ assert.equal(await clipboard.readText('clipboard'),sentinel);
  await clipboard.clear('clipboard');
 });
 await setMode('terminal','docked');await until(()=>floatTerminal.isDestroyed());await setMode('terminal','hidden');await until(()=>ui('!document.querySelector("#terminal")'));await until(viewMatches);assert.deepEqual(currentBounds(),browserOnly);measurements.allClosed=measure();
