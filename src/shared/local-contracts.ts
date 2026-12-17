@@ -1,6 +1,6 @@
 
 export type LocalProfile='default'|'bash'|'zsh'|'fish'|'python'|'node';
-export type LocalSession={id:string;name:string;profile:LocalProfile;cwd:string;status:'running'|'closing'|'exited';exitCode:number|null;pid:number|null;script:string|null};
+export type LocalSession={id:string;name:string;profile:LocalProfile;cwd:string;status:'running'|'closing'|'exited';exitCode:number|null;pid:number|null;generation:number;script:string|null};
 export type LocalState={available:boolean;profiles:LocalProfile[];profile:'console'|'system';active:string|null;sessions:LocalSession[]};
 export type LocalOutput={entries:{seq:number;text:string}[];first:number;last:number;session:LocalSession};
 export type TerminalRequest={action:'state'}|{action:'view';view:'console'|'system'}|{action:'create';profile:LocalProfile;folder?:string}|{action:'select'|'close'|'restart';id:string}|{action:'read';id:string;after:number}|{action:'input';id:string;text:string}|{action:'resize';id:string;cols:number;rows:number}|{action:'rename';id:string;name:string};
