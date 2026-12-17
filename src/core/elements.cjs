@@ -39,7 +39,7 @@ const inspect=function(scroll){
  }catch{hit=false;visible=false;}
  const hiddenLabel=node=>{if(!node)return true;for(let p=node;p;p=parent(p)){const style=getComputedStyle(p);if(p.hidden||style.display==='none'||style.visibility!=='visible'||Number(style.opacity)===0||p.matches('input[type=hidden],input[type=password],input[type=file],input[autocomplete=one-time-code i],input[autocomplete*=password i]'))return true;}return false;};
  const labelIds=(this.getAttribute('aria-labelledby')||'').trim().split(/\s+/).filter(Boolean),labelRoot=this.getRootNode();
- const protocolRestrictedName=labelIds.length>16||labelIds.some(id=>hiddenLabel(labelRoot.getElementById?.(id)))||Array.from(this.labels||[]).slice(0,17).some(hiddenLabel)||(this.labels?.length||0)>16;
+ const protocolRestrictedName=labelIds.length>16||labelIds.some(id=>hiddenLabel(labelRoot.getElementById?.(id)))||Array.prototype.slice.call(this.labels||[],0,17).some(hiddenLabel)||(this.labels?.length||0)>16;
  const tag=this.localName,inputType=this.getAttribute('type')||'',readOnly=!!this.readOnly||this.getAttribute('aria-readonly')==='true';
  const editable=this.isContentEditable&&this.matches('[contenteditable]:not([contenteditable=false])')||tag==='textarea'||tag==='input'&&['','text','email','search','tel','url'].includes(inputType.toLowerCase());
  if(this.isContentEditable&&this.querySelector('input,textarea,select,[contenteditable], [autocomplete]'))sensitive=true;

@@ -19,15 +19,15 @@ function readPage(kind,visibleOnly=false){
   return parts.join(' ').slice(0,limit);
  }
  if(kind==='text')return text(document.body,100000);
- if(kind==='links')return Array.from(document.querySelectorAll('a[href]')).slice(0,500).filter(a=>!visibleOnly||visibleNode(a)).map(a=>{let href='';try{const u=new URL(a.href);if(['http:','https:'].includes(u.protocol))href=u.origin;}catch{}return {text:text(a,512),href};});
- if(kind==='images')return Array.from(document.images).slice(0,500).filter(a=>!visibleOnly||visibleNode(a)).map(a=>({alt:(a.alt||'').slice(0,512),width:a.naturalWidth,height:a.naturalHeight}));
+ if(kind==='links')return Array.prototype.slice.call(document.querySelectorAll('a[href]'),0,500).filter(a=>!visibleOnly||visibleNode(a)).map(a=>{let href='';try{const u=new URL(a.href);if(['http:','https:'].includes(u.protocol))href=u.origin;}catch{}return {text:text(a,512),href};});
+ if(kind==='images')return Array.prototype.slice.call(document.images,0,500).filter(a=>!visibleOnly||visibleNode(a)).map(a=>({alt:(a.alt||'').slice(0,512),width:a.naturalWidth,height:a.naturalHeight}));
  if(kind==='table'){
   let remaining=150000,totalRows=0;const output=[];
-  for(const t of Array.from(document.querySelectorAll('table')).slice(0,20).filter(t=>!visibleOnly||visibleNode(t))){
+  for(const t of Array.prototype.slice.call(document.querySelectorAll('table'),0,20).filter(t=>!visibleOnly||visibleNode(t))){
    const rows=[];
-   for(const r of Array.from(t.rows).slice(0,200).filter(r=>!visibleOnly||visibleNode(r))){
+   for(const r of Array.prototype.slice.call(t.rows,0,200).filter(r=>!visibleOnly||visibleNode(r))){
     if(remaining<=0||totalRows>=1000)break;
-    const cells=[];for(const c of Array.from(r.cells).slice(0,20).filter(c=>!visibleOnly||visibleNode(c))){const v=text(c,Math.min(1000,remaining));cells.push(v);remaining-=Math.max(1,v.length);}
+    const cells=[];for(const c of Array.prototype.slice.call(r.cells,0,20).filter(c=>!visibleOnly||visibleNode(c))){const v=text(c,Math.min(1000,remaining));cells.push(v);remaining-=Math.max(1,v.length);}
     rows.push(cells);totalRows++;
    }
    output.push(rows);
