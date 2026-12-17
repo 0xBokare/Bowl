@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import type {PointerEvent} from 'react';
+import {createPortal} from 'react-dom';
 import {dockTarget,dockPreview,dragStarted} from '../../shared/dock-target.mjs';
 import type {DockEdge,DockRect} from '../../shared/dock-target.mjs';
 type Drag={id:number;node:HTMLSpanElement;rect:DockRect;x:number;y:number;active:boolean;edge:DockEdge|null};
@@ -11,5 +12,5 @@ export function DockTitle({label,kind,size,onDock}:{label:string;kind:'workspace
  function move(e:PointerEvent<HTMLSpanElement>){const d=drag.current;if(!d||d.id!==e.pointerId)return;if(!d.active&&!dragStarted(d.x,d.y,e.clientX,e.clientY))return;const edge=dockTarget(d.rect,e.clientX,e.clientY);if(!d.active||d.edge!==edge){d.active=true;d.edge=edge;setPreview({edge,rect:d.rect});}}
  function end(e:PointerEvent<HTMLSpanElement>){const d=drag.current;if(!d||d.id!==e.pointerId)return;const edge=d.active?dockTarget(d.rect,e.clientX,e.clientY):null;cancel();if(edge)onDock(edge);}
  const geometry=preview&&dockPreview(preview.rect,preview.edge,size,kind);
- return <span className="dock-title" title="Drag to an edge to dock; use placement control for keyboard access" data-dock-kind={kind} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={cancel} onLostPointerCapture={()=>{if(drag.current)cancel();}}>{label}{preview&&<span className="dock-preview-indicator" role="status"><svg aria-hidden="true" viewBox="0 0 100 48" width="70" height="30"><rect x="1" y="1" width="98" height="46" rx="2" fill="var(--raised)" stroke="var(--muted)"/>{geometry&&<rect x={1+geometry.x*98} y={1+geometry.y*46} width={geometry.width*98} height={geometry.height*46} fill="var(--focus)" fillOpacity=".45" stroke="var(--focus)"/>}</svg><span>{preview.edge?'Dock '+preview.edge:'Move to an edge'}</span></span>}</span>;
+ return <span className="dock-title" title="Drag to an edge to dock; use placement control for keyboard access" data-dock-kind={kind} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={cancel} onLostPointerCapture={()=>{if(drag.current)cancel();}}>{label}{preview&&createPortal(<span className="dock-preview-indicator" role="status"><svg aria-hidden="true" viewBox="0 0 100 48" width="70" height="30"><rect x="1" y="1" width="98" height="46" rx="2" fill="var(--raised)" stroke="var(--muted)"/>{geometry&&<rect x={1+geometry.x*98} y={1+geometry.y*46} width={geometry.width*98} height={geometry.height*46} fill="var(--focus)" fillOpacity=".45" stroke="var(--focus)"/>}</svg><span>{preview.edge?'Dock '+preview.edge:'Move to an edge'}</span></span>,document.body)}</span>;
 }
