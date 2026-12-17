@@ -40,7 +40,7 @@ def process_snapshot():
             with open("/proc/" + name + "/stat", encoding="utf-8") as stream:
                 fields = stream.read().rsplit(")", 1)[1].split()
             result[int(name)] = (fields[0], int(fields[1]), int(fields[3]), fields[19])
-        except (OSError, ValueError, IndexError):
+        except (OSError, ValueError, IndexError, UnicodeError):
             continue
     return result
 
@@ -160,7 +160,13 @@ def main():
             os.close(master)
         finally:
             try:
-                _, status = os.waitpid(pid, 0)
+                deadline = time.monotonic() + 1.0
+                while time.monotonic() < deadline:
+                    reaped, value = os.waitpid(pid, os.WNOHANG)
+                    if reaped:
+                        status = value
+                        break
+                    time.sleep(.05)
             except ChildProcessError:
                 status = None
         # Hangup may stop an elevated foreground process, but an ordinary
@@ -169,7 +175,7 @@ def main():
             if not still_alive(observed, pid):
                 break
             time.sleep(.05)
-        cleanup = "unconfirmed" if still_alive(observed, pid) else "confirmed"
+        cleanup = "unconfirmed" if status is None or still_alive(observed, pid) else "confirmed"
         code = os.waitstatus_to_exitcode(status) if status is not None else -1
         try:
             emit({"kind": "exit", "code": code, "cleanup": cleanup})
