@@ -42,7 +42,7 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
   const spec=methods[q.method];if(!spec){fail(c,id,error('UNSUPPORTED_METHOD'));return;}
   const params=spec.params.safeParse(q.params);if(!params.success){fail(c,id,error('INVALID_REQUEST'));return;}
   if(spec.capability&&!c.caps.has(spec.capability)){fail(c,id,error('CAPABILITY_DENIED'));record(c,q.method,id,'CAPABILITY_DENIED',start);return;}
-  if(q.method==='session.disconnect'){reply(c,id,{disconnected:true});end(c,'SESSION_REVOKED');return;}
+  if(q.method==='session.disconnect'){reply(c,id,{disconnected:true});end(c,'SESSION_DISCONNECTED');return;}
   if(q.method==='request.cancel'){const op=c.operation;const requested=op?.id===params.data.id;if(requested)op.controller.abort();reply(c,id,{requested,priorEffectsMayRemain:!!requested});return;}
   if(q.method==='protocol.info'){reply(c,id,{version:1,instance,limits});return;}
   if(q.method==='session.info'){reply(c,id,info(c));return;}
@@ -52,7 +52,7 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
   if(spec.kind!=='read'&&c.mutations>=limits.mutations){fail(c,id,error('RATE_LIMITED'));return;}
   if(spec.kind!=='read')c.mutations++;
   const controller=new AbortController(),operation={id,method:q.method,controller,navigation:spec.kind==='navigation'};c.operation=operation;notify();event(c,'operation.started',{id,method:q.method});let resultStatus='completed';
-  try{const result=await adapter.perform(c.scope,q.method,params.data,spec,controller.signal,c.label);if(!contracts.results[q.method].safeParse(result).success)throw error('INTERNAL_ERROR');if(!c.closed){if(controller.signal.aborted)throw error('OPERATION_CANCELLED');if(spec.kind==='navigation'){reply(c,id,result);event(c,'operation.completed',{id});end(c,'DOCUMENT_CHANGED');}else{adapter.validate(c.scope,false);if(reply(c,id,result))event(c,'operation.completed',{id});else{resultStatus='PAYLOAD_TOO_LARGE';event(c,resultStatus==='OPERATION_CANCELLED'?'operation.cancelled':'operation.failed',{id,code:resultStatus});}}}}
+  try{const result=await adapter.perform(c.scope,q.method,params.data,spec,controller.signal,c.label);if(!contracts.results[q.method].safeParse(result).success)throw error('INTERNAL_ERROR');if(!c.closed){if(controller.signal.aborted)throw error('OPERATION_CANCELLED');if(spec.kind==='navigation'){reply(c,id,result);event(c,'operation.completed',{id});end(c,'DOCUMENT_CHANGED');}else{c.scope.authority();adapter.validate(c.scope,false);if(reply(c,id,result))event(c,'operation.completed',{id});else{resultStatus='PAYLOAD_TOO_LARGE';event(c,resultStatus==='OPERATION_CANCELLED'?'operation.cancelled':'operation.failed',{id,code:resultStatus});}}}}
   catch(e){resultStatus=publicError(e).code;if(!c.closed){fail(c,id,e);event(c,resultStatus==='OPERATION_CANCELLED'?'operation.cancelled':'operation.failed',{id,code:resultStatus});}}
   finally{draining.delete(controller);if(c.operation===operation)c.operation=null;record(c,q.method,id,resultStatus,start);notify();}
  }
