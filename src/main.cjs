@@ -161,6 +161,17 @@ cmd('navigation stop',0,0,t=>{const stopped=executor.stop(t);if(!t.retiring&&!t.
 cmd('reload',0,0,t=>{t.view.webContents.reload();return 'Reload requested';});
 cmd('demo open',0,0,async(t,_,s)=>{if(t.private)throw new CommandError('DENIED','Demo unavailable in private tabs');guard(s);const url=await demo.open();guard(s);await t.view.webContents.loadURL(url);return 'Loaded local practice page';},{capabilities:['browser.navigate'],description:'Open fixed local practice page',timeout:30000});
 cmd('page title',0,0,t=>t.view.webContents.getTitle());cmd('page url',0,0,t=>redactedURL(t.view.webContents.getURL()));cmd('page info',0,0,t=>({title:t.view.webContents.getTitle(),url:redactedURL(t.view.webContents.getURL())}));
+const inspection=require('./core/inspection.cjs');
+function inspectCommand(op,t,[arg,offset],signal){
+ if(op==='highlight'&&arg==='clear')return inspection.inspect(t,'clear',{},signal);
+ if(op==='watch'&&arg==='stop')return inspection.inspect(t,'unwatch',{},signal);
+ const input=op==='find'||op==='search'?{query:arg}:{ref:arg};
+ return inspection.inspect(t,op,{...input,offset:Number(offset||0)},signal);
+}
+for(const op of ['refresh', 'picker', 'changes', 'tables', 'lists', 'links', 'forms'])cmd('dom '+op,0,0,(t,args,signal)=>inspectCommand(op,t,args,signal),{capabilities:['page.read'],timeout:25000});
+for(const op of ['children'])cmd('dom '+op,0,2,(t,args,signal)=>inspectCommand(op,t,args,signal),{capabilities:['page.read'],timeout:25000});
+for(const op of ['find', 'search', 'siblings', 'ancestors'])cmd('dom '+op,1,2,(t,args,signal)=>inspectCommand(op,t,args,signal),{capabilities:['page.read'],timeout:25000});
+for(const op of ['inspect', 'parent', 'text', 'attributes', 'html', 'style', 'box', 'accessibility', 'highlight', 'selector', 'watch'])cmd('dom '+op,1,1,(t,args,signal)=>inspectCommand(op,t,args,signal),{capabilities:['page.read'],timeout:25000});
 cmd('dom tree',0,1,(t,[limit='300'],signal)=>{if(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>500)throw new CommandError('INVALID_ARGUMENTS','DOM node limit must be 1–500');return domTree.tree(t,Number(limit),signal);},{description:'Read a bounded tag-only DOM structure in the selected same-origin frame',capabilities:['page.read']});
 const locators=require('./core/locators.cjs');
 function queryJSON(raw){try{return JSON.parse(raw);}catch{throw new CommandError('INVALID_ARGUMENTS','Expected quoted JSON');}}
