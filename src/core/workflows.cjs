@@ -133,7 +133,10 @@ async function execute(p,tab,signal,host){
     state.operations++;
     const result=await host.invoke(op,signal,p.capabilities);
     checkpoint();
-    if(op.navigation)document=tab.refs.document;
+    if(op.navigation){
+     document=tab.refs.document;
+     if(p.workflow.version===2)state.authorityEnded=true;
+    }
     host.check(tab,p.workflow.origin,document,false);
     return result;
    };
@@ -181,9 +184,12 @@ async function execute(p,tab,signal,host){
        }
        case 'assert':if(!await condition(s.when))throw new CommandError('ASSERTION_FAILED','Assertion failed');break;
        case 'if':control=await run(await condition(s.when)?s.then:s.otherwise||[]);break;
-       case 'while':case 'forEach':case 'repeat':{
-        const items=s.action==='forEach'?read(s.value,vars):null;
-        if(s.action==='forEach'&&(!Array.isArray(items)||items.length>s.count))throw new CommandError('LIMIT','Expected bounded array');
+       case 'open':
+        await invoke(operations(s)[0]);control='stop';break;
+       case 'forMatches':case 'while':case 'forEach':case 'repeat':{
+        const items=s.action==='forEach'?read(s.value,vars):s.action==='forMatches'?
+          (await invoke({name:'locator preview',args:[JSON.stringify(s.target)],cap:'page.read'})).map(({role,visible,enabled})=>({role,visible,enabled})):null;
+        if(['forEach','forMatches'].includes(s.action)&&(!Array.isArray(items)||items.length>s.count))throw new CommandError('LIMIT','Expected bounded array');
         for(let i=0;i<(items?items.length:s.count);i++){
          scoped();
          if(s.when&&!await condition(s.when))break;
@@ -199,6 +205,7 @@ async function execute(p,tab,signal,host){
         state.status='waiting';publish();
         await invoke({name:'wait condition',args:[JSON.stringify(s.when),String(s.timeoutMs)],cap:'page.read'});
         state.status='running';break;
+       case 'read':set(s.as,await invoke({name:'locator read',args:[JSON.stringify(s.target),s.property],cap:'page.read'}));break;
        case 'locate':set(s.as,await invoke({name:'locator count',args:[JSON.stringify(s.target)],cap:'page.read'}));break;
        default:
         if(s.target){
@@ -209,7 +216,8 @@ async function execute(p,tab,signal,host){
           if(typeof value!=='string'||!value.length||value.length>512||value==='REPLACE_WITH_NON_SECRET_VALUE')throw new CommandError('INVALID_ARGUMENTS','Expected non-empty string');
           args.push(value);
          }
-         await invoke({name:s.action,args,cap:'page.interact'});
+         tab.workflowTarget={id:hit.id,query:s.target};
+         try{await invoke({name:s.action,args,cap:'page.interact'});}finally{delete tab.workflowTarget;}
         }else for(const op of operations(s))await invoke(op);
       }
       scoped();state.completedSteps++;
@@ -242,7 +250,7 @@ async function execute(p,tab,signal,host){
   state.status='completed';publish();return structuredClone(state);
  }catch(e){
   state.status=p.workflow.version!==2?(signal.aborted?'cancelled':'failed'):host.timedOut?.()||e.code==='TIMEOUT'?'timed out':signal.aborted?'cancelled':e.code==='STALE'?'revoked':'failed';state.errorCode=e instanceof CommandError&&/^[A-Z_]{1,40}$/.test(e.code)?e.code:'BROWSER_ERROR';
-  state.events.push({step:state.currentStep,action:state.action||p.workflow.steps[state.currentStep-1]?.action||'prepare',status:state.status});publish();throw new CommandError(signal.aborted?'CANCELLED':state.errorCode,'Workflow '+state.status+' at step '+state.currentStep+'; earlier effects cannot be reversed');
+  if(state.events.length>=50)state.events.shift();state.events.push({step:state.currentStep,action:state.action||p.workflow.steps[state.currentStep-1]?.action||'prepare',status:state.status});publish();throw new CommandError(signal.aborted?'CANCELLED':state.errorCode,'Workflow '+state.status+' at step '+state.currentStep+'; earlier effects cannot be reversed');
  }finally{if(p.workflow.version===2)delete tab.programControl;}
 }
 module.exports={validate,plan,prepare,consume,execute,bindParameters,parameterNames,MAX_BYTES,MAX_STEPS,MAX_OPERATIONS,MAX_DURATION};

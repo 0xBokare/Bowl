@@ -15,10 +15,11 @@ const op=(action,shape={})=>z.strictObject({action:z.literal(action),breakpoint:
 const step=z.discriminatedUnion('action',[
  op('set',{as:key,value}),op('return',{value}),op('log'),op('stop'),op('break'),op('continue'),
  op('if',{when,then:steps,otherwise:steps.optional()}),op('assert',{when}),
- op('repeat',{count,steps}),op('while',{when,count,steps}),op('forEach',{as:key,value,count,steps}),
+ op('forMatches',{target:locator,as:key,count,steps}),op('repeat',{count,steps}),op('while',{when,count,steps}),op('forEach',{as:key,value,count,steps}),
  op('wait',{when:condition,timeoutMs:z.int().min(100).max(15000)}),
- op('locate',{target:locator,as:key}),op('scan'),op('extract',{kind:z.enum(['table','text','links','images'])}),
- op('scroll',{direction:z.enum(['top','bottom','up','down'])}),
+ op('locate',{target:locator,as:key}),
+ op('read',{target:locator,as:key,property:z.enum(['name','role','visible','enabled','text','title','alt','placeholder','data-testid','aria-checked','aria-expanded'])}),op('scan'),op('extract',{kind:z.enum(['table','text','links','images'])}),
+ op('open',{url:z.string().max(2048)}),op('scroll',{direction:z.enum(['top','bottom','up','down'])}),
  ...['fill','select'].map(k=>op(k,{target:locator,value:ref})),
  ...['click','clear','check','uncheck','focus'].map(k=>op(k,{target:locator}))
 ]);
@@ -57,16 +58,22 @@ function compile(input){
    expanded+=mult;
    const write=['click','clear','check','uncheck','focus','fill','select','scroll'].includes(a);
    if(write)cap.add('page.interact');
+   if(a==='open'){
+    let u;try{u=new URL(s.url);}catch{invalid();}
+    if(depth!==1||raw!==list.at(-1)||u.origin!==workflow.origin||u.username||u.password||u.search||u.hash||u.href!==s.url)invalid();
+    cap.add('browser.navigate');
+   }
    if(a==='extract')cap.add('data.read');
    operations+=mult*(a==='while'?s.count:s.target&&write?2:1);
-   const target=s.target?Object.keys(s.target).join(', '):'';
-   review.push(n+'. '+a+(target?' by '+target:'')+(write?' · site input':'')+(s.count?' · up to '+s.count:'')+(s.kind?' · '+s.kind:'')+' × '+mult);
+   const target=s.target?Object.entries(s.target).map(([k,v])=>['visible','enabled','pick','role'].includes(k)?k+'='+String(v).slice(0,40):k).join(', '):'';
+   review.push(n+'. '+a+(s.url?' · end program at '+s.url:'')+(target?' by '+target:'')+(write?' · site input':'')+(s.count?' · up to '+s.count:'')+(s.kind?' · '+s.kind:'')+(s.property?' · '+s.property:'')+' × '+mult);
    if(s.steps){iterations+=mult*s.count;s.steps=visit(s.steps,depth+1,mult*s.count,true);}
    for(const k of ['then','otherwise'])if(s[k])s[k]=visit(s[k],depth+1,mult,loop);
    return s;
   });
  }
  workflow.steps=visit(workflow.steps,1,1,false);
+ if(Buffer.byteLength(JSON.stringify(workflow))>65536)invalid();
  if(expanded>workflow.limits.steps||iterations>workflow.limits.iterations||operations>100)invalid();
  return {workflow,parameters,capabilities:[...cap].sort(),operationCount:operations,expanded,iterations,review};
 }

@@ -56,6 +56,26 @@ async function resolve(t,query,signal,one=false){
  if(ref&&(!scoped.length||scoped[0].type!==ref.type||scoped[0].name!==ref.name))throw new CommandError('STALE','Reference changed');
  return select(scoped,q,one);
 }
+async function read(t,query,property,signal){
+ const doc=t.refs.document;
+ const [row]=await resolve(t,query,signal,true);
+ if(!row.visible)throw new CommandError('UNAVAILABLE','Reading requires a visible match');
+ if(['name','role','visible','enabled'].includes(property))return row[property==='role'?'type':property];
+ const reader=function(key){
+  if(!this.isConnected||this.ownerDocument!==document||this.closest('input[type=password],[contenteditable],textarea,[autocomplete]'))return null;
+  if(key==='text'){
+   if(this.matches('input,select')||this.querySelector('input,textarea,select,[contenteditable],[autocomplete]'))return null;
+   return (this.innerText||'').slice(0,512);
+  }
+  if(!['title','alt','placeholder','data-testid','aria-checked','aria-expanded'].includes(key))return null;
+  return this.getAttribute(key)?.slice(0,512)??null;
+ };
+ return elements.withNode(t,row,doc,signal,async id=>{
+  const meta=await elements.call(t,doc,signal,id,elements.inspect,[false]);
+  if(!meta.connected||meta.sensitive||!meta.visible||meta.protocolRestrictedName)throw new CommandError('STALE','Reading scope changed');
+  return elements.call(t,doc,signal,id,reader.toString(),[property]);
+ });
+}
 async function preview(t,q,s,mode){
  const rows=await resolve(t,q,s,mode==='find');
  if(mode==='count')return rows.length;
@@ -102,4 +122,4 @@ async function wait(t,input,ms,s){
  }
  throw new CommandError('TIMEOUT','Condition '+(c.is||'group')+' unmet after '+ms+' ms');
 }
-module.exports={locator,condition,select,preview,wait,resolve,test,attribute};
+module.exports={read,locator,condition,select,preview,wait,resolve,test,attribute};

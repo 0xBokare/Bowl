@@ -122,7 +122,10 @@ Read-only discovery operates in the active document/selected supported same-orig
 | `wait condition` | 1–2 | `wait condition` | `page.read` | JSON condition and optional timeout in ms |
 | `locator count` | 1–1 | `locator count` | `page.read` | Count JSON locator matches |
 | `locator preview` | 1–1 | `locator preview` | `page.read` | Preview a JSON locator |
+| `locator read` | 2–2 | `locator read` | `page.read` | Internal property read within reviewed program scope |
 | `locator find` | 1–1 | `locator find` | `page.read` | Resolve one JSON locator |
+| `workflow import` | 0–1 | `workflow import` | `page.interact` | No arguments. Choose JSON with the native dialog |
+| `workflow export` | 0–1 | `workflow export` | `page.interact` | Supply one saved ID and review the destination |
 | `workflow status` | 0–0 | `workflow status` | `page.read` | Current execution status |
 | `workflow stop` | 0–0 | `workflow stop` | `page.read` | Request cancellation |
 | `record start` | 0–0 | `record start` | `page.read` | Opt in to manual main-frame event recording |

@@ -22,3 +22,10 @@ Protocol v1 has scan, semantic lookup, reference actions, extraction, waits, eve
 - [ ] 15E SDK
 - [ ] 15F examples and documentation
 - [ ] 15G qualification
+
+## Implementation checkpoint
+
+- 15A–C implemented in f67e8dc and 6b8370b with strict schemas, re-resolution, cancellation, one-use plans and bounded control flow. The finalization status regression was corrected in 2d8decf.
+- 15D–F implemented in part. 2d8decf adds the saved program protocol and native review test. Follow-up includes post-review identity checks, recorder conversion, breakpoint editing, diagnostics and a local program. SDK work lives in the paired repository.
+- PASS for 50 focused tests across phase15, workflows and dataset ownership. TypeScript and docs validation ran locally. Socket tests require hosted Linux. The earlier native protocol and packaged runs passed on 2d8decf.
+- 15G pending final paired CI. Consult draft PR 22 and the SDK PR before resuming. Rebuild from their exact revisions. Known limits include control-only discovery, bounded polling, string runtime inputs, metadata-only match loops, masked return values and restricted external programs. No physical claim beyond prior startup.

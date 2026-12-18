@@ -59,3 +59,14 @@ test('saved program requests accept IDs only',()=>{
  assert.ok(methods['workflow.run'].params.parse(params));
  for(const x of [{},{workflowId:'../x'},{...params,steps:[]},{...params,tabId:2}])assert.equal(methods['workflow.run'].params.safeParse(x).success,false);
 });
+test('navigation is terminal, canonical and same origin',()=>{
+ const open={action:'open',url:'http://localhost/next'};
+ assert.ok(engine.plan(def([open])).capabilities.includes('browser.navigate'));
+ for(const steps of [[open,{action:'log'}],[{...open,url:'https://example.org/'}],[{action:'repeat',count:2,steps:[open]}]])
+ assert.throws(()=>engine.plan(def(steps)));
+});
+test('bounded match iteration strips identifying values',async()=>{
+ const t=tab(),p=engine.plan(def([{action:'forMatches',count:3,as:'row',target:{role:'button'},steps:[{action:'assert',when:{left:{from:'row',field:'enabled'},op:'eq',right:{literal:true}}}]}]));
+ const r=await engine.execute(p,t,new AbortController().signal,{...mock,invoke:()=>[{name:'SECRET',enabled:true}]});
+ assert.equal(r.iterations,1);assert.ok(!JSON.stringify(r).includes('SECRET'));
+});

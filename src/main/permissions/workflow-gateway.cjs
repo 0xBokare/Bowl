@@ -10,10 +10,10 @@ function checkTarget(tab,origin,document,allowInitialNavigation,isActive){
  if(!allowInitialNavigation&&currentOrigin(tab)!==origin)throw new CommandError('DENIED','Workflow origin scope changed');
 }
 function createGateway({executor,store,isActive,state}){
- function prepare(tab,id,params={}){const input=store.get(id);checkTarget(tab,input.origin,tab.refs.document,input.steps[0].action==='open',isActive);return workflow.prepare(tab,id,input,Date.now(),params);}
+ function prepare(tab,id,params={}){const input=store.get(id);checkTarget(tab,input.origin,tab.refs.document,input.version===1&&input.steps[0].action==='open',isActive);return workflow.prepare(tab,id,input,Date.now(),params);}
  async function run(tab,id,token,signal){
   const input=store.get(id),p=workflow.consume(tab,id,token,input);
-  checkTarget(tab,p.workflow.origin,tab.refs.document,p.workflow.steps[0].action==='open',isActive);
+  checkTarget(tab,p.workflow.origin,tab.refs.document,p.workflow.version===1&&p.workflow.steps[0].action==='open',isActive);
   const job=executor.jobs.get(tab.id);
   if(!job||job.name!=='workflow run'||job.controller.signal!==signal)throw new CommandError('DENIED','Workflow must own the active executor lock');
   if([...executor.jobs.values()].some(j=>j!==job&&j.name==='workflow run'))throw new CommandError('BUSY','Another workflow is running');

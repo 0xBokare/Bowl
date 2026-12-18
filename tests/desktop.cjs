@@ -356,6 +356,8 @@ const pending15=run(review15.command);
 await until(async()=> (await ok('workflow status')).status==='paused');
 await ok('workflow step');
 await until(async()=>{const st=await ok('workflow status');return st.status==='paused'&&st.currentStep===2;});
+await until(()=>ui('document.querySelector(".operation-compact")?.textContent.includes("buttons")'));
+await screenshot('bowl-phase15-debugger');
 await ok('workflow resume');
 const result15=await pending15;
 assert.equal(result15.ok,true,JSON.stringify(result15));assert.equal(result15.data.completedSteps,3);
