@@ -9,12 +9,19 @@ const response=z.strictObject({document:id,frame:id,rows:z.array(node).max(20),m
 const params=z.strictObject({ref:id.optional(),query:short.optional(),offset:z.int().min(0).max(50000).optional()});
 const contexts=new WeakMap();
 function inspectPage(key,op,{ref,query='',offset=0},picked){
- const state=globalThis.__bowlInspection??={};
- if(state.key!==key)Object.assign(state,{key,refs:new Map(),ids:new WeakMap(),sequence:0});
+ const scopes=globalThis.__bowlInspection??=new Map();
+ let state=scopes.get(key);
+ if(!state){
+  if(scopes.size>=6){
+   const oldest=scopes.keys().next().value,old=scopes.get(oldest);
+   old.observer?.disconnect();clearTimeout(old.timer);scopes.delete(oldest);
+  }
+  state={refs:new Map(),ids:new WeakMap()};scopes.set(key,state);
+ }
  function identify(n){
   if(!n)return null;
   let id=state.ids.get(n);
-  if(!id){id='n'+key+'-'+(++state.sequence).toString(36);state.ids.set(n,id);}
+  if(!id){id='n'+key+'-'+Array.from(crypto.getRandomValues(new Uint32Array(3)),v=>v.toString(36)).join('');state.ids.set(n,id);}
   if(state.refs.size>=1024)state.refs.delete(state.refs.keys().next().value);
   state.refs.set(id,new WeakRef(n));return id;
  }
