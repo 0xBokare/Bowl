@@ -25,6 +25,13 @@ function createGateway({executor,store,isActive,state}){
    progress:value=>{tab.workflowStatus=value;state();},
    invoke:async(op,s,caps)=>{
     guard(s);
+    if(tab.protocolReview?.signal===s){
+     const review=tab.protocolReview;
+     review.check();
+     review.method='workflow.run · '+op.name;
+     review.ref=op.args[0]?.startsWith('@')?op.args[0]:undefined;
+     review.name=review.ref?tab.refs.resolve(review.ref).name:undefined;
+    }
     if(!caps.includes(op.cap))throw new CommandError('DENIED','Workflow capability denied');
     if(op.name.startsWith('data ')&&currentDataset(tab,job).origin!==p.workflow.origin)throw new CommandError('DENIED','Dataset is outside the authorized origin');
     job.allowNavigation=Boolean(op.navigation);

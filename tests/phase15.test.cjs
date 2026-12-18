@@ -53,3 +53,9 @@ test('actions use resolved reference and original signal',async()=>{
  await engine.execute(engine.plan(def([{action:'click',target:{role:'button'}}])),t,signal,{...mock,invoke(op,s){assert.equal(s,signal);ops.push(op);return [{id:'@test'}];}});
  assert.deepEqual(ops.map(x=>x.name),['locator find','click']);assert.deepEqual(ops[1].args,['@test']);
 });
+test('saved program requests accept IDs only',()=>{
+ const {methods}=require('../src/core/protocol/schemas.cjs');
+ const params={workflowId:require('node:crypto').randomUUID()};
+ assert.ok(methods['workflow.run'].params.parse(params));
+ for(const x of [{},{workflowId:'../x'},{...params,steps:[]},{...params,tabId:2}])assert.equal(methods['workflow.run'].params.safeParse(x).success,false);
+});

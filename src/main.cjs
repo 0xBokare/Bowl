@@ -200,13 +200,13 @@ cmd('workflow validate',1,1,(t,[id])=>{if(t.private)throw new CommandError('DENI
 cmd('workflow prepare',1,2,(t,[id,raw='{}'])=>{let params;try{params=JSON.parse(raw);}catch{throw new CommandError('INVALID_ARGUMENTS','Invalid runtime parameter JSON');}return gateway.prepare(t,id,params);},{capabilities:['page.read'],sensitive:true,description:'Review and request a one-use execution approval'});
 cmd('workflow run',2,2,(t,[id,token],s)=>gateway.run(t,id,token,s),{capabilities:['page.read'],timeout:90000,sensitive:true,description:'Execute an approved saved workflow on the active visible tab'});
 cmd('workflow stop',0,0,()=>null,{capabilities:['page.read'],interrupt:true});
-const observe={capabilities:['page.read'],observation:true};
-cmd('workflow logs',0,0,t=>t.workflowStatus?.events||[],observe);
+
+cmd('workflow logs',0,0,t=>t.workflowStatus?.events||[],{capabilities:['page.read'],observation:true});
 cmd('workflow show',1,1,(t,[id])=>{
  if(t.private)throw new CommandError('DENIED','Private tab');
  const plan=workflows.plan(workflowStore.get(id));
  return {steps:plan.review||plan.workflow.steps.map(s=>s.action),capabilities:plan.capabilities};
-},observe);
+},{capabilities:['page.read'],observation:true});
 for(const action of ['pause','step','resume'])cmd('workflow '+action,0,0,t=>{
  const ctl=t.programControl;
  if(!ctl||t.private||executor.jobs.get(t.id)?.name!=='workflow run')throw new CommandError('UNAVAILABLE','No active programmable workflow');
@@ -223,7 +223,7 @@ cmd('automation stop',0,0,()=>{
  }
  return {stopped:true};
 },{capabilities:['page.interact'],observation:true});
-cmd('automation status',0,0,t=>({clients:automation?.clientCount(t.id)||0,workflow:t.workflowStatus?.status||'idle'}),observe);
+cmd('automation status',0,0,t=>({clients:automation?.clientCount(t.id)||0,workflow:t.workflowStatus?.status||'idle'}),{capabilities:['page.read'],observation:true});
 cmd('workflow status',0,0,t=>t.workflowStatus||{status:'idle'},{capabilities:['page.read'],observation:true});
 cmd('tab recover',0,1,(t,[confirmation],s)=>recoverTarget(t,s,confirmation),{recovery:true,timeout:120000,capabilities:['tab.manage'],description:'Request or confirm disposal of a crashed or cancellation-blocked target',sensitive:true,example:'tab recover'});
 cmd('tab new',0,0,()=>add());cmd('tab private',0,0,()=>add(true));cmd('tab list',0,0,()=>[...tabs.keys()]);cmd('tab reorder',2,2,(_t,[from,to])=>{const a=tabId(from),b=tabId(to);if(!tabs.has(a)||!tabs.has(b))throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(a!==b){const items=[...tabs].filter(([id])=>id!==a),index=items.findIndex(([id])=>id===b);items.splice(index,0,[a,tabs.get(a)]);tabs.clear();for(const [id,t] of items)tabs.set(id,t);state();}return [...tabs.keys()];});cmd('tab switch',1,1,(_t,[id])=>{show(tabId(id));return 'Switched';});cmd('tab close',1,1,(_t,[id])=>close(tabId(id)));
@@ -297,7 +297,7 @@ downloads=createDownloads({dialog,shell,window:()=>win,lookup,eligible,focused,g
 permissions=createPermissions({dialog,window:()=>win,lookup,eligible,focused,gesture});
 printing=createPrinting({dialog,window:()=>win,eligible});
 const terminalIpc=registerIpc({ipcMain,win,layout,Menu,clipboard,store,downloads,permissions,sessionStore,chromeAction,dialog,registry,executor,tabs,current,snapshot,state,hasActive:()=>tabs.has(active),isClosing:()=>closing,applyBounds:value=>{if((!value.width||!value.height)&&(bounds.width>0&&bounds.height>0)){clearFind(current());authorization.revoke(current());current().workflowChallenge=null;current().securityChallenge=null;current().extensionChallenge=null;current().extensionInstall=null;executor.abort(current());void recorder.pause(current());}bounds=value;displayPage(current());layout?.setViewport(value);}});terminalSync=terminalIpc.sync;terminalClose=terminalIpc.closeTerminal;
-automation=createAutomationServer({adapter:createAutomationAdapter({tabs,current,isActive:id=>active===id,isClosing:()=>closing,executor,dialog,window:()=>win,state,version:require('../package.json').version}),changed:state});
+automation=createAutomationServer({adapter:createAutomationAdapter({gateway,workflowStore,tabs,current,isActive:id=>active===id,isClosing:()=>closing,executor,dialog,window:()=>win,state,version:require('../package.json').version}),changed:state});
 registerAutomation({ipcMain,win,server:automation,isClosing:()=>closing});
 const local=registerLocal({ipcMain,win,layout,dialog,shell,html:path.join(__dirname,'renderer-dist','index.html'),profileDir:app.getPath('userData'),isClosing:()=>closing});
 registerWorkflowLibrary({ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>!isTrustedSender(win.webContents,e),dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace'&&layout.visible('workspace')||layout.groupToolVisible(layout.role(e),'workflows'))});

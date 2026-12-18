@@ -241,7 +241,7 @@ async function execute(p,tab,signal,host){
   checkpoint();host.check(tab,p.workflow.origin,document,false);host.finalize?.(document);
   state.status='completed';publish();return structuredClone(state);
  }catch(e){
-  state.status=host.timedOut?.()||e.code==='TIMEOUT'?'timed out':signal.aborted?'cancelled':e.code==='STALE'?'revoked':'failed';state.errorCode=e instanceof CommandError&&/^[A-Z_]{1,40}$/.test(e.code)?e.code:'BROWSER_ERROR';
+  state.status=p.workflow.version!==2?(signal.aborted?'cancelled':'failed'):host.timedOut?.()||e.code==='TIMEOUT'?'timed out':signal.aborted?'cancelled':e.code==='STALE'?'revoked':'failed';state.errorCode=e instanceof CommandError&&/^[A-Z_]{1,40}$/.test(e.code)?e.code:'BROWSER_ERROR';
   state.events.push({step:state.currentStep,action:state.action||p.workflow.steps[state.currentStep-1]?.action||'prepare',status:state.status});publish();throw new CommandError(signal.aborted?'CANCELLED':state.errorCode,'Workflow '+state.status+' at step '+state.currentStep+'; earlier effects cannot be reversed');
  }finally{if(p.workflow.version===2)delete tab.programControl;}
 }
