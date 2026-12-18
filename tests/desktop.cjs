@@ -195,12 +195,28 @@ for(const size of [100,1000,10000,50000]){
 }
 await ui('document.querySelector("#explore-dom").click()');
 const explore16='[aria-label="Explore document"]';
+async function reveal16(selector,needle){
+ await until(()=>ui('Array.from(document.querySelectorAll('+JSON.stringify(selector)+')).some(n=>n.textContent.includes('+JSON.stringify(needle)+'))'));
+ await ui('new Promise(resolve=>{const el=Array.from(document.querySelectorAll('+JSON.stringify(selector)+')).find(n=>n.textContent.includes('+JSON.stringify(needle)+'));el.scrollIntoView({block:"center",behavior:"instant"});requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))})');
+}
 const button16=async name=>until(()=>ui('(()=>{const b=[...document.querySelectorAll(\''+explore16+' button\')].find(v=>!v.disabled&&v.textContent.trim().startsWith('+JSON.stringify(name)+'));if(!b)return false;b.click();return true})()'));
 await button16('Find');await button16('▸ button Submit');await button16('selector');await button16('Preview');
 await until(()=>ui('document.querySelector(\''+explore16+' pre\')?.textContent.includes("Submit")'));
+await reveal16(explore16+' pre','Submit');
 await screenshot('bowl-phase16-locator-preview');
 await button16('style');await until(()=>ui('document.querySelector(\''+explore16+'\').textContent.includes("box-sizing")'));
+await reveal16(explore16+' article > div','box-sizing');
 await screenshot('bowl-phase16-style');
+for(const [op,needle] of [['html','opening'],['accessibility','roleHint'],['box','Margin']]){
+ await button16(op);await reveal16(explore16+' article > div',needle);await screenshot('bowl-phase16-'+op);
+}
+await button16('watch');
+await until(()=>ui('document.querySelector(\x27'+explore16+' [role=status]\x27).textContent.includes("Watching")'));
+await page.executeJavaScript('document.querySelector("#submit").classList.toggle("observed")');
+await reveal16(explore16+' [role=status]','attributes 1');
+await screenshot('bowl-phase16-live');
+await button16('Stop watching');
+await page.executeJavaScript('document.querySelector("#submit").classList.toggle("observed")');
 await ui('document.querySelector(".inspector-mode button").click()');
 await until(()=>ui('!!document.querySelector("#element-search")'));
 await until(async()=>!(await ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active).busy)')));
@@ -428,7 +444,7 @@ await ok('workflow step');
 await until(async()=>{const st=await ok('workflow status');return st.status==='paused'&&st.currentStep===2;});
 await until(()=>ui('document.querySelector(".operation-compact")?.textContent.includes("buttons")'));
 await screenshot('bowl-phase15-debugger');
-await ui('document.querySelector(".operation-compact").scrollIntoView({block:"center"})');await screenshot('bowl-phase16-masked-variables');
+await reveal16(".operation-compact code","buttons");await screenshot("bowl-phase16-masked-variables");
 await ok('workflow resume');
 const result15=await pending15;
 assert.equal(result15.ok,true,JSON.stringify(result15));assert.equal(result15.data.completedSteps,3);

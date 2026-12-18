@@ -1,9 +1,9 @@
 # Phase 16 progress
 
 - [x] 16A inspected browser 8c8f098 and SDK 5c8e633, reconciled prior CI. Physical walkthrough and additional screenshots pending.
-- [ ] 16B–G shared DOM service, picker, safe details, search, frames and commands
-- [ ] 16H negotiated SDK methods and installed checks
-- [ ] 16I workspace and local fixture
+- [x] 16B–G shared DOM service, picker, safe details, search, frames and commands
+- [x] 16H negotiated SDK methods and installed checks
+- [x] 16I workspace and local fixture
 - [ ] 16J native, security, performance and distribution qualification
 
 Reuse elements.world and guarded send in a fixed isolated context. Keep control references and read-only node references distinct. Check the document and owner on every lookup. Preserve the gateway for all writes, with no new shell or evaluation channel. Use the existing workflow compiler, pairing service, protocol generator and installed fixture harness.
@@ -21,3 +21,7 @@ Resume from git log and the latest hosted checks on the two phase-16 branches. P
 Browser 27e47fa passed protocol, visual, docs and native terminal checks. Desktop CI 50363323973 reached the locator view but the test omitted the disclosure glyph from the visible row label. Corrected the selector and added 100 through 50,000 node samples, scoped picker cancellation, snippet copy and box visualization. Recheck both events.
 
 Desktop at 86923fa passed expandable rows and size checks. Added field queries, exact control conversion, live summaries, focused picker shortcut, native selection and open/closed root assertions. Qualification on the final revision remains required. Phase 15 saved programs passed in installed SDK run 50363660643 with two records, eight steps and eleven operations per language.
+
+Browser 94532af passed desktop tests with native mouse selection, no click effect, debugger listener cleanup, exact control identity, filtered search, stale shadow nodes and large subtree sampling. Capture the locator result and masked variable row directly because they fell below the fold in the first screenshots. Test that fresh SDK sessions cannot reuse DOM references and that metadata alone grants no DOM reads.
+
+Remaining gaps include a separate privileged picker tooltip, complete accessibility computation for arbitrary nodes, automated workflow editor insertion, full live subtree diffs and general repeated-group extraction. Do not treat the current hints as a full accessibility audit. The CLI and SDK intentionally expose no arbitrary DOM mutation path.
