@@ -30,6 +30,6 @@ function raster(n){
   if(alpha){raw[o]=Math.round(red/alpha);raw[o+1]=Math.round(green/alpha);raw[o+2]=Math.round(blue/alpha);raw[o+3]=Math.round(alpha/(scale*scale));}
  }
 const header=Buffer.alloc(13);header.writeUInt32BE(n,0);header.writeUInt32BE(n,4);header[8]=8;header[9]=6;return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(raw,{level:9})),chunk('IEND',Buffer.alloc(0))]);}
-function generate(){const dir=path.resolve(__dirname,'../src/assets');fs.mkdirSync(dir,{recursive:true});for(const size of [16,24,32,48,64,128,256,512]){const png=raster(size);fs.writeFileSync(path.join(dir,'bowl-'+size+'.png'),png);if(size===512)fs.writeFileSync(path.join(dir,'zero-icon.png'),png);}}
+function generate(){const dir=path.resolve(__dirname,'../src/assets');fs.mkdirSync(dir,{recursive:true});for(const size of [16,20,24,32,48,64,128,256,512]){const png=raster(size);fs.writeFileSync(path.join(dir,'bowl-'+size+'.png'),png);if(size===512)fs.writeFileSync(path.join(dir,'zero-icon.png'),png);}}
 if(require.main===module){if(process.argv.includes('--vectors')){for(const [file,svg] of Object.entries(vectors()))fs.writeFileSync(path.resolve(__dirname,'..',file),svg);}else generate();}
 module.exports={raster};

@@ -4,7 +4,7 @@ const {raster}=require('../scripts/icon.cjs'),{vectors}=require('../scripts/bowl
 const root=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 test('Bowl vector variants and deterministic transparent raster sizes',()=>{
  for(const [name,svg] of Object.entries(vectors()))assert.equal(read(name),svg,name);
- for(const n of [16,24,32,48,64,128,256,512]){
+ for(const n of [16,20,24,32,48,64,128,256,512]){
   const png=raster(n);assert.equal(png.subarray(1,4).toString(),'PNG');assert.equal(png.readUInt32BE(16),n);assert.equal(png.readUInt32BE(20),n);
  }
  assert.match(read('src/renderer/assets/icon.svg'),/<title>Bowl<\/title>/);assert.match(read('README.md'),/docs\/branding\/approved-logo\.svg/);
@@ -29,7 +29,7 @@ function pixels(png,n){
  return (x,y)=>[...raw.subarray(y*(n*4+1)+1+x*4,y*(n*4+1)+5+x*4)];
 }
 test('overhead circular rim and shaded recessed basin survive every raster size',()=>{
- for(const n of [16,24,32,48,64,128,256,512]){
+ for(const n of [16,20,24,32,48,64,128,256,512]){
   const png=raster(n);assert.deepEqual(png,raster(n));const px=pixels(png,n),mid=Math.floor(n/2);
   for(let i=0;i<n;i++)for(const [x,y] of [[i,0],[0,i],[i,n-1],[n-1,i]])assert.equal(px(x,y)[3],0);
   assert.equal(px(mid,mid)[3],0,'empty recessed center');

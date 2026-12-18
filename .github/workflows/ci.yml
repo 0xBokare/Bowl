@@ -172,7 +172,7 @@ jobs:
         run: |
           mkdir -p test-diagnostics/launcher-icons
           cp squashfs-root/zero-brouser.desktop test-diagnostics/launcher-icons/
-          for size in 16 24 32 48 64 128 256 512; do
+          for size in 16 20 24 32 48 64 128 256 512; do
             cp "squashfs-root/usr/share/icons/hicolor/${size}x${size}/apps/zero-brouser.png" "test-diagnostics/launcher-icons/bowl-$size.png"
             cmp "src/assets/bowl-$size.png" "test-diagnostics/launcher-icons/bowl-$size.png"
           done
@@ -223,6 +223,8 @@ jobs:
           name: internal-release-candidate
           path: release-candidate/
           if-no-files-found: error
+      - name: Index screenshot dimensions and provenance
+        run: python3 scripts/capture-inventory.py test-diagnostics 'bowl-packaged-launch-*.png' ${{ github.event.pull_request.head.sha || github.sha }} a3f82dca85bd89834ecab7b767cd45ceb4b538db
       - name: Preserve packaging diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

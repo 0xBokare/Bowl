@@ -51,6 +51,8 @@ jobs:
         run: |
           /usr/bin/python3 scripts/bowl-visual-sheet.py "$PWD" "$PWD/phase14.1-baseline" "$PWD/test-diagnostics/bowl-visual"
           xvfb-run -a -s '-screen 0 1600x1000x24' bash -e -c 'openbox >/tmp/bowl-sheet-wm.log 2>&1 & sleep .5; timeout --kill-after=5s 30s ./node_modules/.bin/electron tests/bowl-asset-capture.cjs test-diagnostics/bowl-visual test-diagnostics/bowl-visual'
+      - name: Index screenshot dimensions and provenance
+        run: python3 scripts/capture-inventory.py test-diagnostics/bowl-visual '*.png' ${{ github.event.pull_request.head.sha || github.sha }} a3f82dca85bd89834ecab7b767cd45ceb4b538db
       - name: Record exact source and capture checksums
         if: always()
         run: |
