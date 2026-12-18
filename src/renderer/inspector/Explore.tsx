@@ -36,6 +36,21 @@ export function Explore({
   >([]);
   const mounted = useRef(true);
   const picking = useRef(false);
+  const observing = useRef(false);
+  const highlightUntil = useRef(0);
+  const pending = useRef(0);
+  async function releaseInspection() {
+    // The tab executor is serialized. Only release resources this panel acquired.
+    if (mounted.current || pending.current) return;
+    if (observing.current) {
+      observing.current = false;
+      await request("dom watch stop").catch(() => {});
+    }
+    if (!mounted.current && performance.now() < highlightUntil.current) {
+      highlightUntil.current = 0;
+      await request("dom highlight clear").catch(() => {});
+    }
+  }
   const metric = (key: string) =>
     result?.details.find((d) => d.key === key)?.value;
   function example(language: string, row: Row) {
@@ -48,9 +63,26 @@ export function Explore({
       : "const matches = await page.domFind(" + query + ");";
   }
   async function request(line: string) {
-    const r = resultSchema.parse(await window.zero.command(line, context));
-    if (!r.ok) throw Error(r.message);
-    return r.data;
+    pending.current++;
+    try {
+      const r = resultSchema.parse(await window.zero.command(line, context));
+      if (!r.ok) throw Error(r.message);
+      if (line.startsWith("dom watch "))
+        observing.current = line !== "dom watch stop";
+      if (
+        line === "dom changes" &&
+        (r.data as Snapshot).details[0]?.value === "false"
+      )
+        observing.current = false;
+      if (line.startsWith("dom highlight "))
+        highlightUntil.current = line.endsWith(" clear")
+          ? 0
+          : performance.now() + 1200;
+      return r.data;
+    } finally {
+      pending.current--;
+      if (!mounted.current) void releaseInspection();
+    }
   }
   async function show(line: string, offset = 0, paged = false) {
     picking.current = line === "dom picker";
@@ -126,9 +158,7 @@ export function Explore({
       window.removeEventListener("keydown", shortcut);
       mounted.current = false;
       if (picking.current) void request("dom cancel").catch(() => {});
-      void request("dom watch stop")
-        .catch(() => {})
-        .finally(() => request("dom highlight clear").catch(() => {}));
+      void releaseInspection();
     };
   }, []);
   useEffect(() => {

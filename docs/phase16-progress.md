@@ -25,3 +25,7 @@ Desktop at 86923fa passed expandable rows and size checks. Added field queries, 
 Browser 94532af passed desktop tests with native mouse selection, no click effect, debugger listener cleanup, exact control identity, filtered search, stale shadow nodes and large subtree sampling. Capture the locator result and masked variable row directly because they fell below the fold in the first screenshots. Test that fresh SDK sessions cannot reuse DOM references and that metadata alone grants no DOM reads.
 
 Remaining gaps include a separate privileged picker tooltip, complete accessibility computation for arbitrary nodes, automated workflow editor insertion, full live subtree diffs and general repeated-group extraction. Do not treat the current hints as a full accessibility audit. The CLI and SDK intentionally expose no arbitrary DOM mutation path.
+
+## Endurance correction
+
+SDK run 50365511445 encountered BUSY after round 37. Closing a read-only Explore panel submitted both a watch stop and an overlay clear without having acquired either. Release only acquired resources after outstanding panel calls settle. Preserve the one-job lock and rerun the same measured reads. Prior desktop, installed programs and package tests passed at 9d58da8. Re-pin and requalify the correction.
