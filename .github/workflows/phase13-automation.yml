@@ -38,6 +38,11 @@ jobs:
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
           sudo apt-get update -qq
           sudo apt-get install -y openbox wmctrl xdotool scrot
+      - name: Compare renderer teardown in isolated Electron controls
+        run: |
+          for mode in default early late; do
+            xvfb-run -a timeout 100s ./node_modules/.bin/electron tests/renderer-control.cjs "$mode"
+          done
       - name: Actual Electron automation with native Python and Node clients
         run: |
           cpus=$(python3 -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0))[:2])))')
