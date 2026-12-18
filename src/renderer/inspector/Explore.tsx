@@ -1,0 +1,248 @@
+import { useEffect, useState, useRef } from "react";
+import { resultSchema, type ExpectedContext } from "../../shared/contracts";
+type Pair = { key: string; value: string };
+type Row = {
+  ref: string;
+  tag: string;
+  text: string;
+  parent: string | null;
+  children: number;
+  visible: boolean;
+  width: number;
+  height: number;
+  attributes: Pair[];
+};
+type Snapshot = { rows: Row[]; details: Pair[]; more: boolean };
+export function Explore({ context }: { context: ExpectedContext }) {
+  const [query, setQuery] = useState("button"),
+    [result, setResult] = useState<Snapshot>(),
+    [node, setNode] = useState<Row>(),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [page, setPage] = useState({ line: "dom children", offset: 0 }),
+    [preview, setPreview] = useState(""),
+    [live, setLive] = useState("");
+  const mounted = useRef(true);
+  async function request(line: string) {
+    const r = resultSchema.parse(await window.zero.command(line, context));
+    if (!r.ok) throw Error(r.message);
+    return r.data;
+  }
+  async function show(line: string, offset = 0, paged = false) {
+    setBusy(true);
+    setError("");
+    setPreview("");
+    try {
+      const r = (await request(
+        line + (offset ? " " + offset : ""),
+      )) as Snapshot;
+      if (!mounted.current) return;
+      if (line.startsWith("locator ")) {
+        setPreview(JSON.stringify(r, null, 2));
+        return;
+      }
+      if (line === "dom picker" && r.rows[0]) {
+        setNode(r.rows[0]);
+      }
+      if (line.startsWith("dom watch")) {
+        setLive(line.endsWith("stop") ? "" : "Watching for 30 seconds");
+        return;
+      }
+      if (line.startsWith("dom highlight")) return;
+      if (paged) {
+        setPage({ line, offset });
+        setNode(undefined);
+      } else setPage({ line, offset: 0 });
+      if (!paged && r.rows.length === 1) setNode(r.rows[0]);
+      setResult(r);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Inspection unavailable");
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    mounted.current = true;
+    void show("dom children", 0, true);
+    return () => {
+      mounted.current = false;
+      void request("dom watch stop")
+        .catch(() => {})
+        .finally(() => request("dom highlight clear").catch(() => {}));
+    };
+  }, []);
+  useEffect(() => {
+    if (!live) return;
+    const timer = setInterval(() => {
+      if (!busy)
+        void request("dom changes")
+          .then((data) => {
+            const d = (data as Snapshot).details;
+            setLive(
+              d[0]?.value === "true"
+                ? d[1]?.value + " changes · refresh to inspect"
+                : "",
+            );
+          })
+          .catch(() => setLive(""));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [!!live, busy]);
+  const action = (op: string) => {
+    if (node)
+      void show(
+        "dom " + op + " " + node.ref,
+        0,
+        ["children", "ancestors", "siblings"].includes(op),
+      );
+  };
+  return (
+    <section
+      className="dom-structure"
+      style={{
+        overflow: "auto",
+        padding: 6,
+        fontSize: 12,
+        gap: 6,
+        display: "block",
+      }}
+      aria-label="Explore document"
+    >
+      <div>
+        <input
+          aria-label="DOM query"
+          value={query}
+          maxLength={160}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (!busy && e.key === "Enter")
+              void show("dom find " + JSON.stringify(query), 0, true);
+          }}
+        />
+        <button
+          disabled={busy}
+          onClick={() =>
+            void show("dom find " + JSON.stringify(query), 0, true)
+          }
+        >
+          Find
+        </button>
+        <button
+          disabled={busy}
+          onClick={() =>
+            void show("dom search " + JSON.stringify(query), 0, true)
+          }
+        >
+          Text
+        </button>
+        <button disabled={busy} onClick={() => void show("dom picker")}>
+          Pick
+        </button>
+        <button
+          disabled={busy}
+          onClick={() => void show("dom children", 0, true)}
+        >
+          Root
+        </button>
+        {busy && (
+          <button onClick={() => void request("stop").catch(() => {})}>
+            Cancel
+          </button>
+        )}
+      </div>
+      <div role="status">{error || live || (busy ? "Inspecting…" : "")}</div>
+      {node && (
+        <article className="element-card">
+          <strong>
+            {node.tag} · {Math.round(node.width)} × {Math.round(node.height)}
+          </strong>
+          <code>{node.ref}</code>
+          <div>{node.text}</div>
+          <div>
+            {[
+              "parent",
+              "children",
+              "siblings",
+              "ancestors",
+              "html",
+              "style",
+              "box",
+              "accessibility",
+              "selector",
+              "highlight",
+              "watch",
+            ].map((op) => (
+              <button key={op} disabled={busy} onClick={() => action(op)}>
+                {op}
+              </button>
+            ))}
+            {live && (
+              <button onClick={() => void show("dom watch stop")}>
+                Stop watching
+              </button>
+            )}
+          </div>
+          {node.attributes.map((a) => (
+            <div key={a.key}>
+              {a.key} = {a.value}
+            </div>
+          ))}
+          {result?.details.map((a) => (
+            <div key={a.key} style={{ overflowWrap: "anywhere" }}>
+              {a.key} · {a.value}
+              {page.line.startsWith("dom selector") && (
+                <>
+                  <button onClick={() => void window.zero.copy(a.value)}>
+                    Copy
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      void show("locator preview " + JSON.stringify(a.value))
+                    }
+                  >
+                    Preview
+                  </button>
+                </>
+              )}
+            </div>
+          ))}
+          {preview && <pre style={{ whiteSpace: "pre-wrap" }}>{preview}</pre>}
+        </article>
+      )}
+      {!node &&
+        result?.rows.map((row) => (
+          <div key={row.ref}>
+            <button
+              style={{ textAlign: "left", width: "100%" }}
+              disabled={busy}
+              onClick={() => void show("dom inspect " + row.ref)}
+            >
+              {row.children ? "▸ " : ""}
+              {row.tag} {row.text.slice(0, 45)}{" "}
+              {row.attributes.find((a) => a.key === "id")?.value}
+            </button>
+          </div>
+        ))}
+      {page.offset > 0 && (
+        <button
+          disabled={busy}
+          onClick={() => void show(page.line, page.offset - 20, true)}
+        >
+          Previous
+        </button>
+      )}
+      {result?.more && result.rows.length === 20 && (
+        <button
+          disabled={busy}
+          onClick={() => void show(page.line, page.offset + 20, true)}
+        >
+          Next
+        </button>
+      )}
+      {result?.more && result.rows.length < 20 && (
+        <p>Traversal limit reached. Narrow the query.</p>
+      )}
+    </section>
+  );
+}
