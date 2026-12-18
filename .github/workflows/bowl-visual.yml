@@ -28,6 +28,8 @@ jobs:
           git diff --exit-code -- docs/branding src/renderer/assets
           node --test tests/branding.test.cjs
           npm run renderer:build
+          cmp src/renderer/assets/icon.svg src/renderer-dist/assets/icon-????????.svg
+          cmp src/renderer/assets/icon-light.svg src/renderer-dist/assets/icon-light-????????.svg
           ln -s "$PWD/node_modules" phase14.1-baseline/node_modules
           (cd phase14.1-baseline && npm run renderer:build)
       - name: Produce full legacy-reference inventory

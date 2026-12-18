@@ -24,7 +24,7 @@ css='body{font:16px system-ui;background:#171A20;color:#e6e8ec;margin:24px}main{
 (out/"asset-sheet.html").write_text(f'<!doctype html><html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><style>{css}</style><h1>Bowl · generated artwork comparison</h1><main>{body}</main></html>')
 # Render the actual first README section and image using its source markup, not recreated text.
 readme=(root/"README.md").read_text()
-header=readme.split("## Overview",1)[0]
+header=readme.split("[![MIT license]",1)[0]  # Stop before external badge resources.
 import re
 header=re.sub(r'<img src="([^"]+)"',lambda m:'<img src="'+uri(root/m[1])+'"',header)
 # Existing README text is Markdown; use Python-Markdown installed by the CI visual job.

@@ -17,3 +17,7 @@ Run npm ci, npm run typecheck, npm run lint, npm test, npm run renderer:build an
 ## Legacy review
 
 The 59 original review findings included obsolete instructions, notice headings and a false match inside bowl-art. Updated active copy. Preserve prior candidate filenames in installation and compatibility records, historical naming decisions and screenshots, fixture paths, previous release manifest validators, checks for retired prompts and explicit migration records. Bootstrap, profile, transport, temporary-file, extension and IPC keys remain stable. The 20 px launcher joins the historical eight sizes. Site favicons still come from the page. See the SDK report on PR #2 for cross-repository parity.
+
+## Bundled asset verification
+
+[Recovery run](https://github.com/0xBokare/zero-brouser/actions/runs/50212446252) reached the light palette and exposed a second mismatch. The dark symbol is also the HTML favicon. Vite emitted it as a file but inlined the light symbol and changed double quotes to single quotes. Both now use external local files. CI compares both built files with the originals before the separate decoded renderer assertions. The README proof stops before external badge URLs. The inactive scripts/owl-art.cjs is historical source only.
