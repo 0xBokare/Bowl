@@ -13,3 +13,11 @@ Probe dom.support with metadata. Older peers may return UNSUPPORTED_METHOD. Requ
 ## Qualification
 
 Local typecheck, workflow tests and command documentation passed. Hosted runs and artifacts are tracked in the Phase 16 draft PR. Physical testing, independent security and accessibility reviews remain open. No release authorization.
+
+## Additional controls
+
+With focus inside Explore, Ctrl+Shift+C starts Pick. Escape or dom cancel exits. Inspect a permitted control and use control to rescan and compare its native identity. The resulting buttons prefill the Bowl console. Check the reference and any arguments before submitting. Normal interaction checks still apply. A new preview invalidates earlier control references.
+
+Find also accepts visible: and interactive: prefixes in that order and predicates on text, label, role, name, id, class, placeholder, title, alt, aria-label or data-testid. Use = for exact, ~= for partial, i= for case-insensitive exact or ~i= for case-insensitive partial matching. Try `dom find "interactive:text~i=submit"`. Only visible fields participate in predicates. CSS accepts one optional tag and one class or ID. Search through open shadows respects the same limits. SDK dom.read can scope a query with a parent ref. Mutation summaries sample at most 128 records per callback. The total counter saturates at 100,000.
+
+Use the selector panel to preview uniqueness and copy a Console command or a workflow locate step. Paste into the editable steps array, validate, save and request a fresh review. Copy Python and Copy JavaScript assume an authorized page and generate a bounded ID or tag query. Check all matches before choosing a control. Accessibility hints and warnings are heuristic. Computed property filtering and box metrics use CSS pixels.

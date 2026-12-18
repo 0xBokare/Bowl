@@ -19,3 +19,5 @@ Resume from git log and the latest hosted checks on the two phase-16 branches. P
 - Local checkpoints d701b3c typed inputs, ddfcac2 traversal, 471ea07 picker, bdb7a80 details, 0fb9948 search, c307c38 console, bc1284b protocol. Hosted commits may combine checkpoints.
 
 Browser 27e47fa passed protocol, visual, docs and native terminal checks. Desktop CI 50363323973 reached the locator view but the test omitted the disclosure glyph from the visible row label. Corrected the selector and added 100 through 50,000 node samples, scoped picker cancellation, snippet copy and box visualization. Recheck both events.
+
+Desktop at 86923fa passed expandable rows and size checks. Added field queries, exact control conversion, live summaries, focused picker shortcut, native selection and open/closed root assertions. Qualification on the final revision remains required. Phase 15 saved programs passed in installed SDK run 50363660643 with two records, eight steps and eleven operations per language.

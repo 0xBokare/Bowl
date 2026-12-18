@@ -90,7 +90,8 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
   if (op === "picker" && !picked) return null;
   const root = picked || (ref ? state.refs.get(ref)?.deref() : document);
   if (!allowed(root)) return null;
-  if (op === "highlight") return root.nodeType === 1 ? root : null;
+  if (op === "highlight" || op === "control")
+    return root.nodeType === 1 ? root : null;
   const rows = [],
     details = [],
     deadline = performance.now() + 60;
@@ -116,6 +117,36 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
   function* children(n) {
     if (n.shadowRoot) yield n.shadowRoot;
     for (let c = n.firstChild; c; c = c.nextSibling) yield c;
+  }
+  function roleHint(n, tag, attrs) {
+    if (attrs.role) return attrs.role;
+    if (tag === "input")
+      return (
+        {
+          checkbox: "checkbox",
+          radio: "radio",
+          range: "slider",
+          submit: "button",
+          button: "button",
+          search: "searchbox",
+          number: "spinbutton",
+        }[attrs.type] || "textbox"
+      );
+    if (/^h[1-6]$/.test(tag)) return "heading";
+    if (tag === "a") return n.hasAttribute("href") ? "link" : "";
+    return (
+      {
+        button: "button",
+        select: "combobox",
+        img: "img",
+        table: "table",
+        ul: "list",
+        ol: "list",
+        li: "listitem",
+        nav: "navigation",
+        main: "main",
+      }[tag] || ""
+    );
   }
   function describe(n) {
     const e = n.nodeType === 1 ? n : n.parentElement;
@@ -208,7 +239,19 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
       state.observer = null;
     }
     if (op === "watch") {
+      state.counts = { added: 0, removed: 0, attributes: 0, text: 0 };
+      state.subject = new WeakRef(root);
       state.observer = new MutationObserver((records) => {
+        for (let i = 0; i < Math.min(128, records.length); i++) {
+          const change = records[i];
+          if (change.type === "childList") {
+            state.counts.added += change.addedNodes.length;
+            state.counts.removed += change.removedNodes.length;
+          } else
+            state.counts[
+              change.type === "attributes" ? "attributes" : "text"
+            ]++;
+        }
         state.changes = Math.min(100000, state.changes + records.length);
       });
       state.observer.observe(root, {
@@ -223,17 +266,59 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
         state.observer = null;
       }, 30000);
     }
+    if (state.observer && !allowed(state.subject.deref())) {
+      clearTimeout(state.timer);
+      state.observer.disconnect();
+      state.observer = null;
+      add("active", false);
+      add("changes", state.changes);
+      add("selection", "detached");
+      return { rows, more, details };
+    }
     add("active", !!state.observer);
     add("changes", state.changes || 0);
+    for (const [kind, total] of Object.entries(state.counts || {}))
+      add(kind, total);
   } else if (op === "find" || op === "search" || Object.hasOwn(kinds, op)) {
-    const selector = kinds[op] || query.replace(/^\/\/([a-zA-Z][\w-]*)$/, "$1");
+    const options =
+      op === "find" ? query.match(/^(visible:)?(interactive:)?(.+)$/) : null;
+    const term = options?.[3] || query;
+    const selector = kinds[op] || term.replace(/^\/\/([a-zA-Z][\w-]*)$/, "$1");
+    const filter =
+      op === "find" &&
+      term.match(
+        /^(id|class|text|role|name|label|placeholder|title|alt|aria-label|data-testid)(=|~=|~i=|i=)(.+)$/,
+      );
     if (
+      !selector ||
       (op === "find" &&
-        !/^(?:[A-Za-z][\w-]*)?(?:[.#][A-Za-z_][\w-]*)?$/.test(selector)) ||
-      !selector
+        !filter &&
+        !/^(?:[A-Za-z][\w-]*)?(?:[.#][A-Za-z_][\w-]*)?$/.test(selector))
     )
       return { invalid: true };
     const needle = query.toLowerCase();
+    function fieldMatch(n) {
+      const [, key, mode, value] = filter;
+      const row = describe(n);
+      if (!row.visible) return false;
+      const attrs = Object.fromEntries(
+        row.attributes.map((a) => [a.key, a.value]),
+      );
+      const label = n.labels?.[0];
+      const labelText = label && allowed(label) ? describe(label).text : "";
+      const fields = {
+        ...attrs,
+        text: row.text,
+        role: attrs.role || roleHint(n, row.tag, attrs),
+        label: labelText,
+        name: attrs["aria-label"] || labelText || attrs.alt || row.text,
+      };
+      const norm = (s) => (mode.includes("i") ? s.toLowerCase() : s);
+      const actual = norm(fields[key] || "");
+      return mode.startsWith("~")
+        ? actual.includes(norm(value))
+        : actual === norm(value);
+    }
     function walk(base, depth) {
       if (depth >= 63) {
         more = true;
@@ -255,7 +340,14 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
               [r.text, ...r.attributes.map((a) => a.value)].some((v) =>
                 v.toLowerCase().includes(needle),
               );
-          } else match = n.matches(selector);
+          } else {
+            match = filter ? fieldMatch(n) : n.matches(selector);
+            if (match && options?.[1]) match = describe(n).visible;
+            if (match && options?.[2])
+              match = n.matches(
+                "input,select,button,a[href],[role=button],[tabindex]",
+              );
+          }
           if (match && !take(n)) return false;
         }
         if (!walk(n, depth + 1)) return false;
@@ -279,7 +371,7 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
     );
     if (op === "style" || op === "box") {
       const style = getComputedStyle(root);
-      for (const field of "display position overflow box-sizing width height padding margin border-width border-style border-color color background-color opacity visibility font-size font-weight font-family line-height text-align flex-direction flex-wrap justify-content align-items grid-template-columns gap z-index".split(
+      for (const field of "display position overflow box-sizing width height padding margin border-width border-style border-color color background-color opacity visibility font-size font-weight font-family line-height text-align flex-direction flex-wrap justify-content align-items grid-template-columns gap z-index transform transform-origin".split(
         " ",
       ))
         add(field, style.getPropertyValue(field));
@@ -306,24 +398,33 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
       add("closing", "</" + escape(row.tag) + ">");
     }
     if (op === "accessibility") {
-      const role =
-        attrs.role ||
-        {
-          button: "button",
-          a: "link",
-          select: "combobox",
-          input:
-            attrs.type === "checkbox"
-              ? "checkbox"
-              : attrs.type === "radio"
-                ? "radio"
-                : "textbox",
-          img: "img",
-          table: "table",
-          ul: "list",
-          li: "listitem",
-        }[row.tag] ||
-        "";
+      const role = roleHint(root, row.tag, attrs);
+      if (row.tag === "img" && !root.hasAttribute("alt"))
+        add("warning", "Missing image alternative");
+      if (/^h[1-6]$/.test(row.tag)) add("level", row.tag[1]);
+      add("selected", root.matches("option:checked,[aria-selected=true]"));
+      add("focusableHint", row.visible && row.enabled && root.tabIndex >= 0);
+      for (const key of ["aria-labelledby", "aria-describedby"]) {
+        const ids = (root.getAttribute(key) || "")
+          .slice(0, 512)
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 8);
+        if (!ids.length) continue;
+        const targets = ids.map((id) =>
+          root.getRootNode().getElementById?.(id),
+        );
+        if (targets.some((t) => !t))
+          add(key + "Warning", "Unresolved reference");
+        add(
+          key,
+          targets
+            .filter(allowed)
+            .map((t) => describe(t).text)
+            .join(" "),
+        );
+      }
       const label = root.labels?.[0];
       add("roleHint", role);
       add(
@@ -333,6 +434,13 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
           (label && allowed(label) && describe(label).text) ||
           row.text,
       );
+      if (
+        row.visible &&
+        ["input", "button", "select"].includes(row.tag) &&
+        !details.find((d) => d.key === "nameHint")?.value &&
+        !details.find((d) => d.key === "aria-labelledby")?.value
+      )
+        add("nameWarning", "Check accessible name");
       add("tabIndex", root.tabIndex);
       add("required", root.matches(":required,[aria-required=true]"));
       add("checked", root.matches(":checked,[aria-checked=true]"));
@@ -449,7 +557,7 @@ async function inspect(t, op, input, signal, owner = t) {
       functionDeclaration: inspectPage.toString(),
       arguments: args,
       objectGroup: group,
-      returnByValue: op !== "highlight",
+      returnByValue: op !== "highlight" && op !== "control",
     });
     if (
       op === "highlight" &&
@@ -476,6 +584,40 @@ async function inspect(t, op, input, signal, owner = t) {
         document: doc,
         frame: ctx.key,
       };
+    }
+    if (
+      op === "control" &&
+      !result.exceptionDetails &&
+      result.result.objectId
+    ) {
+      const { node } = await send(t, doc, signal, "DOM.describeNode", {
+        objectId: result.result.objectId,
+      });
+      const rows = await require("./elements.cjs").candidates(
+        t,
+        doc,
+        signal,
+        500,
+      );
+      const row = rows.find(
+        (r) =>
+          r.backendNodeId === node.backendNodeId &&
+          r.frameId === frame.frameId &&
+          r.frameDocument === frame.loaderId,
+      );
+      if (
+        !row ||
+        !row.visible ||
+        !row.enabled ||
+        row.sensitive ||
+        row.protocolRestrictedName
+      )
+        throw new CommandError(
+          "DENIED",
+          "Select a visible, enabled, permitted control",
+        );
+      const [control] = t.refs.commit(t.refs.begin(), [row]);
+      return { id: control.id, actions: control.supportedActions };
     }
     if (result.result.value?.invalid)
       throw new CommandError(

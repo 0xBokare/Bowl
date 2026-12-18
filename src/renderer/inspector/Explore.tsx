@@ -13,7 +13,13 @@ type Row = {
   attributes: Pair[];
 };
 type Snapshot = { rows: Row[]; details: Pair[]; more: boolean };
-export function Explore({ context }: { context: ExpectedContext }) {
+export function Explore({
+  context,
+  prefill,
+}: {
+  context: ExpectedContext;
+  prefill: (line: string) => void;
+}) {
   const [query, setQuery] = useState("button"),
     [result, setResult] = useState<Snapshot>(),
     [node, setNode] = useState<Row>(),
@@ -22,6 +28,12 @@ export function Explore({ context }: { context: ExpectedContext }) {
     [page, setPage] = useState({ line: "dom children", offset: 0 }),
     [preview, setPreview] = useState(""),
     [live, setLive] = useState("");
+  const [control, setControl] = useState<{ id: string; actions: string[] }>();
+  const [prop, setProp] = useState("");
+  const [history, setHistory] = useState<Row[]>([]);
+  const [matches, setMatches] = useState<
+    { id: string; role: string; name: string }[]
+  >([]);
   const mounted = useRef(true);
   const picking = useRef(false);
   const metric = (key: string) =>
@@ -43,15 +55,28 @@ export function Explore({ context }: { context: ExpectedContext }) {
   async function show(line: string, offset = 0, paged = false) {
     picking.current = line === "dom picker";
     setBusy(true);
+    setControl(undefined);
     setError("");
     setPreview("");
+    setMatches([]);
+    setProp("");
     try {
       const r = (await request(
         line + (offset ? " " + offset : ""),
       )) as Snapshot;
       if (!mounted.current) return;
+      if (line.startsWith("dom control ")) {
+        setControl(r as unknown as { id: string; actions: string[] });
+        return;
+      }
       if (line.startsWith("locator ")) {
-        setPreview(JSON.stringify(r, null, 2));
+        const found = r as unknown as typeof matches;
+        setMatches(found);
+        setPreview(
+          found.length === 1
+            ? "Unique control"
+            : found.length + " matches · refine locator",
+        );
         return;
       }
       if (line === "dom picker" && r.rows[0]) {
@@ -67,6 +92,9 @@ export function Explore({ context }: { context: ExpectedContext }) {
         setNode(undefined);
       } else setPage({ line, offset: 0 });
       if (!paged && r.rows.length === 1) setNode(r.rows[0]);
+      if (paged && line === "dom children") setHistory([]);
+      if (paged && line.startsWith("dom children ") && node)
+        setHistory((h) => [...h.slice(-7), node]);
       setResult(r);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Inspection unavailable");
@@ -112,8 +140,15 @@ export function Explore({ context }: { context: ExpectedContext }) {
             const d = (data as Snapshot).details;
             setLive(
               d[0]?.value === "true"
-                ? d[1]?.value + " changes · refresh to inspect"
-                : "",
+                ? d[1]?.value +
+                    " changes · " +
+                    d
+                      .slice(2)
+                      .map((v) => v.key + " " + v.value)
+                      .join(" · ")
+                : d[2]?.value === "detached"
+                  ? "Detached · refresh selection"
+                  : "",
             );
           })
           .catch(() => setLive(""));
@@ -183,6 +218,29 @@ export function Explore({ context }: { context: ExpectedContext }) {
         )}
       </div>
       <div role="status">{error || live || (busy ? "Inspecting…" : "")}</div>
+      {history.length > 0 && (
+        <nav aria-label="Recent ancestors">
+          {history.map((r, i) => (
+            <button
+              key={i}
+              disabled={busy}
+              onClick={() => {
+                setHistory((h) => h.slice(0, i));
+                void show("dom inspect " + r.ref);
+              }}
+            >
+              {r.tag} ›
+            </button>
+          ))}
+        </nav>
+      )}
+      {!node && result && (
+        <p>
+          {result.rows.length ? page.offset + 1 : 0}–
+          {page.offset + result.rows.length}
+          {result.more ? " · more" : ""}
+        </p>
+      )}
       {node && (
         <article className="element-card">
           <strong>
@@ -201,6 +259,7 @@ export function Explore({ context }: { context: ExpectedContext }) {
               "box",
               "accessibility",
               "selector",
+              "control",
               "highlight",
               "watch",
             ].map((op) => (
@@ -241,32 +300,117 @@ export function Explore({ context }: { context: ExpectedContext }) {
                 Copy {language}
               </button>
             ))}
+          {control && (
+            <div>
+              Prepare in Bowl console{" "}
+              {control.actions
+                .filter((a) =>
+                  [
+                    "click",
+                    "focus",
+                    "check",
+                    "uncheck",
+                    "fill",
+                    "select",
+                    "clear",
+                  ].includes(a),
+                )
+                .map((a) => (
+                  <button
+                    key={a}
+                    onClick={() => prefill(a + " " + control.id + " ")}
+                  >
+                    {a}
+                  </button>
+                ))}
+            </div>
+          )}
           {node.attributes.map((a) => (
             <div key={a.key}>
               {a.key} = {a.value}
             </div>
           ))}
-          {result?.details.map((a) => (
-            <div key={a.key} style={{ overflowWrap: "anywhere" }}>
-              {a.key} · {a.value}
-              {page.line.startsWith("dom selector") && (
-                <>
+          {page.line.startsWith("dom style") && (
+            <input
+              aria-label="Filter computed properties"
+              placeholder="Filter properties"
+              value={prop}
+              onChange={(e) => setProp(e.target.value)}
+            />
+          )}
+          {result?.details
+            .filter((a) => a.key.toLowerCase().includes(prop.toLowerCase()))
+            .map((a) => (
+              <div key={a.key} style={{ overflowWrap: "anywhere" }}>
+                {a.key} · {a.value}
+                {!page.line.startsWith("dom selector") && (
                   <button onClick={() => void window.zero.copy(a.value)}>
                     Copy
                   </button>
+                )}
+                {page.line.startsWith("dom selector") && (
+                  <>
+                    {a.key === "css" || a.key === "text" ? (
+                      <small>Check for duplicates</small>
+                    ) : a.key === "id" && /\d{4}/.test(a.value) ? (
+                      <small>Possibly generated ID</small>
+                    ) : null}
+                    <button
+                      onClick={() =>
+                        void window.zero.copy(
+                          "locator preview " + JSON.stringify(a.value),
+                        )
+                      }
+                    >
+                      Console
+                    </button>
+                    <button
+                      onClick={() =>
+                        void window.zero.copy(
+                          JSON.stringify({
+                            action: "locate",
+                            target: JSON.parse(a.value),
+                            as: "matches",
+                          }),
+                        )
+                      }
+                    >
+                      Workflow step
+                    </button>
+                    <button onClick={() => void window.zero.copy(a.value)}>
+                      Copy
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        void show("locator preview " + JSON.stringify(a.value))
+                      }
+                    >
+                      Preview
+                    </button>
+                  </>
+                )}
+              </div>
+            ))}
+          {preview && (
+            <pre style={{ whiteSpace: "pre-wrap" }}>
+              {preview}
+              {matches.slice(0, 20).map((m) => (
+                <span key={m.id}>
+                  {"\n" + m.role + " · " + m.name}{" "}
                   <button
-                    disabled={busy}
                     onClick={() =>
-                      void show("locator preview " + JSON.stringify(a.value))
+                      void request("element highlight " + m.id).catch(() =>
+                        setError("Preview again"),
+                      )
                     }
                   >
-                    Preview
+                    Highlight
                   </button>
-                </>
-              )}
-            </div>
-          ))}
-          {preview && <pre style={{ whiteSpace: "pre-wrap" }}>{preview}</pre>}
+                </span>
+              ))}
+            </pre>
+          )}
         </article>
       )}
       {!node &&
