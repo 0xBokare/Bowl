@@ -18,11 +18,13 @@ function count(){
 }
 
 module.exports=async ({command,call,focus,origin,until,webContents})=>{
- const {net,session}=require('electron');
+ const {session,nativeImage}=require('electron');
+ const {iconData}=require('../src/main/browser/favicon.cjs');
+ const assert=require('node:assert/strict');
  const initial=(await call('getState')).active;
  const partition=session.fromPartition('persist:zero');
  const url=origin+'/favicon.ico';
- for(const kind of ['cancel','consume','abort','native','native-abort','tab']){
+ for(const kind of ['rejected-icon','tab']){
   const before=count();
   for(let i=0;i<32;i++){
    if(kind==='tab'){
@@ -34,26 +36,14 @@ module.exports=async ({command,call,focus,origin,until,webContents})=>{
     await command('tab switch '+initial);
     await command('tab close '+id);
     await until(()=>w.isDestroyed(),'tab closed');
-   }else if(kind.startsWith('native')){
-    await new Promise((resolve,reject)=>{
-     const req=net.request({url,session:partition,credentials:'omit',redirect:'error'});
-     req.on('error',reject);
-     req.on('response',res=>{
-      res.on('error',reject);
-      if(kind==='native-abort'){req.abort();resolve();return;}
-      res.on('data',()=>{});
-      res.on('end',resolve);
-     });
-     req.end();
-    });
    }else{
-    const c=new AbortController();
-    const res=await partition.fetch(url,{credentials:'omit',redirect:'error',cache:'force-cache',signal:c.signal});
-    if(kind==='abort')c.abort();
-    else if(kind==='cancel')await res.body.cancel();
-    else await res.arrayBuffer();
+    assert.equal(await iconData(url,origin,partition,nativeImage,AbortSignal.timeout(5000)),null);
    }
   }
-  console.log('ELECTRON_CONTROL',kind,0,JSON.stringify({before,after:count()}));
+  // The network service completes aborts asynchronously.
+  await until(()=>count().shared<=before.shared,'favicon pipes released');
+  const after=count();
+  console.log('ELECTRON_CONTROL',kind,32,JSON.stringify({before,after}));
+  assert(after.total<=before.total+12,'open descriptors grew');
  }
 };

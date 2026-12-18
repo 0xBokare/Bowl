@@ -6,6 +6,7 @@ The clean starting points were Bowl 068e4d5 and SDK 254cb48. The earlier [qualif
 |---|---|
 | Completed and verified at baseline | Explicit pairing, document scope, revocation, cancellation, the installed packages and profile compatibility. Repeat native and packaged checks on each candidate. |
 | Engineering defect | Duplicate shell state work at transport operation boundaries. Retain the executor updates and membership notifications. Verify the isolated comparison and all existing native stages. |
+| Engineering defect | Rejected favicon responses retained Linux shared memory descriptors. Abort the underlying request and verify reclamation in the native and extended suites. |
 | Performance concern | [Renderer memory](memory-stability.md) rose in short samples. Check the extended SDK workflow before drawing conclusions. |
 | Physical verification required | [Kali lab procedure](physical-kali-acceptance.md) with the paired kit. |
 | Independent review required | Security and accessibility sign-off below. |

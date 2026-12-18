@@ -43,9 +43,7 @@ jobs:
           export TMPDIR=$(mktemp -d)
           trap 'rm -rf -- "$TMPDIR"' EXIT
           node tests/prepare-renderer-control.cjs
-          for mode in default; do
-            BOWL_FD_CONTROL="$mode" xvfb-run -a -s '-screen 0 1600x1000x24' bash -ec 'openbox >/tmp/control-wm.log 2>&1 & timeout 100s ./node_modules/.bin/electron tests/control-main.cjs'
-          done
+          xvfb-run -a -s '-screen 0 1600x1000x24' bash -ec 'openbox >/tmp/control-wm.log 2>&1 & timeout 100s ./node_modules/.bin/electron tests/control-main.cjs'
       - name: Actual Electron automation with native Python and Node clients
         run: |
           cpus=$(python3 -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0))[:2])))')
