@@ -69,7 +69,7 @@ async function main(){
   await layout({action:'mode',kind:'workspace',mode:'hidden'});await layout({action:'mode',kind:'terminal',mode:'docked'});
   await stage('console',async()=>{await until(()=>ui('document.querySelector("#terminal")?.textContent.replaceAll(/\\s/g," ").includes("bowl >")'),'console');});
   await stage('system-terminal',async()=>{await focus();await call('localTerminal',{action:'view',view:'system'});await until(()=>ui('!!document.querySelector(".local-terminal")'),'system terminal');});
-  await focus();const driver=spawn('node',[path.join(root,'tests/native-browser-dialog.cjs'),'Native local execution','allow','','bowl-visual-terminal-consent'],{stdio:'inherit'});
+  await focus();const driver=spawn('node',[path.join(root,'tests/native-browser-dialog.cjs'),'Native local execution','allow','','bowl-visual/after-terminal-consent'],{stdio:'inherit'});
   const approved=new Promise((res,rej)=>{driver.once('error',rej);driver.once('exit',c=>c===0?res():rej(Error('Native terminal consent driver failed')));});approved.catch(()=>{});
   const create=call('localTerminal',{action:'create',profile:'bash'});await approved;await create;
   await stage('system-shell',async()=>{await until(async()=>{const s=await call('localTerminal',{action:'state'});return s.sessions.some(t=>t.pid&&t.status==='running')&&await ui('document.querySelector(".native-terminal-host")?.dataset.nativeReady==="true"');},'native Bash prompt');});
