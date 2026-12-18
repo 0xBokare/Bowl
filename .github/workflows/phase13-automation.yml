@@ -42,8 +42,9 @@ jobs:
         run: |
           export TMPDIR=$(mktemp -d)
           trap 'rm -rf -- "$TMPDIR"' EXIT
-          for mode in default early late precise lock metrics focus; do
-            xvfb-run -a timeout 100s ./node_modules/.bin/electron tests/renderer-control.cjs "$mode"
+          node tests/prepare-renderer-control.cjs
+          for mode in default early late; do
+            BOWL_FD_CONTROL="$mode" xvfb-run -a -s '-screen 0 1600x1000x24' bash -ec 'openbox >/tmp/control-wm.log 2>&1 & timeout 100s ./node_modules/.bin/electron tests/control-main.cjs'
           done
       - name: Actual Electron automation with native Python and Node clients
         run: |

@@ -1,0 +1,10 @@
+'use strict';
+const fs=require('node:fs');
+const source=fs.readFileSync('tests/phase13-desktop.cjs','utf8');
+const a=source.indexOf(" await stage('document-events-and-keyboard-pairing'");
+const b=source.indexOf(" await stage('disable-and-cleanup'");
+if(a<0||b<a)throw Error('Missing fixture boundary');
+const prefix=source.slice(0,a).replace('const html=',`if(process.env.BOWL_FD_CONTROL==='early')app.commandLine.appendSwitch('enable-features','PassHistogramSharedMemoryOnLaunch');
+if(process.env.BOWL_FD_CONTROL==='late')app.commandLine.appendSwitch('disable-features','PassHistogramSharedMemoryOnLaunch');
+const html=`);
+fs.writeFileSync('tests/control-main.cjs',prefix+" await require('./renderer-control.cjs')({win,command,call,focus,origin,until,webContents});\n"+source.slice(b));

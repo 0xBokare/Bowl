@@ -1,17 +1,6 @@
 'use strict';
-// Local, sandboxed Electron control. No Bowl code, external page or saved profile.
-const {app,BrowserWindow,WebContentsView}=require('electron');
-const {once}=require('node:events');
+// Count only anonymous region sizes and allocation, never contents or names.
 const fs=require('node:fs');
-const http=require('node:http');
-const profile=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'bowl-fd-'));
-app.setPath('userData',profile);
-const mode=process.argv.at(-1);
-app.enableSandbox();
-if(mode==='precise')app.commandLine.appendSwitch('enable-precise-memory-info');
-if(mode==='lock')app.requestSingleInstanceLock();
-if(mode==='early')app.commandLine.appendSwitch('enable-features','PassHistogramSharedMemoryOnLaunch');
-if(mode==='late')app.commandLine.appendSwitch('disable-features','PassHistogramSharedMemoryOnLaunch');
 function count(){
  const result={total:0,shared:0,blocks:0};
  for(const f of fs.readdirSync('/proc/self/fd')){
@@ -27,34 +16,38 @@ function count(){
  }
  return result;
 }
-const server=http.createServer((req,res)=>res.end('<title>Bowl</title>Local test'));
-app.whenReady().then(async()=>{
- server.listen(0,'127.0.0.1');
- await once(server,'listening');
- const origin='http://127.0.0.1:'+server.address().port+'/';
- const webPreferences={sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true};
- const win=new BrowserWindow({webPreferences});
- await win.loadURL(origin);
- for(const dwell of [0,50,200]){
-  const before=count();
-  for(let i=0;i<16;i++){
-   const v=new WebContentsView({webPreferences:{...webPreferences,partition:'persist:local'}});
-   win.contentView.addChildView(v);
-   v.setBounds({x:0,y:0,width:480,height:320});
-   const w=v.webContents;
-   await w.loadURL(origin);
-   if(mode==='metrics')app.getAppMetrics();
-   if(mode==='focus')require('node:child_process').execFileSync('true');
-   if(dwell)await new Promise(resolve=>setTimeout(resolve,dwell));
-   win.contentView.removeChildView(v);
-   const closed=once(w,'destroyed');
-   w.close({waitForBeforeUnload:false});
-   await closed;
+
+module.exports=async ({win,command,call,focus,origin,until,webContents})=>{
+ const {WebContentsView}=require('electron');
+ const initial=(await call('getState')).active;
+ const mode=process.env.BOWL_FD_CONTROL;
+ for(const dwell of [0,35]){
+  // Compare early startup with steady state after Chromium initialization.
+  if(dwell)await new Promise(r=>setTimeout(r,dwell*1000));
+  for(const kind of ['bare','tab','bare','tab']){
+   const before=count();
+   for(let i=0;i<16;i++){
+    if(kind==='bare'){
+     const v=new WebContentsView({webPreferences:{partition:'persist:zero',sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
+     win.contentView.addChildView(v);
+     v.setBounds({x:0,y:0,width:480,height:320});
+     const w=v.webContents;
+     await w.loadURL(origin+'/bare');
+     win.contentView.removeChildView(v);
+     w.close({waitForBeforeUnload:false});
+     await until(()=>w.isDestroyed(),'control closed');
+    }else{
+     await focus();
+     const id=await command('tab new');
+     await command('open '+origin+'/transient');
+     const w=await until(()=>webContents.getAllWebContents().find(c=>c.getURL()===origin+'/transient'&&!c.isLoading()),'loaded tab');
+     await focus();
+     await command('tab switch '+initial);
+     await command('tab close '+id);
+     await until(()=>w.isDestroyed(),'tab closed');
+    }
+   }
+   console.log('ELECTRON_CONTROL',mode+'-'+kind,dwell,JSON.stringify({before,after:count()}));
   }
-  console.log('ELECTRON_CONTROL',mode,dwell,JSON.stringify({before,after:count()}));
  }
- win.destroy();
- server.close();
- app.quit();
-}).catch(e=>{console.error(e);app.exit(1);});
-app.once('quit',()=>fs.rmSync(profile,{recursive:true,force:true}));
+};
