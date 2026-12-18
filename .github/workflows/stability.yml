@@ -10,6 +10,7 @@ on:
       - tests/browser-native.cjs
       - tests/native-browser-dialog.cjs
       - src/main.cjs
+      - src/main/automation/server.cjs
       - src/main/browser/downloads.cjs
       - src/main/browser/site-permissions.cjs
       - src/main/browser/session-restore.cjs
