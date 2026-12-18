@@ -21,28 +21,41 @@ module.exports=async ({win,command,call,focus,origin,until,webContents})=>{
  const {WebContentsView}=require('electron');
  const initial=(await call('getState')).active;
  const mode=process.env.BOWL_FD_CONTROL;
- for(const dwell of [0,35]){
+ for(const dwell of [0]){
   // Compare early startup with steady state after Chromium initialization.
   if(dwell)await new Promise(r=>setTimeout(r,dwell*1000));
-  for(const kind of ['bare','tab','bare','tab']){
+  for(const kind of ['bare','zoom','focus','debugger','visible','bounds','snapshot','tick','command','close','swap','tab','direct','active']){
    const before=count();
    for(let i=0;i<16;i++){
-    if(kind==='bare'){
+    if(!['tab','direct','active'].includes(kind)){
      const v=new WebContentsView({webPreferences:{partition:'persist:zero',sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
+     const w=v.webContents;
+     if(kind==='zoom')w.setZoomFactor(1);
+     if(kind==='debugger')w.debugger.on('detach',()=>{});
+     if(kind==='snapshot'){w.getTitle();w.getURL();w.isLoading();w.isCurrentlyAudible();w.isAudioMuted();w.isCrashed();w.navigationHistory.canGoBack();}
      win.contentView.addChildView(v);
      v.setBounds({x:0,y:0,width:480,height:320});
-     const w=v.webContents;
+     if(kind==='visible')v.setVisible(false);
+     if(kind==='bounds')v.setBounds({x:0,y:0,width:1200,height:800});
+     if(kind==='tick')await new Promise(r=>setImmediate(r));
+     if(kind==='command')await call('getState');
      await w.loadURL(origin+'/bare');
+     if(kind==='visible')v.setVisible(true);
+     if(kind==='focus')await focus();
+     if(kind==='swap')await call('getState');
      win.contentView.removeChildView(v);
-     w.close({waitForBeforeUnload:false});
+     if(kind==='close')w.close();else w.close({waitForBeforeUnload:false});
      await until(()=>w.isDestroyed(),'control closed');
     }else{
      await focus();
+     const known=new Set(webContents.getAllWebContents());
      const id=await command('tab new');
+     if(kind==='direct')await webContents.getAllWebContents().find(x=>!known.has(x)).loadURL(origin+'/transient');
+     else
      await command('open '+origin+'/transient');
      const w=await until(()=>webContents.getAllWebContents().find(c=>c.getURL()===origin+'/transient'&&!c.isLoading()),'loaded tab');
      await focus();
-     await command('tab switch '+initial);
+     if(kind!=='active')await command('tab switch '+initial);
      await command('tab close '+id);
      await until(()=>w.isDestroyed(),'tab closed');
     }
