@@ -13,6 +13,7 @@ on:
       - src/main/automation/server.cjs
       - src/main/browser/favicon.cjs
       - tests/renderer-control.cjs
+      - tests/phase9-profile-upgrade.sh
       - src/main/browser/downloads.cjs
       - src/main/browser/site-permissions.cjs
       - src/main/browser/session-restore.cjs
