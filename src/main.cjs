@@ -162,6 +162,7 @@ cmd('reload',0,0,t=>{t.view.webContents.reload();return 'Reload requested';});
 cmd('demo open',0,0,async(t,_,s)=>{if(t.private)throw new CommandError('DENIED','Demo unavailable in private tabs');guard(s);const url=await demo.open();guard(s);await t.view.webContents.loadURL(url);return 'Loaded local practice page';},{capabilities:['browser.navigate'],description:'Open fixed local practice page',timeout:30000});
 cmd('page title',0,0,t=>t.view.webContents.getTitle());cmd('page url',0,0,t=>redactedURL(t.view.webContents.getURL()));cmd('page info',0,0,t=>({title:t.view.webContents.getTitle(),url:redactedURL(t.view.webContents.getURL())}));
 const inspection=require('./core/inspection.cjs');
+cmd('dom cancel',0,0,t=>{const job=executor.jobs.get(t.id);if(job?.name==='dom picker')job.controller.abort();return {cancelled:job?.name==='dom picker'};},{observation:true,capabilities:['page.read']});
 function inspectCommand(op,t,[arg,offset],signal){
  if(op==='highlight'&&arg==='clear')return inspection.inspect(t,'clear',{},signal);
  if(op==='watch'&&arg==='stop')return inspection.inspect(t,'unwatch',{},signal);

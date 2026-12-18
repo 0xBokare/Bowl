@@ -23,12 +23,25 @@ export function Explore({ context }: { context: ExpectedContext }) {
     [preview, setPreview] = useState(""),
     [live, setLive] = useState("");
   const mounted = useRef(true);
+  const picking = useRef(false);
+  const metric = (key: string) =>
+    result?.details.find((d) => d.key === key)?.value;
+  function example(language: string, row: Row) {
+    const id = row.attributes.find((a) => a.key === "id")?.value;
+    const query = JSON.stringify(
+      id && /^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(id) ? "#" + id : row.tag,
+    );
+    return language === "Python"
+      ? "matches = page.dom_find(" + query + ")"
+      : "const matches = await page.domFind(" + query + ");";
+  }
   async function request(line: string) {
     const r = resultSchema.parse(await window.zero.command(line, context));
     if (!r.ok) throw Error(r.message);
     return r.data;
   }
   async function show(line: string, offset = 0, paged = false) {
+    picking.current = line === "dom picker";
     setBusy(true);
     setError("");
     setPreview("");
@@ -58,14 +71,33 @@ export function Explore({ context }: { context: ExpectedContext }) {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Inspection unavailable");
     } finally {
+      picking.current = false;
       setBusy(false);
     }
   }
   useEffect(() => {
     mounted.current = true;
     void show("dom children", 0, true);
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && picking.current)
+        void request("dom cancel").catch(() => {});
+      if (
+        event.ctrlKey &&
+        event.shiftKey &&
+        event.key.toLowerCase() === "c" &&
+        !picking.current &&
+        event.target instanceof Element &&
+        event.target.closest('[aria-label="Explore document"]')
+      ) {
+        event.preventDefault();
+        void show("dom picker");
+      }
+    };
+    window.addEventListener("keydown", shortcut);
     return () => {
+      window.removeEventListener("keydown", shortcut);
       mounted.current = false;
+      if (picking.current) void request("dom cancel").catch(() => {});
       void request("dom watch stop")
         .catch(() => {})
         .finally(() => request("dom highlight clear").catch(() => {}));
@@ -182,6 +214,33 @@ export function Explore({ context }: { context: ExpectedContext }) {
               </button>
             )}
           </div>
+          {page.line.startsWith("dom box") && (
+            <div
+              aria-label="CSS box model"
+              style={{ padding: 8, background: "#d89f5330" }}
+            >
+              Margin {metric("margin")}
+              <div style={{ padding: 6, background: "#c7ad4030" }}>
+                Border {metric("border-width")}
+                <div style={{ padding: 6, background: "#68ac7930" }}>
+                  Padding {metric("padding")}
+                  <div style={{ padding: 6, background: "#429acb40" }}>
+                    Content {metric("width")} × {metric("height")}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          {page.line.startsWith("dom selector") &&
+            !node.tag.startsWith("#") &&
+            ["Python", "JavaScript"].map((language) => (
+              <button
+                key={language}
+                onClick={() => void window.zero.copy(example(language, node))}
+              >
+                Copy {language}
+              </button>
+            ))}
           {node.attributes.map((a) => (
             <div key={a.key}>
               {a.key} = {a.value}

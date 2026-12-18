@@ -151,10 +151,26 @@ await page.executeJavaScript('document.querySelector("#submit").classList.toggle
 const discard16=(await ok('dom find #discard16')).rows[0].ref;
 await page.executeJavaScript('document.querySelector("#discard16").remove()');
 assert.equal((await run('dom inspect '+discard16)).code,'STALE');
+for(const size of [100,1000,10000,50000]){
+ await page.executeJavaScript('(()=>{const host=document.createElement("div");host.id="size16";host.hidden=true;host.innerHTML="<span></span>".repeat('+size+');document.body.prepend(host)})()');
+ const times={size};
+ const measure=async(label,line)=>{const start=performance.now(),result=await ok(line);times[label]=performance.now()-start;times[label+'Bytes']=Buffer.byteLength(JSON.stringify(result));return result;};
+ try{
+  const top=await measure('initial','dom children');
+  assert(top.rows.some(x=>x.tag==='html'));
+  const host=(await measure('search','dom find #size16')).rows[0];
+  assert.equal(host.children,size);
+  const children=await measure('expand','dom children '+host.ref);
+  assert.equal(children.rows.length,20);assert(children.more);
+  await measure('select','dom inspect '+children.rows[0].ref);
+  await measure('highlight','dom highlight '+inspected.ref);await ok('dom highlight clear');
+  console.log('DOM_BENCH '+JSON.stringify(times));
+ }finally{await page.executeJavaScript('document.getElementById("size16").remove()');}
+}
 await ui('document.querySelector("#explore-dom").click()');
 const explore16='[aria-label="Explore document"]';
 const button16=async name=>until(()=>ui('(()=>{const b=[...document.querySelectorAll(\''+explore16+' button\')].find(v=>!v.disabled&&v.textContent.trim().startsWith('+JSON.stringify(name)+'));if(!b)return false;b.click();return true})()'));
-await button16('Find');await button16('button Submit');await button16('selector');await button16('Preview');
+await button16('Find');await button16('▸ button Submit');await button16('selector');await button16('Preview');
 await until(()=>ui('document.querySelector(\''+explore16+' pre\')?.textContent.includes("Submit")'));
 await screenshot('bowl-phase16-locator-preview');
 await button16('style');await until(()=>ui('document.querySelector(\''+explore16+'\').textContent.includes("box-sizing")'));

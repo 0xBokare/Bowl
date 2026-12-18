@@ -45,6 +45,7 @@ Read-only discovery operates in the active document/selected supported same-orig
 | `page scan` | 0–1 | `page scan [limit]` | `page.read` | Create scoped snapshot; default 200, 1–500 |
 | `dom refresh` | 0–0 | `dom refresh` | `page.read` | Bounded DOM refresh in the selected document |
 | `dom picker` | 0–0 | `dom picker` | `page.read` | Bounded DOM picker in the selected document |
+| `dom cancel` | 0–0 | `dom cancel` | `page.read` | Cancel the active node picker |
 | `dom changes` | 0–0 | `dom changes` | `page.read` | Bounded DOM changes in the selected document |
 | `dom tables` | 0–0 | `dom tables` | `page.read` | Bounded DOM tables in the selected document |
 | `dom lists` | 0–0 | `dom lists` | `page.read` | Bounded DOM lists in the selected document |

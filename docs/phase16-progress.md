@@ -17,3 +17,5 @@ Resume from git log and the latest hosted checks on the two phase-16 branches. P
 - [x] 16I Explore tab with paginated drill-down, picker, preview, detail views and observation controls. TypeScript passed locally.
 - [ ] 16J Local workflow suite 14/14, protocol 4/17 with 13 socket EPERM errors. Run Linux hosted matrix on the latest revision. Verify screenshots, package hashes and SDK pin before accepting. Inspect the draft PR for current results.
 - Local checkpoints d701b3c typed inputs, ddfcac2 traversal, 471ea07 picker, bdb7a80 details, 0fb9948 search, c307c38 console, bc1284b protocol. Hosted commits may combine checkpoints.
+
+Browser 27e47fa passed protocol, visual, docs and native terminal checks. Desktop CI 50363323973 reached the locator view but the test omitted the disclosure glyph from the visible row label. Corrected the selector and added 100 through 50,000 node samples, scoped picker cancellation, snippet copy and box visualization. Recheck both events.
