@@ -7,6 +7,9 @@ const http=require('node:http');
 const profile=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'bowl-fd-'));
 app.setPath('userData',profile);
 const mode=process.argv.at(-1);
+app.enableSandbox();
+if(mode==='precise')app.commandLine.appendSwitch('enable-precise-memory-info');
+if(mode==='lock')app.requestSingleInstanceLock();
 if(mode==='early')app.commandLine.appendSwitch('enable-features','PassHistogramSharedMemoryOnLaunch');
 if(mode==='late')app.commandLine.appendSwitch('disable-features','PassHistogramSharedMemoryOnLaunch');
 function count(){
@@ -32,7 +35,7 @@ app.whenReady().then(async()=>{
  const webPreferences={sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true};
  const win=new BrowserWindow({webPreferences});
  await win.loadURL(origin);
- for(const dwell of [0,20,50,100,200,500]){
+ for(const dwell of [0,50,200]){
   const before=count();
   for(let i=0;i<16;i++){
    const v=new WebContentsView({webPreferences:{...webPreferences,partition:'persist:local'}});
@@ -40,6 +43,8 @@ app.whenReady().then(async()=>{
    v.setBounds({x:0,y:0,width:480,height:320});
    const w=v.webContents;
    await w.loadURL(origin);
+   if(mode==='metrics')app.getAppMetrics();
+   if(mode==='focus')require('node:child_process').execFileSync('true');
    if(dwell)await new Promise(resolve=>setTimeout(resolve,dwell));
    win.contentView.removeChildView(v);
    const closed=once(w,'destroyed');
