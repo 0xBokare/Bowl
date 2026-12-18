@@ -17,72 +17,43 @@ function count(){
  return result;
 }
 
-module.exports=async ({win,command,call,focus,origin,until,webContents})=>{
- const {WebContentsView}=require('electron');
+module.exports=async ({command,call,focus,origin,until,webContents})=>{
+ const {net,session}=require('electron');
  const initial=(await call('getState')).active;
- const mode=process.env.BOWL_FD_CONTROL;
- const delay=ms=>new Promise(r=>setTimeout(r,ms));
- for(const kind of ['bare','wait','after','before','subscribe','newtab','session','switch','tab','early','pause','background','close-active','second','preload','hide']){
-   if(kind==='hide')await call('layout',{action:'mode',kind:'workspace',mode:'hidden'});
-   const before=count();
-   const trace=[];
-   for(let i=0;i<12;i++){
-    const mark=()=>{if(i===0)trace.push(count().shared);};
-    mark();
-    if(['bare','wait','after','before','subscribe','newtab','session','switch'].includes(kind)){
-     const original=win.contentView.children.find(x=>x.webContents?.getURL()===origin+'/');
-     if(kind==='switch'&&original)win.contentView.removeChildView(original);
-     const v=new WebContentsView({webPreferences:{partition:'persist:zero',sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
-     const w=v.webContents;
-     if(kind==='session'){void w.session;w.setWindowOpenHandler(()=>({action:'deny'}));}
-     win.contentView.addChildView(v);
-     v.setBounds({x:0,y:0,width:480,height:320});
-     if(kind==='subscribe'){
-      w.on('before-mouse-event',()=>{});
-      w.on('before-input-event',()=>{});
-      w.on('page-favicon-updated',()=>{});
-      w.on('audio-state-changed',()=>{});
-      w.on('media-started-playing',()=>{});
-     }
-     if(kind==='newtab'){
-      v.setVisible(false);
-      w.on('did-start-loading',()=>v.setVisible(!!w.getURL()));
-      w.on('did-stop-loading',()=>v.setVisible(!!w.getURL()));
-     }
-     mark();
-     if(kind==='before')await delay(150);
-     if(kind==='wait')await delay(10);
-     await w.loadURL(origin+'/bare');
-     mark();
-     if(kind==='after')await delay(150);
-     win.contentView.removeChildView(v);
-     if(kind==='switch'&&original)win.contentView.addChildView(original);
-     w.close({waitForBeforeUnload:false});
-     await until(()=>w.isDestroyed(),'control closed');
-     mark();
-    }else{
-     await focus();
-     const known=new Set(webContents.getAllWebContents());
-     const id=await command('tab new');
-     const w=webContents.getAllWebContents().find(x=>!known.has(x));
-     mark();
-     if(kind==='preload')await delay(150);
-     if(kind==='early')await command('tab switch '+initial);
-     await w.loadURL(origin+'/transient');
-     mark();
-     if(kind==='second')await w.loadURL(origin+'/second');
-     if(kind==='pause')await delay(150);
-     mark();
-     await focus();
-     if(!['early','close-active'].includes(kind))await command('tab switch '+initial);
-     mark();
-     if(kind==='background')await delay(150);
-     await command('tab close '+id);
-     await until(()=>w.isDestroyed(),'tab closed');
-     mark();
-    }
+ const partition=session.fromPartition('persist:zero');
+ const url=origin+'/favicon.ico';
+ for(const kind of ['cancel','consume','abort','native','native-abort','tab']){
+  const before=count();
+  for(let i=0;i<32;i++){
+   if(kind==='tab'){
+    await focus();
+    const id=await command('tab new');
+    await command('open '+origin+'/transient');
+    const w=await until(()=>webContents.getAllWebContents().find(c=>c.getURL()===origin+'/transient'&&!c.isLoading()),'loaded tab');
+    await focus();
+    await command('tab switch '+initial);
+    await command('tab close '+id);
+    await until(()=>w.isDestroyed(),'tab closed');
+   }else if(kind.startsWith('native')){
+    await new Promise((resolve,reject)=>{
+     const req=net.request({url,session:partition,credentials:'omit',redirect:'error'});
+     req.on('error',reject);
+     req.on('response',res=>{
+      res.on('error',reject);
+      if(kind==='native-abort'){req.abort();resolve();return;}
+      res.on('data',()=>{});
+      res.on('end',resolve);
+     });
+     req.end();
+    });
+   }else{
+    const c=new AbortController();
+    const res=await partition.fetch(url,{credentials:'omit',redirect:'error',cache:'force-cache',signal:c.signal});
+    if(kind==='abort')c.abort();
+    else if(kind==='cancel')await res.body.cancel();
+    else await res.arrayBuffer();
    }
-   console.log('ELECTRON_CONTROL',mode+'-'+kind,0,JSON.stringify({before,after:count(),trace}));
+  }
+  console.log('ELECTRON_CONTROL',kind,0,JSON.stringify({before,after:count()}));
  }
- await call('layout',{action:'mode',kind:'workspace',mode:'docked'});
 };
