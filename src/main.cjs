@@ -200,6 +200,30 @@ cmd('workflow validate',1,1,(t,[id])=>{if(t.private)throw new CommandError('DENI
 cmd('workflow prepare',1,2,(t,[id,raw='{}'])=>{let params;try{params=JSON.parse(raw);}catch{throw new CommandError('INVALID_ARGUMENTS','Invalid runtime parameter JSON');}return gateway.prepare(t,id,params);},{capabilities:['page.read'],sensitive:true,description:'Review and request a one-use execution approval'});
 cmd('workflow run',2,2,(t,[id,token],s)=>gateway.run(t,id,token,s),{capabilities:['page.read'],timeout:90000,sensitive:true,description:'Execute an approved saved workflow on the active visible tab'});
 cmd('workflow stop',0,0,()=>null,{capabilities:['page.read'],interrupt:true});
+const observe={capabilities:['page.read'],observation:true};
+cmd('workflow logs',0,0,t=>t.workflowStatus?.events||[],observe);
+cmd('workflow show',1,1,(t,[id])=>{
+ if(t.private)throw new CommandError('DENIED','Private tab');
+ const plan=workflows.plan(workflowStore.get(id));
+ return {steps:plan.review||plan.workflow.steps.map(s=>s.action),capabilities:plan.capabilities};
+},observe);
+for(const action of ['pause','step','resume'])cmd('workflow '+action,0,0,t=>{
+ const ctl=t.programControl;
+ if(!ctl||t.private||executor.jobs.get(t.id)?.name!=='workflow run')throw new CommandError('UNAVAILABLE','No active programmable workflow');
+ if(action!=='pause'&&t.workflowStatus?.status!=='paused')throw new CommandError('BUSY','Wait for a paused checkpoint');
+ ctl.pause=action==='pause';ctl.step=action==='step';
+ if(ctl.pause&&t.workflowStatus.status!=='paused'){t.workflowStatus.status='pausing';state();}
+ return {requested:action};
+},{capabilities:['page.interact'],observation:true});
+cmd('automation stop',0,0,()=>{
+ automation?.stopAll();
+ for(const t of tabs.values()){
+  t.workflowChallenge=null;
+  if(executor.jobs.get(t.id)?.name==='workflow run')executor.abort(t);
+ }
+ return {stopped:true};
+},{capabilities:['page.interact'],observation:true});
+cmd('automation status',0,0,t=>({clients:automation?.clientCount(t.id)||0,workflow:t.workflowStatus?.status||'idle'}),observe);
 cmd('workflow status',0,0,t=>t.workflowStatus||{status:'idle'},{capabilities:['page.read'],observation:true});
 cmd('tab recover',0,1,(t,[confirmation],s)=>recoverTarget(t,s,confirmation),{recovery:true,timeout:120000,capabilities:['tab.manage'],description:'Request or confirm disposal of a crashed or cancellation-blocked target',sensitive:true,example:'tab recover'});
 cmd('tab new',0,0,()=>add());cmd('tab private',0,0,()=>add(true));cmd('tab list',0,0,()=>[...tabs.keys()]);cmd('tab reorder',2,2,(_t,[from,to])=>{const a=tabId(from),b=tabId(to);if(!tabs.has(a)||!tabs.has(b))throw new CommandError('INVALID_ARGUMENTS','Unknown tab');if(a!==b){const items=[...tabs].filter(([id])=>id!==a),index=items.findIndex(([id])=>id===b);items.splice(index,0,[a,tabs.get(a)]);tabs.clear();for(const [id,t] of items)tabs.set(id,t);state();}return [...tabs.keys()];});cmd('tab switch',1,1,(_t,[id])=>{show(tabId(id));return 'Switched';});cmd('tab close',1,1,(_t,[id])=>close(tabId(id)));

@@ -58,7 +58,7 @@ function compile(input){
    const write=['click','clear','check','uncheck','focus','fill','select','scroll'].includes(a);
    if(write)cap.add('page.interact');
    if(a==='extract')cap.add('data.read');
-   operations+=mult*(s.target&&write?2:1);
+   operations+=mult*(a==='while'?s.count:s.target&&write?2:1);
    const target=s.target?Object.keys(s.target).join(', '):'';
    review.push(n+'. '+a+(target?' by '+target:'')+(write?' · site input':'')+(s.count?' · up to '+s.count:'')+(s.kind?' · '+s.kind:'')+' × '+mult);
    if(s.steps){iterations+=mult*s.count;s.steps=visit(s.steps,depth+1,mult*s.count,true);}

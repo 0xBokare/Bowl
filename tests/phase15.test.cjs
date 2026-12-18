@@ -29,3 +29,27 @@ test('typed references and no prototype traversal',()=>{
  assert.throws(()=>program.compile(def([{action:'set',as:'a',value:{literal:JSON.parse('{"__proto__":1}')}}])));
  assert.throws(()=>program.compareValues({op:'lt',left:{literal:'1'},right:{literal:2}},vars));
 });
+const engine=require('../src/core/workflows.cjs');
+const tab=()=>({id:1,refs:{document:'d'}});
+const mock={progress(){},check(){},invoke(){throw Error('Unexpected page operation');}};
+test('bind approval once and execute without retaining inputs',async()=>{
+ const t=tab(),w={...def([{action:'repeat',count:2,steps:[{action:'set',as:'x',value:{from:'input'}}]},{action:'return',value:{from:'x'}}]),inputs:['input']};
+ const review=engine.prepare(t,'a',w,Date.now(),{input:'SECRET'});
+ const token=review.command.split(' ').at(-1);
+ const plan=engine.consume(t,'a',token,w);
+ assert.throws(()=>engine.consume(t,'a',token,w));
+ const result=await engine.execute(plan,t,new AbortController().signal,mock);
+ assert.equal(result.iterations,2);assert.equal(result.returnType,'string');
+ assert.ok(!JSON.stringify([review,result]).includes('SECRET'));assert.equal(t.programControl,undefined);
+});
+test('paused execution refuses a new document',async()=>{
+ const t=tab(),p=engine.plan(def([{action:'log',breakpoint:true}]));
+ const pending=engine.execute(p,t,new AbortController().signal,{...mock,check:(tab,o,d)=>{if(tab.refs.document!==d)throw Error('changed');}});
+ t.refs.document='new';t.programControl.pause=false;
+ await assert.rejects(pending);assert.equal(t.programControl,undefined);
+});
+test('actions use resolved reference and original signal',async()=>{
+ const t=tab(),signal=new AbortController().signal,ops=[];
+ await engine.execute(engine.plan(def([{action:'click',target:{role:'button'}}])),t,signal,{...mock,invoke(op,s){assert.equal(s,signal);ops.push(op);return [{id:'@test'}];}});
+ assert.deepEqual(ops.map(x=>x.name),['locator find','click']);assert.deepEqual(ops[1].args,['@test']);
+});
