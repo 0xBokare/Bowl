@@ -10,3 +10,4 @@ Reuse elements.world and guarded send in a fixed isolated context. Keep control 
 
 Resume from git log and the latest hosted checks on the two phase-16 branches. Preserve Phase 15 evidence and record missing tests explicitly.
 - [x] 16B Guarded paginated traversal and bounded weak references. Native checks pending.
+- [x] 16C Native overlay picker, bounded lifetime, cancellation and object cleanup. Manual visual checks pending.

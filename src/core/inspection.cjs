@@ -29,8 +29,10 @@ function inspectPage(key,op,{ref,query='',offset=0},picked){
   }
   return false;
  }
+ if(op==="picker"&&!picked)return null;
  const root=picked||(ref?state.refs.get(ref)?.deref():document);
  if(!allowed(root))return null;
+ if(op==="highlight")return root.nodeType===1?root:null;
  const rows=[],details=[],deadline=performance.now()+60;
  let more=false,seen=0,visited=0;
  const clean=s=>{s=String(s??'').slice(0,320);return /password|token|secret|bearer|cookie|api.key|session|[a-z0-9_=-]{32}|:\/\//i.test(s)?'':s.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,160);};
@@ -71,6 +73,31 @@ function inspectPage(key,op,{ref,query='',offset=0},picked){
  }else take(root);
  return {rows,more,details};
 }
+const colors={showInfo:false,contentColor:{r:70,g:140,b:210,a:0.25},paddingColor:{r:80,g:200,b:110,a:0.28},borderColor:{r:240,g:190,b:90,a:0.45},marginColor:{r:230,g:130,b:70,a:0.26}};
+const overlays=new WeakMap();
+async function clear(t){
+ clearTimeout(overlays.get(t));overlays.delete(t);
+ await t.view.webContents.debugger.sendCommand('Overlay.hideHighlight').catch(()=>{});
+}
+async function pick(t,doc,signal){
+ const d=t.view.webContents.debugger;
+ await send(t,doc,signal,'Overlay.enable');
+ let listener,cancel,timer;
+ const selected=new Promise(resolve=>{
+  cancel=()=>resolve(null);
+  listener=(_e,method,p)=>{if(method==='Overlay.inspectNodeRequested')resolve(p.backendNodeId);if(method==='Overlay.inspectModeCanceled')cancel();};
+  d.on('message',listener);signal.addEventListener('abort',cancel,{once:true});timer=setTimeout(cancel,20000);
+ });
+ try{
+  await send(t,doc,signal,'Overlay.setInspectMode',{mode:'searchForNode',highlightConfig:colors});
+  const id=await selected;
+  if(!id)throw new CommandError('CANCELLED','Picker cancelled or expired');
+  return id;
+ }finally{
+  clearTimeout(timer);d.off('message',listener);signal.removeEventListener('abort',cancel);
+  await d.sendCommand('Overlay.setInspectMode',{mode:'none'}).catch(()=>{});await clear(t);
+ }
+}
 async function inspect(t,op,input,signal,owner=t){
  const parsed=params.safeParse(input);
  if(!parsed.success)throw new CommandError('INVALID_ARGUMENTS','Invalid DOM query');
@@ -79,8 +106,26 @@ async function inspect(t,op,input,signal,owner=t){
  const identity=JSON.stringify([doc,frame.frameId,frame.loaderId]);
  let ctx=contexts.get(owner);
  if(ctx?.identity!==identity){ctx={identity,key:randomBytes(12).toString('hex')};contexts.set(owner,ctx);}
- const result=await send(t,doc,signal,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:inspectPage.toString(),arguments:[ctx.key,op,parsed.data].map(value=>({value})),returnByValue:true});
+ if(op==='clear'){await clear(t);return {rows:[],details:[],more:false,document:doc,frame:ctx.key};}
+ const args=[ctx.key,op,parsed.data].map(value=>({value}));
+ const group='inspection-'+randomBytes(8).toString('hex'),d=t.view.webContents.debugger;
+ try{
+  if(op==='picker'){
+   const backendNodeId=await pick(t,doc,signal);
+   const {object}=await send(t,doc,signal,'DOM.resolveNode',{backendNodeId,executionContextId:frame.contextId,objectGroup:group});
+   if(!object.objectId)throw new CommandError('STALE','Selection unavailable');
+   args.push({objectId:object.objectId});
+  }
+  const result=await send(t,doc,signal,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:inspectPage.toString(),arguments:args,objectGroup:group,returnByValue:op!=='highlight'});
+  if(op==='highlight'&&result.result.objectId&&!result.exceptionDetails){
+   await clear(t);
+   await send(t,doc,signal,'Overlay.enable');
+   try{await send(t,doc,signal,'Overlay.highlightNode',{objectId:result.result.objectId,highlightConfig:colors});}
+   finally{overlays.set(t,setTimeout(()=>void clear(t),1200));}
+   return {rows:[],details:[],more:false,document:doc,frame:ctx.key};
+  }
  if(result.exceptionDetails||!result.result.value)throw new CommandError('STALE','Node unavailable. Refresh this document.');
  return response.parse({...result.result.value,document:doc,frame:ctx.key});
+ }finally{await d.sendCommand("Runtime.releaseObjectGroup",{objectGroup:group}).catch(()=>{});}
 }
 module.exports={inspect,params,response,inspectPage};
