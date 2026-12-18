@@ -71,6 +71,32 @@ function inspectPage(key,op,{ref,query='',offset=0},picked){
  }else if(op==='ancestors'||op==='parent'){
   for(let p=parent(root);p;p=parent(p))if(!take(p)||op==='parent')break;
  }else take(root);
+ const row=rows[0];
+ if(row&&root.nodeType===1){
+  const attrs=Object.fromEntries(row.attributes.map(({key,value})=>[key,value]));
+  if(op==='style'||op==='box'){
+   const style=getComputedStyle(root);
+   for(const field of 'display position overflow box-sizing width height padding margin border-width border-style border-color color background-color opacity visibility font-size font-weight font-family line-height text-align flex-direction flex-wrap justify-content align-items grid-template-columns gap z-index'.split(' '))add(field,style.getPropertyValue(field));
+   add('scrollWidth',root.scrollWidth);add('scrollHeight',root.scrollHeight);
+  }
+  if(op==='html'){
+   const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+   add('opening','<'+escape(row.tag)+row.attributes.map(a=>' '+a.key+'="'+escape(a.value)+'"').join('')+'>');
+   add('directText',escape(row.text));add('closing','</'+escape(row.tag)+'>');
+  }
+  if(op==='accessibility'){
+   const role=attrs.role||({button:'button',a:'link',select:'combobox',input:attrs.type==='checkbox'?'checkbox':attrs.type==='radio'?'radio':'textbox',img:'img',table:'table',ul:'list',li:'listitem'})[row.tag]||'';
+   const label=root.labels?.[0];
+   add('roleHint',role);add('nameHint',attrs['aria-label']||attrs.alt||(label&&allowed(label)&&describe(label).text)||row.text);
+   add('tabIndex',root.tabIndex);add('required',root.matches(':required,[aria-required=true]'));
+   add('checked',root.matches(':checked,[aria-checked=true]'));add('expanded',attrs['aria-expanded']);
+  }
+  if(op==='selector'){
+   for(const [field,value] of [['testId',attrs['data-testid']],['id',attrs.id],['name',attrs['aria-label']],['placeholder',attrs.placeholder],['text',row.text],['css',row.tag]]){
+    if(value&&value.length<90&&JSON.stringify({[field]:value}).length<=160)add(field,JSON.stringify({[field]:value}));
+   }
+  }
+ }
  return {rows,more,details};
 }
 const colors={showInfo:false,contentColor:{r:70,g:140,b:210,a:0.25},paddingColor:{r:80,g:200,b:110,a:0.28},borderColor:{r:240,g:190,b:90,a:0.45},marginColor:{r:230,g:130,b:70,a:0.26}};
