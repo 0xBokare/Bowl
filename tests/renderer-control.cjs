@@ -21,46 +21,68 @@ module.exports=async ({win,command,call,focus,origin,until,webContents})=>{
  const {WebContentsView}=require('electron');
  const initial=(await call('getState')).active;
  const mode=process.env.BOWL_FD_CONTROL;
- for(const dwell of [0]){
-  // Compare early startup with steady state after Chromium initialization.
-  if(dwell)await new Promise(r=>setTimeout(r,dwell*1000));
-  for(const kind of ['bare','zoom','focus','debugger','visible','bounds','snapshot','tick','command','close','swap','tab','direct','active']){
+ const delay=ms=>new Promise(r=>setTimeout(r,ms));
+ for(const kind of ['bare','wait','after','before','subscribe','newtab','session','switch','tab','early','pause','background','close-active','second','preload','hide']){
+   if(kind==='hide')await call('layout',{action:'mode',kind:'workspace',mode:'hidden'});
    const before=count();
-   for(let i=0;i<16;i++){
-    if(!['tab','direct','active'].includes(kind)){
+   const trace=[];
+   for(let i=0;i<12;i++){
+    const mark=()=>{if(i===0)trace.push(count().shared);};
+    mark();
+    if(['bare','wait','after','before','subscribe','newtab','session','switch'].includes(kind)){
+     const original=win.contentView.children.find(x=>x.webContents?.getURL()===origin+'/');
+     if(kind==='switch'&&original)win.contentView.removeChildView(original);
      const v=new WebContentsView({webPreferences:{partition:'persist:zero',sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
      const w=v.webContents;
-     if(kind==='zoom')w.setZoomFactor(1);
-     if(kind==='debugger')w.debugger.on('detach',()=>{});
-     if(kind==='snapshot'){w.getTitle();w.getURL();w.isLoading();w.isCurrentlyAudible();w.isAudioMuted();w.isCrashed();w.navigationHistory.canGoBack();}
+     if(kind==='session'){void w.session;w.setWindowOpenHandler(()=>({action:'deny'}));}
      win.contentView.addChildView(v);
      v.setBounds({x:0,y:0,width:480,height:320});
-     if(kind==='visible')v.setVisible(false);
-     if(kind==='bounds')v.setBounds({x:0,y:0,width:1200,height:800});
-     if(kind==='tick')await new Promise(r=>setImmediate(r));
-     if(kind==='command')await call('getState');
+     if(kind==='subscribe'){
+      w.on('before-mouse-event',()=>{});
+      w.on('before-input-event',()=>{});
+      w.on('page-favicon-updated',()=>{});
+      w.on('audio-state-changed',()=>{});
+      w.on('media-started-playing',()=>{});
+     }
+     if(kind==='newtab'){
+      v.setVisible(false);
+      w.on('did-start-loading',()=>v.setVisible(!!w.getURL()));
+      w.on('did-stop-loading',()=>v.setVisible(!!w.getURL()));
+     }
+     mark();
+     if(kind==='before')await delay(150);
+     if(kind==='wait')await delay(10);
      await w.loadURL(origin+'/bare');
-     if(kind==='visible')v.setVisible(true);
-     if(kind==='focus')await focus();
-     if(kind==='swap')await call('getState');
+     mark();
+     if(kind==='after')await delay(150);
      win.contentView.removeChildView(v);
-     if(kind==='close')w.close();else w.close({waitForBeforeUnload:false});
+     if(kind==='switch'&&original)win.contentView.addChildView(original);
+     w.close({waitForBeforeUnload:false});
      await until(()=>w.isDestroyed(),'control closed');
+     mark();
     }else{
      await focus();
      const known=new Set(webContents.getAllWebContents());
      const id=await command('tab new');
-     if(kind==='direct')await webContents.getAllWebContents().find(x=>!known.has(x)).loadURL(origin+'/transient');
-     else
-     await command('open '+origin+'/transient');
-     const w=await until(()=>webContents.getAllWebContents().find(c=>c.getURL()===origin+'/transient'&&!c.isLoading()),'loaded tab');
+     const w=webContents.getAllWebContents().find(x=>!known.has(x));
+     mark();
+     if(kind==='preload')await delay(150);
+     if(kind==='early')await command('tab switch '+initial);
+     await w.loadURL(origin+'/transient');
+     mark();
+     if(kind==='second')await w.loadURL(origin+'/second');
+     if(kind==='pause')await delay(150);
+     mark();
      await focus();
-     if(kind!=='active')await command('tab switch '+initial);
+     if(!['early','close-active'].includes(kind))await command('tab switch '+initial);
+     mark();
+     if(kind==='background')await delay(150);
      await command('tab close '+id);
      await until(()=>w.isDestroyed(),'tab closed');
+     mark();
     }
    }
-   console.log('ELECTRON_CONTROL',mode+'-'+kind,dwell,JSON.stringify({before,after:count()}));
-  }
+   console.log('ELECTRON_CONTROL',mode+'-'+kind,0,JSON.stringify({before,after:count(),trace}));
  }
+ await call('layout',{action:'mode',kind:'workspace',mode:'docked'});
 };
