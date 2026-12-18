@@ -15,3 +15,5 @@ Resume from git log and the latest hosted checks on the two phase-16 branches. P
 - [x] 16E–F Bounded tag, ID, class, //tag and text search, locator suggestions, 30-second mutation counters and collection discovery. Same-origin frame selection reuses discovery. Structured exports use existing extraction.
 - [x] 16G DOM console commands and JSON locator suggestions. Validate suggested targets with locator preview before workflow use.
 - [x] 16I Explore tab with paginated drill-down, picker, preview, detail views and observation controls. TypeScript passed locally.
+- [ ] 16J Local workflow suite 14/14, protocol 4/17 with 13 socket EPERM errors. Run Linux hosted matrix on the latest revision. Verify screenshots, package hashes and SDK pin before accepting. Inspect the draft PR for current results.
+- Local checkpoints d701b3c typed inputs, ddfcac2 traversal, 471ea07 picker, bdb7a80 details, 0fb9948 search, c307c38 console, bc1284b protocol. Hosted commits may combine checkpoints.
