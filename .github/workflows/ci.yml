@@ -198,7 +198,7 @@ jobs:
           sudo chmod 4755 phase8-baseline/dist/linux-unpacked/chrome-sandbox
       - name: Verify default packaged profile paths across branding transition
         if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
-        run: xvfb-run -a bash -e -c 'openbox > /tmp/zero-phase9-package-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; bash tests/packaged-default-profile.sh'
+        run: dbus-run-session -- xvfb-run -a bash -e -c 'openbox > /tmp/zero-phase9-package-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; NO_AT_BRIDGE=0 ACCESSIBILITY_ENABLED=1 timeout -k 5s 150s bash tests/packaged-default-profile.sh'
       - name: Build exact 0xOwl unpacked baseline for packaged profile verification
         if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
         run: |
@@ -207,7 +207,7 @@ jobs:
           sudo chmod 4755 phase13-baseline/dist/linux-unpacked/chrome-sandbox
       - name: Verify 0xOwl and Bowl packaged default profile continuity
         if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
-        run: xvfb-run -a bash -e -c 'openbox >/tmp/bowl-package-profile-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; bash tests/packaged-default-profile.sh "$PWD/phase13-baseline/dist/linux-unpacked/zero-brouser" 0xOwl'
+        run: dbus-run-session -- xvfb-run -a bash -e -c 'openbox >/tmp/bowl-package-profile-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; NO_AT_BRIDGE=0 ACCESSIBILITY_ENABLED=1 timeout -k 5s 150s bash tests/packaged-default-profile.sh "$PWD/phase13-baseline/dist/linux-unpacked/zero-brouser" 0xOwl'
       - name: Generate and validate release inventory
         if: success()
         run: |

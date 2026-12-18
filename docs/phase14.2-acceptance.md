@@ -23,3 +23,7 @@ The 59 original review findings included obsolete instructions, notice headings 
 [Recovery run](https://github.com/0xBokare/zero-brouser/actions/runs/50212446252) reached the light palette and exposed a second mismatch. The dark symbol is also the HTML favicon. Vite emitted it as a file but inlined the light symbol and changed double quotes to single quotes. Both now use external local files. CI compares both built files with the originals before the separate decoded renderer assertions. The README proof stops before external badge URLs. The inactive scripts/owl-art.cjs is historical source only.
 
 The first passing theme run at 8f67e1b rendered all native windows but its X11 asset sheet caught an empty frame. Discard that sheet. The replacement captures the composited page, requires all 19 comparison images and both large icons to decode, and checks bounds and pixel contrast in each image rectangle. Native windows still use full desktop capture. The consent dialog is included in the same checksum index.
+
+## Packaged profile readiness
+
+The PR diagnostics from 37d5982 showed all three default-profile windows closing with zero tabs. A title is available before renderer startup. The push job also stalled during profile verification. Each isolated launch now matches its PID, waits for accessible tab controls, requires a nonzero tab count at shutdown and retains the path equality checks. Failure cleanup is bounded. No application startup, profile location or permission behavior changed.

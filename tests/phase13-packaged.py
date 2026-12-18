@@ -250,4 +250,7 @@ def main():
         shutil.rmtree(profile, ignore_errors=True)
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[3:] == ["--wait-for-tab"]:
+        until(lambda: button("New tab (Ctrl+T)") and any((item.name or "").startswith("Close tab ") for item in walk()), "first rendered tab")
+    else:
+        main()
