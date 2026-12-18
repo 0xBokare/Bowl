@@ -9,3 +9,4 @@
 Reuse elements.world and guarded send in a fixed isolated context. Keep control references and read-only node references distinct. Check the document and owner on every lookup. Preserve the gateway for all writes, with no new shell or evaluation channel. Use the existing workflow compiler, pairing service, protocol generator and installed fixture harness.
 
 Resume from git log and the latest hosted checks on the two phase-16 branches. Preserve Phase 15 evidence and record missing tests explicitly.
+- [x] 16B Guarded paginated traversal and bounded weak references. Native checks pending.
