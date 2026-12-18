@@ -65,6 +65,39 @@ function inspectPage(key,op,{ref,query='',offset=0},picked){
   if(rows.length===20){more=true;return false;}
   rows.push(describe(n));return true;
  }
+ //SEARCH
+ const kinds={tables:'table',lists:'ul,ol',links:'a[href]',forms:'form'};
+ if(op==='watch'||op==='changes'||op==='unwatch'){
+  if(op!=='changes'){state.observer?.disconnect();clearTimeout(state.timer);state.changes=0;state.observer=null;}
+  if(op==='watch'){
+   state.observer=new MutationObserver(records=>{state.changes=Math.min(100000,state.changes+records.length);});
+   state.observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','disabled','aria-expanded']});
+   state.timer=setTimeout(()=>{state.observer?.disconnect();state.observer=null;},30000);
+  }
+  add('active',!!state.observer);add('changes',state.changes||0);
+ }else if(op==='find'||op==='search'||Object.hasOwn(kinds,op)){
+  const selector=kinds[op]||query.replace(/^\/\/([a-zA-Z][\w-]*)$/,'$1');
+  if(op==='find'&&!/^(?:[A-Za-z][\w-]*)?(?:[.#][A-Za-z_][\w-]*)?$/.test(selector)||!selector)return {invalid:true};
+  const needle=query.toLowerCase();
+  function walk(base,depth){
+   if(depth>=63){more=true;return false;}
+   for(const n of children(base)){
+    if(++visited>50000||performance.now()>deadline){more=true;return false;}
+    if(n.nodeType!==1&&!(n instanceof ShadowRoot)||!allowed(n))continue;
+    if(n.nodeType===1){
+     let match=false;
+     if(op==='search'){
+      const r=describe(n);
+      match=r.visible&&[r.text,...r.attributes.map(a=>a.value)].some(v=>v.toLowerCase().includes(needle));
+     }else match=n.matches(selector);
+     if(match&&!take(n))return false;
+    }
+    if(!walk(n,depth+1))return false;
+   }
+   return true;
+  }
+  walk(root,0);
+ }else
  if(op==='children'||op==='siblings'){
   const base=op==='siblings'?parent(root):root;
   if(base)for(const c of children(base))if((op!=='siblings'||c!==root)&&!take(c))break;
@@ -150,6 +183,7 @@ async function inspect(t,op,input,signal,owner=t){
    finally{overlays.set(t,setTimeout(()=>void clear(t),1200));}
    return {rows:[],details:[],more:false,document:doc,frame:ctx.key};
   }
+ if(result.result.value?.invalid)throw new CommandError("INVALID_ARGUMENTS","Use tag, #id, .class, tag.class or //tag");
  if(result.exceptionDetails||!result.result.value)throw new CommandError('STALE','Node unavailable. Refresh this document.');
  return response.parse({...result.result.value,document:doc,frame:ctx.key});
  }finally{await d.sendCommand("Runtime.releaseObjectGroup",{objectGroup:group}).catch(()=>{});}

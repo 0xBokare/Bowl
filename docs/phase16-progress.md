@@ -12,3 +12,4 @@ Resume from git log and the latest hosted checks on the two phase-16 branches. P
 - [x] 16B Guarded paginated traversal and bounded weak references. Native checks pending.
 - [x] 16C Native overlay picker, bounded lifetime, cancellation and object cleanup. Manual visual checks pending.
 - [x] 16D Allowlisted attributes, inert markup preview, computed properties, box metrics and accessibility hints. Use Elements for computed control names.
+- [x] 16E–F Bounded tag, ID, class, //tag and text search, locator suggestions, 30-second mutation counters and collection discovery. Same-origin frame selection reuses discovery. Structured exports use existing extraction.
