@@ -57,7 +57,7 @@ async function mapInspectionBatch(items,inspectItem,width=4){
  }
  return results;
 }
-async function candidates(t,doc,signal,limit){
+async function candidates(t,doc,signal,limit,filter){
  const frame=await world(t,doc,signal),group='zero-scan-'+randomUUID(),rows=[];
  try{
   const expression='('+discovery.discover.toString()+')('+JSON.stringify(discovery.selector)+','+limit+')';
@@ -70,6 +70,11 @@ async function candidates(t,doc,signal,limit){
   rows.push(...await mapInspectionBatch(nodes,async node=>{
    const id=node.value.objectId;
    const meta=await call(t,doc,signal,id,inspect,[false]);if(!meta.connected)return null;
+   if(filter){
+    const match=await call(t,doc,signal,id,filter.predicate,[filter.q]);
+    if(match==='invalid')throw new CommandError('INVALID_ARGUMENTS','Invalid CSS selector');
+    meta.localMatch=match;
+   }
    const desc=await send(t,doc,signal,'DOM.describeNode',{objectId:id});
    const backendNodeId=desc.node.backendNodeId;
    const ax=await send(t,doc,signal,'Accessibility.getPartialAXTree',{backendNodeId,fetchRelatives:false});
