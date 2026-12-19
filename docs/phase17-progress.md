@@ -15,3 +15,9 @@ React Flow offers general handles, viewport and selection support, but requires 
 The browser accepts at most 64 KiB, 30 steps, four levels, 20 iterations per loop, 100 expanded steps, 100 operations, 100 aggregate iterations and 90 seconds. Layout, undo, selection and annotations are editor concerns. Runtime values stay out of saved definitions. Live progress comes from the executor. Authorization is never a graph attribute.
 
 Resume on phase-17/visual-automation-studio and phase-17/automation-studio-sdk. Verify git status, the latest draft PR checks and protocol pin before accepting any candidate. Outstanding work at this checkpoint includes editor implementation, insertion regression, Studio verification, SDK alignment and packaging.
+
+## 17B–H
+
+- Implemented connected structured editing, controls, search, drag, multi-selection, ordered moves, variables, conditions, templates and JSON fallback. Dataset input is bounded and runtime-only. Inspector insertion supports replacing a target. Browser progress reports step paths.
+- Local PASS for typecheck, the 170-command documentation check and 21 tests in studio and workflows. Registered native Studio tests in the desktop suite.
+- Pending native results, installed SDK, performance, documentation and packaging. Test immutable saved definitions separately from editable drafts. Review command and input scope whenever adding a node.
