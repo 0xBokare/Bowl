@@ -356,12 +356,12 @@ function inspectPage(key, op, { ref, query = "", offset = 0,plan }, picked) {
     add("active", !!state.observer);
     add("changes", state.changes || 0);
     for (const [kind, total] of Object.entries(state.counts || {}))
+      add(kind, total);
     if(op==='changes'){
      for(const id of state.dirty||[])details.push({key:'dirty'+details.length,value:id});
      if(state.overflow)add('overflow','Refresh expanded branches');
      state.dirty?.clear();state.overflow=false;
     }
-      add(kind, total);
   } else if (op === "find" || op === "search" || Object.hasOwn(kinds, op)) {
     const selector=kinds[op];
     const {parts=[],fields=[],visible,interactive,position}=plan||{};

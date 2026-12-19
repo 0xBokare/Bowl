@@ -26,3 +26,19 @@ test('collection export checks columns and applies dataset CSV escaping',()=>{
  assert.deepEqual(d.columns,['Amount']);assert.equal(d.rows[0].Amount,'=SUM(1)');
  assert.match(require('../src/core/datasets.cjs').csvCell(d.rows[0].Amount),/^"'=/);
 });
+test('watch separates cumulative counts from one-shot invalidations and stops idempotently',t=>{
+ const {inspectPage}=require('../src/core/inspection.cjs');
+ let notify,closed=0;
+ global.document={isConnected:true,nodeType:9};
+ global.ShadowRoot=class {};
+ global.MutationObserver=class { constructor(fn){notify=fn;} observe(){} disconnect(){closed++;} };
+ const read=op=>Object.fromEntries(inspectPage('unit',op,{}).details.map(d=>[d.key,d.value]));
+ t.after(()=>{clearTimeout(global.__bowlInspection?.get('unit')?.timer);for(const k of ['document','ShadowRoot','MutationObserver','__bowlInspection'])delete global[k];});
+ assert.equal(read('watch').active,'true');
+ global.__bowlInspection.get('unit').ids.set(document,'known');
+ notify(Array(200).fill({type:'attributes',target:document}));
+ const changes=read('changes');
+ assert.equal(changes.attributes,'128');assert(changes.overflow);assert(Object.values(changes).includes('known'));
+ assert(!Object.values(read('changes')).includes('known'));
+ assert.equal(read('unwatch').active,'false');read('unwatch');assert.equal(closed,1);
+});
