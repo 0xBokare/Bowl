@@ -194,6 +194,8 @@ await page.executeJavaScript('document.querySelector("#submit").classList.toggle
 const discard16=(await ok('dom find #discard16')).rows[0].ref;
 await page.executeJavaScript('document.querySelector("#discard16").remove()');
 assert.equal((await run('dom inspect '+discard16)).code,'STALE');
+// Resolve outside the synthetic subtree. The 50k traversal cap deliberately excludes later siblings.
+const measuredTable=(await ok('dom tables')).rows[0];assert.equal(measuredTable.tag,'table');
 for(const size of [100,1000,10000,50000]){
  await page.executeJavaScript('(()=>{const host=document.createElement("div");host.id="size16";host.hidden=true;host.innerHTML="<span></span>".repeat('+size+');document.body.prepend(host)})()');
  const times={size};
@@ -208,8 +210,7 @@ for(const size of [100,1000,10000,50000]){
   await measure('select','dom inspect '+children.rows[0].ref);
   await measure('highlight','dom highlight '+inspected.ref);await ok('dom highlight clear');
   await measure('locator','dom selector '+inspected.ref);
-  const table=(await ok('dom tables')).rows[0];
-  await measure('data','dom data '+table.ref);
+  const dataPreview=await measure('data','dom data '+measuredTable.ref);assert.deepEqual(dataPreview.records,[['Demo','10']]);
   await ok('dom watch '+inspected.ref);
   await page.executeJavaScript('document.querySelector("#submit").classList.toggle("load-sample")');
   await measure('mutation','dom changes');await ok('dom watch stop');
@@ -219,6 +220,7 @@ for(const size of [100,1000,10000,50000]){
 await ui('document.querySelector("#explore-dom").click()');
 const explore16='[aria-label="Explore document"]';
 async function reveal16(selector,needle){
+ console.log("Awaiting visible detail",selector,needle);
  await until(()=>ui('Array.from(document.querySelectorAll('+JSON.stringify(selector)+')).some(n=>n.textContent.includes('+JSON.stringify(needle)+'))'));
  await ui('new Promise(resolve=>{const el=Array.from(document.querySelectorAll('+JSON.stringify(selector)+')).find(n=>n.textContent.includes('+JSON.stringify(needle)+'));el.scrollIntoView({block:"center",behavior:"instant"});requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))})');
 }
