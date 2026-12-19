@@ -248,6 +248,11 @@ export function problems(plan: Plan) {
         const inner = new Set(scope);
         if (s.as) inner.add(s.as);
         visit(s.steps, inner, true);
+        // A positive repeat executes its body at least once unless control exits early.
+        const exits = (body: NodeSpec[]): boolean => body.some(x =>
+          ["break", "continue"].includes(x.action) || exits(x.then || []) || exits(x.otherwise || []));
+        if (s.action === "repeat" && s.count > 0 && !exits(s.steps))
+          inner.forEach(k => scope.add(k));
       } else if (s.as) scope.add(s.as);
     }
     return scope;

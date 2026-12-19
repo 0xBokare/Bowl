@@ -142,3 +142,11 @@ test("validate and compile 100 times with editor loads, large drafts, undo and r
   }
   console.log("STUDIO_BENCH", JSON.stringify(sample));
 });
+test("repeat exposes guaranteed output but losing the first iteration removes that guarantee",()=>{
+ const p=blank(), body=[create("locate")];
+ p.steps=[{action:"repeat",count:2,steps:body},{action:"assert",when:{left:{from:"matches"},op:"eq",right:{literal:1}}}];
+ assert.deepEqual(problems(p),[]);
+ compile(p);
+ body.unshift(create("continue"));
+ assert.match(problems(p).join(),/undefined variable matches/);
+});

@@ -457,7 +457,8 @@ export function WorkflowPanel({
         </section>
       )}
       <p role="status">{notice}</p>
-      {editable && visual && (
+      {editable && (
+        <div hidden={!visual}>
         <Suspense fallback={<p>Loading canvas…</p>}>
           <Studio
             text={draft}
@@ -478,6 +479,7 @@ export function WorkflowPanel({
             }}
           />
         </Suspense>
+        </div>
       )}
       {status && (
         <details>

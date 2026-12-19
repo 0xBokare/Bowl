@@ -284,6 +284,28 @@ const shot17=async (name,selector='.studio-layout')=>{
 await studio17('[data-vertex="steps.0"]');
 console.log('STUDIO_MOUNTED_AFTER_INSERT_MS',performance.now()-started17);
 await shot17('locator');
+// Preserve the first unsaved insertion while adding a separate reviewed interaction.
+await ui('window.zero.layout({action:"tool",tool:"browser"})');
+await studio17('#explore-dom');
+await ui('document.querySelector("#explore-dom").click()');
+await studio17('[aria-label="DOM query"]');
+await until(()=>ui('document.querySelector(\'[aria-label="Explore document"]\')?.textContent.includes("html")'));
+await setFind161('#submit');await button16('▸ button Submit');await button16('selector');await button16('Add to Workflow');
+await reveal16('[aria-label="Add to Workflow"]','identity verified');
+await ui(`(()=>{
+ const dialog=document.querySelector('[aria-label="Add to Workflow"]');
+ const control=Array.from(dialog.querySelectorAll('select')).find(s=>Array.from(s.options).some(o=>o.value==='click'));
+ control.value='click';control.dispatchEvent(new Event('change',{bubbles:true}));
+})()`);
+await button16('Insert into editor');
+await studio17('[data-vertex="steps.1"]');
+const twice17=JSON.parse(await ui('document.querySelector(".workflow-editor").value'));
+assert.deepEqual(twice17.steps[0],draft161.steps[0]);
+assert.equal(twice17.steps[1].action,'click');
+assert.equal(twice17.steps[1].target.id,'submit');
+await shot17('interaction');
+await click17('Undo insertion');
+await until(()=>ui('JSON.parse(document.querySelector(".workflow-editor").value).steps.length===1'));
 await click17('Blank workflow');await click17('Open editable copy');
 await until(()=>ui('document.querySelector(".studio-board")?.textContent.includes("Add a node")'));
 await shot17('blank');
@@ -323,6 +345,24 @@ await ui(`document.querySelector('.studio aside input').dispatchEvent(new Keyboa
 await studio17('[data-vertex="steps.0"]');
 assert.equal(JSON.parse(await ui('document.querySelector(".workflow-editor").value')).steps[0].action,'assert');
 await shot17('keyboard');
+for(const size of [5,10,20,30,90]){
+ const render=await ui(`(async()=>{
+ const frame=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+ const el=document.querySelector('.workflow-editor');
+ const plan=JSON.parse(el.value);
+ plan.steps=Array.from({length:${size}},()=>({action:'log'}));
+ const text=JSON.stringify(plan);
+ const start=performance.now();
+ Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,text);
+ el.dispatchEvent(new Event('input',{bubbles:true}));await frame();
+ const board=document.querySelector('.studio-board'),load=performance.now()-start;
+ const scroll=performance.now();board.scrollTo(0,board.scrollHeight);await frame();
+ return {load,scroll:performance.now()-scroll,n:board.querySelectorAll('[data-vertex]').length}
+ })()`);
+ assert.equal(render.n,size);
+ console.log('STUDIO_RENDER',JSON.stringify(render));
+}
+await click17('Blank workflow');await click17('Open editable copy');
 console.log('STUDIO_INTERACTIONS_PASS');
 await ui('window.zero.layout({action:"tool",tool:"browser"})');
 await until(()=>ui('!!document.querySelector("#explore-dom")'));
@@ -364,6 +404,8 @@ await ui('document.querySelector("[aria-label=Theme]").closest("form").requestSu
 await until(()=>ui('document.documentElement.dataset.theme==="light"'));
 assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'zero-settings.json'),'utf8')).theme,'light');
 await screenshot('zero-settings-light');
+await ui('window.zero.layout({action:"tool",tool:"workflows"})');
+await shot17('light');
 await ui(`document.querySelector('[title="Browser"]').click()`);await until(viewMatches);
 // Bounds alone do not prove the compositor has painted the restored page.
 await until(async()=>{

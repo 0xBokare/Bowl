@@ -1,4 +1,4 @@
-import { inserted } from "./studio";
+import { inserted, decode, graph } from "./studio";
 import { useEffect, useState } from "react";
 import type { ExpectedContext } from "../../shared/contracts";
 type Draft = {
@@ -131,7 +131,6 @@ export function Insert({
         throw Error("Choose an editable v2 workflow on this origin.");
       const next = { ...plan, steps: [...plan.steps] };
       if (replace && prior?.replace && choice === "draft") {
-        const { decode, graph } = await import("./studio");
         const parsed = decode(prior.text);
         const original = graph(parsed).find(
           (r) => r.id === prior.replace,
@@ -172,7 +171,7 @@ export function Insert({
         throw Error("Target changed. Refresh the selection.");
       if (prior?.text !== draftFor(ctx)?.text)
         throw Error("Editor changed. Reopen selection.");
-      const undo = prior || {
+      const undo = prior ? { ...prior, undo: undefined } : {
         id: saved?.id || null,
         text: JSON.stringify(plan, null, 2),
       };
