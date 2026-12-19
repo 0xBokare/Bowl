@@ -184,7 +184,7 @@ async function execute(p,tab,signal,host){
       }
       if(ctl.step){ctl.step=false;ctl.pause=true;}
       state.status='running';publish();
-      let control;
+      let control,skippedBranch;
       switch(s.action){
        case 'set':set(s.as,read(s.value,vars));break;
        case 'log':break;
@@ -196,7 +196,7 @@ async function execute(p,tab,signal,host){
         control='stop';break;
        }
        case 'assert':if(!await condition(s.when))throw new CommandError('ASSERTION_FAILED','Assertion failed');break;
-       case 'if':{const branch=await condition(s.when)?'then':'otherwise';control=await run(s[branch]||[],nodePath+'.'+branch);break;}
+       case 'if':{const branch=await condition(s.when)?'then':'otherwise';skippedBranch=nodePath+(branch==='then'?'.otherwise':'.then');control=await run(s[branch]||[],nodePath+'.'+branch);break;}
        case 'open':
         await invoke(operations(s)[0]);control='stop';break;
        case 'forMatches':case 'while':case 'forEach':case 'repeat':{
@@ -234,7 +234,7 @@ async function execute(p,tab,signal,host){
         }else for(const op of operations(s))await invoke(op);
       }
       scoped();state.completedSteps++;
-      state.nodePath=nodePath;state.action=s.action;state.events.push({nodePath,time:began,durationMs:Date.now()-began,step:index,action:s.action,status:'completed'});
+      state.nodePath=nodePath;state.action=s.action;state.events.push({...(skippedBranch?{skippedBranch}:{}),nodePath,time:began,durationMs:Date.now()-began,step:index,action:s.action,status:'completed'});
       if(state.events.length>50)state.events.shift();
       publish();
       if(control)return control;
@@ -263,7 +263,7 @@ async function execute(p,tab,signal,host){
   state.status='completed';publish();return structuredClone(state);
  }catch(e){
   state.status=p.workflow.version!==2?(signal.aborted?'cancelled':'failed'):host.timedOut?.()||e.code==='TIMEOUT'?'timed out':signal.aborted?'cancelled':e.code==='STALE'?'revoked':'failed';state.errorCode=e instanceof CommandError&&/^[A-Z_]{1,40}$/.test(e.code)?e.code:'BROWSER_ERROR';
-  if(state.events.length>=50)state.events.shift();state.events.push({step:state.currentStep,action:state.action||p.workflow.steps[state.currentStep-1]?.action||'prepare',status:state.status});publish();throw new CommandError(signal.aborted?'CANCELLED':state.errorCode,'Workflow '+state.status+' at step '+state.currentStep+'; earlier effects cannot be reversed');
+  if(state.events.length>=50)state.events.shift();state.events.push({...(state.nodePath?{nodePath:state.nodePath,time:Date.now()}:{}),step:state.currentStep,action:state.action||p.workflow.steps[state.currentStep-1]?.action||'prepare',status:state.status});publish();throw new CommandError(signal.aborted?'CANCELLED':state.errorCode,'Workflow '+state.status+' at step '+state.currentStep+'; earlier effects cannot be reversed');
  }finally{if(p.workflow.version===2)delete tab.programControl;}
 }
 module.exports={validate,plan,prepare,consume,execute,bindParameters,parameterNames,MAX_BYTES,MAX_STEPS,MAX_OPERATIONS,MAX_DURATION};

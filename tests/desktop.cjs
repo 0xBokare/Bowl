@@ -645,6 +645,18 @@ await ui('document.querySelector("[title=Workflows]").click()');await until(()=>
 await ui('Array.from(document.querySelectorAll(".workflow-workspace button")).find(b=>b.textContent==="Load recording draft").click()');
 await until(()=>ui('document.querySelector(".workflow-editor").value.includes("REPLACE_WITH_NON_SECRET_VALUE")'));
 await screenshot('zero-phase4-recording');
+await click17('Convert actions only · omit initial navigation and mask inputs');
+await studio17('[data-vertex="steps.0"]');
+const converted17=JSON.parse(await ui('document.querySelector(".workflow-editor").value'));
+assert.equal(converted17.version,2);
+assert.deepEqual(converted17.steps.map(x=>x.action),recording.workflow.steps.slice(1).map(x=>x.action));
+assert(converted17.inputs.includes(converted17.steps.find(x=>x.action==='fill').value.from));
+assert(!JSON.stringify(converted17).includes('Recorder sample value'));
+await click17('Validate');
+await until(()=>ui('document.querySelector(".workflow-workspace").textContent.includes("Schema valid.")'));
+await shot17('converted');
+await click17('Undo');
+await until(()=>ui('document.querySelector(".workflow-editor").value.includes("REPLACE_WITH_NON_SECRET_VALUE")'));
 console.log('Opt-in manual recording and sensitive value exclusion verified');
 await ui('document.querySelector("[title=Browser]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
 await ok('record discard');

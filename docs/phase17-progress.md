@@ -25,3 +25,7 @@ Resume on phase-17/visual-automation-studio and phase-17/automation-studio-sdk. 
 ## 17I–L · Candidate handoff
 
 Audit 6494db1, structured editor 75be74e, browser integration 215078a and first qualification fa3b515. The next change adds repeat scope checks, explicit JSON focus, detached and light captures, multi-step Inspector insertion and timed render fixtures. 22 targeted tests passed. See [acceptance](phase17-acceptance.md) for remaining checks. Use the SDK pin after browser CI and verify both archives before physical testing. Keep any failed checks attached to their original revisions.
+
+## Follow-up after native runs
+
+8e0abf7 and e282875 passed the desktop and native editing stages including a second unsaved insertion, conversion-free JSON focus, detached workspace and light theme. Subsequent work adds recorder conversion with explicit initial navigation omission, reversible draft switching, bounded highlighted JSON, failed node identity and skipped branch reporting. Local suite now passes 23 tests. Rerun all checks after updating the SDK pin. Earlier run results do not qualify the new revision.

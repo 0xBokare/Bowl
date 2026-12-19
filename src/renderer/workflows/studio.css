@@ -175,3 +175,8 @@
     min-height: 145px;
   }
 }
+.studio-row [data-execution="running"],
+.studio-row [data-execution="waiting"],
+.studio-row [data-execution="paused"] { outline: 2px solid var(--focus); }
+.studio-row [data-execution="failed"] { border-left: 4px solid #cf5353; }
+.studio-row [data-execution="skipped"] { border-style: dashed; }

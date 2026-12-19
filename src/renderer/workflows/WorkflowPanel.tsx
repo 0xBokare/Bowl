@@ -77,6 +77,13 @@ export function WorkflowPanel({
     [favorites, favorite] = useState<string[]>([]);
   const fileInput = useRef<HTMLTextAreaElement>(null);
   const [pending, replace] = useState<Plan | null>(null);
+  const [modified, stamp] = useState<Record<string, number>>({});
+  const [recent, setRecent] = useState<string[]>([]);
+  const [recovery, keep] = useState<{ id: string | null; text: string }>();
+  const remember = () => {
+    if (changed && draft !== JSON.stringify(starter, null, 2))
+      keep({ id: selected, text: draft });
+  };
   const [logs, setLogs] = useState<string[]>([]);
   useEffect(() => {
     if (
@@ -186,6 +193,7 @@ export function WorkflowPanel({
     const restore = () => {
       const cached = draftFor(context);
       setParams({});
+      mode(true);
       setSelected(cached?.id || null);
       setDraft(cached?.text || JSON.stringify(starter, null, 2));
       setPrevious(cached?.undo);
@@ -199,6 +207,12 @@ export function WorkflowPanel({
       if (cached?.undo)
         setNotice("Inserted into draft. Save and prepare a new review.");
     };
+    keep(undefined);
+    setLogs([]);
+    replace(null);
+    setRecent([]);
+    favorite([]);
+    stamp({});
     restore();
     void reload();
     window.addEventListener("bowl-insert", restore);
@@ -228,6 +242,9 @@ export function WorkflowPanel({
     previous,
   ]);
   function choose(row: Row) {
+    setRecent((old) =>
+      [row.id, ...old.filter((id) => id !== row.id)].slice(0, 10),
+    );
     undoStack([]);
     redoStack([]);
     replace(null);
@@ -252,6 +269,7 @@ export function WorkflowPanel({
         }),
       );
       setRows(z.array(rowSchema).parse(await call({ action: "list" })));
+      stamp((old) => ({ ...old, [row.id]: Date.now() }));
       choose(row);
       setNotice("Saved locally. Review non-secret values before running.");
     }, "Save rejected: check definition and scope.");
@@ -262,6 +280,7 @@ export function WorkflowPanel({
       if (result) {
         const row = rowSchema.parse(result);
         setRows(z.array(rowSchema).parse(await call({ action: "list" })));
+        remember();
         choose(row);
         setNotice("Imported as data only. Review before executing.");
       } else setNotice("Import cancelled. Library unchanged.");
@@ -286,7 +305,8 @@ export function WorkflowPanel({
       await call({ action: "delete", id: selected });
       setRows(z.array(rowSchema).parse(await call({ action: "list" })));
       setSelected(null);
-      setDraft(JSON.stringify(starter, null, 2));
+      keep({ id: null, text: draft });
+      change(JSON.stringify(starter, null, 2));
       setConfirmDelete(false);
       setNotice("Workflow deleted.");
     }, "Delete failed.");
@@ -457,28 +477,48 @@ export function WorkflowPanel({
         </section>
       )}
       <p role="status">{notice}</p>
+      {recovery && (
+        <button
+          disabled={busy}
+          onClick={() => {
+            const old = recovery;
+            keep({ id: selected, text: draft });
+            setSelected(old.id);
+            change(old.text, false);
+            undoStack([]);
+            redoStack([]);
+            setParams({});
+            setPrevious(undefined);
+            setConfirmDelete(false);
+          }}
+        >
+          Recover previous draft
+        </button>
+      )}
       {editable && (
         <div hidden={!visual}>
-        <Suspense fallback={<p>Loading canvas…</p>}>
-          <Studio
-            text={draft}
-            ctx={context}
-            status={!changed && status?.workflowId === selected ? status : null}
-            change={change}
-            load={replace}
-            validate={validate}
-            pick={(id) => {
-              draftFor(context, {
-                id: selected,
-                text: draft,
-                history: rollback,
-                replace: id,
-              });
-              requestPick(context);
-              onPick();
-            }}
-          />
-        </Suspense>
+          <Suspense fallback={<p>Loading canvas…</p>}>
+            <Studio
+              text={draft}
+              ctx={context}
+              status={
+                !changed && status?.workflowId === selected ? status : null
+              }
+              change={change}
+              load={replace}
+              validate={validate}
+              pick={(id) => {
+                draftFor(context, {
+                  id: selected,
+                  text: draft,
+                  history: rollback,
+                  replace: id,
+                });
+                requestPick(context);
+                onPick();
+              }}
+            />
+          </Suspense>
         </div>
       )}
       {status && (
@@ -501,7 +541,7 @@ export function WorkflowPanel({
       <details open={!editable}>
         <summary>Library and recorder</summary>
         <button onClick={() => sortBy(!sort)}>
-          {sort ? "Storage order" : "Sort by name"}
+          {sort ? "Recent first" : "Sort by name"}
         </button>
         {selected && (
           <button
@@ -522,7 +562,7 @@ export function WorkflowPanel({
             disabled={busy}
             onClick={() => {
               setSelected(null);
-              setDraft(JSON.stringify(legacy, null, 2));
+              change(JSON.stringify(legacy, null, 2));
               setNotice("New legacy workflow");
               setConfirmDelete(false);
             }}
@@ -534,7 +574,7 @@ export function WorkflowPanel({
             onClick={() => {
               setSelected(null);
               setParams({});
-              setDraft(
+              change(
                 JSON.stringify(
                   {
                     version: 2,
@@ -569,7 +609,7 @@ export function WorkflowPanel({
                 const value = await call({ action: "recording" });
                 if (value) {
                   setSelected(null);
-                  setDraft(JSON.stringify(value, null, 2));
+                  change(JSON.stringify(value, null, 2));
                   setNotice(
                     "Recording draft loaded. Replace placeholders and review before saving.",
                   );
@@ -602,7 +642,10 @@ export function WorkflowPanel({
               (a, b) =>
                 Number(favorites.includes(b.id)) -
                   Number(favorites.includes(a.id)) ||
-                (sort ? a.workflow.name.localeCompare(b.workflow.name) : 0),
+                (sort
+                  ? a.workflow.name.localeCompare(b.workflow.name)
+                  : (recent.includes(a.id) ? recent.indexOf(a.id) : 11) -
+                    (recent.includes(b.id) ? recent.indexOf(b.id) : 11)),
             )
             .filter((r) =>
               (r.workflow.name + " " + r.workflow.origin)
@@ -615,9 +658,27 @@ export function WorkflowPanel({
                 className="library-row"
                 aria-current={r.id === selected ? "true" : undefined}
                 disabled={busy}
-                onClick={() => choose(r)}
+                onClick={() => {
+                  remember();
+                  choose(r);
+                }}
               >
-                <strong>{r.workflow.name}</strong>
+                <strong>
+                  {r.workflow.name}
+                  {favorites.includes(r.id) ? " ★" : ""}
+                </strong>
+                {typeof r.workflow.description === "string" && (
+                  <span>{r.workflow.description}</span>
+                )}
+                <span>
+                  Validated on load
+                  {modified[r.id]
+                    ? " · saved " + new Date(modified[r.id]).toLocaleString()
+                    : ""}
+                </span>
+                {status?.workflowId === r.id && (
+                  <span>Last run · {status.status}</span>
+                )}
                 <span>
                   {r.workflow.origin} · {r.workflow.steps.length} steps
                 </span>
@@ -666,6 +727,7 @@ export function WorkflowPanel({
           {!busy && (
             <ProgramSteps draft={draft} update={(text) => change(text)} />
           )}
+          {!visual && <JsonReview text={draft} />}
           <textarea
             ref={fileInput}
             className="workflow-editor"
@@ -737,7 +799,7 @@ export function WorkflowPanel({
                   return item;
                 });
               if (!Array.isArray(value.steps)) throw Error();
-              setDraft(
+              change(
                 JSON.stringify(
                   { ...value, steps: convert(value.steps) },
                   null,
@@ -844,5 +906,53 @@ export function WorkflowPanel({
         action.
       </p>
     </div>
+  );
+}
+
+function JsonReview({ text }: { text: string }) {
+  try {
+    JSON.parse(text);
+  } catch (e) {
+    const offset = Number(/position (\d+)/.exec(String(e))?.[1] ?? text.length);
+    const lines = text.slice(0, offset).split("\n");
+    return (
+      <p role="alert">
+        Check line {lines.length}, column {lines.at(-1)!.length + 1}.
+      </p>
+    );
+  }
+  // Only render a bounded preview, always as escaped React text.
+  const parts = text
+    .slice(0, 8192)
+    .split(
+      /("(?:[^"\\]|\\.)*"\s*:?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
+    );
+  return (
+    <details>
+      <summary>
+        Highlighted JSON{text.length > 8192 ? " · first 8192 characters" : ""}
+      </summary>
+      <pre style={{ maxHeight: 220, overflow: "auto" }}>
+        {parts.map((x, i) =>
+          i % 2 ? (
+            <span
+              key={i}
+              style={{
+                color: x.endsWith(":")
+                  ? "var(--focus)"
+                  : x.startsWith('"')
+                    ? "var(--text)"
+                    : "var(--muted)",
+                fontWeight: x.endsWith(":") ? 700 : 400,
+              }}
+            >
+              {x}
+            </span>
+          ) : (
+            x
+          ),
+        )}
+      </pre>
+    </details>
   );
 }

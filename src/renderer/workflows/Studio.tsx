@@ -2,6 +2,7 @@ import { Component, useRef, useState, type ReactNode } from "react";
 import { Properties } from "./Properties";
 import {
   create,
+  nodeState,
   decode,
   graph,
   move,
@@ -463,10 +464,7 @@ function Canvas({
               const state =
                 runtime?.nodePath === id && active
                   ? runtime.status
-                  : runtime?.events
-                      .slice()
-                      .reverse()
-                      .find((x) => x.nodePath === id)?.status;
+                  : nodeState(id, runtime?.events || []);
               return (
                 <div
                   key={id}
@@ -483,6 +481,7 @@ function Canvas({
                   <button
                     draggable
                     data-vertex={id}
+                    data-execution={state}
                     aria-pressed={selected.includes(id)}
                     aria-current={row === current}
                     onClick={(e) => chooseNode(row, e.ctrlKey || e.shiftKey)}

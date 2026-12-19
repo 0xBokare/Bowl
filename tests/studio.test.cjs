@@ -142,11 +142,52 @@ test("validate and compile 100 times with editor loads, large drafts, undo and r
   }
   console.log("STUDIO_BENCH", JSON.stringify(sample));
 });
-test("repeat exposes guaranteed output but losing the first iteration removes that guarantee",()=>{
- const p=blank(), body=[create("locate")];
- p.steps=[{action:"repeat",count:2,steps:body},{action:"assert",when:{left:{from:"matches"},op:"eq",right:{literal:1}}}];
- assert.deepEqual(problems(p),[]);
- compile(p);
- body.unshift(create("continue"));
- assert.match(problems(p).join(),/undefined variable matches/);
+test("repeat exposes guaranteed output but losing the first iteration removes that guarantee", () => {
+  const p = blank(),
+    body = [create("locate")];
+  p.steps = [
+    { action: "repeat", count: 2, steps: body },
+    {
+      action: "assert",
+      when: { left: { from: "matches" }, op: "eq", right: { literal: 1 } },
+    },
+  ];
+  assert.deepEqual(problems(p), []);
+  compile(p);
+  body.unshift(create("continue"));
+  assert.match(problems(p).join(), /undefined variable matches/);
+});
+test("executor reports skipped branches, repetitions and failed node paths", async () => {
+  const { execute, plan } = require("../src/core/workflows.cjs");
+  const { nodeState } = require("../src/renderer/workflows/studio.ts");
+  const when = { left: { literal: 1 }, op: "eq", right: { literal: 1 } };
+  let status;
+  await assert.rejects(
+    execute(
+      plan({
+        ...blank(),
+        steps: [
+          { ...create("if"), when },
+          create("repeat"),
+          { action: "assert", when: { ...when, op: "ne" } },
+        ],
+      }),
+      { id: 2, refs: { document: "doc" } },
+      new AbortController().signal,
+      {
+        check() {},
+        progress(x) {
+          status = x;
+        },
+      },
+    ),
+  );
+  assert.equal(nodeState("steps.0.otherwise.0", status.events), "skipped");
+  assert.equal(nodeState("steps.0.then.0", status.events), "completed");
+  assert.equal(nodeState("steps.2", status.events), "failed");
+  assert.equal(
+    status.events.filter((x) => x.nodePath === "steps.1.steps.0").length,
+    2,
+  );
+  assert.equal(status.events.at(-1).action, "assert");
 });
