@@ -21,3 +21,7 @@ Resume on phase-17/visual-automation-studio and phase-17/automation-studio-sdk. 
 - Implemented connected structured editing, controls, search, drag, multi-selection, ordered moves, variables, conditions, templates and JSON fallback. Dataset input is bounded and runtime-only. Inspector insertion supports replacing a target. Browser progress reports step paths.
 - Local PASS for typecheck, the 170-command documentation check and 21 tests in studio and workflows. Registered native Studio tests in the desktop suite.
 - Pending native results, installed SDK, performance, documentation and packaging. Test immutable saved definitions separately from editable drafts. Review command and input scope whenever adding a node.
+
+## 17I–L · Candidate handoff
+
+Audit 6494db1, structured editor 75be74e, browser integration 215078a and first qualification fa3b515. The next change adds repeat scope checks, explicit JSON focus, detached and light captures, multi-step Inspector insertion and timed render fixtures. 22 targeted tests passed. See [acceptance](phase17-acceptance.md) for remaining checks. Use the SDK pin after browser CI and verify both archives before physical testing. Keep any failed checks attached to their original revisions.
