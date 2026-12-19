@@ -257,7 +257,7 @@ await setFind161('#cards161');await button16('▸ section');await button16('Tree
 await reveal16('[role=treeitem]','article');await screenshot('bowl-phase161-tree');
 await button16('watch');
 await until(()=>ui('document.querySelector(\''+explore16+' [role=status]\').textContent.includes("Watching")'));
-await page.executeJavaScript('(()=>{const region=document.querySelector("#cards161");for(let i=0;i<200;i++)region.className="row"+i;region.append(document.createElement("aside")).textContent="New item"})()');
+await page.executeJavaScript('(()=>{const region=document.querySelector("#cards161");for(let i=0;i<200;i++)region.className="row"+i;region.appendChild(document.createElement("aside")).textContent="New item"})()');
 await reveal16('[role=treeitem]','New item');await screenshot('bowl-phase161-updates');
 await button16('Stop watching');
 await until(()=>ui('!document.querySelector(\''+explore16+' [role=status]\').textContent'));
