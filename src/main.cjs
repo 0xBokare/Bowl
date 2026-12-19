@@ -176,6 +176,17 @@ for(const op of ['inspect', 'parent', 'text', 'attributes', 'html', 'style', 'bo
 cmd('dom tree',0,1,(t,[limit='300'],signal)=>{if(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>500)throw new CommandError('INVALID_ARGUMENTS','DOM node limit must be 1–500');return domTree.tree(t,Number(limit),signal);},{description:'Read a bounded tag-only DOM structure in the selected same-origin frame',capabilities:['page.read']});
 const locators=require('./core/locators.cjs');
 function queryJSON(raw){try{return JSON.parse(raw);}catch{throw new CommandError('INVALID_ARGUMENTS','Expected quoted JSON');}}
+cmd('dom bind',2,2,async(t,[ref,raw],signal)=>{
+ if(t.frameSelection||t.private)throw new CommandError('DENIED','Workflow insertion requires the regular main document');
+ const target=queryJSON(raw);
+ if(!target||target.ref!==undefined||target.pick!==undefined)throw new CommandError('INVALID_ARGUMENTS','Choose a durable unique locator');
+ const control=await inspection.inspect(t,'control',{ref},signal);
+ const original=t.refs.resolve(control.id);
+ const hits=await locators.resolve(t,target,signal);
+ const match=hits.length===1&&hits[0].backendNodeId===original.backendNodeId&&hits[0].frameDocument===original.frameDocument&&!hits[0].sensitive&&hits[0].visible&&hits[0].enabled;
+ if(match)t.workflowChallenge=null;
+ return {count:hits.length,match,actions:match?control.actions:[],origin:new URL(t.contents.getURL()).origin,tag:original.tag};
+},{capabilities:['page.read'],sensitive:true});
 for(const mode of ['find','count','preview'])cmd('locator '+mode,1,1,(t,[raw],s)=>locators.preview(t,queryJSON(raw),s,mode),{capabilities:['page.read'],sensitive:true,description:'Match a quoted JSON locator in the active document'});
 cmd('locator read',2,2,(t,[raw,key],s)=>{
  if(!t.workflowScope||!t.programControl)throw new CommandError('DENIED','Reads require a reviewed program');

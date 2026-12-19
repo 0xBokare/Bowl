@@ -67,6 +67,7 @@ Read-only discovery operates in the active document/selected supported same-orig
 | `dom highlight` | 1–1 | `dom highlight` | `page.read` | Bounded DOM highlight in the selected document |
 | `dom selector` | 1–1 | `dom selector` | `page.read` | Bounded DOM selector in the selected document |
 | `dom control` | 1–1 | `dom control` | `page.read` | Resolve an eligible control by exact node identity for the normal approval path |
+| `dom bind` | 2–2 | `dom bind` | `page.read` | Verify selected main-document control identity against a durable JSON locator |
 | `dom watch` | 1–1 | `dom watch` | `page.read` | Bounded DOM watch in the selected document |
 | `dom tree` | 0–1 | `dom tree [limit]` | `page.read` | Tag-only tree in selected frame; default 300, 1–500 |
 | `element list` | 0–2 | `element list [offset] [limit]` | `page.read` | Snapshot slice; default 0 and 50; limit 1–500 |

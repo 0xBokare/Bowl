@@ -53,3 +53,4 @@ The browser at a3b9567 and SDK at 2e6e595 passed 9 and 8 hosted checks. [Extende
 | O–R | Missing for new revisions | Regenerate pin, contracts, packages, kit, reports and check final CI |
 | Future phase | Deferred | Full visual workflow graph and unrestricted selectors remain outside this work |
 - B–C Added isolated picker tooltip and source-filtered computed AX properties. Tooltip unit check passed. Native checks pending.
+- D Added a document-scoped editor buffer, undo, direct insertion and final control identity checks. TypeScript and 166-command reference validation passed.

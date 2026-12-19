@@ -1,3 +1,4 @@
+import {Insert} from '../workflows/insert';
 import { useEffect, useState, useRef } from "react";
 import { resultSchema, type ExpectedContext } from "../../shared/contracts";
 type Pair = { key: string; value: string };
@@ -34,6 +35,7 @@ export function Explore({
   const [matches, setMatches] = useState<
     { id: string; role: string; name: string }[]
   >([]);
+  const [inserting,setInserting]=useState(false);
   const mounted = useRef(true);
   const picking = useRef(false);
   const observing = useRef(false);
@@ -87,6 +89,7 @@ export function Explore({
   async function show(line: string, offset = 0, paged = false) {
     picking.current = line === "dom picker";
     setBusy(true);
+    setInserting(false);
     setControl(undefined);
     setError("");
     setPreview("");
@@ -355,6 +358,7 @@ export function Explore({
                 ))}
             </div>
           )}
+          {page.line.startsWith("dom selector")&&!!result?.details.length&&(inserting?<Insert ctx={context} node={node.ref} locators={result.details.map(a=>a.value)} request={request} close={()=>setInserting(false)}/>:<button onClick={()=>setInserting(true)}>Add to Workflow</button>)}
           {node.attributes.map((a) => (
             <div key={a.key}>
               {a.key} = {a.value}
