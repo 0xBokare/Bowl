@@ -152,7 +152,8 @@ const view161=w.contentView.children.find(v=>v.webContents===page).getBounds();
 const bounds161=w.getContentBounds();
 execFileSync('xdotool',['mousemove',String(bounds161.x+view161.x+pos16.x),String(bounds161.y+view161.y+pos16.y)]);
 const tip161=await until(()=>BrowserWindow.getAllWindows().find(win=>win.getTitle()==='Bowl picker'&&win.isVisible()));
-assert((await tip161.webContents.executeJavaScript('document.body.innerText')).includes('button#submit'));
+await until(async()=> (await tip161.webContents.executeJavaScript('document.body.innerText')).includes('button#submit'));
+assert.match(await tip161.webContents.executeJavaScript('document.body.innerText'),/button#submit/);
 if(process.env.CI)execFileSync('scrot',['-o',path.resolve('test-diagnostics/bowl-phase161-tooltip.png')]);
 await screenshot('bowl-phase16-pick');
 for(const type of ['mouseDown','mouseUp'])page.sendInputEvent({type,button:'left',clickCount:1,...pos16});
@@ -185,7 +186,7 @@ assert.equal((await ok('dom parent '+inspected.ref)).rows[0].tag,'form');
 assert((await ok('dom style '+inspected.ref)).details.some(x=>x.key==='display'));
 assert((await ok('dom accessibility '+inspected.ref)).details.some(x=>x.value==='button'));
 assert(!(JSON.stringify(await ok('dom html '+inspected.ref))).includes('onclick'));
-await ok('dom highlight '+inspected.ref);await ok('dom highlight clear');
+await ok('dom highlight '+inspected.ref);await screenshot('bowl-phase161-highlight');await ok('dom highlight clear');
 await ok('dom watch '+inspected.ref);
 await page.executeJavaScript('document.querySelector("#submit").classList.toggle("measurement")');
 assert(Number((await ok('dom changes')).details[1].value)>0);await ok('dom watch stop');
@@ -229,7 +230,7 @@ await screenshot('bowl-phase16-locator-preview');
 await button16('style');await until(()=>ui('document.querySelector(\''+explore16+'\').textContent.includes("box-sizing")'));
 await reveal16(explore16+' article > div','box-sizing');
 await screenshot('bowl-phase16-style');
-for(const [op,needle] of [['html','opening'],['accessibility','roleHint'],['box','Margin']]){
+for(const [op,needle] of [['html','opening'],['accessibility','computedName'],['box','Margin']]){
  await button16(op);await reveal16(explore16+' article > div',needle);await screenshot('bowl-phase16-'+op);
 }
 await button16('watch');

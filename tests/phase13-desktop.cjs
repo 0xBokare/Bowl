@@ -100,6 +100,8 @@ async function main(){
    await assert.rejects(basic.request('dom.read',{op:'inspect'}),{code:'CAPABILITY_DENIED'});
    await basic.disconnect();
   }finally{basic.closePending();}
+  const extraction=await connect(['extract']);
+  try{await assert.rejects(extraction.request('dom.data',{ref:'fixture'}),{code:'CAPABILITY_DENIED'});await extraction.disconnect();}finally{extraction.closePending();}
   const first=await connect(['dom']);
   let ref;
   try{
@@ -108,6 +110,7 @@ async function main(){
    assert.equal(body.rows[0].tag,'body');
    assert(!JSON.stringify(body).includes('fixture-hidden-value'));
    await assert.rejects(first.request('dom.style',{ref}),{code:'CAPABILITY_DENIED'});
+   await assert.rejects(first.request('dom.data',{ref}),{code:'CAPABILITY_DENIED'});
    await assert.rejects(first.request('dom.read',{op:'find',query:'body:has(*)'}),{code:'INVALID_REQUEST'});
    await first.disconnect();
   }finally{first.closePending();}

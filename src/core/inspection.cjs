@@ -589,12 +589,18 @@ async function computed(t,doc,signal,backendNodeId,value){
  }catch{add('computedStatus','Unavailable');}
 }
 async function hover(t,doc,signal,frame,key,x,y){
- const {backendNodeId,frameId}=await send(t,doc,signal,'DOM.getNodeForLocation',{x,y,includeUserAgentShadowDOM:false});
+ let {backendNodeId,frameId}=await send(t,doc,signal,'DOM.getNodeForLocation',{x,y,includeUserAgentShadowDOM:false});
  if(!backendNodeId||frame.frameId!==frameId)return;
  const group='tip-'+randomBytes(8).toString('hex');
  try{
- const {object}=await send(t,doc,signal,'DOM.resolveNode',{backendNodeId,executionContextId:frame.contextId,objectGroup:group});
+ let {object}=await send(t,doc,signal,'DOM.resolveNode',{backendNodeId,executionContextId:frame.contextId,objectGroup:group});
  if(!object.objectId)return;
+ if(object.subtype==='node'&&object.className==='Text'){
+  const parent=await send(t,doc,signal,'Runtime.callFunctionOn',{objectId:object.objectId,objectGroup:group,functionDeclaration:'function(){return this.parentElement}'});
+  object=parent.result;
+  if(!object.objectId)return;
+  backendNodeId=(await send(t,doc,signal,'DOM.describeNode',{objectId:object.objectId,depth:0})).node.backendNodeId;
+ }
  const r=await send(t,doc,signal,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:inspectPage.toString(),arguments:[{value:key},{value:'accessibility'},{value:{}},{objectId:object.objectId}],returnByValue:true});
  const value=r.result.value;
  if(!value)return;
