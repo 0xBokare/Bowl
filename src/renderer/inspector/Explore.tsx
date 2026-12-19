@@ -1,3 +1,4 @@
+import {Collection} from "./Collection";
 import { Insert } from "../workflows/insert";
 import { useEffect, useState, useRef } from "react";
 import { resultSchema, type ExpectedContext } from "../../shared/contracts";
@@ -41,6 +42,7 @@ export function Explore({
     { id: string; role: string; name: string }[]
   >([]);
   const [inserting, setInserting] = useState(false);
+  const [dataOpen,setDataOpen]=useState(false);
   const mounted = useRef(true);
   const picking = useRef(false);
   const observing = useRef(false);
@@ -201,7 +203,7 @@ export function Explore({
   async function show(line: string, offset = 0, paged = false) {
     picking.current = line === "dom picker";
     setBusy(true);
-    setInserting(false);
+    setDataOpen(false);setInserting(false);
     setControl(undefined);
     setError("");
     setPreview("");
@@ -415,6 +417,8 @@ export function Explore({
           </button>
         )}
       </div>
+      <button disabled={busy} onClick={()=>void show("dom tables",0,true)}>Tables</button>
+      <button disabled={busy} onClick={()=>void show("dom lists",0,true)}>Lists</button>
       <div role="status">{error || live || (busy ? "Inspecting…" : "")}</div>
       {node && (
         <div>
@@ -490,7 +494,7 @@ export function Explore({
         </p>
       )}
       {node && (
-        <article className="element-card">
+        <article className="element-card" style={{overflow:"auto",resize:"vertical",minHeight:130}}>
           <strong>
             {node.tag} · {Math.round(node.width)} × {Math.round(node.height)}
           </strong>
@@ -511,7 +515,7 @@ export function Explore({
               "highlight",
               "watch",
             ].map((op) => (
-              <button key={op} disabled={busy} onClick={() => action(op)}>
+              <button key={op} disabled={busy} aria-pressed={page.line.startsWith("dom "+op+" ")} onClick={() => action(op)}>
                 {op}
               </button>
             ))}
@@ -521,6 +525,8 @@ export function Explore({
               </button>
             )}
           </div>
+          <button disabled={busy} aria-pressed={dataOpen} onClick={()=>{setPaused(true);setDataOpen(!dataOpen)}}>Data</button>
+          {dataOpen&&<Collection key={node.ref} id={node.ref} request={request}/>}
           {page.line.startsWith("dom box") && (
             <div
               aria-label="CSS box model"

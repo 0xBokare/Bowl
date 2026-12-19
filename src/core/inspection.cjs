@@ -35,6 +35,13 @@ const params = z.strictObject({
   offset: z.int().min(0).max(50000).optional(),
 });
 const contexts = new WeakMap();
+//DATA161
+const dataResponse=z.strictObject({kind:z.enum(['table','list','repeated']),headers:z.array(short).max(10),records:z.array(z.array(short).max(10)).max(20),merged:z.boolean(),truncated:z.boolean(),more:z.boolean(),count:z.int().min(0).max(500)});
+function project(value,input){
+ const map=z.array(z.strictObject({index:z.int().min(0).max(9),name:z.string().regex(/^[A-Za-z][A-Za-z0-9_ -]{0,38}$/)})).min(1).max(10).safeParse(input);
+ if(!map.success||new Set(map.data.map(x=>x.name)).size!==map.data.length||map.data.some(x=>['constructor','prototype'].includes(x.name)||x.index>=value.headers.length))throw new CommandError('INVALID_ARGUMENTS','Choose distinct safe column names');
+ return {columns:map.data.map(x=>x.name),records:value.records.map(r=>map.data.map(x=>r[x.index]||''))};
+}
 function inspectPage(key, op, { ref, query = "", offset = 0,plan }, picked) {
   const scopes = (globalThis.__bowlInspection ??= new Map());
   let state = scopes.get(key);
@@ -225,6 +232,74 @@ function inspectPage(key, op, { ref, query = "", offset = 0,plan }, picked) {
     return true;
   }
   //SEARCH
+ if(op==='data'){
+  if(root.nodeType!==1||!describe(root).visible)return null;
+  let kind,headers=[],items=[],merged=false,truncated=false;
+  const usable=n=>allowed(n)&&!n.matches('input,textarea,select,option,button,form,[contenteditable]')&&describe(n).visible;
+  function value(n){
+   let count=0,str='';
+   function collect(p,depth){
+    if(depth>5||count>48||str.length>=160){truncated=true;return;}
+    for(let child=p.firstChild;child;child=child.nextSibling){
+     if(++count>48||performance.now()>deadline){truncated=true;return;}
+     if(child.nodeType===3&&allowed(child))str+=' '+child.substringData(0,160);
+     else if(child.nodeType===1&&usable(child)&&!child.matches('ol,ul,table'))collect(child,depth+1);
+    }
+   }
+   collect(n,0);
+   return clean(str);
+  }
+  const limit=500;
+  if(root.matches('table')){
+   kind='table';
+   const source=root.rows;
+   const header=source[0]&&source[0].cells[0]?.localName==='th'&&usable(source[0]);
+   if(header)for(let i=0;i<Math.min(10,source[0].cells.length);i++){
+     const c=source[0].cells[i];headers.push(usable(c)?value(c):'');
+   }
+   for(let i=header?1:0;i<source.length;i++){
+    if(i>=limit||performance.now()>deadline){truncated=true;break;}
+    if(usable(source[i]))items.push(source[i]);
+   }
+  }else if(root.matches('ul,ol')){
+   kind='list';headers=['Item'];
+   for(let i=0;i<root.children.length;i++){
+     if(i>=limit||performance.now()>deadline){truncated=true;break;}
+     const child=root.children[i];if(child.localName==='li'&&usable(child))items.push(child);
+   }
+  }else{
+   kind='repeated';
+   const groups=new Map();
+   for(let i=0;i<root.children.length;i++){
+    if(i>=limit||performance.now()>deadline){truncated=true;break;}
+    const child=root.children[i];if(!usable(child))continue;
+    const key=[tag(child),...Array.prototype.slice.call(child.children,0,10).map(tag)].join('|');
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(child);
+   }
+   items=[...groups.values()].sort((a,b)=>b.length-a.length)[0]||[];
+   if(items.length<2)items=[];
+   if(items.length)headers=Array.prototype.slice.call(items[0].children,0,10).map((c,i)=>tag(c)+' '+(i+1));
+  }
+  const records=[];
+  for(const item of items.slice(offset,offset+20)){
+    if(performance.now()>deadline){truncated=true;break;}
+    const cells=[];
+    if(kind==='list'||!item.children.length)cells.push(value(item));
+    else{
+     const parts=kind==='table'?item.cells:item.children;
+     if(parts.length>10)truncated=true;
+     for(let i=0;i<Math.min(parts.length,10);i++){
+       const part=parts[i];
+       if(kind==='table'&&(part.colSpan!==1||part.rowSpan!==1))merged=true;
+       cells.push(usable(part)?value(part):'');
+     }
+    }
+    records.push(cells);
+  }
+  const width=Math.max(headers.length,...records.map(r=>r.length));
+  return {kind,headers:Array.from({length:width},(_,i)=>headers[i]||'Field '+(i+1)),records:records.map(r=>Array.from({length:width},(_,i)=>r[i]||'')),merged,truncated,count:items.length,more:offset+records.length<items.length};
+ }
   const kinds = {
     tables: "table",
     lists: "ul,ol",
@@ -282,7 +357,7 @@ function inspectPage(key, op, { ref, query = "", offset = 0,plan }, picked) {
     add("changes", state.changes || 0);
     for (const [kind, total] of Object.entries(state.counts || {}))
     if(op==='changes'){
-     for(const id of state.dirty||[])add('dirty'+details.length,id);
+     for(const id of state.dirty||[])details.push({key:'dirty'+details.length,value:id});
      if(state.overflow)add('overflow','Refresh expanded branches');
      state.dirty?.clear();state.overflow=false;
     }
@@ -406,7 +481,7 @@ function inspectPage(key, op, { ref, query = "", offset = 0,plan }, picked) {
     if (op === "accessibility") {
       add("boundary",root.getRootNode() instanceof ShadowRoot?"shadow":"document");
       add("domChildren",row.children);
-      if(row.parent)add("domParent",row.parent);
+      if(row.parent)details.push({key:'domParent',value:row.parent});
       const role = roleHint(root, row.tag, attrs);
       if (row.tag === "img" && !root.hasAttribute("alt"))
         add("warning", "Missing image alternative");
@@ -679,6 +754,7 @@ async function inspect(t, op, input, signal, owner = t) {
         "STALE",
         "Node unavailable. Refresh this document.",
       );
+    if(op==="data")return dataResponse.parse(result.result.value);
     if(op==="accessibility"&&result.result.value.rows[0]?.visible){
      const object=await send(t,doc,signal,"Runtime.callFunctionOn",{executionContextId:frame.contextId,functionDeclaration:inspectPage.toString(),arguments:[{value:ctx.key},{value:"identity"},{value:parsed.data}],objectGroup:group});
      if(!object.result?.objectId)throw new CommandError("STALE","Element changed");
@@ -696,4 +772,4 @@ async function inspect(t, op, input, signal, owner = t) {
       .catch(() => {});
   }
 }
-module.exports = { inspect, params, response, inspectPage };
+module.exports = { dataResponse,project,inspect, params, response, inspectPage };

@@ -18,3 +18,11 @@ test('bounded CSS, field intersections, positions and XPath attributes',()=>{
  assert.equal(parseQuery('[data-testid="local"]').parts.length,1);
  for(const x of ['','a,b','[value=password]','a:has(*)','body *','[0]','a[501]','div + a','a b c d e','//div/script','//a[@href="x"]','a&onclick=js'])assert.throws(()=>parseQuery(x),x);
 });
+test('collection export checks columns and applies dataset CSV escaping',()=>{
+ const {project}=require('../src/core/inspection.cjs'),{Dataset}=require('../src/core/datasets.cjs');
+ const data={headers:['a','b'],records:[['=SUM(1)','other']]};
+ for(const name of ['__proto__','constructor','A,B'])assert.throws(()=>project(data,[{index:0,name}]));
+ const d=new Dataset();d.load('selection',project(data,[{index:0,name:'Amount'}]),'http://localhost');
+ assert.deepEqual(d.columns,['Amount']);assert.equal(d.rows[0].Amount,'=SUM(1)');
+ assert.match(require('../src/core/datasets.cjs').csvCell(d.rows[0].Amount),/^"'=/);
+});

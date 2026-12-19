@@ -48,6 +48,8 @@ Read-only discovery operates in the active document/selected supported same-orig
 | `dom cancel` | 0–0 | `dom cancel` | `page.read` | Cancel the active node picker |
 | `dom changes` | 0–0 | `dom changes` | `page.read` | Bounded DOM changes in the selected document |
 | `dom tables` | 0–0 | `dom tables` | `page.read` | Bounded DOM tables in the selected document |
+| `dom data` | 1–2 | `dom data` | `data.read` | Preview selected visible table, list or repeated siblings |
+| `dom dataset` | 4–4 | `dom dataset` | `data.read` | Stage reviewed page fields for the export dialog |
 | `dom lists` | 0–0 | `dom lists` | `page.read` | Bounded DOM lists in the selected document |
 | `dom links` | 0–0 | `dom links` | `page.read` | Bounded DOM links in the selected document |
 | `dom forms` | 0–0 | `dom forms` | `page.read` | Bounded DOM forms in the selected document |

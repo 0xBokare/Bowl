@@ -15,6 +15,7 @@ const wait=obj({condition:z.enum(['visible','hidden','exists','enabled']),matche
 const results=Object.create(null);
 results['workflow.support']=obj({version:z.literal(2),maxOperations:z.literal(12)});
 results['dom.support']=obj({version:z.literal(1),pageSize:z.literal(20)});
+results['dom.data']=require('../inspection.cjs').dataResponse;
 for(const op of ['read','style','accessibility','highlight'])results['dom.'+op]=require('../inspection.cjs').response;
 results['workflow.validate']=obj({operations:int,deadlineMs:int});
 results['workflow.run']=obj({completedSteps:int,operations:int});

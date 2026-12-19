@@ -55,3 +55,5 @@ The browser at a3b9567 and SDK at 2e6e595 passed 9 and 8 hosted checks. [Extende
 - B–C Added isolated picker tooltip and source-filtered computed AX properties. Tooltip unit check passed. Native checks pending.
 - D Added a document-scoped editor buffer, undo, direct insertion and final control identity checks. TypeScript and 166-command reference validation passed.
 - E–F Added bounded dirty-node batches, lazy expandable branches, pause, resume, scoped queries and parsed CSS, field and XPath subsets. Two unit checks and TypeScript passed.
+- G–H Added selected-page projections, safe column validation, consent-based export, accessible branch navigation, computed detail fields, native evidence checks and timing probes. Three focused tests, typecheck and 169 command registrations passed locally.
+- K–R Verify Linux qualification on the final commits. The 9 and 8-run starting baselines are historical. Inspect PR #23 and SDK PR #6 for actual final evidence. Physical DPI, keyboard, Wayland, scaling and release reviews remain manual.

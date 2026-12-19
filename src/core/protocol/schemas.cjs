@@ -25,6 +25,7 @@ add('wait.text','extract',z.strictObject({text:waitTarget,timeoutMs:ms}),'wait t
 for(const [name,kind] of Object.entries({extractText:'text',extractLinks:'links',extractImages:'images',extractTable:'table'}))add('data.'+name,'extract',empty,'extract '+kind);
 add('workflow.support','metadata');
 add('dom.support','metadata');
+add('dom.data','extract',z.strictObject({ref:z.string().min(1).max(64),offset:z.int().min(0).max(499).optional()}));
 const inspection=require('../inspection.cjs');
 add('dom.read','dom',inspection.params.extend({op:z.enum(['inspect','find','search','parent','children','siblings','ancestors','selector','html','tables','forms','links','lists'])}));
 for(const [op,grant] of [['style','styles'],['accessibility','accessibility'],['highlight','highlight']])add('dom.'+op,grant,z.strictObject({ref:z.string().min(1).max(64)}));

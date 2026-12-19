@@ -176,6 +176,15 @@ for(const op of ['inspect', 'parent', 'text', 'attributes', 'html', 'style', 'bo
 cmd('dom tree',0,1,(t,[limit='300'],signal)=>{if(!/^\d+$/.test(limit)||Number(limit)<1||Number(limit)>500)throw new CommandError('INVALID_ARGUMENTS','DOM node limit must be 1–500');return domTree.tree(t,Number(limit),signal);},{description:'Read a bounded tag-only DOM structure in the selected same-origin frame',capabilities:['page.read']});
 const locators=require('./core/locators.cjs');
 function queryJSON(raw){try{return JSON.parse(raw);}catch{throw new CommandError('INVALID_ARGUMENTS','Expected quoted JSON');}}
+cmd('dom data',1,2,async(t,[ref,offset],signal)=>{
+ const table=await inspection.inspect(t,'data',{ref,offset:Number(offset||0)},signal);
+ return {...table,digest:require('node:crypto').createHash('sha256').update(JSON.stringify(table)).digest('hex')};
+},{capabilities:['data.read'],sensitive:true});
+cmd('dom dataset',4,4,(t,[ref,offset,digest,fields],signal)=>datasetOps.capture(t,signal,'selection',async()=>{
+ const table=await inspection.inspect(t,'data',{ref,offset:Number(offset)},signal);
+ if(require('node:crypto').createHash('sha256').update(JSON.stringify(table)).digest('hex')!==digest)throw new CommandError('STALE','Preview changed. Review the new rows first');
+ return inspection.project(table,queryJSON(fields));
+}),{capabilities:['data.read'],sensitive:true});
 cmd('dom within',2,3,(t,[ref,query,offset],s)=>inspection.inspect(t,'find',{ref,query,offset:Number(offset||0)},s),{capabilities:['page.read'],sensitive:true});
 cmd('dom bind',2,2,async(t,[ref,raw],signal)=>{
  if(t.frameSelection||t.private)throw new CommandError('DENIED','Workflow insertion requires the regular main document');
