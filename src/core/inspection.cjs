@@ -90,7 +90,7 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
   if (op === "picker" && !picked) return null;
   const root = picked || (ref ? state.refs.get(ref)?.deref() : document);
   if (!allowed(root)) return null;
-  if (op === "highlight" || op === "control")
+  if (op === "highlight" || op === "control" || op==="identity")
     return root.nodeType === 1 ? root : null;
   const rows = [],
     details = [],
@@ -398,6 +398,9 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
       add("closing", "</" + escape(row.tag) + ">");
     }
     if (op === "accessibility") {
+      add("boundary",root.getRootNode() instanceof ShadowRoot?"shadow":"document");
+      add("domChildren",row.children);
+      if(row.parent)add("domParent",row.parent);
       const role = roleHint(root, row.tag, attrs);
       if (row.tag === "img" && !root.hasAttribute("alt"))
         add("warning", "Missing image alternative");
@@ -426,6 +429,7 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
         );
       }
       const label = root.labels?.[0];
+      if(label&&allowed(label))add("label",describe(label).text);
       add("roleHint", role);
       add(
         "nameHint",
@@ -481,7 +485,44 @@ async function clear(t) {
     .sendCommand("Overlay.hideHighlight")
     .catch(() => {});
 }
-async function pick(t, doc, signal) {
+async function computed(t,doc,signal,backendNodeId,value){
+ const row=value.rows[0];
+ if(!row?.visible||row.tag.startsWith('#'))return;
+ const add=(key,v)=>{if(v!==undefined&&value.details.length<40)value.details.push({key,value:String(v).slice(0,160)});};
+ try{
+ const {nodes}=await send(t,doc,signal,'Accessibility.getPartialAXTree',{backendNodeId,fetchRelatives:false});
+ const ax=nodes.find(n=>n.backendDOMNodeId===backendNodeId);
+ if(!ax||ax.ignored){add('computedStatus','Unavailable or ignored');return;}
+ // AX names may contain hidden descriptions and embedded input values.
+ // Return strings only when corroborated by already projected visible content.
+ const safe=new Set([row.text,...row.attributes.filter(a=>['aria-label','title','alt','placeholder'].includes(a.key)).map(a=>a.value),...value.details.filter(a=>['aria-labelledby','aria-describedby','nameHint','label'].includes(a.key)).map(a=>a.value)]);
+ add('computedRole',ax.role?.value);
+ for(const key of ['name','description']){
+ const text=ax[key]?.value||'';
+ add(key==='name'?'computedName':'computedDescription',safe.has(text)||!text?text:'Unavailable (restricted source)');
+ }
+ for(const {name,value:v} of ax.properties||[]){
+ if(['focusable','focused','checked','selected','disabled','expanded','required','readonly','level','pressed','multiselectable','modal','invalid'].includes(name)&&/^(?:true|false|mixed|[0-9]{1,3})$/.test(String(v.value)))add('computed.'+name,v.value);
+ }
+ add('computedStatus','Chromium · supported fields');
+ }catch{add('computedStatus','Unavailable');}
+}
+async function hover(t,doc,signal,frame,key,x,y){
+ const {backendNodeId,frameId}=await send(t,doc,signal,'DOM.getNodeForLocation',{x,y,includeUserAgentShadowDOM:false});
+ if(!backendNodeId||frame.frameId!==frameId)return;
+ const group='tip-'+randomBytes(8).toString('hex');
+ try{
+ const {object}=await send(t,doc,signal,'DOM.resolveNode',{backendNodeId,executionContextId:frame.contextId,objectGroup:group});
+ if(!object.objectId)return;
+ const r=await send(t,doc,signal,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:inspectPage.toString(),arguments:[{value:key},{value:'accessibility'},{value:{}},{objectId:object.objectId}],returnByValue:true});
+ const value=r.result.value;
+ if(!value)return;
+ await computed(t,doc,signal,backendNodeId,value);
+ return response.parse({...value,document:doc,frame:key});
+ }finally{await t.contents.debugger.sendCommand('Runtime.releaseObjectGroup',{objectGroup:group}).catch(()=>{});}
+}
+async function pick(t, doc, signal,frame,key) {
+ let closeTip;
   const d = t.view.webContents.debugger;
   await send(t, doc, signal, "Overlay.enable");
   let listener, cancel, timer;
@@ -500,11 +541,12 @@ async function pick(t, doc, signal) {
       mode: "searchForNode",
       highlightConfig: colors,
     });
+    closeTip=require('./inspection-tip.cjs').tooltip(t,frame,signal,(x,y)=>hover(t,doc,signal,frame,key,x,y),cancel);
     const id = await selected;
     if (!id) throw new CommandError("CANCELLED", "Picker cancelled or expired");
     return id;
   } finally {
-    clearTimeout(timer);
+    closeTip?.();clearTimeout(timer);
     d.off("message", listener);
     signal.removeEventListener("abort", cancel);
     await d
@@ -542,7 +584,7 @@ async function inspect(t, op, input, signal, owner = t) {
     d = t.view.webContents.debugger;
   try {
     if (op === "picker") {
-      const backendNodeId = await pick(t, doc, signal);
+      const backendNodeId = await pick(t, doc, signal,frame,ctx.key);
       const { object } = await send(t, doc, signal, "DOM.resolveNode", {
         backendNodeId,
         executionContextId: frame.contextId,
@@ -629,6 +671,12 @@ async function inspect(t, op, input, signal, owner = t) {
         "STALE",
         "Node unavailable. Refresh this document.",
       );
+    if(op==="accessibility"&&result.result.value.rows[0]?.visible){
+     const object=await send(t,doc,signal,"Runtime.callFunctionOn",{executionContextId:frame.contextId,functionDeclaration:inspectPage.toString(),arguments:[{value:ctx.key},{value:"identity"},{value:parsed.data}],objectGroup:group});
+     if(!object.result?.objectId)throw new CommandError("STALE","Element changed");
+     const {node}=await send(t,doc,signal,"DOM.describeNode",{objectId:object.result.objectId});
+     await computed(t,doc,signal,node.backendNodeId,result.result.value);
+    }
     return response.parse({
       ...result.result.value,
       document: doc,
