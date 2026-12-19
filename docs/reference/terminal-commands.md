@@ -53,6 +53,7 @@ Read-only discovery operates in the active document/selected supported same-orig
 | `dom forms` | 0–0 | `dom forms` | `page.read` | Bounded DOM forms in the selected document |
 | `dom children` | 0–2 | `dom children` | `page.read` | Bounded DOM children in the selected document |
 | `dom find` | 1–2 | `dom find` | `page.read` | Bounded DOM find in the selected document |
+| `dom within` | 2–3 | `dom within` | `page.read` | Search descendants of a scoped reference with optional offset |
 | `dom search` | 1–2 | `dom search` | `page.read` | Bounded DOM search in the selected document |
 | `dom siblings` | 1–2 | `dom siblings` | `page.read` | Bounded DOM siblings in the selected document |
 | `dom ancestors` | 1–2 | `dom ancestors` | `page.read` | Bounded DOM ancestors in the selected document |

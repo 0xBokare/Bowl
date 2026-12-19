@@ -1,4 +1,4 @@
-import {Insert} from '../workflows/insert';
+import { Insert } from "../workflows/insert";
 import { useEffect, useState, useRef } from "react";
 import { resultSchema, type ExpectedContext } from "../../shared/contracts";
 type Pair = { key: string; value: string };
@@ -13,7 +13,12 @@ type Row = {
   height: number;
   attributes: Pair[];
 };
-type Snapshot = { rows: Row[]; details: Pair[]; more: boolean };
+type Snapshot = {
+  offset?: number;
+  rows: Row[];
+  details: Pair[];
+  more: boolean;
+};
 export function Explore({
   context,
   prefill,
@@ -35,7 +40,7 @@ export function Explore({
   const [matches, setMatches] = useState<
     { id: string; role: string; name: string }[]
   >([]);
-  const [inserting,setInserting]=useState(false);
+  const [inserting, setInserting] = useState(false);
   const mounted = useRef(true);
   const picking = useRef(false);
   const observing = useRef(false);
@@ -52,6 +57,113 @@ export function Explore({
       highlightUntil.current = 0;
       await request("dom highlight clear").catch(() => {});
     }
+  }
+  const [branches, setBranches] = useState<Record<string, Snapshot>>({});
+  const [marked, setMarked] = useState<string[]>([]);
+  const [paused, setPaused] = useState(false);
+  const [root, setRoot] = useState<Row>();
+  const treeRef = useRef<HTMLDivElement>(null);
+  async function expand(row: Row, offset = 0, refresh = false) {
+    if (busy || pending.current) return;
+    if (branches[row.ref] && !refresh) {
+      setBranches((old) => {
+        const next = { ...old };
+        delete next[row.ref];
+        return next;
+      });
+      return;
+    }
+    setBusy(true);
+    try {
+      const children = (await request(
+        "dom children " + row.ref + " " + offset,
+      )) as Snapshot;
+      setBranches((old) => ({
+        ...Object.fromEntries(Object.entries(old).slice(-11)),
+        [row.ref]: { ...children, offset },
+      }));
+    } catch {
+      setError("Branch changed. Refresh the tree.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  function branch(r: Row, depth: number, path: string[]): React.ReactNode {
+    if (depth > 12 || path.includes(r.ref))
+      return <small key={r.ref}>Depth limit</small>;
+    const part = branches[r.ref];
+    return (
+      <div
+        key={r.ref}
+        role="treeitem"
+        aria-expanded={r.children ? !!part : undefined}
+        aria-selected={node?.ref === r.ref}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          const all = Array.from(
+            treeRef.current!.querySelectorAll<HTMLElement>("[role=treeitem]"),
+          );
+          const i = all.indexOf(e.currentTarget);
+          if (e.key === "Enter") void show("dom inspect " + r.ref);
+          else if (e.key === "ArrowDown") all[i + 1]?.focus();
+          else if (e.key === "ArrowUp") all[i - 1]?.focus();
+          else if (
+            (e.key === "ArrowRight" && !part) ||
+            (e.key === "ArrowLeft" && part)
+          )
+            void expand(r);
+          else return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+      >
+        <div style={{ whiteSpace: "nowrap" }}>
+          {r.children > 0 && (
+            <button
+              disabled={busy}
+              aria-label={(part ? "Collapse " : "Expand ") + r.tag}
+              onClick={() => void expand(r)}
+            >
+              {part ? "−" : "+"}
+            </button>
+          )}
+          <button
+            disabled={busy}
+            onClick={() => void show("dom inspect " + r.ref)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              void show("dom selector " + r.ref);
+            }}
+          >
+            {marked.includes(r.ref) ? "• " : ""}
+            {r.tag} {r.text.slice(0, 24)}
+          </button>
+        </div>
+        {part && (
+          <div role="group" style={{ paddingLeft: 12 }}>
+            {part.rows.map((child) =>
+              branch(child, depth + 1, [...path, r.ref]),
+            )}
+            {!!part.offset && (
+              <button onClick={() => void expand(r, part.offset! - 20, true)}>
+                Previous children
+              </button>
+            )}
+            {part.more &&
+              (part.rows.length === 20 ? (
+                <button
+                  onClick={() => void expand(r, (part.offset || 0) + 20, true)}
+                >
+                  More children
+                </button>
+              ) : (
+                <small>Partial branch</small>
+              ))}
+          </div>
+        )}
+      </div>
+    );
   }
   const metric = (key: string) =>
     result?.details.find((d) => d.key === key)?.value;
@@ -118,6 +230,7 @@ export function Explore({
         setNode(r.rows[0]);
       }
       if (line.startsWith("dom watch")) {
+        setPaused(false);
         setLive(line.endsWith("stop") ? "" : "Watching for 30 seconds");
         return;
       }
@@ -127,7 +240,11 @@ export function Explore({
         setNode(undefined);
       } else setPage({ line, offset: 0 });
       if (!paged && r.rows.length === 1) setNode(r.rows[0]);
-      if (paged && line === "dom children") setHistory([]);
+      if (paged && line === "dom children") {
+        setRoot(undefined);
+        setBranches({});
+        setHistory([]);
+      }
       if (paged && line.startsWith("dom children ") && node)
         setHistory((h) => [...h.slice(-7), node]);
       setResult(r);
@@ -165,29 +282,77 @@ export function Explore({
     };
   }, []);
   useEffect(() => {
-    if (!live) return;
-    const timer = setInterval(() => {
-      if (!busy)
-        void request("dom changes")
-          .then((data) => {
-            const d = (data as Snapshot).details;
-            setLive(
-              d[0]?.value === "true"
-                ? d[1]?.value +
-                    " changes · " +
-                    d
-                      .slice(2)
-                      .map((v) => v.key + " " + v.value)
-                      .join(" · ")
-                : d[2]?.value === "detached"
-                  ? "Detached · refresh selection"
-                  : "",
-            );
-          })
-          .catch(() => setLive(""));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [!!live, busy]);
+    if (!live || paused || busy) return;
+    let disposed = false;
+    async function update() {
+      if (pending.current || disposed || !mounted.current || document.hidden)
+        return;
+      try {
+        const d = ((await request("dom changes")) as Snapshot).details;
+        if (disposed) return;
+        if (d[0]?.value !== "true") {
+          if (d.some((p) => p.key === "selection")) {
+            setNode(undefined);
+            setRoot(undefined);
+            setBranches({});
+            setError("Selection detached. Refresh from Root.");
+          }
+          setLive("");
+          return;
+        }
+        const dirty = d
+            .filter((p) => p.key.startsWith("dirty"))
+            .map((p) => p.value),
+          overflow = d.some((p) => p.key === "overflow");
+        setLive(
+          d[1].value +
+            " changes · " +
+            d
+              .slice(2)
+              .filter((p) => !p.key.startsWith("dirty"))
+              .map((p) => p.key + " " + p.value)
+              .join(" · "),
+        );
+        if (!dirty.length && !overflow) return;
+        setMarked((old) => [...new Set([...dirty, ...old])].slice(0, 48));
+        const updates: Record<string, Snapshot> = {};
+        for (const [id, snapshot] of Object.entries(branches)) {
+          if (disposed || !mounted.current) return;
+          if (!dirty.includes(id) && !overflow) continue;
+          const fresh = (await request(
+            "dom children " + id + " " + (snapshot.offset || 0),
+          )) as Snapshot;
+          updates[id] = { ...fresh, offset: snapshot.offset };
+        }
+        if (!disposed && Object.keys(updates).length)
+          setBranches((old) => ({ ...old, ...updates }));
+        if (disposed || !node || !mounted.current) return;
+        const detail =
+          page.line.match(
+            /^dom (box|style|html|accessibility|inspect|selector) /,
+          )?.[1] || "inspect";
+        const fresh = (await request(
+          "dom " + detail + " " + node.ref,
+        )) as Snapshot;
+        if (!disposed) {
+          setNode(fresh.rows[0]);
+          if (!inserting) setResult(fresh);
+        }
+      } catch {
+        if (!disposed) {
+          setError(
+            "Update interrupted. Refresh the subtree or return to Root.",
+          );
+          setPaused(true);
+        }
+      }
+    }
+    const timer = setInterval(() => void update(), 750);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+    };
+  }, [!!live, paused, busy, branches, node, page.line, inserting]);
   const action = (op: string) => {
     if (node)
       void show(
@@ -251,6 +416,56 @@ export function Explore({
         )}
       </div>
       <div role="status">{error || live || (busy ? "Inspecting…" : "")}</div>
+      {node && (
+        <div>
+          <button
+            disabled={busy}
+            onClick={() => {
+              setRoot(node);
+              void expand(node, 0, true);
+            }}
+          >
+            Tree
+          </button>
+          <button
+            disabled={busy}
+            onClick={() =>
+              void show(
+                "dom within " + node.ref + " " + JSON.stringify(query),
+                0,
+                true,
+              )
+            }
+          >
+            Find within
+          </button>
+          <button disabled={busy} onClick={() => void expand(node, 0, true)}>
+            Refresh children
+          </button>
+          <button onClick={() => setMarked([])}>Clear marks</button>
+        </div>
+      )}
+      {live && (
+        <button onClick={() => setPaused(!paused)}>
+          {paused ? "Resume updates" : "Pause updates"}
+        </button>
+      )}
+      {root && (
+        <div
+          role="tree"
+          ref={treeRef}
+          aria-label="DOM branches"
+          style={{
+            height: 170,
+            minHeight: 80,
+            maxHeight: "55vh",
+            resize: "vertical",
+            overflow: "auto",
+          }}
+        >
+          {branch(root, 1, [])}
+        </div>
+      )}
       {history.length > 0 && (
         <nav aria-label="Recent ancestors">
           {history.map((r, i) => (
@@ -358,7 +573,21 @@ export function Explore({
                 ))}
             </div>
           )}
-          {page.line.startsWith("dom selector")&&!!result?.details.length&&(inserting?<Insert ctx={context} node={node.ref} locators={result.details.map(a=>a.value)} request={request} close={()=>setInserting(false)}/>:<button onClick={()=>setInserting(true)}>Add to Workflow</button>)}
+          {page.line.startsWith("dom selector") &&
+            !!result?.details.length &&
+            (inserting ? (
+              <Insert
+                ctx={context}
+                node={node.ref}
+                locators={result.details.map((a) => a.value)}
+                request={request}
+                close={() => setInserting(false)}
+              />
+            ) : (
+              <button onClick={() => setInserting(true)}>
+                Add to Workflow
+              </button>
+            ))}
           {node.attributes.map((a) => (
             <div key={a.key}>
               {a.key} = {a.value}
@@ -446,6 +675,12 @@ export function Explore({
             </pre>
           )}
         </article>
+      )}
+      {!node && result && !result.rows.length && (
+        <p>
+          No permitted matches. Protected values and foreign frames are
+          excluded.
+        </p>
       )}
       {!node &&
         result?.rows.map((row) => (

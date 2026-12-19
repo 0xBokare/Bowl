@@ -35,7 +35,7 @@ const params = z.strictObject({
   offset: z.int().min(0).max(50000).optional(),
 });
 const contexts = new WeakMap();
-function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
+function inspectPage(key, op, { ref, query = "", offset = 0,plan }, picked) {
   const scopes = (globalThis.__bowlInspection ??= new Map());
   let state = scopes.get(key);
   if (!state) {
@@ -236,6 +236,7 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
       state.observer?.disconnect();
       clearTimeout(state.timer);
       state.changes = 0;
+      state.dirty=new Set();state.overflow=false;state.counts={};
       state.observer = null;
     }
     if (op === "watch") {
@@ -244,6 +245,8 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
       state.observer = new MutationObserver((records) => {
         for (let i = 0; i < Math.min(128, records.length); i++) {
           const change = records[i];
+          if(records.length>128)state.overflow=true;
+          for(let anchor=change.target,k=0;anchor&&k<3;k++,anchor=parent(anchor)){const id=state.ids.get(anchor);if(id){if(state.dirty.size<24)state.dirty.add(id);else state.overflow=true;}}
           if (change.type === "childList") {
             state.counts.added += change.addedNodes.length;
             state.counts.removed += change.removedNodes.length;
@@ -259,7 +262,7 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
         childList: true,
         characterData: true,
         attributes: true,
-        attributeFilter: ["class", "hidden", "disabled", "aria-expanded"],
+        attributeFilter: ["class", "hidden", "disabled", "aria-expanded","style","aria-hidden","aria-checked","role","aria-label","id"],
       });
       state.timer = setTimeout(() => {
         state.observer?.disconnect();
@@ -278,26 +281,29 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
     add("active", !!state.observer);
     add("changes", state.changes || 0);
     for (const [kind, total] of Object.entries(state.counts || {}))
+    if(op==='changes'){
+     for(const id of state.dirty||[])add('dirty'+details.length,id);
+     if(state.overflow)add('overflow','Refresh expanded branches');
+     state.dirty?.clear();state.overflow=false;
+    }
       add(kind, total);
   } else if (op === "find" || op === "search" || Object.hasOwn(kinds, op)) {
-    const options =
-      op === "find" ? query.match(/^(visible:)?(interactive:)?(.+)$/) : null;
-    const term = options?.[3] || query;
-    const selector = kinds[op] || term.replace(/^\/\/([a-zA-Z][\w-]*)$/, "$1");
-    const filter =
-      op === "find" &&
-      term.match(
-        /^(id|class|text|role|name|label|placeholder|title|alt|aria-label|data-testid)(=|~=|~i=|i=)(.+)$/,
-      );
-    if (
-      !selector ||
-      (op === "find" &&
-        !filter &&
-        !/^(?:[A-Za-z][\w-]*)?(?:[.#][A-Za-z_][\w-]*)?$/.test(selector))
-    )
-      return { invalid: true };
+    const selector=kinds[op];
+    const {parts=[],fields=[],visible,interactive,position}=plan||{};
+    let matched=0;
+    function chain(n){
+      if(!parts.length)return true;
+      let p=n;
+      for(let i=parts.length-1;i>=0;i--){
+        if(!p||p===root||!p.matches(parts[i].css))return false;
+        if(i===0)return true;
+        p=p.parentElement;
+        if(parts[i].axis===' ')while(p&&p!==root&&!p.matches(parts[i-1].css))p=p.parentElement;
+      }
+      return true;
+    }
     const needle = query.toLowerCase();
-    function fieldMatch(n) {
+    function fieldMatch(n,filter) {
       const [, key, mode, value] = filter;
       const row = describe(n);
       if (!row.visible) return false;
@@ -341,14 +347,14 @@ function inspectPage(key, op, { ref, query = "", offset = 0 }, picked) {
                 v.toLowerCase().includes(needle),
               );
           } else {
-            match = filter ? fieldMatch(n) : n.matches(selector);
-            if (match && options?.[1]) match = describe(n).visible;
-            if (match && options?.[2])
+            match = selector?n.matches(selector):chain(n)&&fields.every(f=>fieldMatch(n,f));
+            if (match && visible) match = describe(n).visible;
+            if (match && interactive)
               match = n.matches(
                 "input,select,button,a[href],[role=button],[tabindex]",
               );
           }
-          if (match && !take(n)) return false;
+          if(match&&(!position||++matched===position)){if(!take(n)||position)return false;}
         }
         if (!walk(n, depth + 1)) return false;
       }
@@ -561,6 +567,8 @@ async function inspect(t, op, input, signal, owner = t) {
     throw new CommandError("INVALID_ARGUMENTS", "Invalid DOM query");
   if (t.private || !/^https?:\/\//.test(t.contents.getURL()))
     throw new CommandError("DENIED", "Inspection requires a regular web page");
+  if(op==="find")parsed.data.plan=require("./inspection-query.cjs").parseQuery(parsed.data.query);
+  if(op==="search"&&!parsed.data.query?.trim())throw new CommandError("INVALID_ARGUMENTS","Enter visible text");
   const doc = t.refs.document,
     frame = await world(t, doc, signal);
   const identity = JSON.stringify([doc, frame.frameId, frame.loaderId]);
