@@ -1,5 +1,8 @@
 # Contributing to Bowl
 
+During the alpha freeze, target focused fixes with disposable fixtures. Include exact revisions, a failing reproduction and regression evidence. Keep personal profiles and terminal logs out of reports.
+
+
 Contributions should be small, source-grounded and compatible with the first-alpha feature freeze. Read [development setup](docs/developer-guide/development-setup.md), [architecture](docs/developer-guide/architecture.md), [source map](docs/developer-guide/source-code-map.md) and [security policy](SECURITY.md).
 
 ## Workflow

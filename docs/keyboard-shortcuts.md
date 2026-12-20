@@ -1,5 +1,8 @@
 # Browser keyboard reference
 
+Ctrl+Shift+R reloads a visible web document while bypassing the normal browser cache. It does not clear storage.
+
+
 | Keys | Action in browser context |
 | --- | --- |
 | Ctrl+L, Escape | Select location, restore address |
@@ -15,4 +18,4 @@
 | F11 | Browser fullscreen |
 | Ctrl+Shift+E, Ctrl+backtick | Workspace and terminal |
 
-Use arrows to review suggestions and Enter to commit. Focused terminal, editor and native dialog contexts have their own input rules. Browser commands never become shell input. Private browsing is tab-based. Separate normal and private browser windows and a dedicated bypass-cache shortcut are unavailable.
+Use arrows to review suggestions and Enter to commit. Focused terminal, editor and native dialog contexts have their own input rules. Browser commands never become shell input. Private browsing is tab-based. Separate normal and private browser windows are unavailable.

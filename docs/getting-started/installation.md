@@ -1,5 +1,8 @@
 # Installation
 
+For Phase 20 use the [isolated kit instructions](../release/physical-acceptance.md) and [candidate register](../release/current-candidate.md). Older commands below reproduce historical builds only.
+
+
 Use [system requirements](system-requirements.md) first. No public GitHub release or npm installation is available.
 
 ## Internal package

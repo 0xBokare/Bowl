@@ -1,4 +1,11 @@
-# Current verified internal candidate
+# Internal candidate register
+
+For Phase 20 use [browser PR 28](https://github.com/0xBokare/zero-brouser/pull/28) and [SDK PR 11](https://github.com/0xBokare/0xOwl-SDK/pull/11) as the mutable retrieval register. Accept only a record containing the verified package hashes and matching push revisions. Do not infer package availability from a source commit. No public release is authorized.
+
+The last retrieved checkpoint at branch creation was [4e8401c](https://github.com/0xBokare/zero-brouser/actions/runs/50638347690) with SDK c4df9b3. The Phase 19.1 AppImage digest was `950833c961ad6a3515a41ffbeb2ef4d67c77d36723d898085f4d3f3124511367`. It is historical evidence only.
+
+## Historical 0xOwl checkpoint
+
 
 Newest fully retrieved push candidate at this checkpoint, exact source `ec11e0032200b9feca6293342a60f2b48f4881ff`, version 0.0.1. Full native/package CI [49974708861](https://github.com/0xBokare/zero-brouser/actions/runs/49974708861) and independent retrieval passed, extended native scope [49974708860](https://github.com/0xBokare/zero-brouser/actions/runs/49974708860) passed ten permission contexts and 20 real examples. Documentation [49974708906](https://github.com/0xBokare/zero-brouser/actions/runs/49974708906) passed. Later branch edits do not inherit these results. PR verification on this exact source was still running at the checkpoint; latest completed successful Phase 10.5 PR [49974604639](https://github.com/0xBokare/zero-brouser/actions/runs/49974604639) was at 42d090cf7463b6f78c606ddd7f04fd53767238b6.
 

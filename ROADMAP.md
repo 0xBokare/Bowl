@@ -1,5 +1,8 @@
 # Roadmap
 
+Phase 20 freezes new capabilities during qualification. [Integration review](docs/release/repository-integration.md) and external signoffs precede any distribution decision.
+
+
 Version 0.0.1, internal Linux x64. The roadmap describes milestones, not promised dates or publication.
 
 ## Implemented

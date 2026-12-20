@@ -19,6 +19,8 @@ Fresh profiles use **Yandex**. Existing valid choices are preserved. Visit **Set
 
 ## Overview
 
+**Internal alpha candidate · feature freeze.** [Readiness and issues](docs/release/alpha-readiness.md) · [Qualification](docs/phase20-acceptance.md) · [Keyboard](docs/keyboard-shortcuts.md) · [Release notes](docs/release/alpha-release-notes.md) · [Rollback](docs/release/rollback.md)
+
 ![Bowl new tab in the dark theme](docs/assets/phase191/home-dark.png)
 
 Use a browser and a command-driven workspace in the same application: inspect a page's semantic elements, interact with reviewed targets, extract bounded datasets, inspect network metadata and run declarative workflows or local extensions. The project is designed for developers, automation learners and authorized security practitioners. It is not a replacement for a general-purpose browser, proxy or penetration-testing suite.
@@ -41,11 +43,11 @@ The existing browser/SDK repository URLs intentionally remain unchanged. The [Bo
 
 Camera, microphone and geolocation are **explicitly deferred** for the first alpha and denied in production. Screen capture and other independent hardware access are denied. PDF/printing support is limited to qualified paths, not complete Chromium/driver parity. See [known limitations](docs/release/known-issues.md).
 
-## Phase 11 development preview
+## Workspace placement
 
 Graphite Dark, single compact terminal header, on-demand search, independent four-edge placement, presets, tabbed split/center groups, native embedded floating panels, detached group windows and bounded normal-tab terminal continuity are implemented on the feature branch. See the documented resource, security and acceptance limits. See [design system](docs/ui-design-system.md), [workspace layout](docs/workspace-layout.md) and [audit](docs/phase-11-ui-audit.md).
 
-## Phase 12 local development preview
+## Local development
 
 The feature branch adds a genuine Linux System Terminal alongside the existing bowl > browser console, multiple local shell/interpreter sessions with horizontal/vertical splits and center placement, a single-folder project workspace, bounded file explorer with recursive filename search and directory-change notifications, CodeMirror source editor with per-file editing state and external conflict handling, explicit local file execution with interpreter/cwd selection, and workspace trust. The Linux PTY backend requires system CPython 3; no native addon or automatic interpreter installation. Local code has normal OS permissions and does not automatically connect to browser tabs. Phase 12.1 hosted native qualification and exact-revision packaging status are tracked in the [acceptance report](docs/phase12-acceptance.md); physical and independent review remain outstanding. The original screenshot gallery remains a historical verified baseline.
 
@@ -83,16 +85,14 @@ Real native acceptance captures, including the original console, local project w
 
 ## Installation
 
-**Phase 11 development build:** [Linux x64 artifact](https://github.com/0xBokare/zero-brouser/actions/runs/50015921773/artifacts/17099286016) from fully qualified code revision `bc71c73bba7e8721b19c4cc5bab273d6203526c3`. [Full CI](https://github.com/0xBokare/zero-brouser/actions/runs/50015921773) and [bounded stability](https://github.com/0xBokare/zero-brouser/actions/runs/50015921862) passed. This is a temporary internal development artifact, not a signed public release or replacement for the separately pinned release-candidate record. Verify the artifact's supplied checksums before launch.
-
-The verified internal Linux x64 package is available as a temporary [GitHub Actions candidate artifact](https://github.com/0xBokare/zero-brouser/actions/runs/49974708861/artifacts/17079813193). GitHub may require sign-in; artifacts expire. Verify the exact digest using [the current candidate record](docs/release/current-candidate.md), then launch as an ordinary non-root user. Do not disable Chromium sandboxing.
+Use the **internal Linux x64 testing kit** only after matching its hashes with the [candidate register](docs/release/current-candidate.md). Run as a normal user. The [physical test guide](docs/release/physical-acceptance.md) covers the isolated launcher and extraction fallback. For the first launch keep developer tools hidden until needed. Use the location bar or customize shortcuts, then open Settings to review your preferences.
 
 For source development, use Node.js 22.13+ (patched Node 22 recommended), npm, a graphical Linux session and Electron system libraries.
 
 ```sh
 git clone https://github.com/0xBokare/zero-brouser.git
 cd zero-brouser
-git checkout --detach ec11e0032200b9feca6293342a60f2b48f4881ff
+git switch phase-20/alpha-release-hardening
 npm ci
 npm start
 ```
@@ -219,6 +219,6 @@ See [DOM inspection and optional SDK grants](docs/phase16-acceptance.md) for the
 
 Phase 16.1 adds a trusted picker tooltip, computed accessibility fields, incremental branches, direct workflow insertion and confirmed structured exports. See [Inspector usage and limits](docs/phase16-acceptance.md#phase-161-candidate).
 
-## Phase 19 candidate
+## Passive developer diagnostics
 
 [Investigate a loopback page](docs/developer-workspace.md) using optional Network capture, Diagnostics, local observations and reviewed exports. See [acceptance limits](docs/phase19-acceptance.md).

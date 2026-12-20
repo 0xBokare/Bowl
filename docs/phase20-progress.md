@@ -51,3 +51,7 @@ Preserve pending homepage edits across unrelated setting changes. Report save er
 ## 20D–K · Regression plan and recovery
 
 Reused Phase 12 terminal host checks, desktop DOM and workflow probes, extension fixtures, passive diagnostics and the installed SDK driver. Stability adds real 1/5/10/20-tab snapshots with CPU, descriptor and process samples, 1,000 bounded cycles, 500 extra guest pairs and 1,500 confirmed tool switches. Preserve crash recovery, idle and cleanup assertions. Four isolated source-store migrations passed locally on d09bd70, 79a224b, 5a8c995 and 4e8401c with two upgrades per fixture and original-reader rollback on the backup. This covers settings, library and terminal font. Existing packaged tests cover earlier product names. Full hardware and independent audits remain open. Review the exact head's native, stability, SDK, terminal, accessibility and packaging artifacts before acceptance.
+
+## 20L–O · Documentation and handoff
+
+Updated release navigation and historical labels. Documentation validation passed on 237 Markdown files and 204 commands. Local merge-tree against origin/main matched the Phase 20 tree after the functional changes. Run the detached rehearsal on the submitted head, then check both PRs, the independent kit extraction and phase20-acceptance.md. The PR register is the mutable record for final revisions, CI results and retrieval digests. Physical, legal, accessibility, security and distribution decisions remain external.

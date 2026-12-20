@@ -1,5 +1,8 @@
 # Security policy
 
+The internal candidate retains sandboxed web content, explicit pairing and reviewed access. Keep private disclosures free of tokens and identifying data. Independent assessment remains pending.
+
+
 Bowl 0.0.1 is an experimental internal Linux x64 candidate, not a supported public release. No independent security certification or bug bounty is claimed. Security fixes are developed on the reviewed candidate branch; older historical builds are not maintained security releases.
 
 ## Reporting

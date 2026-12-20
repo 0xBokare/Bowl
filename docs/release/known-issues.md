@@ -1,5 +1,8 @@
 # Known issues and restrictions
 
+Use the [current alpha register](alpha-readiness.md) for the frozen scope. Below is historical evidence.
+
+
 - Internal candidate; no public alpha, independent security or accessibility certification.
 - Camera/microphone/geolocation explicitly deferred, production denied. Screen capture and independent device selection denied.
 - Native FUSE, physical printer, Kali/Wayland and actual Orca/scaling not qualified.

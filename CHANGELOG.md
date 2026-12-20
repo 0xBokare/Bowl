@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased · internal 0.0.1
+
+Protect incompatible profiles, preserve eligible pins and qualify larger local workloads.
+
+
 All entries describe unreleased development; no public version has been published. Application version remains 0.0.1.
 
 ## Unreleased

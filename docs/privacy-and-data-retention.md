@@ -1,5 +1,8 @@
 # Privacy and retention
 
+Private tabs are excluded from restore. Opt-in normal restoration stores eligible root addresses and pin positions. Invalid settings or library files pause history recording. [Rollback](release/rollback.md).
+
+
 - History: normal browsing stores at most 500 URLs without query or fragment, titles and timestamps, in the local profile. URL paths and titles can still identify people/accounts. Settings > Privacy disables future history recording; existing data remains until Library > Clear history > Confirm clear history. Bookmarks are explicit, separate, limited to 500.
 - Private: nonpersistent session; no persistent history or bookmark changes, no workflow/extension libraries or execution, network capture or security analysis. Switching tabs destroys terminal scrollback/history/input; document change clears unfinished input. Private commands are never remembered in terminal history. Closing/recovery/shutdown discards private target data, with private recovery/shutdown clearing session data/auth cache/connections. Not a guarantee against OS logging, network observers, memory forensics or external clipboard data.
 - Terminal: history is in-memory and allowlisted; sensitive command arguments masked when entered; only explicit copy/paste accesses clipboard, bounded, delayed paste scope checked. Command output may include displayed review commands/tokens or extracted text for the user; not persisted as history. Do not copy or share tokens or sensitive output. Local terminal is not an OS shell.

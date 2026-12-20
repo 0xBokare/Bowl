@@ -1,5 +1,8 @@
 # Third-party notices — inventory preparation
 
+Phase 20 uses Electron 45.8.0. See the retrieved package SBOM, native license files and built renderer notices. The earlier inventory below is historical. Verify fonts, icon code, examples, artwork and transitive notices before distribution.
+
+
 Bowl project code: MIT, see LICENSE. This is a preliminary index, not a complete legal notice bundle. Preserve all upstream license texts and notices; the project license does not relicense dependencies.
 
 - Electron 45.7.0: [upstream license](https://github.com/electron/electron/blob/main/LICENSE), MIT; distributed archive includes upstream notices that must remain intact.

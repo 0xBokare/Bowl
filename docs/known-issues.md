@@ -1,5 +1,8 @@
 # Known issues and unverified areas
 
+Current issues and review status are in the [alpha matrix](release/alpha-readiness.md). Earlier observations follow.
+
+
 - Approved-logo Phase 9 revision 0424c6e passed automated qualification; Phase 10 current-head qualification is separate and physical acceptance is pending. Neither is a public release.
 - Physical Kali Linux, Wayland, FUSE, real dragging/resizing, multiple displays and accessibility remain unverified.
 - Historical withdrawn-name intermediate 38aff8d passed floating terminal and workflow/script editor clipboard and actual Phase 8 source profile upgrade/rollback. Approved Phase 9 source and packaged default profile checks passed. See Phase 10 browser-compatibility.md for current clipboard and visual evidence.
