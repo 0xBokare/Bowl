@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto'),{z}=require('zod');
 const {createOverlay,constrainOverlay}=require('./overlay.cjs');
 const {groups,groupActions,applyGroup,external}=require('./groups.cjs');
-const mode=z.enum(['hidden','docked','floating','overlay']),tool=z.enum(['browser','workflows','operations','scripts','network','security','extensions','datasets','library','settings','help','project']);
+const mode=z.enum(['hidden','docked','floating','overlay']),tool=z.enum(['browser','workflows','operations','scripts','network','security','diagnostics','extensions','datasets','library','settings','help','project']);
 const rect=z.strictObject({x:z.number().int().min(-30000).max(30000),y:z.number().int().min(-30000).max(30000),width:z.number().int().min(300).max(4000),height:z.number().int().min(200).max(3000)});
 const edge=z.enum(['left','right','top','bottom']),preset=z.enum(['browser','developer','security','automation','custom']);
 const arrangement=z.strictObject({workspace:mode,terminal:mode,side:edge,terminalSide:z.enum(['left','right','top','bottom','center']).default('bottom'),tool,workspaceRect:rect.optional(),terminalRect:rect.optional(),workspaceOverlayRect:rect.optional(),terminalOverlayRect:rect.optional(),groups:groups.default([]),centerOpen:z.boolean().default(false)});

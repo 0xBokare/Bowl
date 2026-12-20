@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 import {OverlayHandle} from './OverlayHandle';
 import {dockTarget,dragStarted} from '../../shared/dock-target.mjs';
 import type {GroupTool,GroupSide,PanelGroup as Group,LayoutAction} from '../../shared/contracts';
-const labels:Record<GroupTool,string>={workflows:'Workflows',operations:'Operations',scripts:'Scripts',network:'Network',security:'Security',extensions:'Extensions',datasets:'Datasets',library:'Library',settings:'Settings',help:'Help'};
+const labels:Record<GroupTool,string>={workflows:'Workflows',operations:'Operations',scripts:'Scripts',network:'Network',security:'Security',diagnostics:'Diagnostics',extensions:'Extensions',datasets:'Datasets',library:'Library',settings:'Settings',help:'Help'};
 const sides:GroupSide[]=['left','right','top','bottom','center','overlay','detached'];
 type Target={side:GroupSide}|{target:string};
 export function PanelGroup({group,available,action,children,external=false,embedded=false}:{group:Group;available:GroupTool[];action:(a:LayoutAction)=>void;children:ReactNode;external?:boolean;embedded?:boolean}){

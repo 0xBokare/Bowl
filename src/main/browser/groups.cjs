@@ -1,6 +1,6 @@
 'use strict';
 const {z}=require('zod'),{randomUUID}=require('node:crypto');
-const groupTool=z.enum(['workflows','operations','scripts','network','security','extensions','datasets','library','settings','help']);
+const groupTool=z.enum(['workflows','operations','scripts','network','security','diagnostics','extensions','datasets','library','settings','help']);
 const side=z.enum(['left','right','top','bottom','center','overlay','detached']),id=z.string().uuid(),size=z.number().int().min(140).max(600);
 const rect=z.strictObject({x:z.number().int().min(-30000).max(30000),y:z.number().int().min(-30000).max(30000),width:z.number().int().min(300).max(4000),height:z.number().int().min(200).max(3000)});
 const external=g=>['overlay','detached'].includes(g.side),mainOnly=t=>['library','settings','help'].includes(t);

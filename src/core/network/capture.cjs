@@ -7,7 +7,7 @@ const known=(v,values,fallback='Other')=>values.includes(v)?v:fallback;
 const number=v=>Number.isFinite(v)&&v>=0?Math.min(v,Number.MAX_SAFE_INTEGER):null;
 function originOf(raw){try{const u=new URL(raw);return ['http:','https:','ws:','wss:'].includes(u.protocol)?u.origin.slice(0,256):null;}catch{return null;}}
 function sanitizedURL(raw){const origin=originOf(raw);if(!origin)return '[non-HTTP resource]';try{return origin+(new URL(raw).pathname==='/'?'/':'/[path redacted]');}catch{return origin;}}
-const CONTROLS=['content-security-policy','strict-transport-security','x-content-type-options','referrer-policy','permissions-policy','x-frame-options','cross-origin-opener-policy','cross-origin-resource-policy','cross-origin-embedder-policy'];
+const CONTROLS=['content-security-policy-report-only','content-security-policy','strict-transport-security','x-content-type-options','referrer-policy','permissions-policy','x-frame-options','cross-origin-opener-policy','cross-origin-resource-policy','cross-origin-embedder-policy'];
 function responseHeaders(headers){
  const out={};
  for(const key of Object.keys(headers||{}).slice(0,256)){
@@ -33,8 +33,20 @@ class Capture{
  clear(){this.rows=[];this.pending.clear();this.seen=0;this.dropped=0;}
  pause(mode='paused'){this.mode=mode;this.pending.clear();for(const r of this.rows)if(r.state==='pending')r.state='incomplete';}
  trim(){while(this.rows.length>MAX_ROWS){const old=this.rows.shift();for(const [id,row] of this.pending)if(row===old)this.pending.delete(id);this.dropped++;}}
- response(row,p){row.status=Number.isInteger(p.status)&&p.status>=100&&p.status<=599?p.status:null;row.headers=responseHeaders(p.headers);row.headersObserved=!!p.headers&&typeof p.headers==='object'&&Object.keys(p.headers).length<=256;row.mime=known(p.mimeType,['text/html','text/plain','text/css','application/json','application/javascript','text/javascript','image/png','image/jpeg','image/svg+xml','application/octet-stream'],'Other');row.cache=Boolean(p.fromDiskCache||p.fromServiceWorker||p.fromPrefetchCache||row.cache);row.timing=timings(p.timing);row.tls=tls(p.securityDetails);row.securityState=known(p.securityState,['secure','insecure','neutral','broken','unknown'],'unknown');}
- finish(row,ts,state){row.durationMs=number(ts-row.start)===null?null:Math.round((ts-row.start)*100000)/100;row.state=state;}
+ response(row,p){row.status=Number.isInteger(p.status)&&p.status>=100&&p.status<=599?p.status:null;row.headers=responseHeaders(p.headers);row.headersObserved=!!p.headers&&typeof p.headers==='object'&&Object.keys(p.headers).length<=256;row.mime=known(p.mimeType,['text/html','text/plain','text/css','application/json','application/javascript','text/javascript','image/png','image/jpeg','image/svg+xml','application/octet-stream'],'Other');row.cache=Boolean(p.fromDiskCache||p.fromServiceWorker||p.fromPrefetchCache||row.cache);row.timing=timings(p.timing);
+ const t=p.timing,delta=(from,to)=>number(from)!==null&&number(to)!==null&&to>=from?Math.round((to-from)*100)/100:null;
+ const base=number(t?.requestTime)!==null&&number(row.start)!==null?(t.requestTime-row.start)*1000:null;
+ const end=number(t?.receiveHeadersStart);
+ row.phases={dnsMs:delta(t?.dnsStart,t?.dnsEnd),connectMs:delta(t?.connectStart,t?.connectEnd),secureMs:delta(t?.sslStart,t?.sslEnd),firstHeaderMs:base!==null&&end!==null?delta(0,base+end):null,downloadMs:null};
+ if(row.type==='Document'&&p.securityDetails){
+ const d=p.securityDetails;
+ row.certificate={subjectMatchesHost:row.origin&&d.subjectName?row.origin.split('//')[1]===d.subjectName:null,issuer:typeof d.issuer==='string'&&/^[a-zA-Z0-9 .,'()&-]{1,96}$/.test(d.issuer)?d.issuer:null};
+ }
+ row.tls=tls(p.securityDetails);row.securityState=known(p.securityState,['secure','insecure','neutral','broken','unknown'],'unknown');}
+ finish(row,ts,state){row.durationMs=number(ts-row.start)===null?null:Math.round((ts-row.start)*100000)/100;row.state=state;
+ if(row.phases&&state==='finished'&&row.phases.firstHeaderMs!==null&&row.durationMs!==null&&row.durationMs>=row.phases.firstHeaderMs)
+ row.phases.downloadMs=Math.round((row.durationMs-row.phases.firstHeaderMs)*100)/100;
+ }
  event(method,p){
   if(this.mode!=='capturing'||!p||typeof p.requestId!=='string'||p.requestId.length>128)return;
   const id=p.requestId;let row=this.pending.get(id);
@@ -42,7 +54,7 @@ class Capture{
    let previous=null;
    if(row){if(p.redirectResponse){this.response(row,p.redirectResponse);this.finish(row,p.timestamp,'redirect');previous=row.id;}else this.finish(row,p.timestamp,'incomplete');this.pending.delete(id);}
    const origin=originOf(p.request?.url),initiatorOrigin=originOf(p.documentURL);
-   row={id:this.next++,url:sanitizedURL(p.request?.url),origin,documentOrigin:initiatorOrigin,method:known(p.request?.method,METHODS),type:known(p.type,TYPES),initiator:known(p.initiator?.type,['parser','script','preload','SignedExchange','preflight','other']),status:null,mime:null,state:'pending',startedAt:number(p.wallTime)!==null&&p.wallTime<253402300799?new Date(p.wallTime*1000).toISOString():null,start:p.timestamp,frameId:String(p.frameId||'').slice(0,128),loaderId:String(p.loaderId||'').slice(0,128),redirectFrom:previous,requestHeaders:requestHeaders(p.request?.headers),headers:{},headersObserved:false,cache:false,timing:null,tls:null,securityState:null,bytes:null,durationMs:null,blockedReason:null,error:null};
+   row={id:this.next++,url:sanitizedURL(p.request?.url),origin,documentOrigin:initiatorOrigin,site:known(p.request?.headers?.['Sec-Fetch-Site']??p.request?.headers?.['sec-fetch-site'],['same-origin','same-site','cross-site'],'unknown'),method:known(p.request?.method,METHODS),type:known(p.type,TYPES),initiator:known(p.initiator?.type,['parser','script','preload','SignedExchange','preflight','other']),status:null,mime:null,state:'pending',startedAt:number(p.wallTime)!==null&&p.wallTime<253402300799?new Date(p.wallTime*1000).toISOString():null,start:p.timestamp,frameId:String(p.frameId||'').slice(0,128),loaderId:String(p.loaderId||'').slice(0,128),redirectFrom:previous,requestHeaders:requestHeaders(p.request?.headers),headers:{},headersObserved:false,cache:false,timing:null,tls:null,securityState:null,bytes:null,durationMs:null,blockedReason:null,error:null};
    this.seen++;this.rows.push(row);this.pending.set(id,row);this.trim();return;
   }
   if(!row)return;
@@ -51,7 +63,7 @@ class Capture{
   if(method==='Network.loadingFinished'){row.bytes=number(p.encodedDataLength);this.finish(row,p.timestamp,'finished');this.pending.delete(id);}
   if(method==='Network.loadingFailed'){row.error=/^net::ERR_[A-Z0-9_]{1,64}$/.test(p.errorText||'')?p.errorText:'Request failed (details omitted)';row.blockedReason=known(p.blockedReason,['mixed-content','csp','origin','inspector','subresource-filter','content-type','coep-frame-resource-needs-coep-header','corp-not-same-origin','corp-not-same-site'],'unknown');this.finish(row,p.timestamp,p.canceled?'cancelled':'failed');this.pending.delete(id);}
  }
- public(row){const {start,frameId,loaderId,...safe}=row;return structuredClone(safe);}
+ public(row){const {start,frameId,loaderId,certificate,...safe}=row;return structuredClone(safe);}
  list({query='',method='',type='',status='',sort='newest'}={}){return this.rows.filter(r=>(!query||JSON.stringify(this.public(r)).toLowerCase().includes(query.toLowerCase()))&&(!method||r.method===method)&&(!type||r.type===type)&&(!status||String(r.status||'')===status||r.state===status)).sort((a,b)=>sort==='duration'?(b.durationMs??-1)-(a.durationMs??-1):sort==='size'?(b.bytes??-1)-(a.bytes??-1):b.id-a.id).map(r=>this.public(r));}
  info(id){const r=this.rows.find(r=>r.id===Number(id));if(!r)throw new CommandError('UNAVAILABLE','Request not retained');return this.public(r);}
  document(frame){return this.rows.findLast(r=>r.type==='Document'&&r.frameId===frame.id&&r.loaderId===frame.loaderId&&r.status!==null&&r.state!=='redirect');}
