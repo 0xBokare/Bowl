@@ -39,3 +39,7 @@ The table is the pre-branch snapshot. Ancestor checks compare each PR head with 
 Before any rename inspect 86 tracked references with `git grep -IlE 'zero-brouser|0xOwl-SDK'`. Keep immutable evidence unchanged. Confirm links, package metadata, branch rules and external integrations manually.
 
 Resume from the latest Phase 20 branch and check the two draft PR heads before any new edits. Record immutable revisions in the external run record after packaging. Do not rewrite historical reports.
+
+## 20B · Navigation and restoration
+
+Pins use validated indexes after private, crashed and non-root filtering. Ctrl+Shift+R uses the focused browser action gate with active-document checks. Fifteen browser, editing and alpha tests passed. One browser window remains intentional given global active tab, layout, trusted IPC sender and SDK ownership.
