@@ -33,3 +33,7 @@ Five additional test cases exercise 100 lifecycle and rollback cycles, 500 valid
 See phase18-acceptance.md and the draft PR for exact run results, outstanding limitations and package checksums. Rebuild the SDK against the exact browser head. Do not reuse earlier evidence after an edit.
 
 Hosted CI on 7bc26d7 caught a six-package migration expectation. Expanded migration coverage to all nine definitions, reran the three migration tests locally (PASS) and added native invalid-draft and result captures. Requalify the resulting revision.
+
+## 18E, 18J and 18M follow-up
+
+Added synchronized properties, role and sample controls, same-renderer recovery and native redacted event export. Added regression coverage for real packaged lifecycle via Linux accessibility, light theme, invalid drafts, console, update preview, history export and workflow insertion. Type checking passed locally. Requalify both draft heads with the new browser pin. Earlier timed evidence is historical only.

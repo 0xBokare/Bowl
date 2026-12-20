@@ -5,3 +5,4 @@
 .extension-grid button{white-space:normal}
 .extension-workspace output{overflow-wrap:anywhere}
 @container(max-width:550px){.extension-grid{grid-template-columns:1fr}.extension-author textarea{min-height:200px}}
+.ext-fields{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));padding-block:8px}.ext-fields label{display:grid;gap:4px}.ext-fields input,.ext-fields select{width:100%;min-width:0}

@@ -8,3 +8,7 @@
 6. Change the version to 1.1.0 and append forms. Validate and save to another file. Review local update and the additional security.read capability. Confirm only if expected. The new definition starts disabled. Try rollback, then disable and remove with confirmation.
 
 The developer toggle starts off and resets when the panel unmounts. Save before changing views. Opening a file never installs it. Syntax errors require manual JSON repair. Use Restore previous text to undo the most recent change.
+
+Expand Manifest properties to edit identity, version, author, category and description alongside JSON. Adjust a role or sample row count in the operation list. Correct malformed JSON in the text editor first. Restore previous text keeps one edit. One draft can survive reopening Developer mode in the same renderer and document. Save before changing tab, moving to another window or closing. The editor never restores permission.
+
+Load history to filter, copy matching rows or export the complete redacted history for one extension in this document. Choose the destination yourself. The console equivalent is `extension logs local.controls export`. No execution output, page data or review tokens are included.

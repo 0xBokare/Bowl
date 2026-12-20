@@ -1,4 +1,5 @@
 'use strict';
+const {safeExport}=require('../safe-export.cjs');
 const {randomUUID}=require('node:crypto');
 const {CommandError,guard}=require('../../core/commands.cjs');
 const manifest=require('../../core/extensions/manifest.cjs');
@@ -49,7 +50,18 @@ function registerExtensions({cmd,store,executor,tabs,isActive,getWindow,dialog,s
  cmd('extension catalog',0,0,t=>{check(t);return catalog();},readOpts);
  cmd('extension permissions',1,1,(t,[id])=>{check(t);return get(id).manifest.permissions;},readOpts);
  cmd('extension validate',1,1,(t,[id])=>{check(t);const r=get(id);return {compatible:manifest.compatible(r.manifest),digest:manifest.digest(r.manifest),reviewRequired:r.reviewRequired};},readOpts);
- cmd('extension logs',1,2,(t,[id,mode])=>{const rows=history(t,id);if(!mode)return rows;if(mode!=='clear')fail('Expected clear');const h=logs.get(t);if(h)h.rows=h.rows.filter(x=>x.id!==id);return [];},readOpts);
+ cmd('extension logs',1,2,(t,[id,mode],signal)=>{
+ const rows=history(t,id);
+ if(!mode)return rows;
+ if(mode==='export')return (async()=>{
+   if(!rows.length)fail('No current events');
+   const doc=t.refs.document,payload=JSON.stringify(rows,null,2)+'\n';
+   const valid=()=>{guard(signal);check(t,doc);if(JSON.stringify(history(t,id),null,2)+'\n'!==payload)fail('Events changed during export');};
+   const dest=await dialog.showSaveDialog(getWindow(),{title:'Export redacted extension events',defaultPath:'extension-events.json',filters:[{name:'JSON',extensions:['json']}]});
+   valid();if(dest.canceled||!dest.filePath)return {cancelled:true};
+   await safeExport(dest.filePath,payload,valid);return {events:rows.length};
+ })();
+ if(mode!=='clear')fail('Expected clear or export');const h=logs.get(t);if(h)h.rows=h.rows.filter(x=>x.id!==id);return [];},{...opts,timeout:120000});
  cmd('extension rollback',1,1,(t,[id])=>{check(t);const prior=get(id).previous;if(!prior)fail('No rollback available');return review(t,prior.manifest,'local',true,true);},opts);
  cmd('extension settings',4,4,(t,[id,star,view,n])=>{check(t);unlocked(t);if(!['yes','no'].includes(star)||!['compact','expanded'].includes(view)||!/^([1-9]|1[0-9]|20)$/.test(n))fail('Expected yes or no, compact or expanded, and 1–20');return mutate(id,()=>store.configure(id,{favorite:star==='yes',view,rows:Number(n)}));},opts);
  cmd('extension list',0,1,list,{...readOpts,observation:true,description:'List installed and bundled declarative extensions'});

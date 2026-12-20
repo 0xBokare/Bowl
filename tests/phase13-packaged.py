@@ -200,6 +200,31 @@ def main():
             click("Automation Server settings")
             until(lambda: button("Enable Automation Server"), "default disabled")
             screenshot("disabled")
+            # Exercise the shipped local catalog before any automation transport is enabled.
+            if not button("Extensions"):
+                click("Expand workspace")
+            click("Extensions")
+            def page_reader():
+                for item in walk():
+                    if item.getRoleName() in ("push button","button") and "Page Information" in (item.name or ""):
+                        return item
+            reader = until(page_reader, "bundled Page Information")
+            assert reader.queryAction().doAction(0)
+            click("Review install")
+            screenshot("install")
+            click("Confirm reviewed action")
+            click("Enable")
+            click("Review run")
+            click("Confirm reviewed action")
+            click("Review result")
+            screenshot("extension")
+            click("Disable")
+            click("Remove")
+            click("Confirm removal")
+            until(lambda: button("Review install"), "reader removed")
+            print("PACKAGED_EXTENSION_PASS", LABEL, flush=True)
+            click("Automation Server settings")
+            until(lambda: button("Enable Automation Server"), "still disabled")
             click("Enable Automation Server")
             endpoint = details()
             screenshot("enabled")

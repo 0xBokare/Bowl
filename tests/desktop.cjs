@@ -380,6 +380,11 @@ await until(()=>ui('document.querySelector(".statusbar").textContent.includes("C
 // Scan generation advances before the native scan resolves. The status bar may
 // still display the previous scan's completion, so wait for the actual lock.
 await until(()=>ui('window.zero.getState().then(s=>{const t=s.tabs.find(t=>t.id===s.active);return t.scanGeneration>'+generationBeforeCompletion+'&&!t.busy;})'));
+await focusTerminal();
+execFileSync('xdotool',['type','--clearmodifiers','extension catalog'],{timeout:3000});
+nativeKey('Return');
+await until(()=>ui('document.querySelector(".statusbar").textContent.includes("Completed: extension catalog")'));
+await screenshot('bowl-phase18-console');
 const cancelViaTerminal=run('wait "Disabled"');
 await until(async()=> (await run('page title')).code==='BUSY');
 await focusTerminal();nativeKey('ctrl+c');
@@ -406,6 +411,9 @@ assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'zero-settings.json'),
 await screenshot('zero-settings-light');
 await ui('window.zero.layout({action:"tool",tool:"workflows"})');
 await shot17('light');
+await ui('window.zero.layout({action:"tool",tool:"extensions"})');
+await until(()=>ui('document.querySelectorAll(".extension-workspace .library-row").length===9'));
+await screenshot('bowl-phase18-light');
 await ui(`document.querySelector('[title="Browser"]').click()`);await until(viewMatches);
 // Bounds alone do not prove the compositor has painted the restored page.
 await until(async()=>{
@@ -828,6 +836,14 @@ assert.equal((await ok('extension stop')).requested,true);assert.equal((await ca
 const oldApproval=await ok('extension prepare '+localPackage.id);
 const nextPackage={...localPackage,version:'1.1.0',permissions:['page.read','security.read'],entry:{type:'declarative',steps:[{action:'pageInfo'},{action:'forms'}]}};
 fs.writeFileSync(extensionFile,JSON.stringify(nextPackage));
+await ui('document.querySelector("[title=Extensions]").click()');
+await until(()=>ui('!!document.querySelector(".extension-workspace .library-row")'));
+await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent.startsWith("Review local update")).click()');
+await workflowDialog(/Update Bowl extension JSON/i,extensionFile,false);
+await until(()=>ui('document.querySelector(".extension-workspace .settings-group pre")?.textContent.includes("security.read")'));
+await ui('document.querySelector(".extension-workspace .settings-group pre").scrollIntoView({block:"center"})');
+await screenshot('bowl-phase18-update');
+await ui('document.querySelector("[title=Browser]").click()');
 const updateReview=await chooseExtension('extension update',/Update Bowl extension JSON/i);assert.deepEqual(updateReview.added,['security.read']);assert.equal((await ok('extension info '+localPackage.id)).manifest.version,'1.0.0');await ok(updateReview.command);assert.equal((await ok('extension info '+localPackage.id)).enabled,false);assert.equal((await run(oldApproval.command)).code,'DENIED');await ok('extension enable '+localPackage.id);assert.equal((await runExtension(localPackage.id)).status.completedSteps,2);
 assert.equal((await run('extension confirm wrong')).code,'DENIED');
 const freshStore=require('../src/main/extensions/store.cjs').createExtensionStore(profile);assert.equal(freshStore.get(localPackage.id).manifest.version,'1.1.0');
@@ -849,6 +865,9 @@ await until(()=>ui('!!document.querySelector(".extension-author")'));
 await ext18Button('Validate extension');
 await until(()=>ui('document.querySelector(".extension-author output").textContent.includes("Valid for this version")'));
 await capture18('studio','.extension-author');
+await ui('document.querySelector(".extension-author details").open=true');
+await capture18('properties','.extension-author details');
+await ui('document.querySelector(".extension-author details").open=false');
 await capture18('validation','.extension-author output');
 await ui(`document.querySelector('[aria-label="Remove operation 1"]').click()`);
 await ext18Button('Validate extension');
@@ -857,17 +876,28 @@ await capture18('invalid','.extension-author output');
 await ui('document.querySelector(\'[aria-label="Developer mode"]\').click()');
 await ui('Array.from(document.querySelectorAll(".extension-workspace .library-row")).find(b=>b.textContent.includes("Page Auditor")).click()');
 await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Review run").click()');await until(()=>ui('document.querySelector(".extension-workspace")?.textContent.includes("Explicit approval")'));await screenshot('zero-phase6-extension-approval');await capture18('permission','.extension-workspace button.primary');
-await until(()=>ui('Array.from(document.querySelectorAll(".extension-workspace button")).some(b=>b.textContent==="Confirm reviewed action"&&!b.disabled)'));await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Confirm reviewed action").click()');await until(()=>ui('document.querySelector(".extension-workspace")?.textContent.includes("Result preview")'));await screenshot('zero-phase6-extension-manager');await capture18('result','.extension-workspace .settings-group pre');
+await until(()=>ui('Array.from(document.querySelectorAll(".extension-workspace button")).some(b=>b.textContent==="Confirm reviewed action"&&!b.disabled)'));await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Confirm reviewed action").click()');await until(()=>ui('document.querySelector(".extension-workspace")?.textContent.includes("Result preview")'));await screenshot('zero-phase6-extension-manager');await capture18('result','.extension-workspace .extension-result');
 await ui('document.querySelector(".extension-workspace details").open=true');
 await ext18Button('Load history');
 await until(()=>ui('document.querySelector(".extension-workspace details pre")?.textContent.includes("completed")'));
 await capture18('history','.extension-workspace details');
+const historyPath=path.join(profile,'events.json'),logRequest=run('extension logs zero.page-auditor export');
+try{await workflowDialog(/Export redacted extension events/i,historyPath,true);assert((await logRequest).ok);}catch(e){nativeKey('Escape');await logRequest.catch(()=>{});throw e;}
+const logRows=JSON.parse(fs.readFileSync(historyPath,'utf8'));
+assert(logRows.length&&logRows.length<=50);
+for(const row of logRows){assert.equal(row.id,'zero.page-auditor');assert.deepEqual(Object.keys(row).sort(),['actions','code','durationMs','id','operations','permissions','start','version']);}
+assert(!JSON.stringify(logRows).includes('fixture-secret-592'));
+await ui('document.querySelector("[title=Workflows]").click()');
+await click17('Blank workflow');await click17('Open editable copy');await click17('Browse extensions');
+await click17('Page Information v1.0.0');
+await until(()=>ui('JSON.parse(document.querySelector(".workflow-editor").value).steps[0]?.extensionId==="zero.page-information"'));
+await capture18('workflow','[data-vertex="steps.0"]');
 console.log('EXT_STUDIO_NATIVE_PASS');
 
 const tabApproval=await ok('extension prepare zero.page-auditor');const extTab=await ok('tab new');await ok('open '+url);assert.equal((await run(tabApproval.command)).code,'DENIED');await ok('tab close '+extTab);await ok('tab switch '+activeBefore);assert.equal((await run(tabApproval.command)).code,'DENIED');
 await ui('document.querySelector("[title=Browser]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
 const detachApproval=await ok('extension prepare zero.page-auditor');workflowPage.debugger.detach();assert.equal((await run(detachApproval.command)).code,'DENIED');
-console.log('Phase 6 six real built-in extensions, local native install/update, permission review, cancellation, tab scope, export and manager UI verified');
+console.log('Phase 6 nine real built-in extensions, local native install/update, permission review, cancellation, tab scope, export and manager UI verified');
 await ok('network start');workflowPage.debugger.detach();await until(async()=> (await ok('network status')).mode==='stopped');await ok('network start');await ok('network stop');console.log('Phase 5 native network capture, redirects, failure, redaction, tab privacy, passive findings, authorized markers and report exports verified');
 // Native stale-export regression: navigation invalidates data while save dialog is open.
 await runExtension('zero.table-exporter');

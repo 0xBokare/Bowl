@@ -214,7 +214,7 @@ Read-only discovery operates in the active document/selected supported same-orig
 | `extension catalog` | 0–0 | `extension catalog` | `extension.manage` | List bundled definitions |
 | `extension permissions` | 1–1 | `extension permissions <id>` | `extension.manage` | See requested scopes |
 | `extension validate` | 1–1 | `extension validate <id>` | `extension.manage` | Check installed definition |
-| `extension logs` | 1–2 | `extension logs <id> [clear]` | `extension.manage` | Current document events |
+| `extension logs` | 1–2 | `extension logs <id> [clear or export]` | `extension.manage` | Current document events |
 | `extension rollback` | 1–1 | `extension rollback <id>` | `extension.manage` | Review previous local version |
 | `extension settings` | 4–4 | `extension settings <id> <yes/no> <compact/expanded> <rows>` | `extension.manage` | Favorite, layout and preview rows |
 | `extension list` | 0–1 | `extension list [enabled/disabled/quarantined]` | `extension.manage` | List installed and bundled packages |
