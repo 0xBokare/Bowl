@@ -31,3 +31,5 @@ Five additional test cases exercise 100 lifecycle and rollback cycles, 500 valid
 ## 18L–M · Candidate
 
 See phase18-acceptance.md and the draft PR for exact run results, outstanding limitations and package checksums. Rebuild the SDK against the exact browser head. Do not reuse earlier evidence after an edit.
+
+Hosted CI on 7bc26d7 caught a six-package migration expectation. Expanded migration coverage to all nine definitions, reran the three migration tests locally (PASS) and added native invalid-draft and result captures. Requalify the resulting revision.
