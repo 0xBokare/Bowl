@@ -1,0 +1,15 @@
+# Phase 19.1 implementation record
+
+## A · Audit
+
+Browser 5a8c995 and SDK 914bed0 matched upstream before branching. Existing native WebContentsView renders above shell HTML. Use trusted React surfaces and native menus for overlays. Keep Settings in the existing protected main-only layout and route categories inside the shell. Do not expose a privileged scheme. BrowserBar owns local suggestions and address input, App owns page bounds, tool visibility and theme, main owns validated persistence. Split URL decisions, new tab and preference navigation into independently tested modules. Existing settings do not record whether DuckDuckGo was selected manually. Preserve all valid saved providers. Existing tab dragging, site information, dialogs, typed IPC and profile tests remain authoritative.
+
+Reference review on 20 December 2026 used [desktop shortcuts](https://support.google.com/chrome/answer/157179?hl=en), [new tab behavior](https://support.google.com/chrome/answer/11032183?hl=en) and [published design examples](https://blog.google/products-and-platforms/products/chrome/google-chrome-new-features-redesign-2023/). Adopt compact tabs, a single rounded location field, locally customizable shortcuts, searchable settings and familiar navigation. Keep Bowl assets and Graphite tools.
+
+- [x] A · Audit
+- [ ] B–E · Tokens, themes, toolbar, search and new tab
+- [ ] F–J · Settings, menus, library and permission surfaces
+- [ ] K–M · Developer consistency, keyboard access, privacy and migration
+- [ ] N–O · Native inspection, compatibility, packaging and final runs
+
+Resume on phase-19.1/browser-ui-redesign and phase-19.1/browser-ui-compatibility. Repin the SDK after the browser head settles. Check Actions for each exact commit.
