@@ -213,3 +213,7 @@ Use the [Phase 15 workflow guide](docs/phase15-acceptance.md) for scoped locator
 See [DOM inspection and optional SDK grants](docs/phase16-acceptance.md) for the Phase 16 candidate.
 
 Phase 16.1 adds a trusted picker tooltip, computed accessibility fields, incremental branches, direct workflow insertion and confirmed structured exports. See [Inspector usage and limits](docs/phase16-acceptance.md#phase-161-candidate).
+
+## Phase 19 candidate
+
+[Investigate a loopback page](docs/developer-workspace.md) using optional Network capture, Diagnostics, local observations and reviewed exports. See [acceptance limits](docs/phase19-acceptance.md).

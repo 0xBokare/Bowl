@@ -4,3 +4,7 @@ A passive observation and controlled local validation workspace, not a comprehen
 Forms: main document, up to 40 forms/40 controls each, label/ARIA-name approximation, type, method, required, disabled, readonly, maxLength, pattern presence and autocomplete classification. Never reads field values. Form action origin only; JavaScript submission behavior, submitter overrides, shadow forms and frame forms are not exhaustively analyzed. HTTP password form action is a contextual potential weakness, not proof of data submission. Storage overview shows localStorage/sessionStorage entry counts only, no keys or values. No IndexedDB or cache contents.
  
 Transport: observed HTTP subresource requests, mixed-content block reason, HTTPS→HTTP redirect hops and limited TLS protocol/certificate validity metadata. Distinguishes failed/cancelled/finished requests. Missing TLS metadata is not proof of insecurity. Normal certificate validation remains enabled. See https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content .
+
+## Phase 19 evidence
+
+[Use the loopback exercise](developer-workspace.md) to compare current-document data. Start Network before reload. Timing phases may be absent. The 200-row capture can evict earlier requests. Report-only CSP does not enforce a policy. A finding needs manual review.

@@ -19,3 +19,7 @@ Added scoped warning classification, 200 events, 60 samples and a five-minute li
 ## 19J–L
 
 Added expiring review snapshots, bounded text PDF, inert HTML, CSV and JSON export through existing atomic writes. Twenty-seven commands use a diagnostic capability separate from the extension and external client allowlists. UI measurements use read-only observations outside the execution lock. Approval and file selection still use the lock. Browser syntax passed. Corrected duplicated documentation during command generation. Native tests and final CI pending.
+
+## 19M–O
+
+Six diagnostic tests passed including loopback responses, retention and revocation boundaries. Typecheck and renderer build passed with the existing large bundle warning. Added native screenshots, packaged checks and documentation. Resume from the Phase 19 branch tip, inspect the draft Actions logs for that exact SHA and synchronize SDK protocol/pin.json before timed qualification. See phase19-acceptance.md for gaps.

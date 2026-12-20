@@ -4,3 +4,7 @@ Start capture explicitly in Network or with `network start` on a normal tab. Ret
 Commands: network start, pause, stop, status, list, clear, info <numeric ID>, filter <key=value> (query, method, type, status, sort; quote an argument containing spaces), export. Example: network filter type=Fetch sort=duration. Pause and stop disable Network domain and mark pending records incomplete; start resumes future events. Clear drops retained rows and in-flight correlation, not browser cache. IDs are synthetic per-tab monotonic numeric IDs. Redirects have distinct rows linked by redirectFrom. Failure, cancellation, cache and encoded transferred bytes are observed CDP metadata; unavailable values are null. Timing values are observed offsets, not calculated DNS/TLS estimates. Limits: 200 retained requests per tab, eviction counters and 1 MiB export limit. No cross-origin target auto-attachment; service workers, caches and out-of-process frames may have incomplete visibility. CDP detachment/crash stops capture. Tabs do not share data. On disposal/shutdown capture data is dropped.
  
 CDP Network domain reference: https://chromedevtools.github.io/devtools-protocol/tot/Network/ .
+
+## Phase 19 evidence
+
+[Use the loopback exercise](developer-workspace.md) to compare current-document data. Start Network before reload. Timing phases may be absent. The 200-row capture can evict earlier requests. Report-only CSP does not enforce a policy. A finding needs manual review.
