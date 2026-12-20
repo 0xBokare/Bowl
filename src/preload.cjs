@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('zero',{
   paste:()=>ipcRenderer.invoke('zero:paste'),
   getState:()=>ipcRenderer.invoke('zero:get-state'),
   onState:fn=>{const listener=(_event,state)=>fn(state);ipcRenderer.on('zero:state',listener);return ()=>ipcRenderer.removeListener('zero:state',listener);},
+  onPreferences:fn=>{const listener=()=>fn();ipcRenderer.on('zero:preferences',listener);return()=>ipcRenderer.removeListener('zero:preferences',listener);},
   getSettings:()=>ipcRenderer.invoke('zero:get-settings'),
   saveSettings:settings=>ipcRenderer.invoke('zero:save-settings',settings),
   getLibrary:()=>ipcRenderer.invoke('zero:get-library'),

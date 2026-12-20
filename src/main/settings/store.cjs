@@ -6,7 +6,9 @@ const {settingsSchema,defaults,librarySchema,webURL}=require('../ipc/contracts.c
 function read(file,schema,fallback){
   try{
     if(fs.statSync(file).size>2_000_000)return structuredClone(fallback);
-    const parsed=schema.safeParse(JSON.parse(fs.readFileSync(file,'utf8')));
+    const saved=JSON.parse(fs.readFileSync(file,'utf8'));
+    if(schema===settingsSchema && saved && typeof saved==='object'&&!Array.isArray(saved)&&!settingsSchema.shape.searchEngine.safeParse(saved.searchEngine).success)saved.searchEngine=defaults.searchEngine;
+    const parsed=schema.safeParse(saved);
     return parsed.success?parsed.data:structuredClone(fallback);
   }catch{return structuredClone(fallback);}
 }

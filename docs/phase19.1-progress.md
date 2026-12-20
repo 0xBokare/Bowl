@@ -13,3 +13,7 @@ Reference review on 20 December 2026 used [desktop shortcuts](https://support.go
 - [ ] N–O · Native inspection, compatibility, packaging and final runs
 
 Resume on phase-19.1/browser-ui-redesign and phase-19.1/browser-ui-compatibility. Repin the SDK after the browser head settles. Check Actions for each exact commit.
+
+## B–E
+
+Implemented shared provider routing, Yandex fresh defaults, safe saved-provider migration, system theme following, compact chrome, local editable shortcuts, an optional Home button and bookmarks bar. The legacy unpackaged prototype no longer sends searches. Typecheck and all 12 navigation and settings tests passed. Verify packaged surfaces and SDK navigation next.

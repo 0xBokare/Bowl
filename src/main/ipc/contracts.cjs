@@ -1,3 +1,4 @@
+const providers=require('../../shared/providers.json');
 'use strict';
 const {z}=require('zod');
 const webURL=z.string().max(2048).refine(value=>{
@@ -5,9 +6,9 @@ const webURL=z.string().max(2048).refine(value=>{
 },'Expected an HTTP(S) URL without credentials');
 const settingsSchema=z.strictObject({
   homepage:webURL,
-  startupMode:z.enum(['new','restore']).default('new'),
-  searchEngine:z.enum(['duckduckgo','google','bing']),
-  theme:z.enum(['dark','light']),
+  startupMode:z.enum(['new','restore','home']).default('new'),
+  searchEngine:z.enum(Object.keys(providers)),
+  theme:z.enum(['dark','light']),followSystem:z.boolean().default(false),showHome:z.boolean().default(false),bookmarksBar:z.boolean().default(false),showShortcuts:z.boolean().default(true),reduceMotion:z.boolean().default(false),highContrast:z.boolean().default(false),shortcuts:z.array(z.strictObject({name:z.string().trim().min(1).max(36),url:webURL})).max(8).default([]),
   terminalFontSize:z.number().int().min(11).max(24),
   inspectorVisible:z.boolean(),
   inspectorWidth:z.number().int().min(240).max(600),
@@ -17,7 +18,7 @@ const settingsSchema=z.strictObject({
   onboardingDismissed:z.boolean().default(false),
   defaultZoom:z.number().min(0.75).max(2)
 });
-const defaults=Object.freeze({homepage:'https://duckduckgo.com/',startupMode:'new',searchEngine:'duckduckgo',theme:'dark',terminalFontSize:13,inspectorVisible:true,inspectorWidth:320,terminalHeight:230,activityCollapsed:false,rememberHistory:true,onboardingDismissed:false,defaultZoom:1});
+const defaults=Object.freeze({homepage:'https://yandex.com/',startupMode:'new',searchEngine:Object.keys(providers)[0],followSystem:false,showHome:false,bookmarksBar:false,showShortcuts:true,reduceMotion:false,highContrast:false,shortcuts:[],theme:'dark',terminalFontSize:13,inspectorVisible:true,inspectorWidth:320,terminalHeight:230,activityCollapsed:false,rememberHistory:true,onboardingDismissed:false,defaultZoom:1});
 const expectedContextSchema=z.strictObject({tabId:z.number().int().positive(),documentId:z.string().min(1).max(256)});
 function requireContext(tab,input){if(input===undefined)return;const expected=expectedContextSchema.parse(input);if(tab.id!==expected.tabId||tab.refs.document!==expected.documentId)throw Error('Active document changed before dispatch');}
 const commandSchema=z.string().min(1).max(4096);
