@@ -6,6 +6,12 @@ on:
       - package-lock.json
       - src/main/sessions/security.cjs
       - tests/stability-probe.cjs
+      - tests/https-fixture.cjs
+      - tests/diagnostics.test.cjs
+      - src/core/diagnostics/**
+      - src/renderer/diagnostics/**
+      - src/core/network/**
+      - src/renderer/network/**
       - tests/phase8-desktop.cjs
       - tests/browser-native.cjs
       - tests/native-browser-dialog.cjs
