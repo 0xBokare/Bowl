@@ -74,7 +74,9 @@ test("100 sessions drain samplers, listeners, review authority and capture histo
     await ask(t, "diagnostics start");
     await ask(t, "performance start", ["2"]);
     const s = d.session(t);
+    assert.equal((await ask(t, "diagnostics status")).sampling, true);
     await ask(t, "performance stop");
+    assert.equal((await ask(t, "diagnostics status")).sampling, false);
     assert.equal(s.interval, null);
     await ask(t, "diagnostics stop");
     assert.equal(t.contents.listenerCount("console-message"), 0);

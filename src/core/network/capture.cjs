@@ -5,6 +5,7 @@ const TYPES=['Document','Stylesheet','Image','Media','Font','Script','TextTrack'
 const METHODS=['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS','CONNECT','TRACE'];
 const known=(v,values,fallback='Other')=>values.includes(v)?v:fallback;
 const number=v=>Number.isFinite(v)&&v>=0?Math.min(v,Number.MAX_SAFE_INTEGER):null;
+function matchesSubject(raw,name){try{return raw&&name?new URL(raw).hostname===String(name).toLowerCase():null}catch{return null}}
 function originOf(raw){try{const u=new URL(raw);return ['http:','https:','ws:','wss:'].includes(u.protocol)?u.origin.slice(0,256):null;}catch{return null;}}
 function sanitizedURL(raw){const origin=originOf(raw);if(!origin)return '[non-HTTP resource]';try{return origin+(new URL(raw).pathname==='/'?'/':'/[path redacted]');}catch{return origin;}}
 const CONTROLS=['content-security-policy-report-only','content-security-policy','strict-transport-security','x-content-type-options','referrer-policy','permissions-policy','x-frame-options','cross-origin-opener-policy','cross-origin-resource-policy','cross-origin-embedder-policy'];
@@ -40,7 +41,7 @@ class Capture{
  row.phases={dnsMs:delta(t?.dnsStart,t?.dnsEnd),connectMs:delta(t?.connectStart,t?.connectEnd),secureMs:delta(t?.sslStart,t?.sslEnd),firstHeaderMs:base!==null&&end!==null?delta(0,base+end):null,downloadMs:null};
  if(row.type==='Document'&&p.securityDetails){
  const d=p.securityDetails;
- row.certificate={subjectMatchesHost:row.origin&&d.subjectName?row.origin.split('//')[1]===d.subjectName:null,issuer:typeof d.issuer==='string'&&/^[a-zA-Z0-9 .,'()&-]{1,96}$/.test(d.issuer)?d.issuer:null};
+ row.certificate={subjectMatchesHost:matchesSubject(row.origin,d.subjectName),issuer:typeof d.issuer==='string'&&/^[a-zA-Z0-9 .,'()&-]{1,96}$/.test(d.issuer)?d.issuer:null};
  }
  row.tls=tls(p.securityDetails);row.securityState=known(p.securityState,['secure','insecure','neutral','broken','unknown'],'unknown');}
  finish(row,ts,state){row.durationMs=number(ts-row.start)===null?null:Math.round((ts-row.start)*100000)/100;row.state=state;

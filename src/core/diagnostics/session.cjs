@@ -177,6 +177,8 @@ function note(t, result) {
 function status(s) {
   return {
     observing: !!s.onMessage,
+    sampling: !!s.interval,
+    retainedSamples: s.samples.length,
     retained: s.events.length,
     discarded: s.discarded,
     limit: 200,
@@ -185,7 +187,7 @@ function status(s) {
     scope: s.id,
   };
 }
-function sample(t, s, { app, win, tabs, jobs }) {
+function sample(t, s, { app, win, tabs, jobs, terminalCount, clientCount }) {
   const metrics = app.getAppMetrics(),
     mem = process.memoryUsage();
   const byPid = (id) => metrics.find((x) => x.pid === id);
@@ -204,6 +206,10 @@ function sample(t, s, { app, win, tabs, jobs }) {
     processes: metrics.length,
     normalTabs: [...tabs.values()].filter((x) => !x.private).length,
     activeJob: jobs.has(t.id),
+    extensionActive: jobs.get(t.id)?.name?.startsWith("extension ") ?? false,
+    workflowActive: jobs.get(t.id)?.name?.startsWith("workflow ") ?? false,
+    automationClients: clientCount?.() ?? null,
+    terminalSessions: terminalCount?.() ?? null,
     consoleObservers: Number(!!s.onMessage),
     capture: t.network.mode,
   };

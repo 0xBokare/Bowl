@@ -485,6 +485,10 @@ export function Diagnostics({
               </>
             )}
             <h3>Navigation · local observation</h3>
+            <p>
+              Paint and layout shifts are provisional. Long tasks cover the
+              retained browser buffer. Missing entries mean unavailable.
+            </p>
             <Metrics data={state?.performance} />
             <Metrics data={state?.network} />
             <Metrics data={state?.network.types} />
@@ -569,7 +573,9 @@ export function Diagnostics({
             <Metrics data={state.accessibility} />
             <p>
               Heuristic checks only. Use Elements to inspect computed names,
-              highlight a node and test keyboard behavior manually.
+              highlight a node and test keyboard behavior manually. Repair
+              missing label or description targets, then check focus order.
+              Custom buttons need keyboard activation.
             </p>
             <button onClick={() => open("browser")}>Open Inspector</button>
           </>
@@ -581,6 +587,8 @@ export function Diagnostics({
             </p>
             <Metrics data={state.privacy.sites} />
             <Metrics data={state.privacy.permissions} />
+            <Metrics data={state.application.cookies} />
+            <Metrics data={state.application} />
             {main && (
               <button
                 onClick={() =>

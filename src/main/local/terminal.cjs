@@ -61,6 +61,6 @@ function createTerminalManager({changed=()=>{},spawnProcess=spawn,preferences={}
  async function closeAll(){const result=await Promise.allSettled([...sessions.keys()].map(close));if(result.some(r=>r.status==='rejected'))throw Error('Some terminal processes could not be confirmed stopped');}
  function restart(id){const s=get(id);if(s.status!=='exited')throw Error('Close running terminal before restart');if(s.cleanup==='unconfirmed')throw Error('Cleanup unconfirmed; inspect external processes and dismiss session before starting another');start(s);select(id);}
  async function shutdown(){closing=true;clearTimeout(timer);await closeAll();}
- return {state,create,select,setProfile,setPreferredProfile,read,input,resize,rename,stop,close,restart,closeAll,shutdown,get,available,visible,split,move,arrange,maximize,size};
+ return {count:()=>sessions.size,state,create,select,setProfile,setPreferredProfile,read,input,resize,rename,stop,close,restart,closeAll,shutdown,get,available,visible,split,move,arrange,maximize,size};
 }
 module.exports={createTerminalManager,profiles,available,outputFilter,helperPath,hostEnvironment,inspectInterpreter};

@@ -74,6 +74,8 @@ async function execute(t, action, args, signal, host) {
         history: structuredClone(s.samples),
       };
     case "performance reset":
+      clearInterval(s.interval);
+      s.interval = null;
       s.samples = [];
       s.review = null;
       return { samples: 0 };
@@ -93,9 +95,13 @@ async function execute(t, action, args, signal, host) {
           try {
             if (!active(t) || log.session(t) !== s) throw Error();
             log.sample(t, s, host);
-            if (--left === 0) clearInterval(s.interval);
+            if (--left === 0) {
+              clearInterval(s.interval);
+              s.interval = null;
+            }
           } catch {
             clearInterval(s.interval);
+            s.interval = null;
           }
         },
         Number(seconds) * 1000,

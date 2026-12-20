@@ -21,6 +21,45 @@ async function measure() {
         ? resources.filter((x) => x.renderBlockingStatus === "blocking").length
         : null,
   };
+  // Drain buffered entries synchronously. No observer remains in the page.
+  function buffered(type) {
+    if (!globalThis.PerformanceObserver?.supportedEntryTypes.includes(type))
+      return null;
+    const observer = new PerformanceObserver(() => {});
+    try {
+      observer.observe({ type, buffered: true });
+      return observer.takeRecords();
+    } catch {
+      return null;
+    } finally {
+      observer.disconnect();
+    }
+  }
+  const paints = buffered("largest-contentful-paint"),
+    shifts = buffered("layout-shift"),
+    tasks = buffered("longtask");
+  navigation.provisionalLargestPaintMs = metric(paints?.at(-1)?.startTime);
+  navigation.bufferedLongTasks = tasks?.length ?? null;
+  navigation.longestTaskMs =
+    tasks?.reduce((max, x) => Math.max(max, Math.round(x.duration)), 0) ?? null;
+  navigation.provisionalLayoutShift = null;
+  if (shifts) {
+    let first = 0,
+      last = 0,
+      total = 0,
+      peak = 0;
+    for (const e of shifts) {
+      if (e.hadRecentInput) continue;
+      if (e.startTime - last >= 1000 || e.startTime - first >= 5000 || !total) {
+        first = e.startTime;
+        total = 0;
+      }
+      last = e.startTime;
+      total += e.value;
+      peak = Math.max(peak, total);
+    }
+    navigation.provisionalLayoutShift = Math.round(10000 * peak) / 10000;
+  }
   const storage = {
     localEntries: null,
     sessionEntries: null,
@@ -59,6 +98,9 @@ async function measure() {
     missingLanguage: !document.documentElement.lang,
     landmarks: 0,
     positiveTabIndex: 0,
+    brokenLabelReferences: 0,
+    brokenDescriptionReferences: 0,
+    unfocusableCustomButtons: 0,
     truncated: false,
   };
   let last = 0;
@@ -72,6 +114,26 @@ async function measure() {
     if (n.matches("img:not([alt])")) accessibility.missingAlt++;
     if (n.matches("main,nav,header,footer,aside,[role=main],[role=navigation]"))
       accessibility.landmarks++;
+    for (const [attr, key] of [
+      ["aria-labelledby", "brokenLabelReferences"],
+      ["aria-describedby", "brokenDescriptionReferences"],
+    ]) {
+      const refs = n.getAttribute(attr);
+      if (refs === null) continue;
+      if (refs.length > 512) {
+        accessibility.truncated = true;
+        continue;
+      }
+      const ids = refs.trim().split(/\s+/);
+      if (ids.length > 16) accessibility.truncated = true;
+      if (ids.slice(0, 16).some((id) => !document.getElementById(id)))
+        accessibility[key]++;
+    }
+    if (
+      n.matches("[role=button]:not(button):not([aria-disabled=true])") &&
+      n.tabIndex < 0
+    )
+      accessibility.unfocusableCustomButtons++;
     if (n.tabIndex > 0) accessibility.positiveTabIndex++;
     if (/^H[1-6]$/.test(n.tagName)) {
       const h = Number(n.tagName[1]);

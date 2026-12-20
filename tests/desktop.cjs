@@ -790,6 +790,9 @@ const snapshot19=await ok('diagnostics refresh');
 assert(snapshot19.sections.application.cookies.observed>0);
 assert(snapshot19.sections.security.policies.available);
 assert(snapshot19.sections.accessibility.scanned>0);
+assert('provisionalLayoutShift' in snapshot19.sections.performance);
+assert('bufferedLongTasks' in snapshot19.sections.performance);
+assert.equal(typeof (await ok('performance overview')).latest.terminalSessions,'number');
 assert(!JSON.stringify(snapshot19).includes('fixture-secret-592'));
 await ok('performance overview');
 await ui('document.querySelector("[title=Diagnostics]").click()');
@@ -816,6 +819,20 @@ const out19=path.join(profile,'observations.json'),save19=run('report export '+p
 try{await workflowDialog(/Save reviewed Bowl diagnostics/i,out19,true);assert((await save19).ok)}catch(e){nativeKey('Escape');await save19.catch(()=>{});throw e}
 assert.deepEqual(JSON.parse(fs.readFileSync(out19,'utf8')),preview19.report);
 assert.equal((await run('report export '+preview19.id+' json')).code,'INVALID_ARGUMENTS');
+const exported19 = new BrowserWindow({show:false,width:1100,height:800,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
+try{
+ const rendered19 = path.join(profile,'observations.html');
+ const htmlPreview19=await ok('report preview performance');
+ const htmlSave19=run('report export '+htmlPreview19.id+' html');
+ await workflowDialog(/Save reviewed Bowl diagnostics/i,rendered19,true);
+ assert((await htmlSave19).ok);
+ await exported19.loadFile(rendered19);
+ assert.deepEqual(JSON.parse(await exported19.webContents.executeJavaScript('document.querySelector("pre").textContent')),htmlPreview19.report);
+ const capture19=await exported19.webContents.capturePage();
+ assert(!capture19.isEmpty());
+ fs.writeFileSync(path.resolve('test-diagnostics/bowl-phase19-export.png'),capture19.toPNG());
+}finally{exported19.destroy()}
+
 await ok('diagnostics stop');
 assert.equal(workflowPage.listenerCount('console-message'),initialListeners19);
 console.log('DIAGNOSTICS_NATIVE_PASS',performance.now()-diagStart19);

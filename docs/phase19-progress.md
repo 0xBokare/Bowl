@@ -23,3 +23,7 @@ Added expiring review snapshots, bounded text PDF, inert HTML, CSV and JSON expo
 ## 19M–O
 
 Six diagnostic tests passed including loopback responses, retention and revocation boundaries. Typecheck and renderer build passed with the existing large bundle warning. Added native screenshots, packaged checks and documentation. Resume from the Phase 19 branch tip, inspect the draft Actions logs for that exact SHA and synchronize SDK protocol/pin.json before timed qualification. See phase19-acceptance.md for gaps.
+
+## 19O follow-up
+
+At 1bae341, packaged diagnostics passed for unpacked and extracted Linux. Follow-up adds sampler state, session counts, buffered document metrics, ARIA reference checks, a bounded rendering fixture and evidence for actual HTTPS and an exported report. Repeat native and timed SDK runs on the new head. The earlier runs cannot qualify these changes.

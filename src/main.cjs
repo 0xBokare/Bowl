@@ -67,7 +67,7 @@ const {clearFind}=require('./main/browser/find.cjs');
 const {installEditing,installPageShortcuts}=require('./main/browser/editing.cjs');
 const {iconData}=require('./main/browser/favicon.cjs');
 const {clampBounds}=require('./main/browser/viewport.cjs');
-let layout,terminalSync=()=>{},terminalClose=()=>false;
+let terminalCount=()=>0,layout,terminalSync=()=>{},terminalClose=()=>false;
 let libraryRequest,automation,win,downloads,permissions,printing,sessionStore,store,workflowStore,scriptStore,extensionStore,gateway,active=0,next=1,revision=0,closing=false;const tabs=new Map(),closedTabs=[],privatePurges=new Set();let bounds={x:0,y:0,width:0,height:0};
 function dialogWindow(){const focused=BrowserWindow.getFocusedWindow();return focused&&layout&&[...layout.windows.values()].includes(focused)?focused:win;}
 const eligible=t=>!!t&&!closing&&!t.retiring&&!t.contents.isDestroyed()&&t.isInteractive()&&!executor.jobs.has(t.id)&&!executor.recoveries.has(t.id);
@@ -295,7 +295,7 @@ for(const format of ['json','csv'])cmd('export '+format,0,0,(t,_,signal)=>export
 cmd('element search',1,1,async(t,[query])=>{const {filterElements}=await import('./shared/element-filter.mjs');return filterElements(t.refs.list(),{query});},{capabilities:['page.read'],sensitive:true});
 cmd('element filter',1,8,async(t,args)=>{const {filterElements,parseFilters}=await import('./shared/element-filter.mjs');let opts;try{opts=parseFilters(args);}catch(e){throw new CommandError('INVALID_ARGUMENTS',e.message);}const rows=filterElements(t.refs.list(),opts.filters);return {total:rows.length,offset:opts.offset,elements:rows.slice(opts.offset,opts.offset+opts.limit)};},{capabilities:['page.read'],sensitive:true});
 function diagnostic(t,action,args,signal){
- return diagnostics.execute(t,action,args,signal,{app,win,tabs,jobs:executor.jobs,dialog,window:dialogWindow,permissions,active:x=>!closing&&active===x.id&&tabs.get(x.id)===x});
+ return diagnostics.execute(t,action,args,signal,{app,win,tabs,terminalCount,clientCount:()=>automation?.clientCount(t.id)??0,jobs:executor.jobs,dialog,window:dialogWindow,permissions,active:x=>!closing&&active===x.id&&tabs.get(x.id)===x});
 }
 cmd('diagnostics start',0,0,(t,a,s)=>diagnostic(t,'diagnostics start',a,s),{capabilities:['diagnostics.read'],description:'Start five-minute console observation'});
 cmd('diagnostics stop',0,1,(t,a,s)=>diagnostic(t,'diagnostics stop',a,s),{capabilities:['diagnostics.read'],description:'Current document · diagnostics stop',observation:true});
@@ -377,6 +377,7 @@ const terminalIpc=registerIpc({ipcMain,win,layout,Menu,clipboard,store,downloads
 automation=createAutomationServer({adapter:createAutomationAdapter({gateway,workflowStore,tabs,current,isActive:id=>active===id,isClosing:()=>closing,executor,dialog,window:()=>win,state,version:require('../package.json').version}),changed:state});
 registerAutomation({ipcMain,win,server:automation,isClosing:()=>closing});
 const local=registerLocal({ipcMain,win,layout,dialog,shell,html:path.join(__dirname,'renderer-dist','index.html'),profileDir:app.getPath('userData'),isClosing:()=>closing});
+terminalCount=local.terminalCount;
 libraryRequest=registerWorkflowLibrary({isStudio:e=>!closing&&layout.groupToolVisible(layout.role(e),'extensions'),ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>!isTrustedSender(win.webContents,e),dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace'&&layout.visible('workspace')||layout.groupToolVisible(layout.role(e),'workflows'))});
 registerScriptLibrary({ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>!isTrustedSender(win.webContents,e),dialog,executor,current,store:scriptStore,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace'&&layout.visible('workspace')||layout.groupToolVisible(layout.role(e),'scripts'))});
 win.on('resize',()=>{if(!closing&&tabs.has(active)&&!current().retiring){const b=clampBounds(bounds,win.getContentSize());displayPage(current(),b);layout?.setViewport(b);}});

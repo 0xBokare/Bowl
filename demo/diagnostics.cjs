@@ -5,7 +5,7 @@ const page = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Bowl d
 <main><h1>Local diagnostics lab</h1><p>All data is synthetic. Open Diagnostics and choose Observe before generating events.</p>
 <div id="shift"></div><img src="/square.svg" alt="Blue square" width="24" height="24">
 <button id="run">Generate requests and warnings</button>
-<button id="error">Raise test exception</button>
+<button id="render">Render a slow sample</button> <button id="error">Raise test exception</button>
 <p><label>Labelled input <input></label> <input></p>
 <output id="result"></output><p><a href="/report-only">Report-only policy</a> · <a href="/">Enforced policy</a></p></main></html>`;
 const js = `
@@ -15,6 +15,15 @@ document.querySelector('#run').onclick=async()=>{
  setTimeout(()=>document.querySelector('#shift').textContent='Delayed content moved the controls.',240);
  const replies=await Promise.all(['/ok','/redirect','/missing','/failure','/slow','/square.svg'].map(async path=>(await fetch(path)).status));
  document.querySelector('#result').textContent=replies.join(' · ');
+};
+document.querySelector('#render').onclick=()=>{
+ const fragment=document.createDocumentFragment();
+ for(let i=0;i<400;i++){
+  const row=document.createElement('div');
+  row.textContent='Generated item '+(i+1);fragment.append(row);
+ }
+ document.querySelector('#result').replaceChildren(fragment);
+ setTimeout(()=>document.querySelector('#shift').textContent='Larger delayed sample. '.repeat(30),800);
 };
 document.querySelector('#error').onclick=()=>{throw Error('Synthetic exception')};
 `;
