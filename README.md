@@ -8,8 +8,6 @@
 
 Fresh profiles use **Yandex**. Existing valid choices are preserved. Visit **Settings → Search engine** to select Yandex, Google, DuckDuckGo or Bing. [Interface guide](docs/browser-interface.md) · [Settings](docs/settings.md) · [Visual evidence and scope](docs/phase19.1-acceptance.md)
 
-![Bowl new tab in the dark theme](docs/assets/phase191/home-dark.png)
-
 [Extension Studio](docs/extension-studio.md) builds local declarative extensions. [Manage packages](docs/extension-manager.md) and [review qualification](docs/phase18-acceptance.md).
 
 [Automation Studio](docs/automation-studio.md) edits reviewed workflow v2 programs as connected blocks or JSON. See [qualification scope](docs/phase17-acceptance.md).
@@ -20,6 +18,8 @@ Fresh profiles use **Yandex**. Existing valid choices are preserved. Visit **Set
 [Documentation](docs/README.md) · [Install](docs/getting-started/installation.md) · [Quick start](docs/getting-started/quick-start.md) · [Commands](docs/reference/terminal-commands.md) · [Architecture](docs/developer-guide/architecture.md) · [Security](SECURITY.md)
 
 ## Overview
+
+![Bowl new tab in the dark theme](docs/assets/phase191/home-dark.png)
 
 Use a browser and a command-driven workspace in the same application: inspect a page's semantic elements, interact with reviewed targets, extract bounded datasets, inspect network metadata and run declarative workflows or local extensions. The project is designed for developers, automation learners and authorized security practitioners. It is not a replacement for a general-purpose browser, proxy or penetration-testing suite.
 

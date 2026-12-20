@@ -23,3 +23,7 @@ The images below are original source-build captures from [ba2fe70](https://githu
 ## Boundaries
 
 The portable build uses one main window, private tabs, a bounded library and in-session pins. Downloads expands in place. Shell destinations have no independent web history, reload lifecycle or remote API. Search and command screening is conservative. No arbitrary provider templates, password vault, autofill, cloud account, OS registration or translation service. Camera, microphone and geolocation remain blocked. See [design system](design-system.md) and [browser interface](browser-interface.md).
+
+## Qualification history
+
+Native Electron and both packaged forms passed automation on [88d73ef](https://github.com/0xBokare/zero-brouser/actions/runs/50638105933). The [visual run](https://github.com/0xBokare/zero-brouser/actions/runs/50638105984) exposed a new Markdown screenshot inside the independently rendered logo header. The launch capture now belongs to Overview. The existing single-logo expectation, offline asset policy and capture assertions remain intact. Recheck the final commit separately.
