@@ -51,3 +51,34 @@ body :is(button,a,select,input,textarea,[tabindex]):focus-visible{outline:var(--
 .home-page .link-form button.primary{background:var(--action);color:var(--on-action)}
 @media(max-height:540px){#viewport .home-page{padding:10px;flex-direction:column;justify-content:flex-start}.home-content{gap:9px}.home-page footer{position:static}}
 @container(max-width:490px){.home-page footer{position:static}#viewport .home-page{flex-direction:column;padding:14px}.home-content{gap:12px}}
+.preferences.settings-workspace{container-type:inline-size;display:flex;flex-direction:column;flex:1;align-self:stretch;width:100%;min-height:0;height:100%;overflow:hidden;gap:0;padding:0;background:var(--paper);color:var(--text);text-align:left;font-size:var(--body)}
+.preferences [hidden]{display:none!important}
+.preferences>header{display:flex;align-items:center;gap:12px;background:var(--chrome);padding:12px 24px;border-bottom:1px solid var(--hairline)}
+.preferences>header h1{font-size:21px;font-weight:550;margin:0;min-width:168px}
+.preferences>header label{display:flex;align-items:center;gap:10px;flex:1;max-width:610px;background:var(--field);border-radius:var(--pill);padding-inline:16px;height:38px;color:var(--secondary)}
+.preferences>header label:focus-within{outline:var(--ring)}
+.preferences>header label input[type=search]{border:0;background:none;flex:1;outline:0;min-width:0}
+.pref-layout{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:0;flex:1}
+.pref-layout>nav{padding:12px 8px;display:flex;flex-direction:column;gap:1px;overflow:auto;border-right:1px solid var(--hairline)}
+.pref-layout>nav button,.pref-results button{background:none;border:0;text-align:left;flex:none;padding:9px 15px;color:var(--secondary);border-radius:var(--pill);font-size:13px;min-height:36px;justify-content:start}
+.pref-layout>nav button:hover,.pref-results button:hover{background:var(--hover)}
+.pref-layout>nav button[aria-current=page]{background:var(--selected);color:var(--action);font-weight:600}
+.pref-layout>main{overflow:auto;min-width:0;padding:18px max(22px,calc((100% - var(--reader))/2)) 60px;display:block}
+.pref-mobile{display:none}
+.pref-heading{display:flex;align-items:center;gap:6px;margin-bottom:14px}
+.pref-heading h2,.pref-results h2{font-size:20px;font-weight:550;margin:0 8px}
+.pref-heading button{background:none;border:none;padding:7px;border-radius:50%}
+.pref-layout>main form,.pref-layout>main .settings-group,.pref-results{background:var(--chrome);border-radius:14px;padding:12px 20px;border:0;display:grid;gap:12px;margin:0 0 12px;min-width:0;overflow-wrap:anywhere}
+.pref-layout .pref-section .settings-group{padding:12px 0;border-top:1px solid var(--hairline);border-radius:0}
+.pref-section>label,.pref-section>div>label{min-height:52px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:9px 0}
+.pref-section>label+label{border-top:1px solid var(--hairline)}
+.pref-section :is(input[type=url],select,input[type=range]){width:min(340px,100%);padding:7px 10px;accent-color:var(--action)}
+.pref-section p,.preferences .settings-group p{color:var(--secondary);line-height:1.55;font-size:13px;margin:8px 0}
+.pref-section button{margin:6px 8px 6px 0;min-height:32px;color:var(--action);padding-inline:14px;border:1px solid var(--hairline);border-radius:var(--pill)}
+.pref-layout button.primary{justify-self:end;min-height:34px;background:var(--action);color:var(--on-action);border-radius:var(--pill);border:0;padding:7px 16px}
+.preferences .pref-toggle input[type=checkbox]{appearance:none;display:inline-block;flex:none;width:38px;height:22px;border-radius:var(--pill);padding:2px;border:1px solid var(--secondary);background:var(--field);cursor:pointer}
+.pref-toggle input::after{content:"";display:block;width:16px;height:16px;background:var(--secondary);border-radius:50%;transition:transform var(--fast)}
+.preferences .pref-toggle input[type=checkbox]:checked{background:var(--action);border-color:var(--action)}
+.pref-toggle input:checked::after{transform:translateX(16px);background:var(--on-action)}
+.pref-results mark{background:var(--action);color:var(--on-action);border-radius:2px}
+@container(max-width:740px){.pref-layout{grid-template-columns:minmax(0,1fr)}.pref-layout>nav{display:none}.pref-mobile{display:block;margin-bottom:12px;width:100%;padding:7px}.pref-layout>main{padding:12px}.preferences>header{padding:8px 12px}.preferences>header h1{min-width:0;font-size:17px}.preferences>header label{min-width:0}}

@@ -17,3 +17,7 @@ Resume on phase-19.1/browser-ui-redesign and phase-19.1/browser-ui-compatibility
 ## B–E
 
 Implemented shared provider routing, Yandex fresh defaults, safe saved-provider migration, system theme following, compact chrome, local editable shortcuts, an optional Home button and bookmarks bar. The legacy unpackaged prototype no longer sends searches. Typecheck and all 12 navigation and settings tests passed. Verify packaged surfaces and SDK navigation next.
+
+## F
+
+Added 18 searchable categories, local category history, validated settings routes, immediate toggles, system as the fresh-profile theme and explicit preference reset. Existing theme selections remain fixed. System registration, cloud services and credential storage stay unavailable. Typecheck and renderer build passed before native qualification.

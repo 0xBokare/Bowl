@@ -1,6 +1,7 @@
 'use strict';
 // Actual native screenshots with isolated profiles; no production credentials.
 const {app,BrowserWindow}=require('electron');
+require('electron').nativeTheme.themeSource='dark'; // Deterministic OS theme for both logo comparisons.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict'),{execFileSync,spawn}=require('node:child_process');
 const root=path.resolve(process.argv[2]||'.'),label=process.argv[3];
 assert(['before','after'].includes(label));const output=path.resolve('test-diagnostics','bowl-visual');

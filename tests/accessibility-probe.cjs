@@ -48,6 +48,7 @@ async function main(){
  await ui('window.zero.layout({action:"tool",tool:"settings"})');
  await until(()=>ui('Boolean(document.querySelector("select[aria-label=Theme]"))'));
  const colors=async()=>ui('(()=>{const s=getComputedStyle(document.documentElement);return Object.fromEntries(["--bg","--surface","--raised","--text","--muted","--accent","--focus"].map(k=>[k,s.getPropertyValue(k).trim()]));})()');
+ await ui('(()=>{const el=document.querySelector("select[aria-label=Theme]");el.value="dark";el.dispatchEvent(new Event("change",{bubbles:true}));})()');await until(()=>ui('document.documentElement.dataset.theme==="dark"'));
  const dark=await colors();const contrast={dark:{text:ratio(dark['--text'],dark['--surface']),muted:ratio(dark['--muted'],dark['--surface']),focus:ratio(dark['--focus'],dark['--surface'])}};
  await ui('(()=>{const el=document.querySelector("select[aria-label=Theme]");el.value="light";el.dispatchEvent(new Event("change",{bubbles:true}));})()');
  await ui('Array.from(document.querySelectorAll(".settings-workspace button")).find(b=>b.textContent==="Save settings").click()');
