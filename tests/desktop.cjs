@@ -414,6 +414,9 @@ await shot17('light');
 await ui('window.zero.layout({action:"tool",tool:"extensions"})');
 await until(()=>ui('document.querySelectorAll(".extension-workspace .library-row").length===9'));
 await screenshot('bowl-phase18-light');
+await ui('window.zero.layout({action:"tool",tool:"diagnostics"})');
+await until(()=>ui('!!document.querySelector(".diagnostics")'));
+await screenshot('bowl-phase19-light');
 await ui(`document.querySelector('[title="Browser"]').click()`);await until(viewMatches);
 // Bounds alone do not prove the compositor has painted the restored page.
 await until(async()=>{
@@ -771,9 +774,52 @@ assert((await ok('network list')).every(r=>r.method!=='POST'),'Local test must n
 const captured=await ok('network status');assert(captured.count>=5);
 const activeBefore=(await ui('window.zero.getState()')).active;const other=await ok('tab new');assert.equal((await ok('network status')).count,0);await ok('tab close '+other);await ok('tab switch '+activeBefore);
 assert.equal((await ok('network status')).count,captured.count);
-const priv=await ok('tab private');await ok('open '+url+'/private-fixture-7-4');await ui('document.querySelector("#terminal").dataset.privateProbe="private-session-marker"');assert.equal((await run('network start')).code,'DENIED');assert.equal((await run('security cookies')).code,'DENIED');assert.equal((await run('extension list')).code,'DENIED');assert.equal((await run('extension install zero.table-exporter')).code,'DENIED');await ok('tab close '+priv);await ok('tab switch '+activeBefore);await until(()=>ui('!document.querySelector("#terminal").dataset.privateProbe'));assert(!(await ui('window.zero.getLibrary()')).history.some(x=>x.url.includes('private-fixture-7-4')));console.log('PHASE7_PRIVACY_REGRESSION private terminal session discarded and history excluded');
+const priv=await ok('tab private');await ok('open '+url+'/private-fixture-7-4');await ui('document.querySelector("#terminal").dataset.privateProbe="private-session-marker"');assert.equal((await run('network start')).code,'DENIED');assert.equal((await run('security cookies')).code,'DENIED');assert.equal((await run('diagnostics start')).code,'DENIED');assert.equal((await run('report preview')).code,'DENIED');assert.equal((await run('extension list')).code,'DENIED');assert.equal((await run('extension install zero.table-exporter')).code,'DENIED');await ok('tab close '+priv);await ok('tab switch '+activeBefore);await until(()=>ui('!document.querySelector("#terminal").dataset.privateProbe'));assert(!(await ui('window.zero.getLibrary()')).history.some(x=>x.url.includes('private-fixture-7-4')));console.log('PHASE7_PRIVACY_REGRESSION private terminal session discarded and history excluded');
 await ok('network pause');const beforePause=(await ok('network status')).count;await workflowPage.executeJavaScript("fetch('/network-delay').then(r=>r.text())");assert.equal((await ok('network status')).count,beforePause);
 await ui('document.querySelector("[title=Network]").click()');await until(()=>ui('document.querySelector(".network-workspace tbody")?.rows.length>0'));await screenshot('zero-phase5-network');
+await ui('document.querySelector(".network-workspace tbody button").click()');
+await until(()=>ui('!!document.querySelector(".network-detail")'));
+await ui('document.querySelector(".network-table").scrollIntoView({block:"start"})');
+await screenshot('bowl-phase19-waterfall');
+const diagStart19=performance.now(),initialListeners19=workflowPage.listenerCount('console-message');
+await ok('diagnostics start');
+await workflowPage.executeJavaScript("console.warn('fixture-secret-592');console.error('Uncaught fixture-secret-592')");
+await until(async()=>(await ok('console errors')).events.length>0);
+await ok('security cookies');
+const snapshot19=await ok('diagnostics refresh');
+assert(snapshot19.sections.application.cookies.observed>0);
+assert(snapshot19.sections.security.policies.available);
+assert(snapshot19.sections.accessibility.scanned>0);
+assert(!JSON.stringify(snapshot19).includes('fixture-secret-592'));
+await ok('performance overview');
+await ui('document.querySelector("[title=Diagnostics]").click()');
+const click19=async name=>until(()=>ui('(()=>{const b=Array.from(document.querySelectorAll(".diagnostics button")).find(x=>x.textContent.trim()==='+JSON.stringify(name)+'&&!x.disabled);if(b)b.click();return !!b})()'));
+await click19('Refresh document');
+await until(()=>ui('document.querySelector(".diagnostics [role=status]")?.textContent.includes("events evicted")'));
+const shot19=async(name,selector='.diagnostics [data-diagnostic]')=>{
+ await ui('new Promise(done=>{document.querySelector('+JSON.stringify(selector)+').scrollIntoView({block:"start"});requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))})');
+ assert(!await ui('document.querySelector(".diagnostics").textContent.includes("fixture-secret-592")'));
+ await screenshot('bowl-phase19-'+name);
+};
+await shot19('console');
+for(const view of ['Performance','Application','Security','Certificate','Cookies','Privacy','Accessibility','Timeline','Reports']){
+ await click19(view);
+ await until(()=>ui('document.querySelector(".diagnostics [data-diagnostic]")?.dataset.diagnostic==='+JSON.stringify(view)));
+ if(view==='Reports'){await click19('Preview report');await until(()=>ui('!!document.querySelector(".diagnostics pre")'))}
+ if(view==='Security')await ui('document.querySelector(".diagnostics details").open=true');
+ await shot19(view.toLowerCase());
+ if(view==='Security')await shot19('policy','.diagnostics details');
+ if(view==='Performance')await shot19('memory','.diagnostics dl');
+}
+const preview19=await ok('report preview network,performance,application,privacy,accessibility,timeline');
+const out19=path.join(profile,'observations.json'),save19=run('report export '+preview19.id+' json');
+try{await workflowDialog(/Save reviewed Bowl diagnostics/i,out19,true);assert((await save19).ok)}catch(e){nativeKey('Escape');await save19.catch(()=>{});throw e}
+assert.deepEqual(JSON.parse(fs.readFileSync(out19,'utf8')),preview19.report);
+assert.equal((await run('report export '+preview19.id+' json')).code,'INVALID_ARGUMENTS');
+await ok('diagnostics stop');
+assert.equal(workflowPage.listenerCount('console-message'),initialListeners19);
+console.log('DIAGNOSTICS_NATIVE_PASS',performance.now()-diagStart19);
+
 await ui('document.querySelector("[title=Security]").click()');await until(()=>ui('document.querySelector(".security-workspace")?.textContent.includes("Reviewed findings")'));await until(()=>ui('document.querySelectorAll(".security-workspace .finding").length>0'));await screenshot('zero-phase5-security');
 assert.equal((await run('security scope')).code,'DENIED','Hidden active scope rejected');
 const networkFile=path.join(profile,'network-export.json');const networkExport=run('network export');

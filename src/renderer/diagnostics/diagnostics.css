@@ -1,0 +1,54 @@
+.diagnostics {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.diagnostics .workflow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  margin-block: 6px;
+}
+.diagnostics [aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: inset 0 -2px currentColor;
+}
+.diagnostics dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 6px 14px;
+  margin: 8px 0;
+}
+.diagnostics dt {
+  opacity: 0.8;
+  font-size: 12px;
+}
+.diagnostics dd {
+  margin: 2px 0;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+.diagnostics figure {
+  display: inline-block;
+  margin: 6px 12px 6px 0;
+  width: min(100%, 280px);
+}
+.diagnostics svg {
+  width: 100%;
+  opacity: 0.8;
+}
+.diagnostics summary {
+  padding: 6px 0;
+  cursor: pointer;
+}
+.diagnostics :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.diagnostics h2 {
+  font-size: 14px;
+}
+.diagnostics pre {
+  white-space: pre-wrap;
+  max-height: 55vh;
+}

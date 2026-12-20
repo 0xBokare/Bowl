@@ -201,6 +201,18 @@ def main():
             until(lambda: button("Enable Automation Server"), "default disabled")
             screenshot("disabled")
             # Exercise the shipped local catalog before any automation transport is enabled.
+            click("Expand workspace")
+            click("Diagnostics")
+            click("Refresh document")
+            click("Performance")
+            click("Start sampling")
+            click("Pause")
+            click("Reports")
+            click("Preview report")
+            until(lambda: button("Export reviewed report…"),"report review")
+            screenshot("diagnostics")
+            click("Expand workspace")
+            print("PACKAGED_DIAGNOSTICS_PASS", LABEL, flush=True)
             click("Open extensions")
             def page_reader():
                 for item in walk():

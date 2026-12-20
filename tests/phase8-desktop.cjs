@@ -170,6 +170,11 @@ await stage('phase11-panel-groups',async()=>{
  try{
  await layoutCall({action:'reset'});await until(viewMatches);const baseline=currentBounds();
  await layoutCall({action:'group-add',tool:'network',side:'left'});const first=(await layoutState()).groups[0].id;await until(()=>ui('!!document.querySelector(".aux-group .network-workspace")'));await until(viewMatches);assert(currentBounds().width<baseline.width);
+ await layoutCall({action:'group-add',tool:'diagnostics',side:'bottom'});
+ await until(()=>ui('!!document.querySelector(".aux-group .diagnostics")'));
+ await screenshot('bowl-phase19-split');
+ await layoutCall({action:'group-remove',id:(await layoutState()).groups.find(g=>g.id!==first).id});
+ await until(viewMatches);
  await layoutCall({action:'group-tab-add',id:first,tool:'security'});await until(()=>ui('!!document.querySelector(".aux-group .security-workspace")'));await layoutCall({action:'group-split',id:first,tool:'security',side:'bottom'});const second=(await layoutState()).groups.find(g=>g.id!==first).id;await until(()=>ui('document.querySelectorAll(".aux-group").length===2'));await until(viewMatches);assert(currentBounds().width<baseline.width&&currentBounds().height<baseline.height);await screenshot('0xowl-phase11-native-split-groups');
  const a=await ui('document.querySelector('+JSON.stringify('.aux-group[data-group-id="'+second+'"] .aux-drag')+').getBoundingClientRect().toJSON()'),b=await ui('document.querySelector('+JSON.stringify('.aux-group-title[data-group-id="'+first+'"]')+').getBoundingClientRect().toJSON()'),wb=w.getContentBounds();w.focus();w.webContents.focus();const move=(x,y)=>execFileSync('xdotool',['mousemove',String(Math.round(wb.x+x)),String(Math.round(wb.y+y))],{timeout:3000});move(a.x+a.width/2,a.y+a.height/2);execFileSync('xdotool',['mousedown','1'],{timeout:3000});try{move(b.x+b.width/2,b.y+b.height/2);await until(()=>ui('document.querySelector(".dock-preview-indicator")?.textContent.includes("Merge panel groups")'));await screenshot('0xowl-phase11-group-merge-preview');}finally{execFileSync('xdotool',['mouseup','1'],{timeout:3000});}
  await until(async()=> (await layoutState()).groups.length===1);assert.deepEqual((await layoutState()).groups[0].tabs,['network','security']);await layoutCall({action:'group-place',id:first,side:'center'});await until(()=>currentBounds().width===0||currentBounds().height===0);await until(()=>ui('!!document.querySelector(".aux-center .security-workspace")'));await screenshot('0xowl-phase11-center-group');
@@ -199,6 +204,10 @@ await stage('phase11-independent-native-groups',async()=>{
  await child('window.zero.layout({action:"group-tab-add",id:'+JSON.stringify(id)+',tool:"scripts"})');await until(()=>child('document.querySelector(".workflow-workspace h1")?.textContent==="Scripts"').catch(()=>false));await screenshot('0xowl-phase11-independent-floating-group');
  await child('window.zero.layout({action:"group-place",id:'+JSON.stringify(id)+',side:"detached"})').catch(()=>{});const detached=await until(()=>BrowserWindow.getAllWindows().find(x=>x!==w&&x.getTitle()==='Bowl Panel Group'));await until(()=>wc.isDestroyed());await until(()=>detached.webContents.executeJavaScript('document.querySelector(".workflow-workspace h1")?.textContent==="Scripts"').catch(()=>false));await screenshot('0xowl-phase11-independent-detached-group');
  const detachedUI=code=>detached.webContents.executeJavaScript(code);
+ await detachedUI('window.zero.layout({action:"group-tab-add",id:'+JSON.stringify(id)+',tool:"diagnostics"})');
+ await until(()=>detachedUI('!!document.querySelector(".diagnostics")'));
+ await screenshot('bowl-phase19-detached');
+ await detachedUI('window.zero.layout({action:"group-tab-remove",id:'+JSON.stringify(id)+',tool:"diagnostics"})');
  await detachedUI('window.zero.layout({action:"group-tab-add",id:'+JSON.stringify(id)+',tool:"workflows"})');
  await until(()=>detachedUI('!!document.querySelector(".studio-board")'));
  await detachedUI('document.querySelector(".studio-board").scrollIntoView({block:"center"})');
