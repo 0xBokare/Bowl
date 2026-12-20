@@ -52,13 +52,11 @@ async function main() {
   }
   const stats = {},
     metrics = () =>
-      app
-        .getAppMetrics()
-        .map(({ type, memory, cpu }) => ({
-          type,
-          kib: memory.workingSetSize,
-          cpu: cpu.percentCPUUsage,
-        }));
+      app.getAppMetrics().map(({ type, memory, cpu }) => ({
+        type,
+        kib: memory.workingSetSize,
+        cpu: cpu.percentCPUUsage,
+      }));
   const check = (s) => until(() => ui(s), s),
     visible = (s) =>
       check(
@@ -210,6 +208,12 @@ async function main() {
   await visible(".download-panel.expanded");
   await shot("all-downloads");
   await click('[aria-label="Close downloads"]');
+  await click("#extension-menu");
+  await visible(".extension-quick");
+  await shot("extensions-popup");
+  await click(".extension-quick header button:nth-of-type(2)");
+  await visible('[aria-label="Developer mode"]:checked');
+  await shot("extension-studio");
   for (const id of ["browser", "workflows", "extensions", "security"]) {
     await tool(id);
     await shot(id);

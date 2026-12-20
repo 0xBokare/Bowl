@@ -16,6 +16,12 @@ on:
       - tests/browser-native.cjs
       - tests/native-browser-dialog.cjs
       - src/main.cjs
+      - src/renderer/browser/**
+      - src/renderer/layouts/**
+      - src/renderer/settings/**
+      - src/renderer/styles/**
+      - tests/phase191-ui.cjs
+      - docs/phase19.1-acceptance.md
       - src/core/extensions/**
       - src/renderer/extensions/**
       - src/main/extensions/**

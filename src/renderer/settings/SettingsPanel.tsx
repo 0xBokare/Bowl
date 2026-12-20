@@ -14,6 +14,7 @@ import type {
 } from "../../shared/contracts";
 export function SettingsPanel({
   open,
+  dock,
   initial,
   about,
   settings,
@@ -26,6 +27,7 @@ export function SettingsPanel({
   context,
 }: {
   open: (tool: Tool) => void;
+  dock: () => void;
   initial: string;
   about?: About;
   settings: Settings;
@@ -73,6 +75,9 @@ export function SettingsPanel({
     i: 0,
   }));
   const current = history.items[history.i]!;
+  useEffect(() => {
+    if (current === "automation") dock();
+  }, [current]);
   const query = term.toLowerCase().trim();
   const hits = categories.filter(([, name, tags]) =>
     (name + " " + tags).toLowerCase().includes(query),

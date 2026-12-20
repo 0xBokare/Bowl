@@ -213,6 +213,7 @@ def main():
             screenshot("diagnostics")
             click("Expand workspace")
             print("PACKAGED_DIAGNOSTICS_PASS", LABEL, flush=True)
+            click("Extensions menu")
             click("Open extensions")
             def page_reader():
                 for item in walk():

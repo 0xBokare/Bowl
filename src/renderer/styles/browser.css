@@ -102,3 +102,9 @@ body :is(button,a,select,input,textarea,[tabindex]):focus-visible{outline:var(--
 .phase8-shell .activity button[aria-pressed=true],.phase8-shell .activity button.active{color:var(--action);background:var(--selected)}
 .phase8-shell .settings-workspace:not(.preferences) button:focus-visible{outline:var(--ring)}
 .phase8-shell .find-bar input,.phase8-shell .site-information button,.phase8-shell .download-panel button{border-radius:var(--pill);padding-inline:12px}
+.extension-quick{align-self:flex-end;flex:none;max-height:38vh;overflow:auto;background:var(--chrome);border-radius:0 0 var(--round) var(--round);padding:12px;margin-right:12px;font-size:13px;box-shadow:var(--shadow);max-width:95%;width:min(460px,95%)}
+.extension-quick :is(header,div){display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+.extension-quick :is(header,div)>:first-child{margin-right:auto;overflow-wrap:anywhere}
+.extension-quick button{border:none;border-radius:var(--pill);padding:6px 10px;background:var(--field)}
+.extension-quick button:hover{background:var(--hover)}
+@media(max-width:900px){#nav .extension-pin{display:none}}

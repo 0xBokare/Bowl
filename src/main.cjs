@@ -72,6 +72,7 @@ let libraryRequest,automation,win,downloads,permissions,printing,sessionStore,st
 function dialogWindow(){const focused=BrowserWindow.getFocusedWindow();return focused&&layout&&[...layout.windows.values()].includes(focused)?focused:win;}
 const eligible=t=>!!t&&!closing&&!t.retiring&&!t.contents.isDestroyed()&&t.isInteractive()&&!executor.jobs.has(t.id)&&!executor.recoveries.has(t.id);
 function current(){const t=tabs.get(active);if(!t)throw Error('No active tab');return t;}
+const {displayURL}=require('./main/browser/address.cjs');
 function redactedURL(value){try{const u=new URL(value);return u.origin+u.pathname.replace(/[^/]+/g,'[path]');}catch{return '';}}
 function snapshot(){
   return {layout:layout?.snapshot(),about:{version:require('../package.json').version,electron:process.versions.electron,chromium:process.versions.chrome,license:'MIT'},revision,active,tabs:[...tabs].filter(([,t])=>t.retiring||!t.contents.isDestroyed()).map(([id,t])=>{
@@ -81,7 +82,7 @@ function snapshot(){
     if(t.retiring)return {...identity,title:'Recovering browser target',url:'',loading:false,crashed:!!t.recoveryWasCrashed};
     const w=t.contents;
     if(t.pendingRestore)return {...identity,title:new URL(t.pendingRestore).hostname,url:t.pendingRestore,loading:false,crashed:false};
-    return {...identity,title:w.getTitle()||'New tab',favicon:t.private?undefined:t.favicon,connection:t.connection||'none',url:w.getURL(),loading:w.isLoading(),audible:w.isCurrentlyAudible(),muted:w.isAudioMuted(),crashed:w.isCrashed(),canGoBack:w.navigationHistory.canGoBack(),canGoForward:w.navigationHistory.canGoForward()};
+    return {...identity,title:w.getTitle()||'New tab',favicon:t.private?undefined:t.favicon,connection:t.connection||'none',url:displayURL(w.getURL()),loading:w.isLoading(),audible:w.isCurrentlyAudible(),muted:w.isAudioMuted(),crashed:w.isCrashed(),canGoBack:w.navigationHistory.canGoBack(),canGoForward:w.navigationHistory.canGoForward()};
   })};
 }
 function state(){automation?.sweep();terminalSync();revision++;if(!closing&&win&&!win.isDestroyed()&&!win.webContents.isDestroyed()){const value=snapshot();win.webContents.send('zero:state',value);layout?.broadcast('zero:state',value);}}

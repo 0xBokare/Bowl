@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Settings } from "../../shared/contracts";
 import {
-  addressTarget,
+  shellTarget,
   direct,
   promptFor,
   providers,
@@ -50,7 +50,7 @@ export function NewTab({
           className="home-search"
           onSubmit={(e) => {
             e.preventDefault();
-            const target = addressTarget(query, settings);
+            const target = shellTarget(query, settings);
             if (target) {
               type("");
               warn("");

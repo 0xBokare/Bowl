@@ -7,3 +7,5 @@ export function addressTarget(
   value: string,
   settings: { searchEngine: string },
 ): string;
+
+export const shellTarget: typeof addressTarget;

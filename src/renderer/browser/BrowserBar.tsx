@@ -1,3 +1,4 @@
+import { ExtensionsMenu, type Shortcut } from "./ExtensionsMenu";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import logo from "../assets/icon.svg";
 import lightLogo from "../assets/icon-light.svg";
@@ -21,9 +22,14 @@ type Props = {
   bookmark: () => void;
   toggleInspector: () => void;
   toggleTerminal: () => void;
+  launch: (id?: string, studio?: boolean) => void;
   selectTool: (tool: Tool) => void;
 };
-import { addressTarget, promptFor } from "../../shared/navigation.mjs";
+import {
+  addressTarget,
+  shellTarget,
+  promptFor,
+} from "../../shared/navigation.mjs";
 export { addressTarget };
 export function BrowserBar({
   state,
@@ -35,8 +41,11 @@ export function BrowserBar({
   bookmark,
   toggleInspector,
   toggleTerminal,
+  launch,
   selectTool,
 }: Props) {
+  const [quick, showQuick] = useState(false),
+    [pins, setPins] = useState<Shortcut[]>([]);
   const dragging = useRef<number | null>(null),
     keyboardTab = useRef<number | null>(null);
   const [address, setAddress] = useState(""),
@@ -47,6 +56,7 @@ export function BrowserBar({
     field = useRef<HTMLInputElement>(null),
     tabs = useRef<HTMLElement>(null);
   useEffect(() => {
+    field.current?.setCustomValidity("");
     setAddress(active?.url === "about:blank" ? "" : active?.url || "");
     setSuggest(false);
     setSelected(-1);
@@ -174,6 +184,7 @@ export function BrowserBar({
     return () => window.removeEventListener("owl-downloads", open);
   }, []);
   useEffect(() => {
+    showQuick(false);
     setDownloadsOpen(false);
     setSite(null);
     setSiteInfo(false);
@@ -241,15 +252,15 @@ export function BrowserBar({
       void run("tab switch " + tab.id);
       return;
     }
-    const target =
-      /^bowl:\/\/(?:settings(?:\/[a-z-]*)?|history|bookmarks|downloads|help|about|extensions|newtab)$/.test(
-        value,
-      )
-        ? value
-        : addressTarget(value, settings);
+    const target = shellTarget(value, settings);
     setSuggest(false);
     setMenu(false);
     setSelected(-1);
+    if (!target && value.trim()) {
+      field.current?.setCustomValidity("Check this address. Nothing was sent.");
+      field.current?.reportValidity();
+      return;
+    }
     if (target) navigate(target);
     field.current?.blur();
   }
@@ -512,6 +523,7 @@ export function BrowserBar({
               setMenu(false);
             }}
             onChange={(e) => {
+              e.target.setCustomValidity("");
               setAddress(e.target.value);
               setSuggest(true);
               setSelected(-1);
@@ -520,6 +532,7 @@ export function BrowserBar({
               if (e.key === "Escape") {
                 e.preventDefault();
                 setSuggest(false);
+                e.currentTarget.setCustomValidity("");
                 setAddress(active?.url || "");
                 setSelected(-1);
               }
@@ -571,7 +584,32 @@ export function BrowserBar({
             </span>
           )}
         </span>
-        {button("Open extensions", "extension", () => selectTool("extensions"))}
+        {!active?.private &&
+          pins.map((item) => (
+            <button
+              className="chrome-icon extension-pin"
+              type="button"
+              title={item.name}
+              aria-label={"Manage " + item.name}
+              key={item.id}
+              onClick={() => launch(item.id)}
+            >
+              {item.name.slice(0, 1)}
+            </button>
+          ))}
+        {button(
+          "Extensions menu",
+          "extension",
+          () => {
+            setSiteInfo(false);
+            setSuggest(false);
+            setDownloadsOpen(false);
+            showQuick((v) => !v);
+          },
+          !!active?.private || !active,
+          "extension-menu",
+          quick,
+        )}
         {button(
           "Toggle workspace",
           "workspace",
@@ -609,6 +647,26 @@ export function BrowserBar({
           menu,
         )}
       </form>
+      {quick && active && !active.private && (
+        <ExtensionsMenu
+          key={active.id + ":" + active.document}
+          tabId={active.id}
+          documentId={active.document}
+          close={() => showQuick(false)}
+          pins={pins}
+          pin={(item) =>
+            setPins((prev) =>
+              prev.some((v) => v.id === item.id)
+                ? prev.filter((v) => v.id !== item.id)
+                : [...prev, item].slice(0, 3),
+            )
+          }
+          open={(id, studio) => {
+            showQuick(false);
+            launch(id, studio);
+          }}
+        />
+      )}
       {settings.bookmarksBar && !active?.private && (
         <nav className="saved-bar" aria-label="Bookmarks bar">
           {library.bookmarks.length ? (
@@ -779,7 +837,12 @@ export function BrowserBar({
               Clear site storage…
             </button>
           )}
-          <button onClick={() => selectTool("settings")}>
+          <button
+            onClick={() => {
+              closeSite();
+              navigate("bowl://settings/privacy");
+            }}
+          >
             Privacy settings
           </button>
           <button onClick={closeSite}>Close</button>

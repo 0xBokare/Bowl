@@ -157,3 +157,29 @@ test("stored theme survives migration and new profiles follow the desktop", (t) 
   assert.equal(createStore(dir).settings().followSystem, false);
   assert.equal(createStore(dir).settings().theme, "light");
 });
+test("trusted search inputs route supported internal pages without network navigation", async () => {
+  const { shellTarget } = await import("../src/shared/navigation.mjs");
+  for (const url of [
+    "bowl://history",
+    "bowl://settings/privacy",
+    "bowl://newtab",
+  ]) {
+    assert.equal(shellTarget(url, defaults), url);
+    assert.equal(addressTarget(url, defaults), "");
+  }
+  for (const value of [
+    "bowl://unknown",
+    "a..invalid",
+    "example.org:999999",
+    "host?token=demo",
+  ])
+    assert.equal(shellTarget(value, defaults), "");
+});
+test("address display preserves the actual host without user information", () => {
+  const { displayURL } = require("../src/main/browser/address.cjs");
+  assert.equal(
+    displayURL("https://name:pass@sample.test:8030/a"),
+    "https://sample.test:8030/a",
+  );
+  assert.equal(displayURL("data:text/plain,test"), "");
+});

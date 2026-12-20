@@ -29,6 +29,7 @@ export function direct(value) {
     const u = new URL(absolute ? q : (local ? "http://" : "https://") + q);
     if (
       !["http:", "https:"].includes(u.protocol) ||
+      u.hostname.includes("..") ||
       u.password ||
       u.username ||
       u.href.length > 2048
@@ -44,6 +45,7 @@ export function addressTarget(value, { searchEngine }) {
   if (!q || q.length > 2048 || /[\x00-\x1f\x7f]/.test(value)) return "";
   const url = direct(q);
   if (url) return url;
+  if (/^[^\s]*\.\.[^\s]*$|^[\w.-]+:\d|^[\w.-]+[?#].+=/.test(q)) return "";
   // Never turn rejected navigation, credentials or common local commands into a search.
   if (
     /^(?:[a-z][\w+.-]*:|[~/\\]|\.\.?\/|\[|localhost\b|\d+(?:\.\d+){3}\b|[$#>]|(?:sudo|su|cd|ls|cat|rm|cp|mv|chmod|chown|mkdir|touch|echo|export|env|curl|wget|bash|sh|zsh|ssh|scp|git|npm|npx|node|python\d*|pip\d*|apt|docker|systemctl|powershell|cmd)(?:\s|$))/i.test(
@@ -61,4 +63,13 @@ export function addressTarget(value, { searchEngine }) {
   const target = new URL(provider.base);
   target.searchParams.set(provider.parameter, q);
   return target.href.length <= 2048 ? target.href : "";
+}
+
+// Typed shell input only. Never used by the page navigation or SDK boundary.
+export function shellTarget(value, settings) {
+  return /^bowl:\/\/(?:settings(?:\/[a-z-]*)?|history|bookmarks|downloads|help|about|extensions|newtab)$/.test(
+    value.trim(),
+  )
+    ? value.trim()
+    : addressTarget(value, settings);
 }
