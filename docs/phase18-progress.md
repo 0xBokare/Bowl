@@ -27,3 +27,7 @@ PASS for 46 focused tests and TypeScript. Select an enabled one-operation page r
 ## 18K · Qualification harness
 
 Five additional test cases exercise 100 lifecycle and rollback cycles, 500 validations and interpreter executions, 100 aborts and 100 pinned integrations using controlled handlers. PASS locally, alongside renderer build and typecheck. The 10, 50 and 100 entry tests are models. The registry still accepts 30 installations. Added native desktop captures, UI validation and rollback. Transfer draft stages one unsaved workflow copy for another workspace on the same document for up to 60 seconds. It excludes runtime parameters. Final hosted results belong to the draft PRs.
+
+## 18L–M · Candidate
+
+See phase18-acceptance.md and the draft PR for exact run results, outstanding limitations and package checksums. Rebuild the SDK against the exact browser head. Do not reuse earlier evidence after an edit.

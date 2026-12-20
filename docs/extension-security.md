@@ -6,3 +6,5 @@ Result and dataset privacy: no automatic evidence persistence; one latest result
 
 ## Phase 7.2
 Explicit identity replaces dataset content hashes. Revocation invalidates result/export authority without deleting unrelated datasets. Staged extraction is discarded on failure and cancellation, and old document data is never restored. Direct terminal export requires a manual/workflow dataset; extension export requires current reviewed authority.
+
+Developer mode changes only authoring visibility. Local import rejects final symlinks on Linux. Strict manifests exclude executable fields and unrestricted configuration. Only presentation settings are stored, limited to one Boolean, one layout choice and one bounded preview length per installation. History keeps up to 50 events for a document, with operation names, status, version, duration and requested scopes. It excludes results, input literals, tokens and headers.

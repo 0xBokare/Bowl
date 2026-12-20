@@ -11,3 +11,5 @@ Affected approvals and extension result references are revoked before manager mu
 
 ## Phase 7.2
 Result and export authorization now require exact dataset identity/revision and producer scope, with the approved installed definition checked again after native save selection. Revocation does not rely on matching content or delete unrelated data.
+
+A workflow extension node requires a separate native confirmation inside the current job. Only single page.read operations are eligible. No grant transfers to SDK clients. A local rollback never restores the old enablement.

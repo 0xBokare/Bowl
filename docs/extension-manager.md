@@ -1,16 +1,9 @@
-# Extension Manager
+# Local extension manager
 
-Open Extensions from the activity sidebar. Search by name/ID/description; filter by category; inspect real bundled and installed packages, version, author, compatibility, permission list, steps and enable state. Install bundled or local JSON through explicit review; local update shows permission differences and disables the replacement. Enable/disable, remove with confirmation, review run and confirm, stop, review latest result. Operations uses the shared workflow monitor with extension type and name/version.
+Open Extensions and search by ID, description or name. Filter installed, bundled, local, enabled, disabled, favorite or quarantined items. Sort by name. Inspect the capability list and entry before Review install. Use Install local JSON for a file. Author names are self-declared. A checksum identifies bytes only.
 
-Six real bundled packages:
-- Table Exporter: extract, preview, filter/sort and explicitly export table CSV/JSON.
-- Link Collector: collect visible label plus sanitized link origin (not full URLs), deduplicate, preview and export.
-- Security Header Analyzer: current captured document observations.
-- Form Inspector: form metadata without field values.
-- Network Summary: retained current-origin request statuses, resource types, encoded byte sums and observed duration means.
-- Page Auditor: combined page, form, header and transport observations; use Security for reviewed findings report.
+Confirm the reviewed action, enable separately, then review a run on the intended page. Use Stop extension to cancel. Review result is available only while its scope remains valid. For an owned dataset, choose a preview length, review records and explicitly select a CSV or JSON destination.
 
-Bundled packages are not auto-installed. Bundled revisions arrive with the application and require explicit review if their installed definition changes. No online catalog, executable plugins, arbitrary network access or publisher verification. No private-session manager/execution. Review data before sharing.
+For local updates choose a newer file with the same ID. Inspect added and removed permissions. To return to the previous compatible version, open Settings and diagnostics, review rollback, confirm and enable again. Only one prior valid local definition is retained. A quarantined item requires renewed package review. Removing the item removes the retained package and presentation preferences.
 
-## Compatibility recovery
-Changed bundled definitions and incompatible packages remain installed but quarantined, disabled and marked review required. Compatible unrelated packages remain usable. Use Review replacement package to inspect and confirm a compatible bundled definition or select a local replacement. Confirmation installs disabled; explicitly enable and prepare a new execution. No automatic replacement or permission escalation.
+The local catalog contains Table Exporter and Table Cleaner for the fixture table, Link Collector for its Fresh document link, Page Information for the current page, Control Explorer for controls and Form Inspector for form metadata. Page Auditor and Header Analyzer report passive evidence. Network Summary reads retained capture statistics. Start capture manually before reloading for network and header examples. Missing evidence may be reported as unavailable.

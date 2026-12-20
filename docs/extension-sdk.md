@@ -20,3 +20,7 @@ Execution returns {status, outputs:[{operation,data}]}; status uses the shared O
 
 ## Phase 7.2
 Extraction creates job-local extension-owned data; successful finalization publishes the dataset and binds the result to UUID/revision, producer, package ID/version/digest, execution operation, tab/document/origin. Authorization does not depend on content equality. Extension filter/sort retain ownership and update revision; other producers invalidate the reference. Exports revalidate the same reviewed result after the native save dialog.
+
+## Extension Studio
+
+See the [local authoring tutorial](extension-studio.md). Manifest v2 also supports roleCount with a permitted role and page.read, plus sample with 1–20 rows and data.read after extraction. Use the SDK repository for offline authoring. See the [architecture](extension-architecture.md), [manager](extension-manager.md), [packaging](extension-packaging.md) and [measurement guide](extension-performance.md).
