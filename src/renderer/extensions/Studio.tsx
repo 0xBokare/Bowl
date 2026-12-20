@@ -13,7 +13,8 @@ export function Studio({context,source,installed,run}:Props){
  try{plan=JSON.parse(text)}catch{}
  const steps=Array.isArray(plan?.entry?.steps)?plan.entry.steps:[]
  const row=checked&&installed.find((x:any)=>x.manifest.id===checked.id)
- const same=!!row&&pretty(row.manifest)===pretty(checked)
+ const canonical=(x:unknown)=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
+ const same=!!row&&canonical(row.manifest)===canonical(checked)
  async function request(op:'extension-open'|'extension-save'|'extension-check'){
   set(true);verify(null)
   try{

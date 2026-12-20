@@ -23,3 +23,7 @@ SDK authoring consumes the emitted Draft 7 document with operation metadata. Add
 ## 18H–J · Integration
 
 PASS for 46 focused tests and TypeScript. Select an enabled one-operation page reader in Studio. Each top-level extension node consumes one command in the existing lock. The gateway checks its exact definition and shows a native confirmation. External automation rejects these plans. Persist favorites and explicitly saved public labels on supported trusted origins. Save before moving to a different renderer. Next run security, lifecycle and installed-package checks.
+
+## 18K · Qualification harness
+
+Five additional test cases exercise 100 lifecycle and rollback cycles, 500 validations and interpreter executions, 100 aborts and 100 pinned integrations using controlled handlers. PASS locally, alongside renderer build and typecheck. The 10, 50 and 100 entry tests are models. The registry still accepts 30 installations. Added native desktop captures, UI validation and rollback. Transfer draft stages one unsaved workflow copy for another workspace on the same document for up to 60 seconds. It excludes runtime parameters. Final hosted results belong to the draft PRs.

@@ -454,6 +454,8 @@ export function WorkflowPanel({
         >
           Review and run
         </button>
+        <button disabled={busy} onClick={()=>operation(async call=>{await call({action:"stage-draft",text:draft});setNotice("Draft held for 60 seconds. Move the panel and select Receive draft.")},"Cannot transfer draft")}>Transfer draft</button>
+        <button disabled={busy} onClick={()=>operation(async call=>{const value=await call({action:"take-draft"});if(typeof value!=="string"){setNotice("No pending draft on this document");return;}remember();setSelected(null);change(value);setParams({});setNotice("Received as an unsaved copy. Review before saving.")},"Cannot receive draft")}>Receive draft</button>
         <span>{changed ? "Unsaved" : "Saved"}</span>
         <select
           aria-label="Workflow templates"

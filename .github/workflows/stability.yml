@@ -10,6 +10,9 @@ on:
       - tests/browser-native.cjs
       - tests/native-browser-dialog.cjs
       - src/main.cjs
+      - src/core/extensions/**
+      - src/renderer/extensions/**
+      - src/main/extensions/**
       - src/core/inspection*.cjs
       - src/renderer/inspector/**
       - src/renderer/workflows/**

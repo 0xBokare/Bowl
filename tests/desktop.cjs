@@ -784,6 +784,7 @@ for(const m of initialExtensions.catalog){
 }
 assert.equal((await run('extension install zero.table-exporter')).code,'DENIED');
 const runExtension=async id=>{const preview=await ok('extension prepare '+id);assert.equal(preview.origin,url);assert(preview.capabilities.length>0);const result=await ok(preview.command);assert.equal(result.status.executionType,'extension');assert.equal(result.status.status,'completed');assert.equal((await run(preview.command)).code,'DENIED');return result;};
+for(const id of ['zero.page-information','zero.control-explorer','zero.table-cleaner'])assert((await runExtension(id)).outputs.length);
 const tableResult=await runExtension('zero.table-exporter');assert(tableResult.outputs.some(o=>o.operation==='extract table'&&o.data.rowCount>=4));const tablePreview=await ok('extension preview zero.table-exporter');assert(tablePreview.rows.some(row=>row.column1==='Alpha'));assert(tablePreview.rows.some(row=>row.column1==='मराठी'));
 await ok('extension filter zero.table-exporter column1 Alpha');await ok('extension sort zero.table-exporter column2 asc');assert.equal((await ok('extension preview zero.table-exporter')).rowCount,1);
 const extensionCSV=path.join(profile,'extension-table.csv'),csvPromise=run('extension export zero.table-exporter csv');
@@ -830,11 +831,35 @@ fs.writeFileSync(extensionFile,JSON.stringify(nextPackage));
 const updateReview=await chooseExtension('extension update',/Update Bowl extension JSON/i);assert.deepEqual(updateReview.added,['security.read']);assert.equal((await ok('extension info '+localPackage.id)).manifest.version,'1.0.0');await ok(updateReview.command);assert.equal((await ok('extension info '+localPackage.id)).enabled,false);assert.equal((await run(oldApproval.command)).code,'DENIED');await ok('extension enable '+localPackage.id);assert.equal((await runExtension(localPackage.id)).status.completedSteps,2);
 assert.equal((await run('extension confirm wrong')).code,'DENIED');
 const freshStore=require('../src/main/extensions/store.cjs').createExtensionStore(profile);assert.equal(freshStore.get(localPackage.id).manifest.version,'1.1.0');
+const prior18=await ok('extension rollback '+localPackage.id);
+assert(prior18.rollback);assert.equal(prior18.manifest.version,'1.0.0');
+assert.equal((await ok(prior18.command)).enabled,false);
+assert.equal((await ok('extension info '+localPackage.id)).manifest.version,'1.0.0');
 await ok('extension remove '+localPackage.id);assert.equal((await run('extension info '+localPackage.id)).code,'UNAVAILABLE');
 await ui('document.querySelector("[title=Extensions]").click()');await until(()=>ui('document.querySelectorAll(".extension-workspace .library-row").length===9'));
+const ext18Button=async name=>until(()=>ui('(()=>{const b=Array.from(document.querySelectorAll(".extension-workspace button")).find(x=>x.textContent.trim()==='+JSON.stringify(name)+'&&!x.disabled);if(b)b.click();return !!b})()'));
+const capture18=async(name,sel)=>{
+ await ui('new Promise(done=>{document.querySelector('+JSON.stringify(sel)+').scrollIntoView({block:"center"});requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))})');
+ await screenshot('bowl-phase18-'+name)
+};
+await capture18('catalog','.extension-workspace h1');
+assert(!await ui('!!document.querySelector(".extension-author")'));
+await ui('document.querySelector(\'[aria-label="Developer mode"]\').click()');
+await until(()=>ui('!!document.querySelector(".extension-author")'));
+await ext18Button('Validate extension');
+await until(()=>ui('document.querySelector(".extension-author output").textContent.includes("Valid for this version")'));
+await capture18('studio','.extension-author');
+await capture18('validation','.extension-author output');
+await ui('document.querySelector(\'[aria-label="Developer mode"]\').click()');
 await ui('Array.from(document.querySelectorAll(".extension-workspace .library-row")).find(b=>b.textContent.includes("Page Auditor")).click()');
-await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Review run").click()');await until(()=>ui('document.querySelector(".extension-workspace")?.textContent.includes("Explicit approval")'));await screenshot('zero-phase6-extension-approval');
+await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Review run").click()');await until(()=>ui('document.querySelector(".extension-workspace")?.textContent.includes("Explicit approval")'));await screenshot('zero-phase6-extension-approval');await capture18('permission','.extension-workspace button.primary');
 await until(()=>ui('Array.from(document.querySelectorAll(".extension-workspace button")).some(b=>b.textContent==="Confirm reviewed action"&&!b.disabled)'));await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Confirm reviewed action").click()');await until(()=>ui('document.querySelector(".extension-workspace")?.textContent.includes("Result preview")'));await screenshot('zero-phase6-extension-manager');
+await ui('document.querySelector(".extension-workspace details").open=true');
+await ext18Button('Load history');
+await until(()=>ui('document.querySelector(".extension-workspace details pre")?.textContent.includes("completed")'));
+await capture18('history','.extension-workspace details');
+console.log('EXT_STUDIO_NATIVE_PASS');
+
 const tabApproval=await ok('extension prepare zero.page-auditor');const extTab=await ok('tab new');await ok('open '+url);assert.equal((await run(tabApproval.command)).code,'DENIED');await ok('tab close '+extTab);await ok('tab switch '+activeBefore);assert.equal((await run(tabApproval.command)).code,'DENIED');
 await ui('document.querySelector("[title=Browser]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
 const detachApproval=await ok('extension prepare zero.page-auditor');workflowPage.debugger.detach();assert.equal((await run(detachApproval.command)).code,'DENIED');

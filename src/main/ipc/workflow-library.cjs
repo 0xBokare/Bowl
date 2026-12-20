@@ -20,6 +20,8 @@ const id=z.string().uuid();
 const request=z.discriminatedUnion('action',[
  z.strictObject({action:z.literal('extension-open')}),
  z.strictObject({action:z.enum(['extension-check','extension-save']),text:z.string().max(65536)}),
+ z.strictObject({action:z.literal('stage-draft'),text:z.string().max(65536)}),
+ z.strictObject({action:z.literal('take-draft')}),
  z.strictObject({action:z.literal('invalidate')}),
  z.strictObject({action:z.literal('list')}),
  z.strictObject({action:z.literal('recording')}),
@@ -31,6 +33,7 @@ const request=z.discriminatedUnion('action',[
  z.strictObject({action:z.literal('export'),id})
 ]);
 function registerWorkflowLibrary({isStudio=()=>false,ipcMain,win,getDialogWindow=()=>win,requireExpected=()=>false,dialog,executor,current,store,recording,isTrusted}){
+ const transfers=new WeakMap();
  let dialogPending=false,lastDirectory;
  async function library(e,input,expected){
   const studio=['extension-open','extension-check','extension-save'].includes(input?.action);
@@ -50,6 +53,12 @@ function registerWorkflowLibrary({isStudio=()=>false,ipcMain,win,getDialogWindow
     hash=require('node:crypto').createHash('sha256').update(payload).digest('hex');
     if(req.action==='extension-check')return {manifest:m,hash};
    }catch(e){return {error:e.code==='INVALID_EXTENSION'?e.message:'Check JSON syntax and size'};}
+  }
+  if(req.action==='stage-draft'){
+   transfers.set(tab,{document,text:req.text,expires:Date.now()+60000});tab.workflowChallenge=null;return true;
+  }
+  if(req.action==='take-draft'){
+   const draft=transfers.get(tab);transfers.delete(tab);return draft&&draft.document===document&&draft.expires>Date.now()?draft.text:null;
   }
   if(req.action==='invalidate'){tab.workflowChallenge=null;return true;}
   if(req.action==='list')return store.list();
