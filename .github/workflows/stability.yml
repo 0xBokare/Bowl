@@ -2,6 +2,8 @@ name: Bounded stability qualification
 on:
   push:
     paths:
+      - docs/phase20-progress.md
+      - tests/alpha.test.cjs
       - package.json
       - package-lock.json
       - src/main/sessions/security.cjs
@@ -44,15 +46,15 @@ on:
   workflow_dispatch:
     inputs:
       cycles:
-        description: Iterations (1–300)
-        default: '300'
+        description: Iterations (1–1000)
+        default: '1000'
         type: string
 permissions:
   contents: read
 jobs:
   soak:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -72,10 +74,10 @@ jobs:
           sudo apt-get "${opts[@]}" install -y openbox wmctrl
       - name: Run bounded two-logical-CPU synthetic soak
         env:
-          ZERO_SOAK_CYCLES: ${{ inputs.cycles || '300' }}
+          ZERO_SOAK_CYCLES: ${{ inputs.cycles || '1000' }}
         run: |
           [[ "$ZERO_SOAK_CYCLES" =~ ^[0-9]+$ ]]
-          test "$ZERO_SOAK_CYCLES" -ge 1 && test "$ZERO_SOAK_CYCLES" -le 300
+          test "$ZERO_SOAK_CYCLES" -ge 1 && test "$ZERO_SOAK_CYCLES" -le 1000
           cpus=$(python3 -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0))[:2])))')
           xvfb-run -a bash -e -c 'openbox >/tmp/zero-soak-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; taskset -c "$1" npm run stability' _ "$cpus"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

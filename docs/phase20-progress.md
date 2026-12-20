@@ -47,3 +47,7 @@ Pins use validated indexes after private, crashed and non-root filtering. Ctrl+S
 ## 20C and 20K · Preferences and migration
 
 Preserve pending homepage edits across unrelated setting changes. Report save errors. Limit typed categories to supported routes. Protect malformed, oversized, symlinked and incompatible preferences and library data on disk. Suppress new history while locked. Suppress automatic session consumption and saving when settings are unreadable. Drop stale asynchronous library responses and avoid requests for private and intermediate loading states. Typecheck and 35 focused tests passed including repeated reads, provider selection and interrupted writes. Restore backups before downgrading.
+
+## 20D–K · Regression plan and recovery
+
+Reused Phase 12 terminal host checks, desktop DOM and workflow probes, extension fixtures, passive diagnostics and the installed SDK driver. Stability adds real 1/5/10/20-tab snapshots with CPU, descriptor and process samples, 1,000 bounded cycles, 500 extra guest pairs and 1,500 confirmed tool switches. Preserve crash recovery, idle and cleanup assertions. Four isolated source-store migrations passed locally on d09bd70, 79a224b, 5a8c995 and 4e8401c with two upgrades per fixture and original-reader rollback on the backup. This covers settings, library and terminal font. Existing packaged tests cover earlier product names. Full hardware and independent audits remain open. Review the exact head's native, stability, SDK, terminal, accessibility and packaging artifacts before acceptance.

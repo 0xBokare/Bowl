@@ -17,6 +17,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
           ref: ${{ inputs.revision || github.sha }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -50,6 +51,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - name: Test four historical settings stores and original-reader rollback
+        run: node tests/alpha-migration.cjs
       - name: Prepare Electron Linux sandbox helper
         run: |
           node node_modules/electron/install.js

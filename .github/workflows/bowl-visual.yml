@@ -1,9 +1,9 @@
 name: Bowl overhead visual qualification
 on:
   push:
-    branches: [phase-19.1/browser-ui-redesign, phase-19/developer-security-workspace, phase-18/extension-ecosystem, phase-17/visual-automation-studio, phase-16/advanced-dom-inspection, phase-15/programmable-automation, phase-14.1/bowl-rebranding, phase-14.3/automation-qualification, phase-14.4/memory-stability]
+    branches: [phase-20/alpha-release-hardening, phase-19.1/browser-ui-redesign, phase-19/developer-security-workspace, phase-18/extension-ecosystem, phase-17/visual-automation-studio, phase-16/advanced-dom-inspection, phase-15/programmable-automation, phase-14.1/bowl-rebranding, phase-14.3/automation-qualification, phase-14.4/memory-stability]
   pull_request:
-    branches: [phase-19/developer-security-workspace, phase-18/extension-ecosystem, phase-17/visual-automation-studio, phase-16/advanced-dom-inspection, phase-15/programmable-automation, phase-14.4/memory-stability, phase-13/browser-automation-protocol, phase-14.1/bowl-rebranding, phase-14.3/automation-qualification]
+    branches: [phase-19.1/browser-ui-redesign, phase-19/developer-security-workspace, phase-18/extension-ecosystem, phase-17/visual-automation-studio, phase-16/advanced-dom-inspection, phase-15/programmable-automation, phase-14.4/memory-stability, phase-13/browser-automation-protocol, phase-14.1/bowl-rebranding, phase-14.3/automation-qualification]
 permissions:
   contents: read
 jobs:
