@@ -535,6 +535,8 @@ await until(()=>ui('Array.from(document.querySelectorAll("#elements article stro
 await ui('Array.from(document.querySelectorAll("#inspector button")).find(b=>b.textContent==="Stop watch").click()');
 await until(()=>ui('document.querySelector("#inspector").textContent.includes("Static snapshot")'));
 await screenshot('zero-phase3');
+// Watch state updates before the final Inspector task releases the one-job lock.
+await until(()=>ui('window.zero.getState().then(s=>!s.tabs.find(t=>t.id===s.active).busy)'));
 assert.equal((await run('tab recover')).code,'UNAVAILABLE','Healthy target cannot be discarded via recovery');
 const normalRecoverySession=page.session;
 const crashedId=await ui('window.zero.getState().then(s=>s.active)');

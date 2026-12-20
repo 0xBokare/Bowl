@@ -37,3 +37,6 @@ Hosted CI on 7bc26d7 caught a six-package migration expectation. Expanded migrat
 ## 18E, 18J and 18M follow-up
 
 Added synchronized properties, role and sample controls, same-renderer recovery and native redacted event export. Added regression coverage for real packaged lifecycle via Linux accessibility, light theme, invalid drafts, console, update preview, history export and workflow insertion. Type checking passed locally. Requalify both draft heads with the new browser pin. Earlier timed evidence is historical only.
+
+On face41a the unpacked extension test passed, then left the workspace maximized. This hid the target for the subsequent protocol client. Use the direct Open extensions button and retain interactive page visibility throughout. Keep all four native reviews required.
+The same push saw BUSY after Stop watch. Wait for the job to drain before the existing healthy-target assertion. Never retry tab recovery.

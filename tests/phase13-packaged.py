@@ -201,9 +201,7 @@ def main():
             until(lambda: button("Enable Automation Server"), "default disabled")
             screenshot("disabled")
             # Exercise the shipped local catalog before any automation transport is enabled.
-            if not button("Extensions"):
-                click("Expand workspace")
-            click("Extensions")
+            click("Open extensions")
             def page_reader():
                 for item in walk():
                     if item.getRoleName() in ("push button","button") and "Page Information" in (item.name or ""):
