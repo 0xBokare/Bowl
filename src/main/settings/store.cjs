@@ -55,6 +55,15 @@ function createStore(root){
       const exists=library.bookmarks.some(r=>r.url===item.url);
       return updateLibrary({...library,bookmarks:exists?library.bookmarks.filter(r=>r.url!==item.url):[item,...library.bookmarks].slice(0,500)});
     },
+    changeEntries(input){
+      const action=require('../ipc/contracts.cjs').libraryActionSchema.parse(input);
+      if(action.action==='delete'){
+        const urls=new Set(action.urls);
+        return updateLibrary({...library,[action.kind]:library[action.kind].filter(x=>!urls.has(x.url))});
+      }
+      if(action.action!=='edit'||!library.bookmarks.some(x=>x.url===action.url))throw Error('Bookmark unavailable');
+      return updateLibrary({...library,bookmarks:library.bookmarks.map(x=>x.url===action.url?{...x,title:action.title,folder:action.folder}:x)});
+    },
     clearHistory(){return updateLibrary({...library,history:[]});},
     clearBookmarks(){return updateLibrary({...library,bookmarks:[]});}
   };

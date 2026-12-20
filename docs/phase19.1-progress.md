@@ -21,3 +21,7 @@ Implemented shared provider routing, Yandex fresh defaults, safe saved-provider 
 ## F
 
 Added 18 searchable categories, local category history, validated settings routes, immediate toggles, system as the fresh-profile theme and explicit preference reset. Existing theme selections remain fixed. System registration, cloud services and credential storage stay unavailable. Typecheck and renderer build passed before native qualification.
+
+## G–M
+
+Added scoped native tab menus, pinning, deferred duplication, confirmed close groups, local tab suggestions, additional shortcuts, category navigation, a searchable library, folder labels and bounded selection changes. Library IPC keeps the main-only caller and private-tab checks. The 17 focused tests passed. Typecheck passed. The SDK is unchanged except for required compatibility metadata and CI filters. Remaining work includes native screenshots, packaging and evidence review.

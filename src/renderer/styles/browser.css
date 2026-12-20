@@ -82,3 +82,23 @@ body :is(button,a,select,input,textarea,[tabindex]):focus-visible{outline:var(--
 .pref-toggle input:checked::after{transform:translateX(16px);background:var(--on-action)}
 .pref-results mark{background:var(--action);color:var(--on-action);border-radius:2px}
 @container(max-width:740px){.pref-layout{grid-template-columns:minmax(0,1fr)}.pref-layout>nav{display:none}.pref-mobile{display:block;margin-bottom:12px;width:100%;padding:7px}.pref-layout>main{padding:12px}.preferences>header{padding:8px 12px}.preferences>header h1{min-width:0;font-size:17px}.preferences>header label{min-width:0}}
+.collection.settings-workspace{width:100%;max-width:none;flex:1;padding:20px max(20px,calc((100% - 860px)/2));background:var(--paper);text-align:left;display:block;overflow:auto}
+.collection header,.collection-item,.collection form{display:flex;align-items:center;gap:14px;margin:8px 0}
+.collection header h1{font-size:22px;min-width:130px}
+.collection header input{background:var(--chrome);border-radius:var(--pill);padding:10px 16px;flex:1}
+.collection h2{margin:20px 0 10px;font-weight:600;font-size:15px}
+.collection .collection-item{background:var(--chrome);padding:5px 13px;border-bottom:1px solid var(--hairline);margin:0}
+.collection .library-row{flex:1;min-width:0;display:grid;background:none;border:0;text-align:left;gap:2px}
+.collection .library-row :is(strong,span){text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.collection .library-row span,.collection time{font-size:12px;color:var(--secondary)}
+.collection form{flex-wrap:wrap}.collection form input{margin-left:7px}
+.phase8-shell .download-panel.expanded{flex:1;min-height:0;max-height:70vh;padding:18px max(16px,calc((100% - 780px)/2))}
+#tabs .tab.pinned{min-width:44px;flex:0 0 44px}
+#tabs .tab.pinned .tab-label,#tabs .tab.pinned button:not(.tab-title){width:1px;position:absolute;clip-path:inset(100%)}
+#tabs .tab.pinned .tab-title{justify-content:center;min-width:22px}
+#tabs .tab.pinned button:not(.tab-title):focus-visible{clip-path:none;width:24px;background:var(--surface)}
+.phase8-shell .tool-title,.phase8-shell .terminal-header{background:var(--chrome)}
+.phase8-shell .tool-title button:hover,.phase8-shell .activity button:hover{background:var(--hover)}
+.phase8-shell .activity button[aria-pressed=true],.phase8-shell .activity button.active{color:var(--action);background:var(--selected)}
+.phase8-shell .settings-workspace:not(.preferences) button:focus-visible{outline:var(--ring)}
+.phase8-shell .find-bar input,.phase8-shell .site-information button,.phase8-shell .download-panel button{border-radius:var(--pill);padding-inline:12px}

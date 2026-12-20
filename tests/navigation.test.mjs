@@ -108,3 +108,52 @@ test("reject local paths, malformed URLs, credential forms, shell and privileged
   ])
     assert.equal(addressTarget(q, defaults), "", q);
 });
+test("scoped history removal and bookmark edits survive restart", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "bowl-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const store = createStore(dir),
+    url = "https://test.invalid/";
+  store.bookmark({ private: false, url, title: "One" });
+  store.record({ private: false, url, title: "One" });
+  store.changeEntries({ action: "edit", url, title: "Two", folder: "Local" });
+  store.changeEntries({ action: "delete", kind: "history", urls: [url] });
+  const copy = createStore(dir).library();
+  assert.equal(copy.history.length, 0);
+  assert.equal(copy.bookmarks[0].folder, "Local");
+  assert.equal(copy.bookmarks[0].title, "Two");
+  assert.throws(() =>
+    store.changeEntries({
+      action: "delete",
+      kind: "bookmarks",
+      urls: ["file:///tmp/file"],
+    }),
+  );
+});
+test("bulk selections preserve pinned, unrelated and private tabs", () => {
+  const { selection } = require("../src/main/browser/tab-menu.cjs");
+  const tabs = new Map([
+    [1, { id: 1 }],
+    [2, { id: 2 }],
+    [3, { id: 3, pinned: true }],
+    [4, { id: 4, private: true }],
+    [5, { id: 5 }],
+  ]);
+  assert.deepEqual(
+    selection(tabs, tabs.get(2), true).map((t) => t.id),
+    [5],
+  );
+  assert.deepEqual(
+    selection(tabs, tabs.get(2), false).map((t) => t.id),
+    [1, 5],
+  );
+});
+test("stored theme survives migration and new profiles follow the desktop", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "bowl-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert(createStore(dir).settings().followSystem);
+  const old = { ...defaults, theme: "light" };
+  delete old.followSystem;
+  writeFileSync(join(dir, "zero-settings.json"), JSON.stringify(old));
+  assert.equal(createStore(dir).settings().followSystem, false);
+  assert.equal(createStore(dir).settings().theme, "light");
+});

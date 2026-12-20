@@ -24,8 +24,10 @@ function requireContext(tab,input){if(input===undefined)return;const expected=ex
 const commandSchema=z.string().min(1).max(4096);
 const prefillSchema=commandSchema.refine(value=>!/[\x00-\x1f\x7f]/.test(value),'Invalid prefill');
 const boundsSchema=z.strictObject(Object.fromEntries(['x','y','width','height'].map(k=>[k,z.number().int().min(0).max(9999)])));
-const entrySchema=z.strictObject({url:webURL,title:z.string().max(200),visitedAt:z.number().int().nonnegative()});
+const entrySchema=z.strictObject({folder:z.string().max(48).optional(),url:webURL,title:z.string().max(200),visitedAt:z.number().int().nonnegative()});
 const librarySchema=z.strictObject({history:z.array(entrySchema).max(500),bookmarks:z.array(entrySchema).max(500)});
-const libraryActionSchema=z.enum(['toggle-bookmark','clear-history','clear-bookmarks','clear-cache']);
+const libraryActionSchema=z.union([z.enum(['toggle-bookmark','clear-history','clear-bookmarks','clear-cache']),
+ z.strictObject({action:z.literal('delete'),kind:z.enum(['history','bookmarks']),urls:z.array(webURL).min(1).max(500)}),
+ z.strictObject({action:z.literal('edit'),url:webURL,title:z.string().trim().min(1).max(200),folder:z.string().trim().max(48)})]);
 const copySchema=z.string().max(100000);
 module.exports={requireContext,settingsSchema,defaults,commandSchema,prefillSchema,boundsSchema,librarySchema,libraryActionSchema,copySchema,webURL};
