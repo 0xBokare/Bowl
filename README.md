@@ -5,6 +5,11 @@
 **A browser with a built-in terminal.** Bowl is a programmable Chromium browser that combines everyday browsing with semantic automation, data extraction, developer tooling and security investigation.
 
 **Browse. Script. Automate. Investigate.**
+
+Fresh profiles use **Yandex**. Existing valid choices are preserved. Visit **Settings → Search engine** to select Yandex, Google, DuckDuckGo or Bing. [Interface guide](docs/browser-interface.md) · [Settings](docs/settings.md) · [Visual evidence and scope](docs/phase19.1-acceptance.md)
+
+![Bowl new tab in the dark theme](docs/assets/phase191/home-dark.png)
+
 [Extension Studio](docs/extension-studio.md) builds local declarative extensions. [Manage packages](docs/extension-manager.md) and [review qualification](docs/phase18-acceptance.md).
 
 [Automation Studio](docs/automation-studio.md) edits reviewed workflow v2 programs as connected blocks or JSON. See [qualification scope](docs/phase17-acceptance.md).
@@ -46,7 +51,7 @@ The feature branch adds a genuine Linux System Terminal alongside the existing b
 
 [Native terminal](docs/native-terminal.md) · [Project workspace](docs/project-workspace.md) · [Workspace trust](docs/workspace-trust.md) · [SDK roadmap](docs/sdk-roadmap.md) · [Official SDK repository](https://github.com/0xBokare/0xOwl-SDK). The independent SDK has hosted integration qualification; see its rebranding branch.
 
-## Phase 12 native development screenshots
+## Historical Phase 12 native development screenshots
 
 Real native acceptance captures, including the original console, local project workspace, Bash terminal, Python/Node execution and preserved terminal placement. See the [complete Phase 12 gallery](docs/assets/phase12-screenshots/README.md) and [acceptance report](docs/phase12-acceptance.md).
 
@@ -58,7 +63,7 @@ Real native acceptance captures, including the original console, local project w
 |---|---|
 | ![Python local script execution](docs/assets/phase12-screenshots/python-execution.webp) | ![Detached terminal](docs/assets/phase12-screenshots/bash-detached.webp) |
 
-## Application screenshots
+## Historical application screenshots
 
 ![Historical 0xOwl Graphite developer layout with native browser, inspector and terminal](docs/assets/screenshots/developer-layout.webp)
 

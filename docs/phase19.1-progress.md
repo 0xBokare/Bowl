@@ -7,7 +7,7 @@ Browser 5a8c995 and SDK 914bed0 matched upstream before branching. Existing nati
 Reference review on 20 December 2026 used [desktop shortcuts](https://support.google.com/chrome/answer/157179?hl=en), [new tab behavior](https://support.google.com/chrome/answer/11032183?hl=en) and [published design examples](https://blog.google/products-and-platforms/products/chrome/google-chrome-new-features-redesign-2023/). Adopt compact tabs, a single rounded location field, locally customizable shortcuts, searchable settings and familiar navigation. Keep Bowl assets and Graphite tools.
 
 - [x] A · Audit
-- [ ] B–E · Tokens, themes, toolbar, search and new tab
+- [x] B–E · Tokens, themes, toolbar, search and new tab
 - [ ] F–J · Settings, menus, library and permission surfaces
 - [ ] K–M · Developer consistency, keyboard access, privacy and migration
 - [ ] N–O · Native inspection, compatibility, packaging and final runs
@@ -25,3 +25,11 @@ Added 18 searchable categories, local category history, validated settings route
 ## G–M
 
 Added scoped native tab menus, pinning, deferred duplication, confirmed close groups, local tab suggestions, additional shortcuts, category navigation, a searchable library, folder labels and bounded selection changes. Library IPC keeps the main-only caller and private-tab checks. The 17 focused tests passed. Typecheck passed. The SDK is unchanged except for required compatibility metadata and CI filters. Remaining work includes native screenshots, packaging and evidence review.
+
+## Native follow-up and recovery
+
+- e15f363 audit, 28ab905 provider and chrome migration, 36a495c preferences, 287774c native tab and library actions.
+- ba2fe70 added the native probe. The initial captures showed a stale route after dismissing Settings. Full-page Settings obscured reviewed targets and prevented pairing.
+- 05a558e added extension shortcuts and restored the visible target for pairing. A remount then undid manual expansion. The packaged Diagnostics test and native Automation navigation caught it.
+- c1a643e separated docked pairing from explicit expansion, restored the actual URL, added non-editable selection review and failed-load recovery. The native automation job passed. The final probe adds interaction measurements. Twenty local focused tests passed.
+- F–M have the scope and exclusions in [acceptance](phase19.1-acceptance.md). Check final browser Actions, verify the SDK pin, then verify packaged evidence, archive checksums and physical behavior. Use the draft PR bodies for final revision-specific results. Avoid another pin change for reporting alone.

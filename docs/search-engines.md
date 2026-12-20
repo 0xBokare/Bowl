@@ -1,0 +1,7 @@
+# Search and navigation
+
+Fresh profiles use Yandex. Visit **Settings → Search engine**, select Yandex, Google, DuckDuckGo or Bing, or use **Reset search to Yandex**. An existing valid provider survives migration, including DuckDuckGo because earlier profiles recorded no indication of manual selection. Missing and invalid identifiers fall back to Yandex. Search selection is separate from the homepage and startup mode.
+
+The shared provider registry in `src/shared/providers.json` supplies the main process and renderer validators, display labels, HTTPS bases and parameter keys. The location field and new-tab form use URLSearchParams. For example, submitting `hello world` gives `https://yandex.com/search/?text=hello+world`. No affiliate fields or external typeahead requests are added. The initial new tab is local. Local suggestions match open normal tabs, history and bookmarks and stay out of private tabs.
+
+HTTP(S) URLs, dotted hosts, IP addresses, localhost and supported ports navigate directly. Shell routes are allowlisted separately. Unsupported schemes, paths and recognizable credential or shell syntax are refused. This conservative filter can reject ordinary text and cannot identify every sensitive phrase. Never enter secrets. Non-editable selected text can be sent to the location field for review using its native context menu. Enter is still required. No search command runs in the OS shell.

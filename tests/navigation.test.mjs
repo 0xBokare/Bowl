@@ -183,3 +183,39 @@ test("address display preserves the actual host without user information", () =>
   );
   assert.equal(displayURL("data:text/plain,test"), "");
 });
+test("selection review requires non-editable bounded text and an unchanged document", () => {
+  const { installEditing } = require("../src/main/browser/editing.cjs");
+  let capture,
+    items,
+    doc = 1,
+    selected = null;
+  const wc = {
+    on: (_, cb) => {
+      capture = cb;
+    },
+    isDestroyed: () => false,
+  };
+  const Menu = {
+    buildFromTemplate: (v) => {
+      items = v;
+      return { popup() {} };
+    },
+  };
+  installEditing(wc, Menu, () => ({}), {
+    reviewSearch: (t) => (selected = t),
+    context: () => doc,
+  });
+  const action = (selectionText, isEditable = false) => {
+    capture(null, { selectionText, isEditable });
+    return items.find((i) => i.label?.startsWith("Review search"));
+  };
+  assert(!action("secret", true));
+  assert(!action("x".repeat(257)));
+  assert(!action("line\nfeed"));
+  const stale = action("review");
+  doc++;
+  stale.click();
+  assert.equal(selected, null);
+  action("मराठी").click();
+  assert.equal(selected, "मराठी");
+});

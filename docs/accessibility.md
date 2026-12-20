@@ -46,3 +46,7 @@ Group tabs now expose tab/panel relationships and Home/End/arrow navigation, wit
 | Focus | 8.27:1 | 6.95:1 |
 
 No claim of full rendered WCAG conformance, physical scaling or actual Orca speech.
+
+## Phase 19.1 controls
+
+Try the [keyboard sequence](keyboard-shortcuts.md) with both [themes](theme-system.md). Check visible focus at narrow widths, arrow selection and Escape in location suggestions, labeled theme and category controls, Enter on a filtered setting, filter clearing, and accessible names for extension and download actions. Try reduced motion and increased contrast with system colors. Existing automated probes cover selected controls only. Screen-reader announcements, window manager focus, zoom and complete contrast review on physical Linux require manual verification.

@@ -15,3 +15,16 @@ The browser menu now offers layout presets and new panel groups. Float uses a na
 ![Browser-only native interface](assets/screenshots/browser-overview.webp)
 
 ![Developer preset](assets/screenshots/developer-layout.webp)
+
+## Bowl 19.1
+
+The fresh local new tab uses the selected provider and up to eight editable shortcuts. Yandex is the [fresh default](search-engines.md). Customize Bowl opens Appearance. Home and the bookmarks row are optional. Private tabs have a separate marker, suppress local suggestions and shortcuts and do not expose the extensions menu.
+
+Right-click a tab for session pinning, deferred duplication and confirmed bulk closing. Open the extensions menu to review local packages, pin up to three session shortcuts or enter Extension Studio. Management and execution reviews remain separate. The connection button shows current origin, transport, supported site decisions and storage actions. A failed navigation offers recovery alongside Chromium's own error state.
+
+Type one of these trusted destinations into the location or new-tab field.
+
+- `bowl://newtab`, `bowl://settings`, `bowl://settings/appearance`, `bowl://settings/search`, `bowl://settings/privacy`, `bowl://settings/system`
+- `bowl://history`, `bowl://bookmarks`, `bowl://downloads`, `bowl://extensions`, `bowl://about`, `bowl://help`
+
+These commands open first-party controls while keeping the real location associated with the current tab. Settings has its own Back and Forward buttons. Browser reload and session restoration apply to eligible web content. Library groups history by day and bookmarks by folder, filters locally and shows more entries in batches. Downloads expands in place. See [preferences](settings.md), [keyboard reference](keyboard-shortcuts.md) and [acceptance](phase19.1-acceptance.md).

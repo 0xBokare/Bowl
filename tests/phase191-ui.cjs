@@ -95,6 +95,7 @@ async function main() {
   const enter = async (v) => {
     await set("#url", v);
     await wait(80);
+    stats.submittedAt = performance.now();
     await ui('document.querySelector("#nav").requestSubmit()');
   };
   await focus();
@@ -119,13 +120,15 @@ async function main() {
     );
     await shot("home-" + width);
   }
+  const theme = performance.now();
   require("electron").nativeTheme.themeSource = "dark";
   await check('document.documentElement.dataset.theme==="dark"');
+  stats.themeMs = performance.now() - theme;
   await shot("home-dark");
-  const start = performance.now();
+
   await enter("bowl://settings/search");
   await visible('[aria-label="Search engine"]');
-  stats.settingsMs = performance.now() - start;
+  stats.settingsMs = performance.now() - stats.submittedAt;
   for (const provider of ["google", "duckduckgo", "bing", "yandex"]) {
     await set('[aria-label="Search engine"]', provider);
     await until(
@@ -139,8 +142,10 @@ async function main() {
     );
   }
   await shot("yandex");
+  const settingsFilter = performance.now();
   await set('[aria-label="Search settings"]', "yandex");
   await visible(".pref-results button");
+  stats.settingsFilterMs = performance.now() - settingsFilter;
   await shot("filter");
   await click(".pref-results button");
   await visible(".pref-heading");
@@ -198,15 +203,20 @@ async function main() {
   await visible(".find-bar");
   await shot("find");
   await click('[aria-label="Close find"]');
+  const newTab = performance.now();
   await ok("tab new");
   await focus();
+  stats.newTabMs = performance.now() - newTab;
   await shot("multiple");
+  const address = performance.now();
   await set("#url", "127.0.0.1");
   await visible("#omnibox-suggestions");
+  stats.addressMs = performance.now() - address;
   await shot("suggestions");
   for (const page of ["history", "bookmarks"]) {
     await enter("bowl://" + page);
     await visible(".collection");
+    stats[page + "Ms"] = performance.now() - stats.submittedAt;
     await shot(page);
     await hide();
     await wait(300);
@@ -225,12 +235,24 @@ async function main() {
   await visible('[aria-label="Developer mode"]:checked');
   await shot("extension-studio");
   for (const id of ["browser", "workflows", "extensions", "security"]) {
+    const opened = performance.now();
     await tool(id);
+    stats[id + "DispatchMs"] = performance.now() - opened;
     await shot(id);
   }
   await hide();
   await wait(250);
   await focus();
+  const { Menu } = require("electron");
+  const popup = Menu.prototype.popup;
+  const menuStart = performance.now();
+  Menu.prototype.popup = function (...args) {
+    Menu.prototype.popup = popup;
+    this.once("menu-will-show", () => {
+      stats.menuWillShowMs = performance.now() - menuStart;
+    });
+    return popup.apply(this, args);
+  };
   await click("#browser-menu");
   await shot("menu", true);
   execFileSync("xdotool", ["key", "Escape"]);
@@ -259,6 +281,7 @@ async function main() {
     stats.switches.push(performance.now() - t);
   }
   await wait(1200);
+  delete stats.submittedAt;
   stats.after = metrics();
   fs.writeFileSync(path.join(output, "probe.json"), JSON.stringify(stats));
   console.log("UI_PASS", stats);
