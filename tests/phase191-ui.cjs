@@ -176,6 +176,16 @@ async function main() {
   await ok("open http://127.0.0.1:" + server.address().port);
   await shot("normal");
   await focus();
+  await click('[aria-label="Automation Server settings"]');
+  await visible(".preferences");
+  await click('[aria-label="Expand workspace"]');
+  await visible("#viewport .preferences");
+  await shot("expanded-automation");
+  await click('[aria-label="Expand workspace"]');
+  await hide();
+  await wait(350);
+
+  await focus();
   await click('[aria-label="Toggle bookmark"]');
   await until(
     async () => (await call("getLibrary")).bookmarks.length,
@@ -225,6 +235,20 @@ async function main() {
   await shot("menu", true);
   execFileSync("xdotool", ["key", "Escape"]);
   await wait(300);
+  await focus();
+  await ui(
+    'document.querySelector(".tab.selected").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:180,clientY:24}))',
+  );
+  await shot("tab-menu", true);
+  execFileSync("xdotool", ["key", "Escape"]);
+  await wait(250);
+  const port = server.address().port;
+  server.close();
+  server.closeAllConnections();
+  await call("command", "open http://127.0.0.1:" + port + "/offline");
+  await visible(".load-error");
+  await shot("error");
+  await focus();
   await ok("tab private");
   await visible(".tab-strip[data-private]");
   await shot("private");
@@ -237,7 +261,6 @@ async function main() {
   await wait(1200);
   stats.after = metrics();
   fs.writeFileSync(path.join(output, "probe.json"), JSON.stringify(stats));
-  server.close();
   console.log("UI_PASS", stats);
   app.exit(0);
 }

@@ -108,3 +108,10 @@ body :is(button,a,select,input,textarea,[tabindex]):focus-visible{outline:var(--
 .extension-quick button{border:none;border-radius:var(--pill);padding:6px 10px;background:var(--field)}
 .extension-quick button:hover{background:var(--hover)}
 @media(max-width:900px){#nav .extension-pin{display:none}}
+.phase8-shell #viewport .settings-workspace.preferences{max-width:none;height:auto;padding:0}
+.phase8-shell #viewport .collection.settings-workspace{padding:16px max(18px,calc((100% - 900px)/2))}
+.phase8-shell #viewport:has(>.preferences)>.tool-title>strong{display:none}
+.phase8-shell #viewport:has(>.preferences)>.tool-title{min-height:30px}
+.load-error{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;color:var(--text);background:var(--chrome);border-bottom:1px solid var(--hairline);font-size:13px}
+.load-error span{color:var(--secondary);flex:1}
+.load-error button{border-radius:var(--pill);padding:7px 14px}

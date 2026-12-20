@@ -14,6 +14,7 @@ import type {
 } from "../../shared/contracts";
 export function SettingsPanel({
   open,
+  expanded,
   dock,
   initial,
   about,
@@ -27,6 +28,7 @@ export function SettingsPanel({
   context,
 }: {
   open: (tool: Tool) => void;
+  expanded: boolean;
   dock: () => void;
   initial: string;
   about?: About;
@@ -75,9 +77,7 @@ export function SettingsPanel({
     i: 0,
   }));
   const current = history.items[history.i]!;
-  useEffect(() => {
-    if (current === "automation") dock();
-  }, [current]);
+
   const query = term.toLowerCase().trim();
   const hits = categories.filter(([, name, tags]) =>
     (name + " " + tags).toLowerCase().includes(query),
@@ -698,7 +698,15 @@ export function SettingsPanel({
               </button>
             </form>
             <div hidden={current !== "profile" && current !== "automation"}>
-              <AutomationPanel />
+              {expanded ? (
+                current === "automation" && (
+                  <button onClick={dock}>
+                    Show page alongside pairing controls
+                  </button>
+                )
+              ) : (
+                <AutomationPanel />
+              )}
             </div>
           </div>
         </main>

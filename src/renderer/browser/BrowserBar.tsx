@@ -26,6 +26,7 @@ type Props = {
   selectTool: (tool: Tool) => void;
 };
 import {
+  direct,
   addressTarget,
   shellTarget,
   promptFor,
@@ -204,6 +205,27 @@ export function BrowserBar({
       live = false;
     };
   }, [siteInfo, active?.id, active?.document]);
+  useEffect(
+    () =>
+      window.zero.onReviewSearch((id, doc, text) => {
+        if (
+          active?.id !== id ||
+          active.document !== doc ||
+          typeof text !== "string" ||
+          text.length > 256
+        )
+          return;
+        const target = addressTarget(text, settings);
+        if (!target || target !== shellTarget(text, settings) || direct(text))
+          return;
+        field.current?.setCustomValidity("");
+        setSuggest(false);
+        setSelected(-1);
+        setAddress(text.trim());
+        field.current?.focus();
+      }),
+    [active?.id, active?.document, settings.searchEngine],
+  );
   const q = address.trim().toLowerCase(),
     matches =
       active?.private || !suggest || !q
@@ -261,6 +283,8 @@ export function BrowserBar({
       field.current?.reportValidity();
       return;
     }
+    if (target.startsWith("bowl://"))
+      setAddress(active?.url === "about:blank" ? "" : active?.url || "");
     if (target) navigate(target);
     field.current?.blur();
   }
@@ -647,6 +671,33 @@ export function BrowserBar({
           menu,
         )}
       </form>
+      {active &&
+        (active.crashed || active.connection === "failed") &&
+        !active.loading && (
+          <div className="load-error" role="alert">
+            <strong>
+              {active.crashed
+                ? "Page stopped responding"
+                : "Could not load this page"}
+            </strong>
+            <span>
+              Check the address and network connection. Site protections remain
+              active.
+            </span>
+            <button
+              disabled={!active.canGoBack || active.busy}
+              onClick={() => void run("back")}
+            >
+              Go back
+            </button>
+            <button
+              disabled={active.busy || !active.url}
+              onClick={() => void run("reload")}
+            >
+              Try again
+            </button>
+          </div>
+        )}
       {quick && active && !active.private && (
         <ExtensionsMenu
           key={active.id + ":" + active.document}

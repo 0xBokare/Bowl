@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('zero',{
   terminalHistory:(line,expected)=>ipcRenderer.invoke('zero:terminal-history',line,expected),
   terminalPrefill:(line,expected)=>ipcRenderer.invoke('zero:terminal-prefill',line,expected),
   onTerminalPrefill:fn=>{const listener=(_e,line,expected)=>fn(line,expected);ipcRenderer.on('zero:terminal-prefill',listener);return ()=>ipcRenderer.removeListener('zero:terminal-prefill',listener);},
+  onReviewSearch:fn=>{const listen=(_e,id,doc,text)=>fn(id,doc,text);ipcRenderer.on('zero:review-search',listen);return ()=>ipcRenderer.removeListener('zero:review-search',listen);},
   onChromeShortcut:fn=>{const listener=(_e,action)=>fn(action);ipcRenderer.on('zero:chrome-shortcut',listener);return ()=>ipcRenderer.removeListener('zero:chrome-shortcut',listener);},
   layout:action=>ipcRenderer.invoke('zero:layout',action),
   exit:()=>ipcRenderer.invoke('zero:exit'),
