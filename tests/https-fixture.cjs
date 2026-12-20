@@ -44,6 +44,13 @@ async function main(){
  assert.equal(certificate.scheme,'HTTPS');assert.equal(certificate.state,'secure');
  assert(certificate.validToEpochSeconds>certificate.validFromEpochSeconds);
  const shell=code=>win.webContents.executeJavaScript(code);
+ stage('open diagnostic workspace');
+ const hidden=await shell('!document.querySelector(".activity")');
+ if(hidden)await shell('document.querySelector("#toggle-inspector").click()');
+ await until(()=>shell('!!document.querySelector("[title=Diagnostics]")'));
+ const expandButton='Array.from(document.querySelectorAll("button")).find(b=>b.title==="Expand workspace")';
+ const expand=await shell(expandButton+'?.getAttribute("aria-pressed")==="false"');
+ if(expand)await shell(expandButton+'.click()');
  await shell('document.querySelector("[title=Diagnostics]").click()');
  await until(()=>shell('!!document.querySelector(".diagnostics")'));
  const choose=name=>shell('Array.from(document.querySelectorAll(".diagnostics button")).find(b=>b.textContent.trim()==='+JSON.stringify(name)+').click()');
@@ -54,6 +61,8 @@ async function main(){
  fs.mkdirSync('test-diagnostics',{recursive:true});
  fs.writeFileSync('test-diagnostics/bowl-phase19-tls.png',(await win.webContents.capturePage()).toPNG());
  await shell('document.querySelector("[title=Browser]").click()');
+ if(expand)await shell(expandButton+'.click()');
+ if(hidden)await shell('document.querySelector("#toggle-inspector").click()');
  await until(()=>view.getBounds().width>0);
  stage('loopback subresource');const mixed=await bounded('mixed content',view.webContents.executeJavaScript("fetch('http://127.0.0.1:"+plain+"').then(r=>r.ok?'allowed':'http-error').catch(()=> 'blocked')"));
  assert(['allowed','blocked'].includes(mixed));console.log('HTTPS_LOOPBACK_HTTP_BEHAVIOR '+mixed);
