@@ -71,6 +71,9 @@ jobs:
         id: desktop
         run: |
           xvfb-run -a bash -e -c 'openbox > /tmp/zero-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 330s npm run test:desktop'
+      - name: Phase 19.1 browser interface and provider migration
+        if: ${{ !cancelled() }}
+        run: xvfb-run -a -s '-screen 0 2048x1200x24' bash -e -c 'openbox >/tmp/bowl-ui-wm.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1;then break;fi;sleep .1;done; timeout -k 5s 130s ./node_modules/.bin/electron tests/phase191-ui.cjs'
       - name: Phase 8 native layout and editing qualification
         id: phase8
         if: ${{ !cancelled() }}
