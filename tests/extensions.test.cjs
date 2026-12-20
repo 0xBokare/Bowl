@@ -2,8 +2,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {catalog}=require('../src/core/extensions/catalog.cjs'),m=require('../src/core/extensions/manifest.cjs'),e=require('../src/core/extensions/execution.cjs'),{createExtensionStore}=require('../src/main/extensions/store.cjs');
 const sample={...catalog()[0],id:'local.tables'};
-test('six bundled packages validate and strict manifest rejects executable or escalated input',()=>{
- assert.equal(catalog().length,6);
+test('nine bundled packages validate and strict manifest rejects executable or escalated input',()=>{
+ assert.equal(catalog().length,9);
  for(const x of catalog())assert.equal(m.validate(x).id,x.id);
  for(const x of [{...sample,entry:{type:'javascript',file:'../../evil.js'}},{...sample,permissions:['security.test']},{...sample,permissions:['page.read']},{...sample,id:'../evil'},{...sample,appVersion:'9.0.0'},{...sample,extra:true},{...sample,description:'x'.repeat(70000)},{...sample,entry:{type:'declarative',steps:[{action:'preview'}]}}])assert.throws(()=>m.validate(x),{code:'INVALID_EXTENSION'});
 });

@@ -775,8 +775,8 @@ const markdownFile=path.join(profile,'security-report.md'),markdownExport=run('s
 try{await workflowDialog(/Export reviewed security observations/i,markdownFile,true);await until(()=>fs.existsSync(markdownFile));assert((await markdownExport).ok);}catch(e){nativeKey('Escape');await markdownExport.catch(()=>{});throw e;}
 const markdown=fs.readFileSync(markdownFile,'utf8');assert(markdown.startsWith('# Bowl Security observations\n'));assert(markdown.includes('Evidence&#58;'));assert(markdown.includes('x&#45;content&#45;type&#45;options&#58; nosniff'));assert(!markdown.includes('const json='));assert(!markdown.includes('fixture-secret-592'));
 assert(fs.readFileSync(reportFile,'utf8').includes('Bowl Security observations'));assert(!fs.readFileSync(reportFile,'utf8').includes('fixture-secret-592'));
-// Phase 6: all six bundled declarative packages use real browser handlers.
-const initialExtensions=await ok('extension list');assert.equal(initialExtensions.catalog.length,6);assert.equal(initialExtensions.installed.length,0);
+// Phase 6: all nine bundled declarative packages use real browser handlers.
+const initialExtensions=await ok('extension list');assert.equal(initialExtensions.catalog.length,9);assert.equal(initialExtensions.installed.length,0);
 assert.equal((await run('extension prepare zero.table-exporter')).code,'UNAVAILABLE');
 for(const m of initialExtensions.catalog){
  const review=await ok('extension install '+m.id);assert.deepEqual(review.manifest.permissions,m.permissions);assert.equal(review.manifest.id,m.id);assert(!(await ok('extension list')).installed.some(x=>x.manifest.id===m.id));
@@ -831,7 +831,7 @@ const updateReview=await chooseExtension('extension update',/Update Bowl extensi
 assert.equal((await run('extension confirm wrong')).code,'DENIED');
 const freshStore=require('../src/main/extensions/store.cjs').createExtensionStore(profile);assert.equal(freshStore.get(localPackage.id).manifest.version,'1.1.0');
 await ok('extension remove '+localPackage.id);assert.equal((await run('extension info '+localPackage.id)).code,'UNAVAILABLE');
-await ui('document.querySelector("[title=Extensions]").click()');await until(()=>ui('document.querySelectorAll(".extension-workspace .library-row").length===6'));
+await ui('document.querySelector("[title=Extensions]").click()');await until(()=>ui('document.querySelectorAll(".extension-workspace .library-row").length===9'));
 await ui('Array.from(document.querySelectorAll(".extension-workspace .library-row")).find(b=>b.textContent.includes("Page Auditor")).click()');
 await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Review run").click()');await until(()=>ui('document.querySelector(".extension-workspace")?.textContent.includes("Explicit approval")'));await screenshot('zero-phase6-extension-approval');
 await until(()=>ui('Array.from(document.querySelectorAll(".extension-workspace button")).some(b=>b.textContent==="Confirm reviewed action"&&!b.disabled)'));await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Confirm reviewed action").click()');await until(()=>ui('document.querySelector(".extension-workspace")?.textContent.includes("Result preview")'));await screenshot('zero-phase6-extension-manager');
@@ -857,7 +857,7 @@ const newUiTab=await ok('tab new');assert.notEqual(newUiTab,oldUiScope.tabId);
 await assert.rejects(ui('window.zero.command("page title",'+JSON.stringify(oldUiScope)+')'),/Active document changed/);
 await ok('tab close '+newUiTab);await ok('tab switch '+oldUiScope.tabId);await workflowPage.loadURL(url+'/zero-security-lab.html');
 await assert.rejects(ui('window.zero.command("page title",'+JSON.stringify(oldUiScope)+')'),/Active document changed/);
-await ui('document.querySelector("[title=Extensions]").click()');await until(()=>ui('document.querySelectorAll(".extension-workspace .library-row").length===6'));
+await ui('document.querySelector("[title=Extensions]").click()');await until(()=>ui('document.querySelectorAll(".extension-workspace .library-row").length===9'));
 await ui('Array.from(document.querySelectorAll(".extension-workspace .library-row")).find(b=>b.textContent.includes("Table Exporter")).click()');assert(await ui('Array.from(document.querySelectorAll(".extension-workspace button")).find(b=>b.textContent==="Review result").disabled'));
 await ui('document.querySelector("[title=Network]").click();document.querySelector("[title=Security]").click();document.querySelector("[title=Browser]").click()');
 await until(()=>ui('document.querySelector("[title=Browser]").getAttribute("aria-pressed")==="true" && !document.querySelector(".security-workspace")'));

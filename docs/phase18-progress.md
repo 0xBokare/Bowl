@@ -15,3 +15,7 @@ Local updates retain one integrity-checked earlier definition inside the atomic 
 ## 18C–E · Authoring
 
 Added local source and state filters, sort, review details, diagnostics, favorites, settings and opt-in visual operation picker with manifest text. Open and Save require native file dialogs, bounded input and trusted renderer context. The v2 extension schema adds sample, roleCount and optional license. PASS for typecheck and documentation command validation (177 commands). Browser checks remain authoritative. Continue with CLI parity, workflow integration and native evidence.
+
+## 18F–G · Contract and catalog
+
+SDK authoring consumes the emitted Draft 7 document with operation metadata. Added Page Information, Control Explorer and Table Cleaner. All nine pass the historical v1 digest comparison where applicable. Local 23 extension tests passed after catalog changes. Run native installation and installed client examples in CI.
