@@ -19,7 +19,7 @@ function stop(t){
  if(s.onMessage)t.contents.removeListener('console-message',s.onMessage);
  s.onMessage=null;clearTimeout(s.timeout);s.timeout=null;
 }
-function reset(t){stop(t);records.delete(t)}
+function reset(t){clearInterval(records.get(t)?.interval);stop(t);records.delete(t)}
 function session(t){
  network.check(t);
  const site=origin(t);

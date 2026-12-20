@@ -15,3 +15,7 @@ Diagnostics registered as a workspace and group tool. Network adds cache, status
 ## 19D–I
 
 Added scoped warning classification, 200 events, 60 samples and a five-minute listener ceiling. Process snapshots separate heap, resident bytes and Chromium working sets. Main-frame isolated reads provide timing, storage counts and accessibility heuristics. Chromium request site classifications stay unknown when ambiguous. Syntax checks passed. Next connect trusted commands and report review. No new debugging or SDK endpoint.
+
+## 19J–L
+
+Added expiring review snapshots, bounded text PDF, inert HTML, CSV and JSON export through existing atomic writes. Twenty-seven commands use a diagnostic capability separate from the extension and external client allowlists. UI measurements use read-only observations outside the execution lock. Approval and file selection still use the lock. Browser syntax passed. Corrected duplicated documentation during command generation. Native tests and final CI pending.

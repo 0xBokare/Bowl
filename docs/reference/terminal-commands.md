@@ -179,6 +179,33 @@ Read-only discovery operates in the active document/selected supported same-orig
 
 | Command | Args | Syntax | Registered capability | Behavior and returned information |
 |---|---:|---|---|---|
+| `diagnostics start` | 0–0 | `diagnostics start` | `diagnostics.read` | Start five-minute console observation |
+| `diagnostics stop` | 0–1 | `diagnostics stop [scope]` | `diagnostics.read` | Current document · diagnostics stop |
+| `diagnostics status` | 0–0 | `diagnostics status` | `diagnostics.read` | Current document · diagnostics status |
+| `diagnostics refresh` | 0–0 | `diagnostics refresh` | `diagnostics.read` | Refresh authorized main-document observations |
+| `diagnostics timeline` | 0–1 | `diagnostics timeline [offset]` | `diagnostics.read` | Current document · diagnostics timeline |
+| `performance start` | 0–1 | `performance start [seconds]` | `diagnostics.read` | Sample up to 60 times at 2, 5 or 10 second intervals |
+| `performance stop` | 0–0 | `performance stop` | `diagnostics.read` | Current document · performance stop |
+| `performance reset` | 0–0 | `performance reset` | `diagnostics.read` | Current document · performance reset |
+| `performance overview` | 0–0 | `performance overview` | `diagnostics.read` | Current document · performance overview |
+| `performance navigation` | 0–0 | `performance navigation` | `diagnostics.read` | Current document · performance navigation |
+| `performance resources` | 0–0 | `performance resources` | `diagnostics.read` | Current document · performance resources |
+| `memory status` | 0–0 | `memory status` | `diagnostics.read` | Current document · memory status |
+| `memory summary` | 0–0 | `memory summary` | `diagnostics.read` | Current document · memory summary |
+| `network waterfall` | 0–0 | `network waterfall` | `diagnostics.read` | Current document · network waterfall |
+| `console errors` | 0–1 | `console errors [offset]` | `diagnostics.read` | Current document · console errors |
+| `console warnings` | 0–1 | `console warnings [offset]` | `diagnostics.read` | Current document · console warnings |
+| `console clear` | 0–0 | `console clear` | `diagnostics.read` | Current document · console clear |
+| `security certificate` | 0–0 | `security certificate` | `diagnostics.read` | Current document · security certificate |
+| `privacy overview` | 0–0 | `privacy overview` | `diagnostics.read` | Current document · privacy overview |
+| `privacy resources` | 0–0 | `privacy resources` | `diagnostics.read` | Current document · privacy resources |
+| `privacy permissions` | 0–0 | `privacy permissions` | `diagnostics.read` | Current document · privacy permissions |
+| `storage summary` | 0–0 | `storage summary` | `diagnostics.read` | Current document · storage summary |
+| `permissions list` | 0–0 | `permissions list` | `diagnostics.read` | Current document · permissions list |
+| `accessibility overview` | 0–0 | `accessibility overview` | `diagnostics.read` | Current document · accessibility overview |
+| `accessibility findings` | 0–0 | `accessibility findings` | `diagnostics.read` | Current document · accessibility findings |
+| `report preview` | 0–1 | `report preview [sections]` | `diagnostics.read` | Freeze selected comma-separated sections for 60 seconds |
+| `report export` | 2–2 | `report export <preview-id> <format>` | `diagnostics.read, data.export` | Save reviewed JSON, HTML, PDF or CSV via native dialog |
 | `network start` | 0–0 | `network start` | `network.capture` | Opt in to bounded per-tab metadata capture |
 | `network pause` | 0–0 | `network pause` | `network.capture` | Pause capture |
 | `network stop` | 0–0 | `network stop` | `network.capture` | Stop capture |
