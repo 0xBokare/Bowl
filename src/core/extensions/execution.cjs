@@ -8,7 +8,7 @@ function target(tab,doc,origin,isActive){if(tab.private||tab.retiring||tab.conte
  if(!actual||origin&&actual!==origin||doc!==tab.refs.document)throw new CommandError('STALE','Extension origin or document changed');return actual;}
 function prepare(tab,row,isActive,now=Date.now()){tab.extensionChallenge=null;if(!row.enabled)throw new CommandError('DENIED','Enable the extension first');const origin=target(tab,tab.refs.document,null,isActive),m=row.manifest,token=randomUUID(),p=plan(m,origin);
  tab.extensionChallenge={token,id:m.id,digest:digest(m),tabId:tab.id,doc:tab.refs.document,origin,expires:now+60000};
- return {approvalRequired:true,command:'extension run '+m.id+' '+token,extensionName:m.name,version:m.version,origin,capabilities:p.capabilities,steps:m.entry.steps.map(s=>({action:s.action,...(s.column?{column:s.column}:{}),...(s.direction?{direction:s.direction}:{}),...(s.value?{value:'[literal filter redacted]'}:{})})),operationCount:p.operationCount,deadlineMs:DEADLINE,warning:'Review origin and actions. Passive data collection only. Exports require separate user action; extracted text may contain sensitive information.'};}
+ return {approvalRequired:true,command:'extension run '+m.id+' '+token,extensionName:m.name,version:m.version,origin,capabilities:p.capabilities,steps:m.entry.steps.map(s=>({action:s.action,...(s.role?{role:s.role}:{}),...(s.rows?{rows:s.rows}:{}),...(s.column?{column:s.column}:{}),...(s.direction?{direction:s.direction}:{}),...(s.value?{value:'[literal filter redacted]'}:{})})),operationCount:p.operationCount,deadlineMs:DEADLINE,warning:'Review origin and actions. Passive data collection only. Exports require separate user action; extracted text may contain sensitive information.'};}
 function consume(tab,row,token,isActive,now=Date.now()){const c=tab.extensionChallenge;tab.extensionChallenge=null;const m=row.manifest;if(!row.enabled||!c||c.token!==token||c.id!==m.id||c.digest!==digest(m)||c.tabId!==tab.id||now>=c.expires)throw new CommandError('DENIED','Extension approval invalid, changed or expired');target(tab,c.doc,c.origin,isActive);return c;}
 async function execute(tab,row,token,signal,{store,executor,isActive,progress}){
  const c=consume(tab,row,token,isActive),m=row.manifest,p=plan(m,c.origin),outputs=[];tab.extensionResult=null;
@@ -23,6 +23,8 @@ async function execute(tab,row,token,signal,{store,executor,isActive,progress}){
  check();if(!caps.includes(op.cap))throw new CommandError('DENIED','Extension capability denied');
  if(op.name.startsWith('data ')&&currentDataset(tab,job).origin!==c.origin)throw new CommandError('DENIED','Dataset scope changed');
  const result=await executor.invoke(tab,op.name,op.args,s,caps);check();
+ if(op.name==='locator count'&&(!Number.isSafeInteger(result)||result<0))throw new CommandError('LIMIT','Invalid count');
+ if(op.name==='data preview'&&(!Array.isArray(result?.rows)||result.rows.length>Number(op.args[1])))throw new CommandError('LIMIT','Invalid preview');
  // Extraction updates the bounded existing dataset; return only a summary, never raw extraction.
  const value=op.name.startsWith('extract ')?currentDataset(tab,job).summary():result;
  const entry={operation:op.name,data:value};if(Buffer.byteLength(JSON.stringify([...outputs,entry]))>512*1024)throw new CommandError('LIMIT','Extension output exceeds 512 KiB');outputs.push(entry);return result;

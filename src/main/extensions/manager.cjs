@@ -45,6 +45,7 @@ function registerExtensions({cmd,store,executor,tabs,isActive,getWindow,dialog,s
    }
   }
  }
+ cmd('extension studio',0,0,t=>{check(t);return 'Choose Developer mode in Extensions';},readOpts);
  cmd('extension catalog',0,0,t=>{check(t);return catalog();},readOpts);
  cmd('extension permissions',1,1,(t,[id])=>{check(t);return get(id).manifest.permissions;},readOpts);
  cmd('extension validate',1,1,(t,[id])=>{check(t);const r=get(id);return {compatible:manifest.compatible(r.manifest),digest:manifest.digest(r.manifest),reviewRequired:r.reviewRequired};},readOpts);

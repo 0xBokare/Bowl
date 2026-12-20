@@ -5,7 +5,7 @@ const path=require('node:path');
 const {constants}=require('node:fs');
 const {validate,MAX_BYTES}=require('../../core/workflows.cjs');
 async function readImport(file,maxBytes){
- const handle=await fs.open(file,constants.O_RDONLY|constants.O_NONBLOCK);
+ const handle=await fs.open(file,constants.O_RDONLY|constants.O_NONBLOCK|constants.O_NOFOLLOW);
  try{
   const info=await handle.stat();if(!info.isFile()||info.size>maxBytes)throw Error('Invalid or oversized import file');
   const buffer=Buffer.alloc(maxBytes+1);let count=0;
@@ -18,6 +18,8 @@ const {requireContext}=require('./contracts.cjs');
 const {safeExport}=require('../safe-export.cjs');
 const id=z.string().uuid();
 const request=z.discriminatedUnion('action',[
+ z.strictObject({action:z.literal('extension-open')}),
+ z.strictObject({action:z.enum(['extension-check','extension-save']),text:z.string().max(65536)}),
  z.strictObject({action:z.literal('invalidate')}),
  z.strictObject({action:z.literal('list')}),
  z.strictObject({action:z.literal('recording')}),
@@ -28,12 +30,27 @@ const request=z.discriminatedUnion('action',[
  z.strictObject({action:z.literal('diagnostics'),id}),
  z.strictObject({action:z.literal('export'),id})
 ]);
-function registerWorkflowLibrary({ipcMain,win,getDialogWindow=()=>win,requireExpected=()=>false,dialog,executor,current,store,recording,isTrusted}){
+function registerWorkflowLibrary({isStudio=()=>false,ipcMain,win,getDialogWindow=()=>win,requireExpected=()=>false,dialog,executor,current,store,recording,isTrusted}){
  let dialogPending=false,lastDirectory;
  async function library(e,input,expected){
-  if(!isTrusted(e))throw Error('Untrusted IPC sender');if(requireExpected(e)&&!expected)throw Error('Tool library requires document context');
+  const studio=['extension-open','extension-check','extension-save'].includes(input?.action);
+  const authorized=()=>isTrusted(e)||studio&&isStudio(e);
+  if(!authorized())throw Error('Untrusted IPC sender');if(requireExpected(e)&&!expected)throw Error('Tool library requires document context');
   const req=request.parse(input),tab=current();requireContext(tab,expected);const document=tab.refs.document;
   if(tab.private||tab.retiring)throw Error('Workflow library unavailable in private or recovering tab');
+  let payload,hash;
+  if(studio&&req.action!=='extension-open'){
+   try{
+    const {validate,compatible,MAX_PACKAGE}=require('../../core/extensions/manifest.cjs');
+    if(Buffer.byteLength(req.text)>MAX_PACKAGE)throw Error('Use at most 64 KiB');
+    const m=validate(JSON.parse(req.text));
+    if(m.id.startsWith('zero.'))return {error:'Choose a local ID outside zero.*'};
+    if(!compatible(m))return {error:'Incompatible application version'};
+    payload=JSON.stringify(m,null,2)+'\n';
+    hash=require('node:crypto').createHash('sha256').update(payload).digest('hex');
+    if(req.action==='extension-check')return {manifest:m,hash};
+   }catch(e){return {error:e.code==='INVALID_EXTENSION'?e.message:'Check JSON syntax and size'};}
+  }
   if(req.action==='invalidate'){tab.workflowChallenge=null;return true;}
   if(req.action==='list')return store.list();
   if(req.action==='recording')return recording(tab);
@@ -43,8 +60,18 @@ function registerWorkflowLibrary({ipcMain,win,getDialogWindow=()=>win,requireExp
   if(req.action==='delete')return store.remove(req.id);
   if(dialogPending)throw Error('Workflow file dialog already open');
   dialogPending=true;
-  const check=()=>{if(!isTrusted(e)||current()!==tab||tab.refs.document!==document||tab.private||tab.retiring||executor.jobs.size||executor.recoveries.size)throw Error('Workflow file operation scope changed');};
+  const check=()=>{if(!authorized()||current()!==tab||tab.refs.document!==document||tab.private||tab.retiring||executor.jobs.size||executor.recoveries.size)throw Error('Workflow file operation scope changed');};
   try{
+  if(req.action==='extension-open'){
+   const choice=await dialog.showOpenDialog(getDialogWindow(),{title:'Open extension definition',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});
+   check();if(choice.canceled||choice.filePaths.length!==1)return null;
+   const text=await readImport(choice.filePaths[0],65536);check();return {text};
+  }
+  if(req.action==='extension-save'){
+   const dest=await dialog.showSaveDialog(getDialogWindow(),{title:'Save extension definition',defaultPath:'extension.json',filters:[{name:'JSON',extensions:['json']}]});
+   check();if(dest.canceled||!dest.filePath)return null;
+   await safeExport(dest.filePath,payload,check);return {hash};
+  }
   if(req.action==='import'){
    const selected=await dialog.showOpenDialog(getDialogWindow(),{title:'Import workflow JSON (review before running)',properties:['openFile'],buttonLabel:'Import',...(lastDirectory?{defaultPath:lastDirectory}:{}),filters:[{name:'Bowl workflow JSON',extensions:['json']}]});
    console.info('WORKFLOW_IMPORT dialog',JSON.stringify({canceled:selected.canceled,pathCount:selected.filePaths.length}));

@@ -11,3 +11,7 @@ Resume on phase-18/extension-ecosystem and phase-18/extension-toolkit. Inspect t
 ## 18B · Registry
 
 Local updates retain one integrity-checked earlier definition inside the atomic registry. Explicit rollback requires another review and installs disabled. User presentation preferences have a fixed shape. Each document keeps at most 50 redacted extension events in memory. The original 23 extension tests passed locally. Add rollback and interruption fixtures before acceptance.
+
+## 18C–E · Authoring
+
+Added local source and state filters, sort, review details, diagnostics, favorites, settings and opt-in visual operation picker with manifest text. Open and Save require native file dialogs, bounded input and trusted renderer context. The v2 extension schema adds sample, roleCount and optional license. PASS for typecheck and documentation command validation (177 commands). Browser checks remain authoritative. Continue with CLI parity, workflow integration and native evidence.
