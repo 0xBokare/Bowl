@@ -17,9 +17,9 @@ function registerExtensions({cmd,store,executor,tabs,isActive,getWindow,dialog,s
  function mutate(id,fn){invalidate(id);return fn();}
  function readLibrary(){try{const rows=store.list();for(const row of rows)if(row.reviewRequired||!row.enabled) {for(const t of tabs.values()){if(t.extensionChallenge?.id===row.manifest.id)t.extensionChallenge=null;if(t.extensionResult?.id===row.manifest.id)t.extensionResult=null;}if(row.reviewRequired)for(const t of tabs.values())if(t.extensionInstall?.candidate.manifest.id===row.manifest.id&&t.extensionInstall.candidate.previousState!==JSON.stringify(row))t.extensionInstall=null;}return rows;}catch(e){invalidate();throw e;}}
  function get(id){readLibrary();try{return store.get(id);}catch(e){invalidate(id);throw e;}}
- function list(t){check(t);const installed=readLibrary().map(x=>({...x,digest:manifest.digest(x.manifest)}));let reviewedResult=null;try{const id=t.extensionResult?.id;if(id){const {row,r}=result(t,id);reviewedResult={id,operationId:r.operationId,dataset:owned(t,row,r),revision:r.dataset?.revision??null,exportAvailable:owned(t,row,r)&&row.manifest.permissions.includes('data.export')};}}catch{}return {installed,catalog:catalog(),reviewedResult};}
- function review(t,m,source,update){check(t);unlocked(t);readLibrary();const candidate=store.candidate(m,source,update),token=randomUUID();t.extensionInstall={token,candidate,doc:t.refs.document,expires:Date.now()+60000};
- return {approvalRequired:true,command:'extension confirm '+token,manifest:candidate.manifest,previousVersion:candidate.previousVersion,added:candidate.added,removed:candidate.removed,warning:'Review all declared capabilities and operations. Confirm installs this exact definition disabled. SHA-256 checks integrity, not publisher identity.',digest:manifest.digest(candidate.manifest)};}
+ function list(t,[mode]=[]){if(mode&&!["enabled","disabled","quarantined"].includes(mode))fail("Use enabled, disabled or quarantined","INVALID_ARGUMENTS");check(t);const installed=readLibrary().filter(x=>!mode||(mode==='quarantined'?x.reviewRequired:mode==='enabled'?x.enabled:!x.enabled)).map(({previous,...x})=>({...x,previousVersion:previous?.manifest.version,digest:manifest.digest(x.manifest)}));let reviewedResult=null;try{const id=t.extensionResult?.id;if(id){const {row,r}=result(t,id);reviewedResult={id,operationId:r.operationId,dataset:owned(t,row,r),revision:r.dataset?.revision??null,exportAvailable:owned(t,row,r)&&row.manifest.permissions.includes('data.export')};}}catch{}return {installed,catalog:catalog(),reviewedResult};}
+ function review(t,m,source,update,rollback=false){check(t);unlocked(t);readLibrary();const candidate=store.candidate(m,source,update,rollback),token=randomUUID();t.extensionInstall={token,candidate,doc:t.refs.document,expires:Date.now()+60000};
+ return {approvalRequired:true,command:'extension confirm '+token,manifest:candidate.manifest,rollback,previousVersion:candidate.previousVersion,added:candidate.added,removed:candidate.removed,warning:'Review all declared capabilities and operations. Confirm installs this exact definition disabled. SHA-256 checks integrity, not publisher identity.',digest:manifest.digest(candidate.manifest)};}
  async function install(t,args,signal,update=false){check(t);unlocked(t);t.extensionInstall=null;const doc=t.refs.document;
  if(args[0]){const m=catalog().find(x=>x.id===args[0]);if(!m)fail('Unknown bundled extension','UNAVAILABLE');return review(t,m,'bundled',update);}
  const selected=await dialog.showOpenDialog(getWindow(),{title:update?'Update Bowl extension JSON':'Install Bowl extension JSON',buttonLabel:'Review',properties:['openFile'],filters:[{name:'Bowl extension JSON',extensions:['json']}]});
@@ -29,15 +29,37 @@ function registerExtensions({cmd,store,executor,tabs,isActive,getWindow,dialog,s
  function result(t,id){check(t);const row=get(id),r=t.extensionResult;if(!row.enabled||row.reviewRequired||!r||r.status?.status!=='completed'||r.id!==id||r.digest!==manifest.digest(row.manifest)||r.document!==t.refs.document||r.origin!==originOf(t.contents.getURL())||r.version!==row.manifest.version||r.tabId!==t.id||r.dataset&&!owned(t,row,r))fail('Run extension again before reviewing its results','UNAVAILABLE');return {row,r};}
  function owned(t,row,r){const d=t.dataset.identity?.();return !!d&&t.dataset.matches(r.dataset)&&d.producer==='extension'&&d.producerId===r.id&&d.operationId===r.operationId&&d.extensionVersion===row.manifest.version&&d.manifestDigest===r.digest&&d.tabId===t.id&&d.documentId===r.document&&d.origin===r.origin;}
  function dataScope(t,id){const {row,r}=result(t,id);if(!row.manifest.permissions.includes('data.read')||!owned(t,row,r))fail('Extension dataset changed; run again','UNAVAILABLE');return {row,r};}
- cmd('extension list',0,0,list,{...readOpts,observation:true,description:'List installed and bundled declarative extensions'});
+ const logs=new WeakMap();
+ function history(t,id){check(t);get(id);const h=logs.get(t);return h?.doc===t.refs.document?h.rows.filter(x=>x.id===id):[];}
+ async function run(t,row,token,s){
+  const start=Date.now(),doc=t.refs.document,m=row.manifest;
+  let last,code='DENIED';
+  try{
+   const data=await execution.execute(t,row,token,s,{store,executor,isActive,progress:value=>{last=value;t.workflowStatus=value;state();}});
+   code='completed';return data;
+  }catch(e){code=/^[A-Z_]{1,40}$/.test(e.code)?e.code:'FAILED';throw e;}
+  finally{
+   if(!t.private&&doc===t.refs.document){
+    const h=logs.get(t),prior=h?.doc===doc?h.rows:[];
+    logs.set(t,{doc,rows:[{id:m.id,version:m.version,start,durationMs:Date.now()-start,code,operations:last?.operations||0,actions:m.entry.steps.map(x=>x.action),permissions:m.permissions},...prior].slice(0,50)});
+   }
+  }
+ }
+ cmd('extension catalog',0,0,t=>{check(t);return catalog();},readOpts);
+ cmd('extension permissions',1,1,(t,[id])=>{check(t);return get(id).manifest.permissions;},readOpts);
+ cmd('extension validate',1,1,(t,[id])=>{check(t);const r=get(id);return {compatible:manifest.compatible(r.manifest),digest:manifest.digest(r.manifest),reviewRequired:r.reviewRequired};},readOpts);
+ cmd('extension logs',1,2,(t,[id,mode])=>{const rows=history(t,id);if(!mode)return rows;if(mode!=='clear')fail('Expected clear');const h=logs.get(t);if(h)h.rows=h.rows.filter(x=>x.id!==id);return [];},readOpts);
+ cmd('extension rollback',1,1,(t,[id])=>{check(t);const prior=get(id).previous;if(!prior)fail('No rollback available');return review(t,prior.manifest,'local',true,true);},opts);
+ cmd('extension settings',4,4,(t,[id,star,view,n])=>{check(t);unlocked(t);if(!['yes','no'].includes(star)||!['compact','expanded'].includes(view)||!/^([1-9]|1[0-9]|20)$/.test(n))fail('Expected yes or no, compact or expanded, and 1–20');return mutate(id,()=>store.configure(id,{favorite:star==='yes',view,rows:Number(n)}));},opts);
+ cmd('extension list',0,1,list,{...readOpts,observation:true,description:'List installed and bundled declarative extensions'});
  cmd('extension info',1,1,(t,[id])=>{check(t);return get(id);},{...readOpts,description:'Inspect installed extension manifest and enabled state'});
  cmd('extension install',0,1,(t,args,s)=>install(t,args,s),{...opts,timeout:120000,description:'Review bundled extension ID or choose local JSON'});
  cmd('extension update',0,1,(t,args,s)=>install(t,args,s,true),{...opts,timeout:120000,description:'Choose a newer local package and review changed permissions'});
  cmd('extension confirm',1,1,(t,[token])=>{const c=t.extensionInstall;t.extensionInstall=null;check(t);unlocked(t);if(!c||c.token!==token||c.doc!==t.refs.document||Date.now()>=c.expires)fail('Installation approval invalid or expired');return mutate(c.candidate.manifest.id,()=>store.install(c.candidate));},opts);
  for(const [name,value] of [['enable',true],['disable',false]])cmd('extension '+name,1,1,(t,[id])=>{check(t);unlocked(t);return mutate(id,()=>store.setEnabled(id,value));},readOpts);
- cmd('extension remove',1,1,(t,[id])=>{check(t);unlocked(t);return mutate(id,()=>store.remove(id));},readOpts);
+ cmd('extension remove',1,1,(t,[id])=>{check(t);unlocked(t);const h=logs.get(t);if(h)h.rows=h.rows.filter(x=>x.id!==id);return mutate(id,()=>store.remove(id));},readOpts);
  cmd('extension prepare',1,1,(t,[id])=>execution.prepare(t,get(id),isActive),{...opts,description:'Review one-use extension execution approval'});
- cmd('extension run',2,2,(t,[id,token],s)=>execution.execute(t,get(id),token,s,{store,executor,isActive,progress:value=>{t.workflowStatus=value;state();}}),{...opts,timeout:manifest.DEADLINE,description:'Execute approved passive extension operations through shared executor'});
+ cmd('extension run',2,2,(t,[id,token],s)=>run(t,get(id),token,s),{...opts,timeout:manifest.DEADLINE,description:'Execute approved passive extension operations through shared executor'});
  cmd('extension stop',0,0,()=>null,{...readOpts,interrupt:true});
  cmd('extension status',0,0,t=>{check(t);return t.workflowStatus?.executionType==='extension'?t.workflowStatus:{status:'idle'};},{...readOpts,observation:true});
  cmd('extension result',1,1,(t,[id])=>result(t,id).r,{...readOpts,observation:true});
