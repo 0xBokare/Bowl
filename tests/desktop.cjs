@@ -828,10 +828,14 @@ try{
  assert((await htmlSave19).ok);
  await exported19.loadFile(rendered19);
  assert.deepEqual(JSON.parse(await exported19.webContents.executeJavaScript('document.querySelector("pre").textContent')),htmlPreview19.report);
+ exported19.show();
+ exported19.focus();
+ await until(()=>exported19.isVisible()&&exported19.isFocused());
+ await exported19.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
  const capture19=await exported19.webContents.capturePage();
  assert(!capture19.isEmpty());
  fs.writeFileSync(path.resolve('test-diagnostics/bowl-phase19-export.png'),capture19.toPNG());
-}finally{exported19.destroy()}
+}finally{exported19.destroy();w.focus();await until(()=>w.isFocused())}
 
 await ok('diagnostics stop');
 assert.equal(workflowPage.listenerCount('console-message'),initialListeners19);

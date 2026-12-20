@@ -29,3 +29,5 @@ Six diagnostic tests passed including loopback responses, retention and revocati
 At 1bae341, packaged diagnostics passed for unpacked and extracted Linux. Follow-up adds sampler state, session counts, buffered document metrics, ARIA reference checks, a bounded rendering fixture and evidence for actual HTTPS and an exported report. Repeat native and timed SDK runs on the new head. The earlier runs cannot qualify these changes.
 
 The 925580c HTTPS test reached the certificate command but failed when the fresh profile had a hidden workspace. Open and expand the workspace before taking evidence, then restore its initial state. Re-run both native checks and repin the SDK.
+
+115ddaf exposed an intermittent UnknownVizError at hidden report capture. Show and focus the synthetic export, wait for paint, verify the image and restore browser focus. Stability now includes Network, Diagnostics and HTTPS paths.
