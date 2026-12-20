@@ -13,6 +13,7 @@ const count=z.int().min(1).max(20);
 const steps=z.array(z.unknown()).min(1).max(30);
 const op=(action,shape={})=>z.strictObject({action:z.literal(action),breakpoint:z.boolean().optional(),...shape});
 const step=z.discriminatedUnion('action',[
+ op('extension',{extensionId:z.string().max(131).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*){1,3}$/),version:z.string().max(20).regex(/^\d+\.\d+\.\d+$/),digest:z.string().regex(/^[0-9a-f]{64}$/),as:key}),
  op('set',{as:key,value}),op('return',{value}),op('log'),op('stop'),op('break'),op('continue'),
  op('if',{when,then:steps,otherwise:steps.optional()}),op('assert',{when}),
  op('forMatches',{target:locator,as:key,count,steps}),op('repeat',{count,steps}),op('while',{when,count,steps}),op('forEach',{as:key,value,count,steps}),
@@ -64,10 +65,11 @@ function compile(input){
     if(depth!==1||raw!==list.at(-1)||u.origin!==workflow.origin||u.username||u.password||u.search||u.hash||u.href!==s.url)invalid();
     cap.add('browser.navigate');
    }
+   if(a==='extension'&&depth!==1)invalid();
    if(a==='extract')cap.add('data.read');
    operations+=mult*(a==='while'?s.count:s.target&&write?2:1);
    const target=s.target?Object.entries(s.target).map(([k,v])=>['visible','enabled','pick','role'].includes(k)?k+'='+String(v).slice(0,40):k).join(', '):'';
-   review.push(n+'. '+a+(s.url?' · end program at '+s.url:'')+(target?' by '+target:'')+(write?' · site input':'')+(s.count?' · up to '+s.count:'')+(s.kind?' · '+s.kind:'')+(s.property?' · '+s.property:'')+' × '+mult);
+   review.push(n+'. '+a+(a==='extension'?' '+s.extensionId+' v'+s.version+' · page.read · separate confirmation':'')+(s.url?' · end program at '+s.url:'')+(target?' by '+target:'')+(write?' · site input':'')+(s.count?' · up to '+s.count:'')+(s.kind?' · '+s.kind:'')+(s.property?' · '+s.property:'')+' × '+mult);
    if(s.steps){iterations+=mult*s.count;s.steps=visit(s.steps,depth+1,mult*s.count,true);}
    for(const k of ['then','otherwise'])if(s[k])s[k]=visit(s[k],depth+1,mult,loop);
    return s;

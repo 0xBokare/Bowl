@@ -19,3 +19,7 @@ Added local source and state filters, sort, review details, diagnostics, favorit
 ## 18F–G · Contract and catalog
 
 SDK authoring consumes the emitted Draft 7 document with operation metadata. Added Page Information, Control Explorer and Table Cleaner. All nine pass the historical v1 digest comparison where applicable. Local 23 extension tests passed after catalog changes. Run native installation and installed client examples in CI.
+
+## 18H–J · Integration
+
+PASS for 46 focused tests and TypeScript. Select an enabled one-operation page reader in Studio. Each top-level extension node consumes one command in the existing lock. The gateway checks its exact definition and shows a native confirmation. External automation rejects these plans. Persist favorites and explicitly saved public labels on supported trusted origins. Save before moving to a different renderer. Next run security, lifecycle and installed-package checks.

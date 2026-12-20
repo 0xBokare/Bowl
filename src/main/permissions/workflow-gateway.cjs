@@ -9,11 +9,13 @@ function checkTarget(tab,origin,document,allowInitialNavigation,isActive){
  if(tab.refs.document!==document)throw new CommandError('STALE','Workflow document changed');
  if(!allowInitialNavigation&&currentOrigin(tab)!==origin)throw new CommandError('DENIED','Workflow origin scope changed');
 }
-function createGateway({executor,store,isActive,state}){
- function prepare(tab,id,params={}){const input=store.get(id);checkTarget(tab,input.origin,tab.refs.document,input.version===1&&input.steps[0].action==='open',isActive);return workflow.prepare(tab,id,input,Date.now(),params);}
+const integration=require('../../core/extensions/workflow.cjs');
+function createGateway({executor,store,isActive,state,extensionStore,confirmExtension=async()=>false}){
+ function prepare(tab,id,params={}){const input=store.get(id);checkTarget(tab,input.origin,tab.refs.document,input.version===1&&input.steps[0].action==='open',isActive);integration.preflight(extensionStore,input);return workflow.prepare(tab,id,input,Date.now(),params);}
  async function run(tab,id,token,signal){
   const input=store.get(id),p=workflow.consume(tab,id,token,input);
   checkTarget(tab,p.workflow.origin,tab.refs.document,p.workflow.version===1&&p.workflow.steps[0].action==='open',isActive);
+  integration.preflight(extensionStore,p.workflow);
   const job=executor.jobs.get(tab.id);
   if(!job||job.name!=='workflow run'||job.controller.signal!==signal)throw new CommandError('DENIED','Workflow must own the active executor lock');
   if([...executor.jobs.values()].some(j=>j!==job&&j.name==='workflow run'))throw new CommandError('BUSY','Another workflow is running');
@@ -21,6 +23,10 @@ function createGateway({executor,store,isActive,state}){
   tab.workflowScope={origin:p.workflow.origin};job.datasetOwner={producer:'workflow',producerId:id};
   try{const status=await workflow.execute(p,tab,signal,{operationId:job.operationId,timedOut:()=>job.timedOut,
    check:(t,origin,doc,allow)=>checkTarget(t,origin,doc,allow,isActive),
+   extension:async step=>{
+    if(tab.protocolReview||tab.workflowClient)throw new CommandError('DENIED','Extension nodes are browser-only');
+    return integration.authorize(extensionStore,step,confirmExtension,p.workflow.origin,signal);
+   },
    finalize:()=>commitDataset(tab,job,signal),
    progress:value=>{tab.workflowStatus={...value,workflowId:id};state();},
    invoke:async(op,s,caps)=>{

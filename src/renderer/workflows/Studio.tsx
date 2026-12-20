@@ -18,6 +18,7 @@ import type { ExpectedContext, WorkflowStatus } from "../../shared/contracts";
 import "./studio.css";
 
 type Props = {
+  savedId:string|null;
   text: string;
   ctx: ExpectedContext;
   change: (text: string) => void;
@@ -67,6 +68,7 @@ export function Studio(props: Props) {
   );
 }
 function Canvas({
+  savedId,
   plan,
   change,
   ctx,
@@ -86,7 +88,18 @@ function Canvas({
   const [library, toggle] = useState(true),
     [properties, inspect] = useState(true),
     [list, linear] = useState(false);
-  const [notes, note] = useState<Record<string, string>>({});
+  const [extensions,setExtensions]=useState<any[]>([]);
+  const [notes, note] = useState<Record<string, string>>(()=>{
+   try{const stored=JSON.parse(localStorage.getItem('bowl.labels.'+savedId)||'{}');return savedId&&stored&&Object.values(stored).every(x=>typeof x==='string')?stored:{}}catch{return {}}
+  });
+  async function browse(){
+   try{
+    const response:any=await window.zero.command('extension list enabled',ctx)
+    if(!response.ok||response.tabId!==ctx.tabId||response.documentId!==ctx.documentId)throw Error()
+    const choices=response.data.installed.filter((r:any)=>r.enabled&&!r.reviewRequired&&r.manifest.entry.steps.length===1&&['scan','pageInfo','roleCount'].includes(r.manifest.entry.steps[0].action));
+    setExtensions(choices);say(choices.length?'Choose an extension below':'Enable a compatible page reader in Extensions first.')
+   }catch{say('Cannot load extensions on this tab.')}
+  }
   const [varName, name] = useState("sample"),
     [kind, choose] = useState("string");
   const current = rows.find((n) => n.id === id) || rows[0];
@@ -222,7 +235,7 @@ function Canvas({
         ),
       );
   }
-  const items = Object.keys(labels).filter((a) =>
+  const items = Object.keys(labels).filter((a) =>a!=="extension"&&
     (a + " " + labels[a]).toLowerCase().includes(filter.toLowerCase()),
   );
   const toolbar = (
@@ -344,6 +357,8 @@ function Canvas({
                 if (e.key === "Enter" && items[0]) add([create(items[0])]);
               }}
             />
+            <button onClick={browse}>Browse extensions</button>
+            {extensions.map(({manifest:m,digest})=><button key={m.id} title={m.id+' · page.read · '+digest} onClick={()=>add([{action:"extension",extensionId:m.id,version:m.version,digest,as:"extensionResult"}])}>{m.name} v{m.version}</button>)}
             {Object.entries(groups).map(([g, names]) => (
               <details open key={g}>
                 <summary>{g}</summary>
@@ -544,6 +559,8 @@ function Canvas({
                     }
                   />
                 </label>
+                {savedId&&<button onClick={()=>{try{localStorage.setItem('bowl.labels.'+savedId,JSON.stringify(notes));say("Labels saved for this workflow")}catch{say("Storage unavailable")}}}>Save non-sensitive labels</button>}
+                {current.step.action==="extension"&&<p>{current.step.extensionId} v{current.step.version} · page.read · one confirmation</p>}
                 <button onClick={() => shift(-1)}>↑ Up</button>
                 <button onClick={() => shift(1)}>↓ Down</button>
                 <label>

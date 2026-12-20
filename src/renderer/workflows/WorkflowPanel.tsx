@@ -211,7 +211,7 @@ export function WorkflowPanel({
     setLogs([]);
     replace(null);
     setRecent([]);
-    favorite([]);
+    try{favorite(privateTab?[]:z.array(z.string().uuid()).max(50).parse(JSON.parse(localStorage.getItem("bowl.workflow.favorites")||"[]")))}catch{favorite([])}
     stamp({});
     restore();
     void reload();
@@ -241,6 +241,11 @@ export function WorkflowPanel({
     privateTab,
     previous,
   ]);
+  function saveFavorite(keys:string[]){
+    const ids=keys.filter(k=>rows.some(r=>r.id===k)).slice(0,50)
+    favorite(ids)
+    try{localStorage.setItem('bowl.workflow.favorites',JSON.stringify(ids))}catch{setNotice('Favorites are temporary on this profile')}
+  }
   function choose(row: Row) {
     setRecent((old) =>
       [row.id, ...old.filter((id) => id !== row.id)].slice(0, 10),
@@ -305,6 +310,8 @@ export function WorkflowPanel({
       await call({ action: "delete", id: selected });
       setRows(z.array(rowSchema).parse(await call({ action: "list" })));
       setSelected(null);
+      try{localStorage.removeItem("bowl.labels."+selected)}catch{}
+      saveFavorite(favorites.filter(k=>k!==selected));
       keep({ id: null, text: draft });
       change(JSON.stringify(starter, null, 2));
       setConfirmDelete(false);
@@ -498,7 +505,7 @@ export function WorkflowPanel({
       {editable && (
         <div hidden={!visual}>
           <Suspense fallback={<p>Loading canvas…</p>}>
-            <Studio
+            <Studio key={selected||"draft"} savedId={!changed?selected:null}
               text={draft}
               ctx={context}
               status={
@@ -546,7 +553,7 @@ export function WorkflowPanel({
         {selected && (
           <button
             onClick={() =>
-              favorite(
+              saveFavorite(
                 favorites.includes(selected)
                   ? favorites.filter((k) => k !== selected)
                   : [...favorites, selected],

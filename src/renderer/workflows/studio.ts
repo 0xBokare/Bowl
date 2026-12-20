@@ -18,6 +18,7 @@ export const groups = {
   Logic: "if repeat forEach forMatches while break continue",
 };
 export const labels: Record<string, string> = {
+  extension:"Reviewed extension",
   wait: "Wait for condition",
   assert: "Assert condition",
   return: "Return result",
@@ -217,6 +218,7 @@ export function problems(plan: Plan) {
     for (const s of list) {
       const v = nodes.find((n) => n.step === s)!,
         prefix = "Step " + v.ordinal + " · ";
+      if(s.action==="extension"&&v.depth!==1)out.push(prefix+"place the extension at the top level");
       if (v.depth > 4) out.push(prefix + "too deeply nested");
       if (!loop && ["break", "continue"].includes(s.action))
         out.push(prefix + "requires a loop");

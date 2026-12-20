@@ -42,7 +42,7 @@ function createAdapter({workflowStore,gateway,tabs,current,isActive,isClosing,ex
     let plan;
     try{plan=require('../../core/workflows.cjs').plan(workflowStore.get(p.workflowId));}
     catch{throw error('INVALID_REQUEST');}
-    if(plan.workflow.version!==2||plan.parameters.length||plan.operationCount>12||
+    if(plan.workflow.version!==2||plan.workflow.steps.some(x=>x.action==='extension')||plan.parameters.length||plan.operationCount>12||
       plan.workflow.origin!==scope.origin||plan.capabilities.includes('data.read')||plan.capabilities.includes('browser.navigate')||
       JSON.stringify(plan.workflow).includes('"ref":')||JSON.stringify(plan.workflow).includes('"action":"read"'))throw error('TARGET_NOT_AUTHORIZED');
     if(method==='workflow.validate')return {operations:plan.operationCount,deadlineMs:plan.workflow.limits.ms};

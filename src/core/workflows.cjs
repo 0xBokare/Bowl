@@ -186,6 +186,15 @@ async function execute(p,tab,signal,host){
       state.status='running';publish();
       let control,skippedBranch;
       switch(s.action){
+       case 'extension':{
+        if(!host.extension)throw new CommandError('DENIED','Extension review unavailable');
+        const op=await host.extension(s);
+        scoped();
+        const result=await invoke(op);
+        if(op.name==='locator count'&&(!Number.isSafeInteger(result)||result<0))throw new CommandError('LIMIT','Invalid extension count');
+        set(s.as,op.name==='locator count'?result:true);
+        break;
+       }
        case 'set':set(s.as,read(s.value,vars));break;
        case 'log':break;
        case 'stop':case 'break':case 'continue':control=s.action;break;

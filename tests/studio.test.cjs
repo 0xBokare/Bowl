@@ -24,7 +24,7 @@ test("all templates and supported node defaults compile", () => {
       inputs: ["sample"],
       steps: ["break", "continue"].includes(action)
         ? [{ ...create("repeat"), steps: [create(action)] }]
-        : [create(action)],
+        : action==="extension"?[{action,extensionId:"local.demo",version:"1.0.0",digest:"0".repeat(64),as:"result"}]:[create(action)],
     });
 });
 test("ordered blocks preserve nested logic, breakpoints, inputs and loop bindings", () => {
