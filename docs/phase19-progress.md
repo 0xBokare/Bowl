@@ -11,3 +11,7 @@ The SDK has paired workflow status and DOM accessibility methods. Add offline su
 ## 19B–C
 
 Diagnostics registered as a workspace and group tool. Network adds cache, status family, redirect and zoom controls, timing phases, report-only presence and Chromium site metadata. Both existing network tests passed. Follow with native renderer qualification. Keep unsupported timing phases null.
+
+## 19D–I
+
+Added scoped warning classification, 200 events, 60 samples and a five-minute listener ceiling. Process snapshots separate heap, resident bytes and Chromium working sets. Main-frame isolated reads provide timing, storage counts and accessibility heuristics. Chromium request site classifications stay unknown when ambiguous. Syntax checks passed. Next connect trusted commands and report review. No new debugging or SDK endpoint.
