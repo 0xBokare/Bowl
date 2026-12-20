@@ -64,8 +64,13 @@ export function App(){
  const applyState=useCallback((value:unknown)=>{const parsed=stateSchema.safeParse(value);if(!parsed.success||parsed.data.revision<stateRef.current.revision)return;const old=stateRef.current.tabs.find(t=>t.id===stateRef.current.active);const next=parsed.data.tabs.find(t=>t.id===parsed.data.active);if(old?.id!==next?.id||old?.document!==next?.document){requestEpoch.current++;scanEpoch.current++;libraryEpoch.current++;setScanning(null);setPendingPrepare(null);setPendingRecord(false);setPendingPrefill(null);setFrames([]);setAutoRefresh(false);setApproval(null);}
  if(old?.id!==next?.id||old?.document!==next?.document||old?.scanGeneration!==next?.scanGeneration||next?.crashed){setSnapshot(null);setDomSnapshot(null);}stateRef.current=parsed.data;setState(parsed.data);},[]);
  const notify=useCallback((text:string,error=false)=>{setNotice(text);terminal.current?.message(text,error);},[]);
- useEffect(()=>{const unsubscribe=window.zero.onState(applyState);void window.zero.getState().then(applyState).catch(()=>setNotice('State connection failed'));void window.zero.getSettings().then(value=>{const parsed=settingsSchema.parse(value);settingsRef.current=parsed;setSettings(parsed);}).catch(()=>setNotice('Using default preferences'));if(!toolWindow)void window.zero.getLibrary().then(value=>setLibrary(librarySchema.parse(value))).catch(()=>{});void window.zero.getCommands().then(value=>setCommands(z.array(commandSchema).parse(value))).catch(()=>setNotice('Command help unavailable'));return unsubscribe;},[applyState]);
- useEffect(()=>{if(!toolWindow&&!active?.private)void window.zero.getLibrary().then(v=>setLibrary(librarySchema.parse(v))).catch(()=>{});},[active?.id,active?.url,active?.private,active?.loading]);
+ useEffect(()=>{const unsubscribe=window.zero.onState(applyState);void window.zero.getState().then(applyState).catch(()=>setNotice('State connection failed'));void window.zero.getSettings().then(value=>{const parsed=settingsSchema.parse(value);settingsRef.current=parsed;setSettings(parsed);}).catch(()=>setNotice('Using default preferences'));void window.zero.getCommands().then(value=>setCommands(z.array(commandSchema).parse(value))).catch(()=>setNotice('Command help unavailable'));return unsubscribe;},[applyState]);
+ useEffect(()=>{if(toolWindow||!active||active.loading||active.private)return;
+ const token=++libraryEpoch.current;
+ let live=true;
+ void window.zero.getLibrary().then(v=>{if(live&&token===libraryEpoch.current)setLibrary(librarySchema.parse(v))}).catch(()=>{});
+ return ()=>{live=false};
+ },[active?.id,active?.url,active?.private,active?.loading]);
  const [osLight,systemLight]=useState(()=>matchMedia('(prefers-color-scheme:light)').matches);
  useEffect(()=>{const q=matchMedia('(prefers-color-scheme:light)'),change=()=>systemLight(q.matches);q.addEventListener('change',change);return()=>q.removeEventListener('change',change)},[]);
  const visual:Settings=settings.followSystem?{...settings,theme:osLight?'light':'dark'}:settings;
@@ -79,7 +84,7 @@ export function App(){
  useEffect(()=>{if(workspace==='browser'&&pendingPrepare){const id=pendingPrepare;setPendingPrepare(null);void run(id);}},[workspace,pendingPrepare,run]);
  useEffect(()=>{if(workspace==='browser'&&pendingRecord){setPendingRecord(false);void run('record start');}},[workspace,pendingRecord,run]);
  function prepareWorkflow(id:string,params:Record<string,string>){if(toolWindow==='group'&&windowGroupId){layoutAction({action:'group-open-inspector',id:windowGroupId});prefill('workflow prepare '+id+' '+JSON.stringify(JSON.stringify(params)));return;}setWorkspace('browser');layoutAction({action:'tool',tool:'browser'});setPendingPrepare('workflow prepare '+id+' '+JSON.stringify(JSON.stringify(params)));setMonitor(true);if(!settingsRef.current.inspectorVisible)void save({...settingsRef.current,inspectorVisible:true});}
- async function save(next:Settings){try{const value=settingsSchema.parse(await window.zero.saveSettings(next));settingsRef.current=value;setSettings(value);setNotice('Settings saved');}catch{notify('Settings could not be saved',true);}}
+ async function save(next:Settings){try{const value=settingsSchema.parse(await window.zero.saveSettings(next));settingsRef.current=value;setSettings(value);setNotice('Settings saved');return true;}catch{notify('Settings could not be saved',true);return false;}}
  function preview<K extends keyof Settings>(key:K,value:Settings[K]){const next={...settingsRef.current,[key]:value};settingsRef.current=next;setSettings(next);}
  function update<K extends keyof Settings>(key:K,value:Settings[K]){void save({...settingsRef.current,[key]:value});}
  function navigate(url:string){if(url==='bowl://history'||url==='bowl://bookmarks'){openList(url==='bowl://history'?'history':'bookmarks');selectWorkspace('library');return}

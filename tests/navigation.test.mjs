@@ -219,3 +219,12 @@ test("selection review requires non-editable bounded text and an unchanged docum
   action("मराठी").click();
   assert.equal(selected, "मराठी");
 });
+test("unknown settings routes cannot become searches or privileged destinations", async () => {
+  const { shellTarget } = await import("../src/shared/navigation.mjs");
+  for (const q of [
+    "bowl://settings/future",
+    "bowl://settings/../about",
+    "bowl://settings/system?script",
+  ])
+    assert.equal(shellTarget(q, defaults), "");
+});

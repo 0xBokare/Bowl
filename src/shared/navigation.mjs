@@ -67,7 +67,7 @@ export function addressTarget(value, { searchEngine }) {
 
 // Typed shell input only. Never used by the page navigation or SDK boundary.
 export function shellTarget(value, settings) {
-  return /^bowl:\/\/(?:settings(?:\/[a-z-]*)?|history|bookmarks|downloads|help|about|extensions|newtab)$/.test(
+  return /^bowl:\/\/(?:settings(?:\/(?:profile|passwords|privacy|performance|appearance|search|default|startup|languages|downloads|accessibility|system|developer|terminal|automation|extensions|reset|about))?|history|bookmarks|downloads|help|about|extensions|newtab)$/.test(
     value.trim(),
   )
     ? value.trim()

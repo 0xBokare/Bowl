@@ -43,3 +43,7 @@ Resume from the latest Phase 20 branch and check the two draft PR heads before a
 ## 20B · Navigation and restoration
 
 Pins use validated indexes after private, crashed and non-root filtering. Ctrl+Shift+R uses the focused browser action gate with active-document checks. Fifteen browser, editing and alpha tests passed. One browser window remains intentional given global active tab, layout, trusted IPC sender and SDK ownership.
+
+## 20C and 20K · Preferences and migration
+
+Preserve pending homepage edits across unrelated setting changes. Report save errors. Limit typed categories to supported routes. Protect malformed, oversized, symlinked and incompatible preferences and library data on disk. Suppress new history while locked. Suppress automatic session consumption and saving when settings are unreadable. Drop stale asynchronous library responses and avoid requests for private and intermediate loading states. Typecheck and 35 focused tests passed including repeated reads, provider selection and interrupted writes. Restore backups before downgrading.

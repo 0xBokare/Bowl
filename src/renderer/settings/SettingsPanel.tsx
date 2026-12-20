@@ -34,7 +34,7 @@ export function SettingsPanel({
   about?: About;
   settings: Settings;
   context?: ExpectedContext;
-  save: (s: Settings) => Promise<void>;
+  save: (s: Settings) => Promise<boolean>;
   layout: Layout;
   resetLayout: () => void;
   setSide: (side: Layout["side"]) => void;
@@ -67,6 +67,8 @@ export function SettingsPanel({
     refresh();
     return window.zero.onProjectChanged(refresh);
   }, []);
+  const [problem, report] = useState("");
+  const [homepage, editHome] = useState<string | null>(null);
   const [draft, setDraft] = useState(settings),
     [saving, setSaving] = useState(false);
   useEffect(() => setDraft(settings), [settings]);
@@ -80,7 +82,9 @@ export function SettingsPanel({
 
   const query = term.toLowerCase().trim();
   const hits = categories.filter(([, name, tags]) =>
-    (name + " " + tags).toLowerCase().includes(query),
+    query
+      .split(/\s+/)
+      .every((word) => (name + " " + tags).toLowerCase().includes(word)),
   );
   function go(key: Section) {
     search("");
@@ -118,7 +122,17 @@ export function SettingsPanel({
   function persist(next: Settings) {
     setDraft(next);
     setSaving(true);
-    void save(next).finally(() => setSaving(false));
+    report("");
+    void save(next)
+      .then((ok) => {
+        if (!ok) {
+          setDraft(settings);
+          report(
+            "Could not save. Check the profile and pause active operations before changing zoom.",
+          );
+        }
+      })
+      .finally(() => setSaving(false));
   }
   function update<K extends keyof Settings>(key: K, value: Settings[K]) {
     persist({ ...settings, [key]: value });
@@ -181,8 +195,8 @@ export function SettingsPanel({
         aria-label="Homepage"
         required
         maxLength={2048}
-        value={draft.homepage}
-        onChange={(e) => setDraft({ ...draft, homepage: e.target.value })}
+        value={homepage ?? draft.homepage}
+        onChange={(e) => editHome(e.target.value)}
       />
     </label>
   );
@@ -569,6 +583,7 @@ export function SettingsPanel({
                   defaultZoom: 1,
                   startupMode: "new",
                 });
+                editHome(null);
                 reset(false);
               }}
             >
@@ -612,6 +627,7 @@ export function SettingsPanel({
           />
         </label>
       </header>
+      {problem && <p role="alert">{problem}</p>}
       <div className="pref-layout">
         <nav aria-label="Settings categories">
           {categories.map(([id, name]) => (
@@ -680,7 +696,24 @@ export function SettingsPanel({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                persist(draft);
+                if (homepage !== null) {
+                  try {
+                    const u = new URL(homepage);
+                    if (
+                      !["https:", "http:"].includes(u.protocol) ||
+                      u.username ||
+                      u.password ||
+                      u.href.length > 2048
+                    )
+                      throw Error();
+                    persist({ ...draft, homepage: u.href });
+                    editHome(null);
+                  } catch {
+                    report(
+                      "Use an HTTP or HTTPS homepage without credentials.",
+                    );
+                  }
+                } else persist(draft);
               }}
             >
               {categories.map(([id]) => (
