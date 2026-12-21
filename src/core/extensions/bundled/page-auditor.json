@@ -1,12 +1,12 @@
 {
-  "manifestVersion": 1,
+  "manifestVersion": 2,
   "id": "zero.page-auditor",
   "name": "Page Auditor",
   "version": "1.0.0",
   "description": "Combine page metadata, form, header and transport observations.",
   "author": "0xBokare",
   "category": "developer",
-  "appVersion": "0.0.1",
+  "appVersion": "0.1.0-alpha.1",
   "permissions": [
     "page.read",
     "security.read"

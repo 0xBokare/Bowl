@@ -1,12 +1,12 @@
 {
-  "manifestVersion": 1,
+  "manifestVersion": 2,
   "id": "zero.network-summary",
   "name": "Network Summary",
   "version": "1.0.0",
   "description": "Summarize already captured redacted requests and observed metrics.",
   "author": "0xBokare",
   "category": "network",
-  "appVersion": "0.0.1",
+  "appVersion": "0.1.0-alpha.1",
   "permissions": [
     "network.read"
   ],
