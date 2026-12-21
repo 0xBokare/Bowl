@@ -1,11 +1,10 @@
 # Development setup
 
-Use the verified development base `f68ac8bc91ccbbd38c760f28abd06f7789fcc7c9` and a patched Node 22 with npm on Linux x64. For new contributions create a focused branch from the agreed reviewed base; main is not the full stacked candidate. Do not reset another branch or force-push.
+Use a patched Node.js 22, npm and a graphical Linux x86_64 session. For contributions, branch from main. For Alpha 1 build reproduction, use the [build source](../alpha/notes.md) linked in the release notes.
 
 ```sh
-git clone https://github.com/0xBokare/zero-brouser.git
-cd zero-brouser
-git checkout --detach f68ac8bc91ccbbd38c760f28abd06f7789fcc7c9
+git clone https://github.com/0xBokare/Bowl.git
+cd Bowl
 git switch -c docs/my-change
 npm ci
 npm start

@@ -1,9 +1,8 @@
 # Bowl documentation
 
-For Phase 21 see the [handbook](alpha/start.md), [release runbook](alpha/release.md) and [site build](../handbook/README.md). Previous acceptance records are historical.
+**Browse. Script. Automate. Investigate.** Bowl 0.1.0-alpha.1 is a public Linux x86_64 prerelease.
 
-
-**Browse. Script. Automate. Investigate.** Documentation for internal version 0.0.1, Linux x64. Start with the current guides; revision-bound engineering records remain at their original paths. The project is experimental, not a public release.
+Start with [Alpha 1 installation](alpha/install.md), [first steps](alpha/start.md), [Automation Studio](alpha/tutorials.md) and [privacy limits](alpha/privacy.md). Developers can use the [SDK guide](https://github.com/0xBokare/Bowl-SDK/blob/main/docs/alpha/connect.md), [handbook build](../handbook/README.md) and [release runbook](alpha/release.md). Phase reports and candidate registers are historical evidence.
 
 ## Start here
 

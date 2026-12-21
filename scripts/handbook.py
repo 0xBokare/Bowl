@@ -8,8 +8,7 @@ dest.mkdir(parents=True, exist_ok=False)
 roots = {"Browser": browser}
 if len(sys.argv)>2:
     roots["SDK"] = Path(sys.argv[2]).resolve()
-slugs = {"Browser":"zero-brouser", "SDK":"0xOwl-SDK"}
-branches = {"Browser":"public-alpha-release", "SDK":"public-alpha-sdk"}
+slugs = {"Browser":"Bowl", "SDK":"Bowl-SDK"}
 pages = []
 def register(group, names):
     for name in names:
@@ -41,7 +40,7 @@ def link(m):
         return 'src="'+target.name+'"'
     return 'href="'+offline.get(target,github+"/blob/"+branch+"/"+relative)+sep+anchor+'"'
 for i,(group,path,url,title) in enumerate(pages):
-    branch="phase-21/"+branches[group]
+    branch="main"
     github="https://github.com/0xBokare/"+slugs[group]
     rel=path.relative_to(roots[group]).as_posix()
     edit=github+"/edit/"+branch+"/"+rel
@@ -60,7 +59,7 @@ for i,(group,path,url,title) in enumerate(pages):
                 nav+=f'<a href="{u}"{current}>{t}</a>'
     footer="".join(f'<a href="{pages[j][2]}">{label} {pages[j][3]}</a>' for j,label in [(i-1,"←"),(i+1,"Next ·")] if 0<=j<len(pages))
     index.append([group+" / "+html.unescape(title),url,re.sub(r"\s+"," ",html.unescape(re.sub("<[^>]+>"," ",body))).lower()])
-    sdk='<a href="sdk-connect.html">SDK</a>' if "SDK" in roots else '<a href="https://github.com/0xBokare/Bowl-SDK/tree/phase-21/public-alpha-sdk">SDK</a>'
+    sdk='<a href="sdk-connect.html">SDK</a>' if "SDK" in roots else '<a href="https://github.com/0xBokare/Bowl-SDK/tree/main">SDK</a>'
     updated=" · Updated "+date if date else ""
     (dest/url).write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title} · Bowl</title><link rel="stylesheet" href="style.css"><script defer src="search.js"></script><script defer src="reader.js"></script>

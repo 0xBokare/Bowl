@@ -1,16 +1,23 @@
 # Changelog
 
-## Unreleased · Alpha preparation
+## [Alpha 1](https://github.com/0xBokare/Bowl/releases/tag/v0.1.0-alpha.1) · 2026-12-21
 
-Added the release handbook, reproducible version preview and an approval checklist. Current artifacts retain the internal 0.0.1 identity.
+Bowl 0.1.0-alpha.1 is available as an unsigned Linux x86_64 prerelease with experimental protocol v1.
 
+Browse with tabs, open the native System Terminal, inspect a page and build reviewed workflows in Automation Studio. Extensions targeting this prerelease require an exact application version and a new review when upgrading.
+
+[Release notes and build source](docs/alpha/notes.md) · [Checksums](docs/alpha/SHA256SUMS) · [Security policy](SECURITY.md)
+
+## Pre-alpha development history
+
+Earlier status statements refer to their original builds. The release handbook and version preview were prepared during this period.
 
 ## Unreleased · internal 0.0.1
 
 Protect incompatible profiles, preserve eligible pins and qualify larger local workloads.
 
 
-All entries describe unreleased development; no public version has been published. Application version remains 0.0.1.
+The following entries describe development before the first public alpha.
 
 ## Unreleased
 

@@ -10,13 +10,15 @@ Bowl puts a Chromium browser, a native terminal and a workflow editor in one Lin
 
 ![Bowl opening a new tab in dark mode, from the Phase 20 Linux build](docs/alpha/home.png)
 
-**[Alpha 1 downloads](https://github.com/0xBokare/Bowl/releases/tag/v0.1.0-alpha.1)** · [SHA256SUMS](docs/alpha/SHA256SUMS) · [Build source](https://github.com/0xBokare/Bowl/tree/d0d9c3400708a10d7777e04d8eed2de428cff143). The published tag points to the earlier 0.0.1 source. The linked commit reproduces the source tree of local build `8a501fc791c02692ea83c34ff595caf083bd47b6` (tree `b83b486aab4504f69bddff91571e7907058047cf`). The Linux x64 artifacts are unsigned and experimental.
+**[Alpha 1 downloads](https://github.com/0xBokare/Bowl/releases/tag/v0.1.0-alpha.1)** · [SHA256SUMS](docs/alpha/SHA256SUMS) · [Release notes and matching source](docs/alpha/notes.md)
 
-## Try the candidate
+The public Alpha 1 tag points to older source. Use the build link in the release notes for reproduction.
+
+## Try Alpha 1
 
 Use synthetic data and a disposable account. [Installation and removal](docs/alpha/install.md) · [Limitations and privacy](docs/alpha/privacy.md) · [Release notes draft](docs/alpha/notes.md)
 
-With the reviewed candidate files in one directory, compare the checksum list with the separate reviewer record, then run as a regular desktop user.
+Download the AppImage and save the raw browser checksum file above as `SHA256SUMS` in the same directory. Run as a regular desktop user.
 
 ```bash
 sha256sum -c SHA256SUMS && chmod u+x Bowl-0.1.0-alpha.1-linux-x86_64.AppImage && ./Bowl-0.1.0-alpha.1-linux-x86_64.AppImage

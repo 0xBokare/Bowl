@@ -1,6 +1,6 @@
 # Start browsing
 
-Bowl is a Linux x64 browser for people who sometimes need a terminal or a repeatable page task. The current build is an unsigned early candidate. Start with a local sample site. Avoid personal accounts and production systems.
+Bowl is a Linux x64 browser for people who sometimes need a terminal or a repeatable page task. Alpha 1 is an unsigned public prerelease. Start with a local sample site. Avoid personal accounts and production systems.
 
 ## Your first tab
 

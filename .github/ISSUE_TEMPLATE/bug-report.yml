@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible problem with the internal candidate
+description: Report a reproducible problem with Bowl Alpha 1
 title: "[Bug]: "
 body:
   - type: markdown
