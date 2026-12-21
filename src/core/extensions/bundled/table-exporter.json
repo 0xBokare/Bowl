@@ -1,12 +1,12 @@
 {
-  "manifestVersion": 1,
+  "manifestVersion": 2,
   "id": "zero.table-exporter",
   "name": "Table Exporter",
   "version": "1.0.0",
   "description": "Extract webpage tables and preview data for explicit CSV or JSON export.",
   "author": "0xBokare",
   "category": "data",
-  "appVersion": "0.0.1",
+  "appVersion": "0.1.0-alpha.1",
   "permissions": [
     "data.read",
     "data.export"

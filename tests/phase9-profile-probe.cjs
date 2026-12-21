@@ -39,7 +39,23 @@ app.whenReady().then(async()=>{
   const lib=await call('getLibrary');assert(lib.bookmarks.some(x=>x.url===url+'/'));assert(lib.history.some(x=>x.url===url+'/'));
   const flows=await call('workflowLibrary',{action:'list'});assert.equal(flows.length,1);assert.equal(flows[0].id,expected.workflowId);assert.deepEqual(flows[0].workflow,workflow);
   const drafts=await call('scriptLibrary',{action:'list'});assert.equal(drafts.length,1);assert.equal(drafts[0].id,expected.scriptId);assert.deepEqual(drafts[0].script,script);
-  const ext=await ok('extension info zero.link-collector');assert.equal(ext.enabled,true);assert.equal(ext.reviewRequired,false);
+  const info=()=>ok('extension info zero.link-collector');
+  if(path.resolve(root)===path.resolve(__dirname,'..')){
+   const quarantined=await info();
+   assert.equal(quarantined.manifest.appVersion,'0.0.1');
+   assert.equal(quarantined.enabled,false);
+   assert.equal(quarantined.reviewRequired,true);
+   assert.equal(quarantined.quarantineReason,'Application version incompatible');
+   assert.equal((await call('command','extension enable zero.link-collector')).ok,false);
+   const review=await ok('extension update zero.link-collector');
+   assert.equal(review.approvalRequired,true);
+   assert.equal(review.manifest.appVersion,'0.1.0-alpha.1');
+   assert.deepEqual(review.added,[]);
+   await ok(review.command);
+   assert.equal((await info()).enabled,false);
+   await ok('extension enable zero.link-collector');
+  }
+  const ext=await info();assert.equal(ext.enabled,true);assert.equal(ext.reviewRequired,false);
   const state=await call('getState');assert.equal(state.layout.side,'left');assert.equal(state.layout.terminal,'floating');assert.equal(state.tabs.find(t=>t.id===state.active).automationSession??null,null);
   await until(()=>BrowserWindow.getAllWindows().some(x=>x!==w&&x.isVisible()));
   const cookies=await page.session.cookies.get({url,name:'phase9_fixture'});assert.equal(cookies.length,1);assert.equal(cookies[0].value,'synthetic');
@@ -56,4 +72,4 @@ app.whenReady().then(async()=>{
  }
  const closed=new Promise(r=>w.once('closed',r));w.close();await closed;clearTimeout(watchdog);
  console.log('PHASE9_PROFILE_'+mode.toUpperCase()+'_VERIFIED');app.quit();
-}).catch(e=>{console.error('PHASE9_PROFILE_FAILURE',e.message);clearTimeout(watchdog);app.exit(1);});
+}).catch(e=>{console.error('PHASE9_PROFILE_FAILURE',e.stack);clearTimeout(watchdog);app.exit(1);});

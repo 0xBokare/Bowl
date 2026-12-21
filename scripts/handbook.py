@@ -60,7 +60,7 @@ for i,(group,path,url,title) in enumerate(pages):
                 nav+=f'<a href="{u}"{current}>{t}</a>'
     footer="".join(f'<a href="{pages[j][2]}">{label} {pages[j][3]}</a>' for j,label in [(i-1,"←"),(i+1,"Next ·")] if 0<=j<len(pages))
     index.append([group+" / "+html.unescape(title),url,re.sub(r"\s+"," ",html.unescape(re.sub("<[^>]+>"," ",body))).lower()])
-    sdk='<a href="sdk-connect.html">SDK</a>' if "SDK" in roots else '<a href="https://github.com/0xBokare/0xOwl-SDK/tree/phase-21/public-alpha-sdk">SDK</a>'
+    sdk='<a href="sdk-connect.html">SDK</a>' if "SDK" in roots else '<a href="https://github.com/0xBokare/Bowl-SDK/tree/phase-21/public-alpha-sdk">SDK</a>'
     updated=" · Updated "+date if date else ""
     (dest/url).write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title} · Bowl</title><link rel="stylesheet" href="style.css"><script defer src="search.js"></script><script defer src="reader.js"></script>
@@ -68,7 +68,7 @@ for i,(group,path,url,title) in enumerate(pages):
 <header><a href="index.html"><img src="bowl.svg" width="30" alt=""> Bowl</a><a href="index.html">Browser</a>{sdk}<button id="theme">Theme</button><button id="menu" aria-expanded="false" aria-controls="topics">Topics</button></header>
 <div class="grid"><nav id="topics" aria-label="Handbook">{nav}</nav><main>
 <div class="finder"><input id="query" type="search" placeholder="Search the handbook   /" aria-label="Search the handbook"><div id="hits" aria-live="polite"></div></div>
-<article id="read" tabindex="-1"><small>Handbook / {group} · 0.0.1{updated}</small>{body}</article>
+<article id="read" tabindex="-1"><small>Handbook / {group} · 0.1.0-alpha.1{updated}</small>{body}</article>
 <a href="{edit}">Edit on GitHub ↗</a><footer>{footer}</footer></main>
 <aside><strong>On this page</strong>{toc}</aside></div></body></html>""")
 (dest/"search.js").write_text("const records="+json.dumps(index)+";")

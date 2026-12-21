@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: Security reporting guidance
-    url: https://github.com/0xBokare/0xOwl-SDK/blob/phase-21/public-alpha-sdk/SECURITY.md
+    url: https://github.com/0xBokare/Bowl-SDK/blob/phase-21/public-alpha-sdk/SECURITY.md
     about: Do not disclose vulnerability details in public issues.

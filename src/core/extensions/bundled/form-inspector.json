@@ -1,12 +1,12 @@
 {
-  "manifestVersion": 1,
+  "manifestVersion": 2,
   "id": "zero.form-inspector",
   "name": "Form Inspector",
   "version": "1.0.0",
   "description": "Inspect form metadata and submission origins without values.",
   "author": "0xBokare",
   "category": "security",
-  "appVersion": "0.0.1",
+  "appVersion": "0.1.0-alpha.1",
   "permissions": [
     "security.read"
   ],

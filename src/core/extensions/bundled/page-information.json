@@ -1,12 +1,12 @@
 {
-  "manifestVersion": 1,
+  "manifestVersion": 2,
   "id": "zero.page-information",
   "name": "Page Information",
   "version": "1.0.0",
   "description": "Inspect the current page title and redacted location.",
   "author": "0xBokare",
   "category": "developer",
-  "appVersion": "0.0.1",
+  "appVersion": "0.1.0-alpha.1",
   "permissions": [
     "page.read"
   ],
