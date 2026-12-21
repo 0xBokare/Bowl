@@ -1,5 +1,8 @@
 # Bowl documentation
 
+For Phase 21 see the [handbook](alpha/start.md), [release runbook](alpha/release.md) and [site build](../handbook/README.md). Previous acceptance records are historical.
+
+
 **Browse. Script. Automate. Investigate.** Documentation for internal version 0.0.1, Linux x64. Start with the current guides; revision-bound engineering records remain at their original paths. The project is experimental, not a public release.
 
 ## Start here

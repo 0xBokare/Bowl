@@ -17,3 +17,18 @@ Contributions should be small, source-grounded and compatible with the first-alp
 Security-sensitive changes need controlled reproduction, threat analysis, regression and scope review. Never disable sandbox, certificate validation or authorization to make tests pass. Lockfile updates must be reviewed; no npm audit fix --force. Documentation claims need source/evidence and historical reports stay unchanged. Use genuine sanitized screenshots only. Maintainer separately authorizes merging, signing and publication.
 
 [Code of conduct](CODE_OF_CONDUCT.md) · [Reporting](SECURITY.md) · [Current acceptance](docs/release/release-readiness.md).
+
+## Reproduce a Linux change
+
+Use the same Node 22 runtime as CI with npm and a non-root graphical session. Review scripts and the lock before installing.
+
+```bash
+npm ci
+npm run typecheck
+npm run lint
+npm test
+node scripts/docs-check.cjs
+npm start
+```
+
+Follow CI for system dependencies and native fixtures before running `npm run package:linux`. Main owns privileged state, tabs and terminal PTYs. Preload exposes a limited bridge to the renderer. Changes to a command must preserve sender, document, review and budget checks. See [source map](docs/developer-guide/source-code-map.md), [architecture diagrams](docs/developer-guide/diagrams.md) and [handbook build](handbook/README.md). Add local regression coverage, update the relevant guide and submit a focused draft with reproduction and rollback instructions.
