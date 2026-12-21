@@ -2,6 +2,7 @@ name: Bounded stability qualification
 on:
   push:
     paths:
+      - docs/phase21-progress.md
       - docs/phase20-progress.md
       - tests/alpha.test.cjs
       - package.json
