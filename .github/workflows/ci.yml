@@ -1,18 +1,40 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_call:
+    inputs:
+      revision:
+        type: string
+        required: true
 permissions:
   contents: read
-  actions: read
 jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ inputs.revision || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - run: node scripts/verify-lock.cjs
       - run: npm ci
+      - name: Verify npm-generated lock metadata
+        run: |
+          npm install --package-lock-only --ignore-scripts --offline
+          git diff --exit-code -- package-lock.json
+          node scripts/verify-lock.cjs
+      - name: Inventory remaining legacy branding references
+        run: node scripts/branding-audit.cjs
+      - name: Capture installed dependency tree
+        run: |
+          mkdir -p test-diagnostics
+          npm ls --all --json > test-diagnostics/dependency-tree.json
       - name: Collect full dependency audit
         run: |
           mkdir -p test-diagnostics
@@ -21,7 +43,7 @@ jobs:
           npm audit --omit=dev --json > test-diagnostics/npm-audit-production.json || test "$?" -eq 1
           node -e 'console.log(JSON.stringify(require("./test-diagnostics/npm-audit-production.json"),null,2))'
       - name: Preserve generated dependency lock for review
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dependency-lock-candidate
           path: package-lock.json
@@ -29,6 +51,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - name: Test four historical settings stores and original-reader rollback
+        run: node tests/alpha-migration.cjs
       - name: Prepare Electron Linux sandbox helper
         run: |
           node node_modules/electron/install.js
@@ -36,44 +60,211 @@ jobs:
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       - name: Install Linux window manager for native input tests
-        run: sudo apt-get update && sudo apt-get install -y openbox wmctrl xdotool squashfs-tools scrot
-      - name: Run desktop test with a focused X11 window
         run: |
-          xvfb-run -a bash -e -c 'openbox > /tmp/zero-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 240s npm run test:desktop'
+          source=/etc/apt/sources.list.d/ubuntu.sources
+          test -f "$source"
+          opts=(-o "Dir::Etc::sourcelist=$source" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
+          sudo apt-get "${opts[@]}" update
+          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool squashfs-tools binutils scrot libnss3-tools openssl python3-jsonschema ffmpeg python3-gi gir1.2-gtk-3.0 cups cups-client printer-driver-cups-pdf poppler-utils
+      - run: npm run renderer:build
+      - name: Configure an isolated virtual PDF printer for native print qualification
+        run: |
+          bash tests/configure-virtual-printer.sh
+      - name: Run desktop test with a focused X11 window
+        id: desktop
+        run: |
+          xvfb-run -a bash -e -c 'openbox > /tmp/zero-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 330s npm run test:desktop'
+      - name: Phase 19.1 browser interface and provider migration
+        if: ${{ !cancelled() }}
+        run: xvfb-run -a -s '-screen 0 2048x1200x24' bash -e -c 'openbox >/tmp/bowl-ui-wm.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1;then break;fi;sleep .1;done; timeout -k 5s 130s ./node_modules/.bin/electron tests/phase191-ui.cjs'
+      - name: Phase 8 native layout and editing qualification
+        id: phase8
+        if: ${{ !cancelled() }}
+        run: xvfb-run -a -s '-screen 0 1920x1080x24' bash -e -c 'openbox > /tmp/zero-phase8-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 190s ./node_modules/.bin/electron tests/phase8-desktop.cjs'
+      - name: Native essential browser compatibility
+        id: browser
+        run: xvfb-run -a -s '-screen 0 1920x1080x24' bash -e -c 'openbox >/tmp/owl-browser-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 320s npm run test:browser'
+      - name: Actual browser session restoration and crash-loop prevention
+        id: browser-session
+        if: ${{ !cancelled() && steps.desktop.outcome == 'success' && steps.phase8.outcome == 'success' }}
+        run: xvfb-run -a -s '-screen 0 1920x1080x24' bash -e -c 'openbox >/tmp/owl-session-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; bash tests/browser-session.sh'
+      - name: Check out verified Phase 8 source for real profile upgrade
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: fa3a8c674cc3d5ca7c31ddd07b7d50b52220ecfc
+          path: phase8-baseline
+          persist-credentials: false
+      - name: Build pinned Phase 8 renderer
+        run: |
+          ln -s "$PWD/node_modules" phase8-baseline/node_modules
+          (cd phase8-baseline && npm run renderer:build)
+      - name: Check out withdrawn Phase 9 identity for migration verification
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: 40a0d75b3c5e7198950504a8757c62da70c5d07d
+          path: phase9-withdrawn
+          persist-credentials: false
+      - name: Build withdrawn identity renderer
+        run: |
+          ln -s "$PWD/node_modules" phase9-withdrawn/node_modules
+          (cd phase9-withdrawn && npm run renderer:build)
+      - name: Check out approved Phase 9 identity
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: 0424c6e19955eca0228eb6326bc4ea538759ca6d
+          path: phase9-approved
+          persist-credentials: false
+      - name: Build approved Phase 9 renderer
+        run: |
+          ln -s "$PWD/node_modules" phase9-approved/node_modules
+          (cd phase9-approved && npm run renderer:build)
+      - name: Native Phase 8 profile upgrade and rollback
+        run: xvfb-run -a bash -e -c 'openbox > /tmp/zero-phase9-upgrade-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; bash tests/phase9-profile-upgrade.sh'
+      - name: Check out exact qualified 0xOwl baseline
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: dd4a8a1c431821de1b49c19e30ed1727b02a4168
+          path: phase13-baseline
+          persist-credentials: false
+      - name: Build pinned 0xOwl renderer
+        run: |
+          ln -s "$PWD/node_modules" phase13-baseline/node_modules
+          (cd phase13-baseline && npm run renderer:build)
+      - name: Native exact 0xOwl to Bowl profile upgrade and offline rollback
+        run: xvfb-run -a bash -e -c 'openbox >/tmp/bowl-profile-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; bash tests/bowl-profile-upgrade.sh'
+      - name: Verify isolated HTTPS certificate trust and rejection
+        run: xvfb-run -a bash -e -c 'openbox > /tmp/zero-https-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; bash tests/https-fixture.sh'
+      - name: Run bounded synthetic performance benchmark
+        if: ${{ !cancelled() && steps.desktop.outcome == 'success' && steps.phase8.outcome == 'success' && steps.browser.outcome == 'success' && steps.browser-session.outcome == 'success' }}
+        run: xvfb-run -a bash -e -c 'openbox > /tmp/zero-bench-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 250s node scripts/benchmark.cjs'
       - name: Upload desktop and audit diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: stabilization-diagnostics
           path: test-diagnostics/
       - run: npm run build
+        id: build
+        if: ${{ !cancelled() && steps.desktop.outcome == 'success' && steps.phase8.outcome == 'success' && steps.browser.outcome == 'success' && steps.browser-session.outcome == 'success' }}
       - name: Launch unpacked application with sandbox enabled
+        id: unpacked
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           sudo chown root:root dist/linux-unpacked/chrome-sandbox
           sudo chmod 4755 dist/linux-unpacked/chrome-sandbox
           xvfb-run -a bash tests/packaged-smoke.sh "$PWD/dist/linux-unpacked/zero-brouser"
+          xvfb-run -a -s '-screen 0 1600x1000x24' bash tests/phase12-packaged-smoke.sh "$PWD/dist/linux-unpacked/zero-brouser" phase12-unpacked
+      - name: Install packaged protocol accessibility test tools
+        if: ${{ !cancelled() && steps.unpacked.outcome == 'success' }}
+        run: sudo apt-get install -y python3-pyatspi at-spi2-core dbus-x11 xclip
+      - name: Phase 13 unpacked automation protocol via actual desktop accessibility
+        if: ${{ !cancelled() && steps.unpacked.outcome == 'success' }}
+        run: |
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' bash -e -c 'openbox >/tmp/owl13-package-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; NO_AT_BRIDGE=0 ACCESSIBILITY_ENABLED=1 timeout --signal=TERM --kill-after=10s 180s /usr/bin/python3 tests/phase13-packaged.py "$PWD/dist/linux-unpacked/zero-brouser" phase13-unpacked'
       - run: npm run package:linux
+        id: package
+        if: ${{ !cancelled() && steps.unpacked.outcome == 'success' }}
       - name: Check packaged AppImage launcher for disabled sandbox
+        id: launcher
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         run: |
           image=$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)
           test -n "$image"
           chmod +x "$image"
           "$image" --appimage-extract >/dev/null
           if grep -R --include='AppRun' --include='*.sh' --include='*.desktop' -n -- '--no-sandbox' squashfs-root; then echo 'Unsafe launcher: refusing to distribute'; exit 1; fi
+      - name: Preserve actual extracted launcher and icons
+        if: ${{ !cancelled() && steps.launcher.outcome == 'success' }}
+        run: |
+          mkdir -p test-diagnostics/launcher-icons
+          cp squashfs-root/zero-brouser.desktop test-diagnostics/launcher-icons/
+          for size in 16 20 24 32 48 64 128 256 512; do
+            cp "squashfs-root/usr/share/icons/hicolor/${size}x${size}/apps/zero-brouser.png" "test-diagnostics/launcher-icons/bowl-$size.png"
+            cmp "src/assets/bowl-$size.png" "test-diagnostics/launcher-icons/bowl-$size.png"
+          done
       - name: Launch extracted AppImage with sandbox enabled
+        id: extracted
+        if: ${{ !cancelled() && steps.launcher.outcome == 'success' }}
         run: |
           sudo chown root:root squashfs-root/chrome-sandbox
           sudo chmod 4755 squashfs-root/chrome-sandbox
           xvfb-run -a bash tests/packaged-smoke.sh "$PWD/squashfs-root/AppRun"
+      - name: Phase 12 extracted AppImage native PTY execution
+        if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' bash tests/phase12-packaged-smoke.sh "$PWD/squashfs-root/AppRun"
+      - name: Phase 13 extracted AppImage automation protocol via actual desktop accessibility
+        if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
+        run: |
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' bash -e -c 'openbox >/tmp/owl13-package-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; NO_AT_BRIDGE=0 ACCESSIBILITY_ENABLED=1 timeout --signal=TERM --kill-after=10s 180s /usr/bin/python3 tests/phase13-packaged.py "$PWD/squashfs-root/AppRun" phase13-extracted'
+      - name: Build actual Phase 8 unpacked package for default-profile verification
+        if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
+        run: |
+          (cd phase8-baseline && node scripts/package-linux.cjs dir)
+          sudo chown root:root phase8-baseline/dist/linux-unpacked/chrome-sandbox
+          sudo chmod 4755 phase8-baseline/dist/linux-unpacked/chrome-sandbox
+      - name: Verify default packaged profile paths across branding transition
+        if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
+        run: dbus-run-session -- xvfb-run -a bash -e -c 'openbox > /tmp/zero-phase9-package-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; NO_AT_BRIDGE=0 ACCESSIBILITY_ENABLED=1 timeout -k 5s 150s bash tests/packaged-default-profile.sh'
+      - name: Build exact 0xOwl unpacked baseline for packaged profile verification
+        if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
+        run: |
+          (cd phase13-baseline && node scripts/package-linux.cjs dir)
+          sudo chown root:root phase13-baseline/dist/linux-unpacked/chrome-sandbox
+          sudo chmod 4755 phase13-baseline/dist/linux-unpacked/chrome-sandbox
+      - name: Verify 0xOwl and Bowl packaged default profile continuity
+        if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
+        run: dbus-run-session -- xvfb-run -a bash -e -c 'openbox >/tmp/bowl-package-profile-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; NO_AT_BRIDGE=0 ACCESSIBILITY_ENABLED=1 timeout -k 5s 150s bash tests/packaged-default-profile.sh "$PWD/phase13-baseline/dist/linux-unpacked/zero-brouser" 0xOwl'
+      - name: Generate and validate release inventory
+        if: success()
+        run: |
+          image=$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)
+          test -n "$image"
+          node scripts/release-inventory.cjs generate "$image" release-candidate
+          /usr/bin/python3 -c 'import json,jsonschema; jsonschema.validate(json.load(open("release-candidate/sbom.spdx.json")),json.load(open("scripts/schemas/spdx-2.3.json")))'
+          node scripts/release-inventory.cjs verify release-candidate
+          (cd release-candidate && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: success()
+        with:
+          name: internal-release-candidate
+          path: release-candidate/
+          if-no-files-found: error
+      - name: Index screenshot dimensions and provenance
+        run: python3 scripts/capture-inventory.py test-diagnostics 'bowl-packaged-launch-*.png' ${{ github.event.pull_request.head.sha || github.sha }} a3f82dca85bd89834ecab7b767cd45ceb4b538db
       - name: Preserve packaging diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: packaging-diagnostics
           path: test-diagnostics/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() && steps.extracted.outcome == 'success' && success() }}
         with:
-          name: zero-brouser-linux
+          name: bowl-linux
           path: dist/*.AppImage
           if-no-files-found: error
 
+
+  verify-retrieved:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.revision || github.sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: internal-release-candidate
+          path: retrieved-candidate
+      - name: Prepare read-only native inventory tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools binutils python3-jsonschema
+      - name: Verify retrieved artifact bytes and build revision
+        run: |
+          node scripts/release-inventory.cjs verify-native retrieved-candidate
+          /usr/bin/python3 -c 'import json,jsonschema; jsonschema.validate(json.load(open("retrieved-candidate/sbom.spdx.json")),json.load(open("scripts/schemas/spdx-2.3.json")))'
+          (cd retrieved-candidate && sha256sum -c SHA256SUMS)
+          node -e 'const m=require("./retrieved-candidate/release-manifest.json");const actual=require("child_process").execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();if(m.sourceRevision!==actual)throw Error("Retrieved artifact source mismatch");console.log("RETRIEVED_ARTIFACT_VERIFIED "+m.artifacts[0].sha256)'

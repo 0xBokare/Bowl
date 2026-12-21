@@ -1,3 +1,3 @@
 # Getting started
 
-Run the loopback fixture with `python3 -m http.server 8000 --bind 127.0.0.1 --directory demo`. In Zero Terminal open http://127.0.0.1:8000, run `page scan`, `fill "Name" "Example User"`, `click "Submit"`. Use exact IDs for duplicate names. Rescan after navigation or DOM changes.
+Follow the [quick start](getting-started/quick-start.md) for the built-in synthetic practice page and the [installation guide](getting-started/installation.md). Help searches the actual command registry; Insert populates the terminal without running commands. [Historical guide](https://github.com/0xBokare/zero-brouser/blob/f68ac8bc91ccbbd38c760f28abd06f7789fcc7c9/docs/getting-started.md).

@@ -10,3 +10,8 @@ test-diagnostics/
 src/renderer-dist/
 
 src/assets/zero-icon.png
+
+src/assets/0xowl-*.png
+
+# Deterministic generated Bowl launcher icons
+src/assets/bowl-*.png

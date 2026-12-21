@@ -1,0 +1,21 @@
+{
+  "manifestVersion": 1,
+  "id": "zero.page-information",
+  "name": "Page Information",
+  "version": "1.0.0",
+  "description": "Inspect the current page title and redacted location.",
+  "author": "0xBokare",
+  "category": "developer",
+  "appVersion": "0.0.1",
+  "permissions": [
+    "page.read"
+  ],
+  "entry": {
+    "type": "declarative",
+    "steps": [
+      {
+        "action": "pageInfo"
+      }
+    ]
+  }
+}

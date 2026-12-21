@@ -1,0 +1,27 @@
+{
+  "manifestVersion": 1,
+  "id": "zero.table-cleaner",
+  "name": "Table Cleaner",
+  "version": "1.0.0",
+  "description": "Remove duplicate table rows and preview the result without exporting.",
+  "author": "0xBokare",
+  "category": "data",
+  "appVersion": "0.0.1",
+  "permissions": [
+    "data.read"
+  ],
+  "entry": {
+    "type": "declarative",
+    "steps": [
+      {
+        "action": "extractTable"
+      },
+      {
+        "action": "deduplicate"
+      },
+      {
+        "action": "preview"
+      }
+    ]
+  }
+}

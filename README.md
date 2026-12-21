@@ -1,31 +1,35 @@
-# Zero Brouser
+<p align="center"><img src="docs/branding/approved-logo.svg" alt="Bowl, viewed from above" width="248"></p>
+
+# Bowl
 
 **Browse. Script. Automate. Investigate.**
 
-Experimental open-source Chromium browser by [0xBokare](https://github.com/0xBokare). Phase 2 candidate, not a stable release.
+Bowl puts a Chromium browser, a native terminal and a workflow editor in one Linux window. Browse normally with the tools hidden. Open a workspace to inspect a page, test a local script or turn a form interaction into a reviewed routine.
 
-## Start
+[![MIT license](https://img.shields.io/badge/license-MIT-394451)](LICENSE) [Checks](https://github.com/0xBokare/zero-brouser/actions) · [Handbook](docs/alpha/start.md) · [Bowl SDK](https://github.com/0xBokare/0xOwl-SDK/tree/phase-21/public-alpha-sdk) · [Contribute](CONTRIBUTING.md)
 
-Node.js 22+, npm and a Linux desktop required. Run `npm ci` then `npm start`. Start the fixture with `python3 -m http.server 8000 --bind 127.0.0.1 --directory demo`. In Zero Terminal: `open http://127.0.0.1:8000`, `page scan`, `fill "Name" "Example User"`, `click "Submit"`, `extract text`. Type `help` for the current registry.
+![Bowl opening a new tab in dark mode, from the Phase 20 Linux build](docs/alpha/home.png)
 
-## Architecture
+## Try the candidate
 
-UI → restricted preload → sender-checked IPC → registry/executor → tab controller / isolated-world CDP → sandboxed Chromium. References are tab/document/scan scoped and never reused within a session. Scans return metadata and ambiguous matches rather than guessing. Native input dispatch is limited to supported top-level elements. External mutations ask for approval. Private tabs use separate in-memory partitions. The inspector is a scan snapshot, not live DOM monitoring.
+**Internal 0.0.1 · unsigned · Linux x64.** Public alpha approval is pending. Use synthetic data and a disposable account. [Installation and removal](docs/alpha/install.md) · [Limitations and privacy](docs/alpha/privacy.md) · [Release notes draft](docs/alpha/notes.md)
 
-## Validation
+With the reviewed candidate files in one directory, compare the checksum list with the separate reviewer record, then run as a regular desktop user.
 
-The original commit a313274ec1af1622100a5b43253746f26b2224f2 passed npm install, syntax checking, unit tests and unpacked packaging in [CI run 1](https://github.com/0xBokare/zero-brouser/actions/runs/49501946410). Phase 2 introduces additional unit tests and a real Electron local fixture harness; results must be checked on its own CI run. Run `npm run lint`, `npm test`, `xvfb-run -a npm run test:desktop`, `npm run build`, `npm run package:linux`. AppImage artifact is uploaded only after all required steps succeed. A reviewed lockfile is now committed; see Phase 2.1 notes.
+```bash
+sha256sum -c SHA256SUMS && chmod u+x Bowl-0.0.1-linux-x64.AppImage && ./Bowl-0.0.1-linux-x64.AppImage
+```
 
-See docs/ and SECURITY.md for limitations. MIT.
+Press **Ctrl+L** and enter a URL. Searches on new profiles use **Yandex**. Choose Google, Bing or DuckDuckGo in [Settings](docs/settings.md). Upgrades retain valid provider selections.
 
-## Phase 2.1 status
+## From a page to a workflow
 
-[Verified green CI](https://github.com/0xBokare/zero-brouser/actions/runs/49518072925) on Electron 45.7.0: 12 unit tests, expanded desktop tests, production build, sandboxed packaged launch and Linux AppImage artifact. [Download experimental Linux x64 AppImage](https://github.com/0xBokare/zero-brouser/actions/runs/49518072925/artifacts/16867516648). See docs/installation.md for launch requirements and docs/testing.md for evidence. Native input delivery and click counts were corrected; field/checkbox state is verified and click results mean dispatch, not business success. Linux packaging requires squashfs-tools, never disables Chromium's sandbox and does not publish a release. The full npm audit reports 12 development/build-chain findings (11 moderate, 1 high); zero production npm findings do not imply Chromium security. See docs/dependency-audit.md and docs/threat-model.md. No stable release or comprehensive security audit is claimed.
+1. Press **Ctrl+Shift+E**. Open Elements → Explore and pick a control. Check its accessible name and preview the match.
+2. Use **Add to Workflow** to open [Automation Studio](docs/alpha/tutorials.md). Validate before running and inspect the origin and actions before approving.
+3. Open the terminal with **Ctrl+backtick**. Type `help` in [Bowl Console](docs/reference/terminal-commands.md). Choose [System Terminal](docs/alpha/tools.md) for real shell commands executed under your Linux account.
 
-## Phase 2.2 modern renderer candidate
+![A branching visual workflow in the Phase 20 Linux build](docs/alpha/studio.png)
 
-The feature branch uses React 19.3.1, strict TypeScript 5.9.3, Vite 8.4.3, Tailwind 4.3.5, xterm.js 6.0.0 and Zod 4.6.7. Electron 45.7.0 and the native automation engine remain unchanged. The first React revision passed all required checks, including 17 unit tests, existing native integration and sandboxed AppImage packaging ([CI 49524740004](https://github.com/0xBokare/zero-brouser/actions/runs/49524740004)). The expanded suite and the final visual viewport restoration check passed on code revision f50cc7fe7aabd1894643dc4044192fbc123459db: [green CI](https://github.com/0xBokare/zero-brouser/actions/runs/49526785548), [Linux x64 AppImage](https://github.com/0xBokare/zero-brouser/actions/runs/49526785548/artifacts/16872635423), [genuine screenshots and audit evidence](https://github.com/0xBokare/zero-brouser/actions/runs/49526785548/artifacts/16869914910). The screenshot ZIP contains zero-dark.png, zero-light.png and zero-settings-light.png. The AppImage launch was verified in extracted mode with sandboxing; no stable release or merge is implied. See [migration log](docs/phase-2.2.md) and [draft PR #2](https://github.com/0xBokare/zero-brouser/pull/2). No stable release.
+[Build a declarative extension](docs/alpha/extensions.md) · [Inspect network activity](docs/network-inspector.md) · [Review security boundaries](SECURITY.md) · [Full documentation](docs/README.md) · [Roadmap](ROADMAP.md)
 
-## Phase 3 development candidate
-
-The advanced engine is under review on `phase-3/advanced-element-engine`, based on the green Phase 2.2 revision a048f52f29069f521be45622d7fa2f76393c. It adds bounded open-shadow discovery, explicit same-origin frame selection, shorter scoped references, declarative waits, opt-in DOM monitoring, native select/key actions, document scrolling, shared filtering and bounded per-tab datasets with JSON/CSV export. See [Phase 3 status](docs/phase-3.md), [element targeting](docs/element-targeting.md), [dynamic DOM](docs/dynamic-dom.md), [frame automation](docs/frame-automation.md), [data extraction](docs/data-extraction.md) and [export safety](docs/data-export.md). No shell, arbitrary scripting, extensions or stable release. Final branch validation is mandatory before merging.
+Maintained by [0xBokare](https://github.com/0xBokare) under the [MIT license](LICENSE).

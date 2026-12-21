@@ -1,0 +1,13 @@
+{
+  "electron": {
+    "version": "45.8.0",
+    "url": "https://github.com/electron/electron/releases/download/v45.8.0/electron-v45.8.0-linux-x64.zip",
+    "sha256": "3cd5f5ac6fceb1a79f4ec6c581ae533f254303836680a9a4144a1fafe889a9e3"
+  },
+  "runtime": {
+    "tag": "20251108",
+    "url": "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64",
+    "sha256": "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d",
+    "assetId": 326011592
+  }
+}

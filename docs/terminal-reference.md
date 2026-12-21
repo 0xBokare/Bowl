@@ -1,53 +1,9 @@
 # Terminal reference
 
-Use `help` to see registry. Supported: open, back, forward, reload, stop, page scan [limit], page title/url/info, element list [offset] [limit], element info/highlight, click, double-click, fill, clear (element), check, uncheck, hover, focus, tab new/private/list/switch/close, extract text/links/images/table, version. UI-only clear (without argument), history; Ctrl+C requests cancellation while UI focused. Link extraction returns origins, image extraction returns metadata only. No unrestricted shell. `wait <target>` waits up to 10 seconds for an existing scanned element to become enabled and visible. It can be cancelled using stop. No exports, select, press or scrolling commands yet.
+The maintained [complete command reference](reference/terminal-commands.md) lists all 126 registered names and argument ranges from the verified Phase 10.3 source. Use the [terminal guide](user-guide/terminal.md) for shortcuts and practical usage. The old phase-by-phase reference is preserved in [Git history](https://github.com/0xBokare/zero-brouser/blob/f68ac8bc91ccbbd38c760f28abd06f7789fcc7c9/docs/terminal-reference.md); do not use historical availability statements as current instructions.
 
-Results now contain operationId, tabId, documentId, scanGeneration and canonical command name. UI logs command names, not raw arguments. Field fills and checkbox changes verify observed values/state; click reports dispatch, not business success. Existing references stay long for safety; inspector has a filter and a reference-to-input control. All non-test mutating actions require approval, including loopback sites. No shell.
+## Phase 11 appearance
+One Terminal header and short help hint; prompt remains `bowl >`. Ctrl+Shift+F opens search; previous/next and Escape are supported; match counts are absent. Contextual actions replace the permanent shortcuts row. Docked edge changes retain xterm; normal-tab embedded, detached, docked and hidden transitions use a bounded plain-text handoff plus document-scoped result relay. Layout actions and native close request a snapshot from the exact terminal owner. Private/recovering targets, unavailable renderers and terminal formatting remain limited. No unrestricted OS shell. See [workspace layout](workspace-layout.md).
 
-## Phase 2.2 xterm terminal
-
-Prompt: username@zero[~]>. Tab completes registry command names, active snapshot references and tab IDs. Enter executes, Up/Down browses safe command-only history. Arguments are masked in the terminal input and never saved in history; unknown input is hidden. Ctrl+C requests cancellation (not reversal), Ctrl+L clears the terminal, Ctrl+Shift+C copies selected output, Ctrl+Shift+V pastes bounded plain text. Toolbar Copy/Paste, Find, Help and Cancel use the same APIs. Use help or help "page scan" for registry descriptions and examples. Scan output summarizes the count; inspect actual element details in the snapshot panel. Extracted data is displayed as sanitized plain text, but may contain confidential content. Full scoped references remain in use; no OS shell or arbitrary scripting. History, terminal output and private sessions are not written to a terminal log.
-
-## Phase 3 command grammar (candidate)
-Quote multiword arguments. Existing commands are preserved. The following are additions:
-
-    page watch start
-    page watch stop
-    page watch status
-    element refresh
-    frame list
-    frame select <frame-reference>
-    frame reset
-    element search "Submit"
-    element filter role=button visible=true enabled=true offset=0 limit=50
-    select <target> "Japan"
-    press <target> Enter
-    scroll up
-    scroll down
-    scroll top
-    scroll bottom
-    scroll to <target>
-    wait visible "role=button;name=Submit" 5000
-    wait enabled <target> 5000
-    wait hidden <target> 5000
-    wait exists <target> 5000
-    wait text "Expected text" 5000
-    wait url "https://example.com/" 5000
-    extract element <target>
-    data list
-    data preview 0 20
-    data filter <column> "substring"
-    data sort <column> asc
-    data deduplicate
-    data columns <column> [column...]
-    data clear
-    export json
-    export csv
-
-Wait timeout is optional (default 10000 ms, allowed 100–30000); legacy wait <reference> remains. Role/name targets are exact, not selectors. Press allowlist: Enter, Tab, Escape, ArrowUp/Down/Left/Right, Home, End, Backspace, Delete, Space. Native select is single-choice, exact label, <=100 options; outcome verified, no automatic retries. Scroll commands use fixed document/element scrolling, not a generic native wheel recorder. Frame list supplies scoped frame IDs. Stop monitoring before changing frame. Data commands operate on the current tab's latest dataset; transforms are destructive in memory. Exports require a native save dialog. Terminal supports bounded buffer/cursor editing, completion and command-metadata masking; safe history remains allowlisted. Sensitive argument values are not written into history.
-
-`tab recover` requests explicit two-step terminal confirmation to discard a crashed or cancellation-blocked target. It creates a fresh tab only after old contents are destroyed, discards data and references, and retains the old pending-operation lock until it drains. Previously dispatched effects cannot be reversed. If the target cannot be destroyed, close the application.
-
-Recovery validation update: the GTK message box path stalled in CI runs 49534808901 and 49534816151 after 31/31 unit tests and native export assertions. Recovery now returns an explicit one-use confirmation command valid for 60 seconds, scoped to the current tab/document. Stop, navigation, or a tab switch revokes it. Invalid confirmation does not destroy the target. The old target is detached and must be destroyed before a new target is created. Latest desktop and packaging verification required.
-
-Recovery privacy: confirmed destruction precedes clearing the discarded in-memory session via Electron's documented clearData, clearAuthCache and closeAllConnections APIs (https://www.electronjs.org/docs/latest/api/session). A persistent session is never purged by recovery. Private cleanup must complete before a fresh isolated private target is created; if cleanup fails, recovery is blocked and the application must be closed. The desktop regression seeds dummy cookies into isolated private and persistent sessions, then verifies the old private cookie is cleared and persistent data remains. Stop before disposal prevents it; stop after dispatch cannot undo the close, and the result reports cancelRequested. Tab switches and closure commands are rejected during disposal. A failed destruction or cleanup is quarantined. Final desktop validation pending.
+## Phase 12: two separate terminal modes
+All commands above belong to the Bowl Console, not Bash. For ordinary OS commands, choose System Terminal and create an installed shell/interpreter session. Local execution does not automatically acquire access to a browser tab. See [native terminal](native-terminal.md) and [profiles](terminal-profiles.md).

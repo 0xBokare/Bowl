@@ -5,3 +5,4 @@ import './styles/theme.css';
 const root=document.getElementById('root');
 if(!root)throw new Error('Missing renderer root');
 createRoot(root).render(<App/>);
+import './styles/browser.css';

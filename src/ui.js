@@ -5,7 +5,7 @@ async function run(line){try{const r=await window.zero.command(line);log('userna
 $('terminal').addEventListener('submit',e=>{e.preventDefault();const line=$('line').value.trim();if(!line)return;const safe=['help','page scan','page info','page title','page url','tab list','element list','back','forward','reload','stop','version'];if(safe.includes(line)){history.push(line);if(history.length>100)history.shift();}cursor=history.length;$('line').value='';if(line==='clear'){output.textContent='';return;}if(line==='history'){log(history);return;}run(line);});
 $('line').addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();cursor=Math.max(0,Math.min(history.length,cursor+(e.key==='ArrowUp'?-1:1)));$('line').value=history[cursor]||'';}});
 window.addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='c'&&!window.getSelection().toString()){e.preventDefault();run('stop');}if(e.ctrlKey&&e.key==='l'){e.preventDefault();$('url').focus();}});
-$('nav').addEventListener('submit',e=>{e.preventDefault();let v=$('url').value.trim();if(!/^https?:\/\//i.test(v))v=v.includes('.')&&!v.includes(' ')?'https://'+v:'https://duckduckgo.com/?q='+encodeURIComponent(v);run('open '+JSON.stringify(v));});
+$('nav').addEventListener('submit',e=>{e.preventDefault();let v=$('url').value.trim();if(!/^https?:\/\//i.test(v))v=v.includes('.')&&!v.includes(' ')?'https://'+v:'';if(v)run('open '+JSON.stringify(v));});
 $('new').onclick=()=>run('tab new');$('private').onclick=()=>run('tab private');$('toggle-inspector').onclick=()=>{$('inspector').hidden=!$('inspector').hidden;resize();};
 document.querySelectorAll('[data-command]').forEach(b=>b.onclick=()=>run(b.dataset.command));
 $('element-search').addEventListener('input',()=>render(scanRows));

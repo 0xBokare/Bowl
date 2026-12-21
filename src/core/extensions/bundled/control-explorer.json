@@ -1,0 +1,21 @@
+{
+  "manifestVersion": 1,
+  "id": "zero.control-explorer",
+  "name": "Control Explorer",
+  "version": "1.0.0",
+  "description": "Inspect a bounded scan of accessible controls.",
+  "author": "0xBokare",
+  "category": "developer",
+  "appVersion": "0.0.1",
+  "permissions": [
+    "page.read"
+  ],
+  "entry": {
+    "type": "declarative",
+    "steps": [
+      {
+        "action": "scan"
+      }
+    ]
+  }
+}

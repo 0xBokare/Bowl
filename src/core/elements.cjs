@@ -2,10 +2,10 @@
 const {guard,CommandError}=require('./commands.cjs');
 const discovery=require('./discovery.cjs');
 const {randomUUID}=require('node:crypto');
-function check(t,doc,signal){guard(signal);if(t.refs.document!==doc)throw new CommandError('STALE','Document changed; scan again');}
+function check(t,doc,signal){guard(signal);if(t.protocolGuard?.signal===signal)t.protocolGuard.check();if(t.refs.document!==doc)throw new CommandError('STALE','Document changed; scan again');if(t.workflowScope){let origin;try{origin=new URL(t.contents.getURL()).origin;}catch{}if(!t.isInteractive()||t.private||t.retiring||t.frameSelection||origin!==t.workflowScope.origin)throw new CommandError('DENIED','Workflow native dispatch scope changed');}}
 async function send(t,doc,signal,method,args={}){check(t,doc,signal);const result=await t.view.webContents.debugger.sendCommand(method,args);check(t,doc,signal);return result;}
 async function world(t,doc,signal){const d=t.view.webContents.debugger;if(!d.isAttached())d.attach('1.3');const frame=await discovery.resolveFrame(t,doc,signal,send);await send(t,doc,signal,'DOM.enable');const frameId=frame.frameId;const {executionContextId}=await send(t,doc,signal,'Page.createIsolatedWorld',{frameId,worldName:'zero-inspection'});return {...frame,frameId,contextId:executionContextId};}
-async function withNode(t,row,doc,signal,fn){const d=t.view.webContents.debugger;const {object}=await send(t,doc,signal,'DOM.resolveNode',{backendNodeId:row.backendNodeId,executionContextId:row.contextId});if(!object.objectId)throw new CommandError('STALE','Element detached');try{return await fn(object.objectId);}finally{await d.sendCommand('Runtime.releaseObject',{objectId:object.objectId}).catch(()=>{});}}
+async function withNode(t,row,doc,signal,fn){const d=t.view.webContents.debugger;let object;try{({object}=await send(t,doc,signal,'DOM.resolveNode',{backendNodeId:row.backendNodeId,executionContextId:row.contextId}));}catch(e){check(t,doc,signal);if(t.protocolGuard?.signal===signal&&!e.code)throw new CommandError('STALE','Referenced element unavailable');throw e;}if(!object.objectId)throw new CommandError('STALE','Element detached');try{return await fn(object.objectId);}finally{await d.sendCommand('Runtime.releaseObject',{objectId:object.objectId}).catch(()=>{});}}
 async function call(t,doc,signal,objectId,functionDeclaration,args=[]){const r=await send(t,doc,signal,'Runtime.callFunctionOn',{objectId,functionDeclaration,arguments:args.map(value=>({value})),returnByValue:true});if(r.exceptionDetails)throw new CommandError('STALE','Element inspection failed');return r.result.value;}
 const inspect=function(scroll){
  if(!this.isConnected||this.ownerDocument!==document)return {connected:false};
@@ -37,13 +37,27 @@ const inspect=function(scroll){
    win=win.parent;
   }
  }catch{hit=false;visible=false;}
+ const hiddenLabel=node=>{if(!node)return true;for(let p=node;p;p=parent(p)){const style=getComputedStyle(p);if(p.hidden||style.display==='none'||style.visibility!=='visible'||Number(style.opacity)===0||p.matches('input[type=hidden],input[type=password],input[type=file],input[autocomplete=one-time-code i],input[autocomplete*=password i]'))return true;}return false;};
+ const labelIds=(this.getAttribute('aria-labelledby')||'').trim().split(/\s+/).filter(Boolean),labelRoot=this.getRootNode();
+ const protocolRestrictedName=labelIds.length>16||labelIds.some(id=>hiddenLabel(labelRoot.getElementById?.(id)))||Array.prototype.slice.call(this.labels||[],0,17).some(hiddenLabel)||(this.labels?.length||0)>16;
  const tag=this.localName,inputType=this.getAttribute('type')||'',readOnly=!!this.readOnly||this.getAttribute('aria-readonly')==='true';
  const editable=this.isContentEditable&&this.matches('[contenteditable]:not([contenteditable=false])')||tag==='textarea'||tag==='input'&&['','text','email','search','tel','url'].includes(inputType.toLowerCase());
  if(this.isContentEditable&&this.querySelector('input,textarea,select,[contenteditable], [autocomplete]'))sensitive=true;
  const supportedActions=!sensitive&&enabled&&visible?(tag==='form'?[]:['highlight','click','double-click','hover','focus','press',...(editable&&!readOnly?['fill','clear']:[]),...(tag==='select'?['select']:[]),...(tag==='input'&&inputType==='checkbox'?['check','uncheck']:[])]):[];
- return {connected:true,tag,visible,enabled,readOnly,sensitive,inputType,editable,shadow,frameDepth,supportedActions,rect:{x:x-rect.width/2,y:y-rect.height/2,width:rect.width,height:rect.height},x,y,hit};
+ return {connected:true,tag,visible,enabled,readOnly,sensitive,protocolRestrictedName,inputType,editable,shadow,frameDepth,supportedActions,rect:{x:x-rect.width/2,y:y-rect.height/2,width:rect.width,height:rect.height},x,y,hit};
 }.toString();
-async function candidates(t,doc,signal,limit){
+// Bound independent read-only inspection requests; settle the whole batch before
+// releasing its object group or returning an error. Preserve discovery order.
+async function mapInspectionBatch(items,inspectItem,width=4){
+ const results=[];
+ for(let offset=0;offset<items.length;offset+=width){
+  const settled=await Promise.allSettled(items.slice(offset,offset+width).map(inspectItem));
+  const rejected=settled.find(x=>x.status==='rejected');if(rejected)throw rejected.reason;
+  for(const result of settled)if(result.value!==null)results.push(result.value);
+ }
+ return results;
+}
+async function candidates(t,doc,signal,limit,filter){
  const frame=await world(t,doc,signal),group='zero-scan-'+randomUUID(),rows=[];
  try{
   const expression='('+discovery.discover.toString()+')('+JSON.stringify(discovery.selector)+','+limit+')';
@@ -53,15 +67,20 @@ async function candidates(t,doc,signal,limit){
   const truncated=props.result.find(p=>p.name==='zeroTruncated')?.value?.value!==false;
   Object.defineProperty(rows,'truncated',{value:truncated});
   const nodes=props.result.filter(p=>/^\d+$/.test(p.name)&&p.value?.objectId).slice(0,limit);
-  for(const node of nodes){
+  rows.push(...await mapInspectionBatch(nodes,async node=>{
    const id=node.value.objectId;
-   const meta=await call(t,doc,signal,id,inspect,[false]);if(!meta.connected)continue;
+   const meta=await call(t,doc,signal,id,inspect,[false]);if(!meta.connected)return null;
+   if(filter){
+    const match=await call(t,doc,signal,id,filter.predicate,[filter.q]);
+    if(match==='invalid')throw new CommandError('INVALID_ARGUMENTS','Invalid CSS selector');
+    meta.localMatch=match;
+   }
    const desc=await send(t,doc,signal,'DOM.describeNode',{objectId:id});
    const backendNodeId=desc.node.backendNodeId;
    const ax=await send(t,doc,signal,'Accessibility.getPartialAXTree',{backendNodeId,fetchRelatives:false});
    const a=ax.nodes[0];
-   rows.push({...meta,backendNodeId,contextId:frame.contextId,frameId:frame.frameId,frameDocument:frame.loaderId,frameOrigin:frame.origin,name:meta.sensitive?(meta.inputType.toLowerCase()==='password'?'Password':'Restricted input'):String(a?.name?.value||'').slice(0,200),type:a?.role?.value||meta.tag});
-  }
+   return {...meta,backendNodeId,contextId:frame.contextId,frameId:frame.frameId,frameDocument:frame.loaderId,frameOrigin:frame.origin,name:meta.sensitive?(meta.inputType.toLowerCase()==='password'?'Password':'Restricted input'):String(a?.name?.value||'').slice(0,200),type:a?.role?.value||meta.tag};
+  }));
   return rows;
  }finally{await t.view.webContents.debugger.sendCommand('Runtime.releaseObjectGroup',{objectGroup:group}).catch(()=>{});}
 }
@@ -77,8 +96,15 @@ const verifyField=function(expected){
   return this.textContent===''&&Array.from(this.childNodes).every(n=>n.nodeName==='BR'||(n.nodeType===3&&n.textContent===''));
 }.toString();
 const keyCodes={Enter:13,Tab:9,Escape:27,ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,Home:36,End:35,Backspace:8,Delete:46,Space:32};
-async function action(t,verb,target,value,signal,approve){interactive(t);const doc=t.refs.document,row=t.refs.resolve(target);const frame=await discovery.resolveFrame(t,doc,signal,send);if(row.frameId!==frame.frameId||row.frameDocument!==frame.loaderId)throw new CommandError('STALE','Frame document changed');await approve(t,verb,signal,row.frameOrigin);check(t,doc,signal);interactive(t);
-return withNode(t,row,doc,signal,async id=>{const meta=await call(t,doc,signal,id,inspect,[verb!=='highlight']);if(!meta.connected||!meta.visible||!meta.enabled||meta.sensitive)throw new CommandError('UNAVAILABLE','Element unavailable or sensitive');
+function assertSemanticIdentity(row,node,tag){if(String(node?.name?.value||'').slice(0,200)!==row.name||(node?.role?.value||tag)!==row.type)throw new CommandError('STALE','Element role or accessible name changed after scan');}
+async function action(t,verb,target,value,signal,approve){guard(signal);if(target.startsWith('@'))t.refs.resolve(target); // Reject foreign/stale opaque references even if the new tab is blank.
+ interactive(t);const doc=t.refs.document,row=t.refs.resolve(target);const frame=await discovery.resolveFrame(t,doc,signal,send);if(row.frameId!==frame.frameId||row.frameDocument!==frame.loaderId)throw new CommandError('STALE','Frame document changed');await approve(t,verb,signal,row.frameOrigin,row.frameId,row.frameDocument);check(t,doc,signal);interactive(t);
+if(t.workflowTarget?.id===target){
+ const [live]=await require('./locators.cjs').resolve(t,t.workflowTarget.query,signal,true);
+ if(live.backendNodeId!==row.backendNodeId||live.frameDocument!==row.frameDocument)throw new CommandError('STALE','Approved match changed');
+}
+return withNode(t,row,doc,signal,async id=>{if(t.protocolGuard?.signal===signal||t.workflowTarget?.id===target){const initial=await call(t,doc,signal,id,inspect,[false]);if(!initial.connected)throw new CommandError('STALE','Element detached after approval');if(initial.sensitive||initial.protocolRestrictedName||!initial.visible||!initial.enabled)throw new CommandError('UNAVAILABLE','Element state changed after approval');const ax=await send(t,doc,signal,'Accessibility.getPartialAXTree',{backendNodeId:row.backendNodeId,fetchRelatives:false});assertSemanticIdentity(row,ax.nodes[0],initial.tag);}const meta=await call(t,doc,signal,id,inspect,[verb!=='highlight']);if(!meta.connected||!meta.visible||!meta.enabled||meta.sensitive)throw new CommandError('UNAVAILABLE','Element unavailable or sensitive');
+const verifyIdentity=async()=>{const ax=await send(t,doc,signal,'Accessibility.getPartialAXTree',{backendNodeId:row.backendNodeId,fetchRelatives:false});assertSemanticIdentity(row,ax.nodes[0],meta.tag);};await verifyIdentity();
 if(verb==='scroll to'){if(!meta.hit)throw new CommandError('UNAVAILABLE','Target not visible after scrolling');return {scrolled:true,verified:'center-hit'};}
 if(verb==='highlight'){await send(t,doc,signal,'Overlay.enable');await send(t,doc,signal,'Overlay.highlightNode',{backendNodeId:row.backendNodeId,highlightConfig:{contentColor:{r:0,g:255,b:136,a:0.25},borderColor:{r:0,g:255,b:136,a:1}}});return 'Highlighted';}
 // The DevTools overlay can consume pointer input; dismiss it before interacting.
@@ -92,13 +118,14 @@ if(!meta.hit)throw new CommandError('UNAVAILABLE','Element center is obscured or
 // Native compositor gesture, not a DOM click. Check the target immediately before dispatch.
 interactive(t);const fresh=await call(t,doc,signal,id,inspect,[false]);
 if(!fresh.connected||!fresh.hit||!fresh.visible||!fresh.enabled||fresh.sensitive||fresh.x!==meta.x||fresh.y!==meta.y)throw new CommandError('STALE','Element moved or changed');
+await verifyIdentity();
 if(verb==='double-click'){
   // A compositor tapCount of two emits two independent single clicks.
   // Explicit native mouse pairs preserve Chromium's click-count metadata.
   for(let count=1;count<=2;count++){
     const current=await call(t,doc,signal,id,inspect,[false]);
     if(!current.connected||!current.hit||!current.visible||!current.enabled||current.sensitive||current.x!==meta.x||current.y!==meta.y)throw new CommandError('STALE','Double-click target changed');
-    await mousePair(t,doc,signal,meta,count);
+    await verifyIdentity();await mousePair(t,doc,signal,meta,count);
   }
 }else{
   await send(t,doc,signal,'Input.synthesizeTapGesture',{x:meta.x,y:meta.y,gestureSourceType:'mouse',tapCount:1});
@@ -126,8 +153,8 @@ async function verify(t,doc,signal,predicate,message){
 }
 async function wait(t,target,signal){const doc=t.refs.document,row=t.refs.resolve(target);for(;;){const meta=await withNode(t,row,doc,signal,id=>call(t,doc,signal,id,inspect,[false]));if(!meta.connected)throw new CommandError('STALE','Element detached');if(meta.visible&&meta.enabled)return 'Element ready';await new Promise(resolve=>setTimeout(resolve,100));check(t,doc,signal);}}
 async function scroll(t,direction,signal,approve){
- const doc=t.refs.document;interactive(t);const frame=await world(t,doc,signal);await approve(t,'scroll '+direction,signal,frame.origin);interactive(t);
+ const doc=t.refs.document;interactive(t);const frame=await world(t,doc,signal);await approve(t,'scroll '+direction,signal,frame.origin,frame.frameId,frame.loaderId);interactive(t);
  const expression='(()=>{const e=document.scrollingElement;if(!e)return null;const before=e.scrollTop;const target='+({up:'before-Math.floor(innerHeight*.8)',down:'before+Math.floor(innerHeight*.8)',top:'0',bottom:'e.scrollHeight'}[direction])+';e.scrollTo({top:target,behavior:"instant"});return {before,after:e.scrollTop,max:Math.max(0,e.scrollHeight-e.clientHeight)}})()';
  const r=await send(t,doc,signal,'Runtime.evaluate',{expression,contextId:frame.contextId,returnByValue:true});if(r.exceptionDetails||!r.result.value)throw new CommandError('UNAVAILABLE','No scrollable document');return r.result.value;
 }
-module.exports={scan,action,world,send,wait,candidates,inspect,call,withNode,interactive,scroll};
+module.exports={assertSemanticIdentity,mapInspectionBatch,scan,action,world,send,wait,candidates,inspect,call,withNode,interactive,scroll};

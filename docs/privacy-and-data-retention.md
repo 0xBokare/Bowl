@@ -1,0 +1,25 @@
+# Privacy and retention
+
+Private tabs are excluded from restore. Opt-in normal restoration stores eligible root addresses and pin positions. Invalid settings or library files pause history recording. [Rollback](release/rollback.md).
+
+
+- History: normal browsing stores at most 500 URLs without query or fragment, titles and timestamps, in the local profile. URL paths and titles can still identify people/accounts. Settings > Privacy disables future history recording; existing data remains until Library > Clear history > Confirm clear history. Bookmarks are explicit, separate, limited to 500.
+- Private: nonpersistent session; no persistent history or bookmark changes, no workflow/extension libraries or execution, network capture or security analysis. Switching tabs destroys terminal scrollback/history/input; document change clears unfinished input. Private commands are never remembered in terminal history. Closing/recovery/shutdown discards private target data, with private recovery/shutdown clearing session data/auth cache/connections. Not a guarantee against OS logging, network observers, memory forensics or external clipboard data.
+- Terminal: history is in-memory and allowlisted; sensitive command arguments masked when entered; only explicit copy/paste accesses clipboard, bounded, delayed paste scope checked. Command output may include displayed review commands/tokens or extracted text for the user; not persisted as history. Do not copy or share tokens or sensitive output. Local terminal is not an OS shell.
+- Dataset, capture, findings and execution results: bounded per-target memory; ownership/revision and origin/document checks; explicit native export only; private capture prohibited. Clear/replacement and revocation follow each resource's documented lifecycle. Exports may contain sensitive visible text, and cannot be undone after OS write dispatch.
+- Workflows, script drafts and extensions: explicit local saves persist definitions. Do not store secrets in authored content. Runtime workflow values are bounded and not persisted with the definition. Import/export always uses native selection. Script drafts are never executed.
+- Logs/diagnostics: routine browser and workflow logs use generic error/status messages, no raw captured bodies, cookies or credentials. Native regression screenshots and logs use synthetic fixtures; no production diagnostic collection is assumed. Electron/OS crash handling outside this source review can retain sensitive data. Profile files are not encrypted.
+- Disk permissions: newly created app-owned data files use restrictive permissions and atomic replacement where implemented; filesystem access by the OS user and backups are outside the application trust boundary.
+
+For a public release, independent review and a user-facing retention policy across supported platforms remain required.
+
+## Final deletion/export controls
+
+Library provides separate confirmed clear-history, clear-bookmarks and HTTP-cache actions; cache clear is not a site-storage or cookie purge. Capture clear and security finding deletion require explicit confirmation in their workspaces. Private history and library modification remain prohibited. Shared native export replacement uses restricted temporary files and revalidation before rename; the final path has mode 0600, including overwrite. No forensic secure deletion or cancellation of an already-dispatched OS write is promised.
+
+## Phase 10.1
+Download records memory-only; private records only their tab and cleared on close, explicitly saved files remain on disk. Owned temporary transfer staging may remain after abnormal termination. No URLs with query/fragment persisted by session restore; conservative root-only opt-in, clean shutdown and consume before navigation; hostname itself may reveal interests. Notification decision memory-only/active document, expires; no device or background grants. Site info shows root-matching cookie count only. Clear supported site storage uses exact origin and explicit native confirmation; cookies are excluded because domains share them. No clipboard, credentials, automation approvals or capture restoration.
+
+Follow-up: normal closure of a private tab now awaits WebContents destruction and explicit ephemeral session data/auth-cache/connection cleanup. Shutdown drains outstanding private purges. No persistent session is purged. Native regression checks synthetic private cookies are removed and site storage reset preserves a distinct origin. Qualification follows exact CI.
+
+Private closure cancels/drains active private downloads, purges the isolated partition after native destruction and leaves already saved files intact. Native OS file chooser may maintain desktop-level recent-file metadata outside Chromium; private browsing does not guarantee OS-level trace erasure.

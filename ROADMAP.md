@@ -1,10 +1,24 @@
 # Roadmap
 
-Phase 2 candidate: registry, references, isolated inspection, native input subset, private tabs, snapshot inspector and desktop test harness. Runtime verification and reviewed lock completed in Phase 2.1. Next: TypeScript/React/Tailwind/Vite/xterm/Zod/Vitest migration, true live DOM events and shadow/frame support, reliable native select/press/scroll and dynamic wait, exports with formula protection, stronger cancellation and permissions, settings/bookmarks/history/downloads, accessibility and resize validation. Future: isolated scripts, workflows, extensions, network and security tools. No stable release until acceptance tests pass.
+Phase 20 freezes new capabilities during qualification. [Integration review](docs/release/repository-integration.md) and external signoffs precede any distribution decision.
 
-Phase 2.1: reviewed lockfile and npm ci verified; diagnostic runs confirm missing pointer delivery. Native click/double-click and complete desktop harness verified; supported Electron 45.7.0 and lock adopted. The expanded desktop and sandbox-preserving packaging checks passed in run 49518072925. Remaining: compatible build dependency remediation, broader crash and unresponsive-debugger recovery, cross-platform input/packaging validation and independent security review before a stable release. Major renderer migration stays deferred.
 
-Phase 2.2 candidate: typed React renderer and xterm terminal; modular trusted IPC, permissions, viewport, settings and session policies; local browsing library; full references retained. Expanded desktop, visual restoration and sandboxed packaging passed in [CI 49526785548](https://github.com/0xBokare/zero-brouser/actions/runs/49526785548); review PR #2 before merging. Vitest deferred because of an npm optional-peer resolution failure; node:test remains in use. Full main-process TypeScript migration, reliable hard recovery for unresponsive debugger operations, short reference aliases and broader distribution validation remain future work. No scripting, AI agents, extensions or cloud services in this milestone.
+Version 0.0.1, internal Linux x64. The roadmap describes milestones, not promised dates or publication.
 
-## Phase 3 candidate
-Advanced discovery and interactions, bounded dynamic monitoring, frame context, semantic role/name targeting, structured extraction and native save exports. Remaining validation: full current-head CI, native export dialogs, broader UI/monitor races, closed shadow roots and cross-origin frames (unsupported), hard recovery for unresponsive debugger calls and independent security review. Do not merge if mandatory checks are unresolved. Workflows, scripting, AI and extensions remain future phases.
+## Implemented
+
+Browser-first native shell, tabs/privacy/history/bookmarks, reviewed downloads/uploads and printing, limited PDF/media, session restoration; typed renderer and xterm; bounded semantic discovery and native interaction; extraction/datasets; declarative workflows/recorder; passive network/security workspace; reviewed local declarative extensions; pinned Linux packaging and artifact verification.
+
+## Current
+
+Phase 10.5 final closure: native scope, archive inventory, print comparison, documentation and reviewer handoff. Remaining security/runtime/native licensing, physical printer/device, accessibility, independent reviews, legal/name and authorized provenance/integration block public alpha. See [final acceptance](docs/release/final-acceptance.md).
+
+## Explicitly deferred
+
+Camera/microphone and geolocation positive support for first alpha (production denied); executable scripting, AI integrations, marketplace, advanced SDK, Windows/macOS and unrelated features. Reopen only with separate scope approval and safe verification.
+
+## Future
+
+First public Linux alpha after all mandatory gates and explicit maintainer approval. Research isolated executable scripting only after independent containment qualification. Later ecosystem and platform expansion based on evidence, not promises.
+
+[Historical milestones and roadmap](docs/history/README.md).

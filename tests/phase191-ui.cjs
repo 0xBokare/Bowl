@@ -1,0 +1,296 @@
+"use strict";
+// Actual native screenshots with isolated profiles; no production credentials.
+const { app, BrowserWindow } = require("electron");
+require("electron").nativeTheme.themeSource = "light";
+const fs = require("node:fs"),
+  os = require("node:os"),
+  path = require("node:path"),
+  assert = require("node:assert/strict"),
+  { execFileSync, spawn } = require("node:child_process");
+const output = path.resolve("test-diagnostics", "phase191");
+fs.mkdirSync(output, { recursive: true });
+const root = path.resolve(".");
+const started = performance.now();
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "bowl-ui-"));
+app.setPath("userData", profile);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function main() {
+  require(path.join(root, "src/main.cjs"));
+  await app.whenReady();
+  const w = await until(() => BrowserWindow.getAllWindows()[0], "main window");
+  w.setBounds({ x: 40, y: 40, width: 1280, height: 850 });
+  const ui = (s) => w.webContents.executeJavaScript(s),
+    call = (name, ...args) =>
+      ui(
+        "window.zero." +
+          name +
+          "(" +
+          args.map((x) => JSON.stringify(x)).join(",") +
+          ")",
+      );
+  const focus = async () => {
+    w.focus();
+    w.webContents.focus();
+    await until(() => w.isFocused() && w.webContents.isFocused(), "main focus");
+  };
+  const layout = (q) => call("layout", q);
+  const tool = async (name) => {
+    await focus();
+    await layout({ action: "mode", kind: "workspace", mode: "docked" });
+    await layout({ action: "side", side: "right" });
+    await layout({ action: "tool", tool: name });
+  };
+  async function until(fn, name) {
+    for (let i = 0; i < 150; i++) {
+      try {
+        const v = await fn();
+        if (v) return v;
+      } catch {}
+      await wait(100);
+    }
+    throw Error("Visual probe timeout: " + name);
+  }
+  const stats = {},
+    metrics = () =>
+      app.getAppMetrics().map(({ type, memory, cpu }) => ({
+        type,
+        kib: memory.workingSetSize,
+        cpu: cpu.percentCPUUsage,
+      }));
+  const check = (s) => until(() => ui(s), s),
+    visible = (s) =>
+      check(
+        "!!document.querySelector(" +
+          JSON.stringify(s) +
+          ")?.getClientRects().length",
+      );
+  const click = async (s) => {
+    await visible(s);
+    await ui("document.querySelector(" + JSON.stringify(s) + ").click()");
+  };
+  const shot = async (name, popup = false) => {
+    await wait(400);
+    execFileSync("scrot", [
+      ...(popup ? [] : ["-u"]),
+      "-o",
+      path.join(output, name + ".png"),
+    ]);
+    console.log("UI_CAPTURE", name);
+  };
+  const set = async (s, v) =>
+    ui(
+      "(()=>{const e=document.querySelector(" +
+        JSON.stringify(s) +
+        ');e.focus();Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),"value").set.call(e,' +
+        JSON.stringify(v) +
+        ');e.dispatchEvent(new Event(e.tagName==="SELECT"?"change":"input",{bubbles:true}))})()',
+    );
+  const ok = async (line) => {
+    const r = await call("command", line);
+    assert(r.ok, JSON.stringify(r));
+    return r.data;
+  };
+  const hide = () =>
+    layout({ action: "mode", kind: "workspace", mode: "hidden" });
+  const enter = async (v) => {
+    await set("#url", v);
+    await wait(80);
+    stats.submittedAt = performance.now();
+    await ui('document.querySelector("#nav").requestSubmit()');
+  };
+  await focus();
+  await visible(".phase8-new-tab img");
+  await check('document.documentElement.dataset.theme==="light"');
+  stats.startMs = performance.now() - started;
+  stats.before = metrics();
+  assert.equal((await call("getSettings")).searchEngine, "yandex");
+  await shot("fresh-light");
+  for (const [width, height] of [
+    [1024, 768],
+    [1280, 720],
+    [1920, 1080],
+    [1366, 768],
+  ]) {
+    w.setBounds({ x: 15, y: 15, width, height });
+    await wait(300);
+    assert(
+      await ui(
+        'document.querySelector("#browser-menu").getBoundingClientRect().right<=innerWidth && document.querySelector("#url").offsetWidth>110',
+      ),
+    );
+    await shot("home-" + width);
+  }
+  const theme = performance.now();
+  require("electron").nativeTheme.themeSource = "dark";
+  await check('document.documentElement.dataset.theme==="dark"');
+  stats.themeMs = performance.now() - theme;
+  await shot("home-dark");
+
+  await enter("bowl://settings/search");
+  await visible('[aria-label="Search engine"]');
+  stats.settingsMs = performance.now() - stats.submittedAt;
+  for (const provider of ["google", "duckduckgo", "bing", "yandex"]) {
+    await set('[aria-label="Search engine"]', provider);
+    await until(
+      async () => (await call("getSettings")).searchEngine === provider,
+      provider,
+    );
+    await check(
+      'document.querySelector("#url").placeholder.toLowerCase().includes("' +
+        provider +
+        '")',
+    );
+  }
+  await shot("yandex");
+  const settingsFilter = performance.now();
+  await set('[aria-label="Search settings"]', "yandex");
+  await visible(".pref-results button");
+  stats.settingsFilterMs = performance.now() - settingsFilter;
+  await shot("filter");
+  await click(".pref-results button");
+  await visible(".pref-heading");
+  for (const title of [
+    "You and Bowl",
+    "Privacy and security",
+    "Appearance",
+    "Performance",
+    "Terminal",
+    "Automation",
+    "About Bowl",
+  ]) {
+    await ui(
+      '[...document.querySelectorAll(".pref-layout nav button")].find(x=>x.textContent===' +
+        JSON.stringify(title) +
+        ").click()",
+    );
+    await check(
+      'document.querySelector(".pref-heading h2").textContent===' +
+        JSON.stringify(title),
+    );
+    await shot(title.replaceAll(" ", "-"));
+  }
+  await hide();
+  await wait(300);
+  const server = require("node:http").createServer((req, res) => {
+    res.setHeader("Content-Type", "text/html");
+    res.end(
+      "<title>Bowl reading list</title><style>body{font:18px system-ui;margin:10% auto;max-width:720px;color:#273248}hr{border:1px solid #eee}</style><small>LOCAL COLLECTION</small><h1>Reading list</h1><hr><p>Getting started with Bowl</p><p>Inspecting local documents</p><p>Using the System Terminal</p>",
+    );
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  await ok("open http://127.0.0.1:" + server.address().port);
+  await shot("normal");
+  await focus();
+  await click('[aria-label="Automation Server settings"]');
+  await visible(".preferences");
+  await click('[aria-label="Expand workspace"]');
+  await visible("#viewport .preferences");
+  await shot("expanded-automation");
+  await click('[aria-label="Expand workspace"]');
+  await hide();
+  await wait(350);
+
+  await focus();
+  await click('[aria-label="Toggle bookmark"]');
+  await until(
+    async () => (await call("getLibrary")).bookmarks.length,
+    "bookmark",
+  );
+  await click(".connection");
+  await shot("site");
+  await click(".connection");
+  await ui('window.dispatchEvent(new Event("owl-find"))');
+  await visible(".find-bar");
+  await shot("find");
+  await click('[aria-label="Close find"]');
+  const newTab = performance.now();
+  await ok("tab new");
+  await focus();
+  stats.newTabMs = performance.now() - newTab;
+  await shot("multiple");
+  const address = performance.now();
+  await set("#url", "127.0.0.1");
+  await visible("#omnibox-suggestions");
+  stats.addressMs = performance.now() - address;
+  await shot("suggestions");
+  for (const page of ["history", "bookmarks"]) {
+    await enter("bowl://" + page);
+    await visible(".collection");
+    stats[page + "Ms"] = performance.now() - stats.submittedAt;
+    await shot(page);
+    await hide();
+    await wait(300);
+  }
+  await click("#downloads-button");
+  await visible(".download-panel");
+  await shot("downloads");
+  await click(".download-panel header button");
+  await visible(".download-panel.expanded");
+  await shot("all-downloads");
+  await click('[aria-label="Close downloads"]');
+  await click("#extension-menu");
+  await visible(".extension-quick");
+  await shot("extensions-popup");
+  await click(".extension-quick header button:nth-of-type(2)");
+  await visible('[aria-label="Developer mode"]:checked');
+  await shot("extension-studio");
+  for (const id of ["browser", "workflows", "extensions", "security"]) {
+    const opened = performance.now();
+    await tool(id);
+    stats[id + "DispatchMs"] = performance.now() - opened;
+    await shot(id);
+  }
+  await hide();
+  await wait(250);
+  await focus();
+  const { Menu } = require("electron");
+  const popup = Menu.prototype.popup;
+  const menuStart = performance.now();
+  Menu.prototype.popup = function (...args) {
+    Menu.prototype.popup = popup;
+    this.once("menu-will-show", () => {
+      stats.menuWillShowMs = performance.now() - menuStart;
+    });
+    return popup.apply(this, args);
+  };
+  await click("#browser-menu");
+  await shot("menu", true);
+  execFileSync("xdotool", ["key", "Escape"]);
+  await wait(300);
+  await focus();
+  await ui(
+    'document.querySelector(".tab.selected").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:180,clientY:24}))',
+  );
+  await shot("tab-menu", true);
+  execFileSync("xdotool", ["key", "Escape"]);
+  await wait(250);
+  const port = server.address().port;
+  server.close();
+  server.closeAllConnections();
+  await call("command", "open http://127.0.0.1:" + port + "/offline");
+  await visible(".load-error");
+  await shot("error");
+  await focus();
+  await ok("tab private");
+  await visible(".tab-strip[data-private]");
+  await shot("private");
+  stats.switches = [];
+  for (let i = 0; i < 10; i++) {
+    const t = performance.now();
+    await ok("tab switch " + ((i % 2) + 1));
+    stats.switches.push(performance.now() - t);
+  }
+  await wait(1200);
+  delete stats.submittedAt;
+  stats.after = metrics();
+  fs.writeFileSync(path.join(output, "probe.json"), JSON.stringify(stats));
+  console.log("UI_PASS", stats);
+  app.exit(0);
+}
+main().catch((e) => {
+  console.error(e);
+  try {
+    execFileSync("scrot", ["-o", path.join(output, "failure.png")]);
+  } catch {}
+  app.exit(1);
+});

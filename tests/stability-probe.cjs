@@ -1,0 +1,48 @@
+'use strict';
+const {app,BrowserWindow,webContents}=require('electron'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{performance}=require('node:perf_hooks');
+const profile=process.env.ZERO_SOAK_PROFILE,cycles=Number(process.env.ZERO_SOAK_CYCLES||60);if(!profile||!Number.isSafeInteger(cycles)||cycles<1||cycles>1000)throw Error('Use bounded stability runner');
+app.setPath('userData',profile);require('../src/main.cjs');
+const delay=ms=>new Promise(r=>setTimeout(r,ms)),samples=[],latencies={};let server,phase='startup',completed=0;
+const start=performance.now();function metrics(){const rows=app.getAppMetrics();return {elapsedMs:Math.round(performance.now()-start),cycle:completed,processCount:rows.length,workingSetKiB:rows.reduce((s,p)=>s+(p.memory?.workingSetSize||0),0),browserKiB:rows.filter(p=>p.type==='Browser').reduce((s,p)=>s+(p.memory?.workingSetSize||0),0),rendererKiB:rows.filter(p=>p.type==='Tab').reduce((s,p)=>s+(p.memory?.workingSetSize||0),0),cpuSample:rows.reduce((s,p)=>s+(p.cpu?.percentCPUUsage||0),0),serverRequestListeners:server.listenerCount('request'),windows:BrowserWindow.getAllWindows().length,liveContents:webContents.getAllWebContents().filter(c=>!c.isDestroyed()).length};}
+async function until(fn){for(let i=0;i<120;i++){const v=await fn();if(v)return v;await delay(100);}throw Error('Readiness timeout at '+phase);}
+async function main(){
+ const html='<title>Zero stability fixture</title>'+Array.from({length:200},(_,i)=>'<button>Control '+i+'</button>').join('')+'<table><tbody>'+Array.from({length:50},(_,i)=>'<tr><td>Item '+i+'</td><td>'+i+'</td></tr>').join('')+'</tbody></table>';
+ server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});res.end(html);});await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ await app.whenReady();const w=await until(()=>BrowserWindow.getAllWindows()[0]),ui=code=>w.webContents.executeJavaScript(code);
+ await until(()=>ui('Boolean(window.zero && document.querySelector("#tabs button"))').catch(()=>false));w.show();w.focus();
+ async function ok(line){phase=line.split(' ').slice(0,2).join(' ');const t=performance.now(),r=await ui('window.zero.command('+JSON.stringify(line)+')');assert(r.ok,JSON.stringify({phase,code:r.code,message:r.message}));(latencies[phase]??=[]).push(Math.round((performance.now()-t)*100)/100);return r.data;}
+ await ok('open '+origin);
+ const tabLoad=[],original=(await ui('window.zero.getState()')).active,extra=[];
+ // Each new guest is a real loopback navigation. Sample before the single-tab soak.
+ for(const count of [1,5,10,20]){
+  while(extra.length<count-1){
+   extra.push(await ok('tab new'));
+   await ok('open '+origin);
+  }
+  await until(()=>webContents.getAllWebContents().filter(x=>x.getURL().startsWith(origin)&&!x.isLoading()).length===count);
+  await delay(400);
+  const rows=app.getAppMetrics();
+  tabLoad.push({count,...metrics(),fd:fs.readdirSync('/proc/self/fd').length,
+    processes:rows.map(x=>({type:x.type,kib:x.memory.workingSetSize,cpu:x.cpu.percentCPUUsage}))});
+ }
+ await ok('tab switch '+original);
+ for(const tab of extra.reverse())await ok('tab close '+tab);
+ await until(()=>webContents.getAllWebContents().filter(x=>!x.isDestroyed()).length===2);
+ assert.deepEqual(await ok('tab list'),[original]);
+ const definition={version:1,name:'Soak extraction',origin,steps:[{action:'extract',kind:'table'}]},row=await ui('window.zero.workflowLibrary('+JSON.stringify({action:'save',id:null,workflow:definition})+')'),id='zero.table-exporter';
+ await ok((await ok('extension install '+id)).command);await ok('extension enable '+id);await delay(1000);metrics();samples.push(metrics());
+ for(let i=0;i<cycles;i++){
+  await ok('network start');await ok('open '+origin+'/?cycle='+i);await ok('page scan 200');await ok('extract table');await ok('data filter column1 Item');await ok('data sort column1 asc');await ok('data deduplicate');await ok((await ok('workflow prepare '+row.id)).command);await ok((await ok('extension prepare '+id)).command);assert.equal((await ok('data list')).producer,'extension');await ok('network stop');await ok('network clear');
+  if(i%2===0){const previous=(await ui('window.zero.getState()')).active,newId=await ok('tab new');await ok('open '+origin);await ok('tab close '+newId);await ok('tab switch '+previous);await ui('window.zero.layout({action:"mode",kind:"workspace",mode:"docked"})');await until(()=>ui('Boolean(document.querySelector(".phase8-tool-tabs"))'));for(const [tool,title] of [['datasets','Datasets'],['help','Help'],['browser','Browser']]){await ui('(()=>{const select=document.querySelector(".compact-tool-select");if(select&&select.getClientRects().length){select.value='+JSON.stringify(tool)+';select.dispatchEvent(new Event("change",{bubbles:true}));}else document.querySelector('+JSON.stringify('button[title="'+title+'"]')+').click();})()');await until(async()=> (await ui('window.zero.getState()')).layout.tool===tool);} }
+  if(i%10===0){phase='float/dock lifecycle';for(const kind of ['workspace','terminal'])await ui('window.zero.layout('+JSON.stringify({action:'mode',kind,mode:'floating'})+')');await until(()=>BrowserWindow.getAllWindows().length===3);await until(()=>BrowserWindow.getAllWindows().every(x=>!x.webContents.isLoading()));for(const kind of ['workspace','terminal'])await ui('window.zero.layout('+JSON.stringify({action:'mode',kind,mode:'hidden'})+')');await until(()=>BrowserWindow.getAllWindows().length===1);assert.equal(webContents.getAllWebContents().filter(c=>!c.isDestroyed()).length,2,'Closed floating tools must dispose their WebContents');}
+  if(i===Math.floor(cycles/2)){phase='renderer recovery';const view=await until(()=>w.contentView.children.find(v=>v.webContents?.getURL().startsWith(origin)));view.webContents.forcefullyCrashRenderer();await until(async()=>{const state=await ui('window.zero.getState()');return state.tabs.find(t=>t.id===state.active)?.crashed;});const challenge=await ok('tab recover');await ok(challenge.command);await ok('open '+origin);assert.equal((await ok('data list')).rowCount,0);}
+  completed=i+1;if(completed%5===0||completed===cycles){await delay(250);const snapshot=metrics();samples.push(snapshot);console.log('SOAK_SAMPLE '+JSON.stringify(snapshot));assert.equal(snapshot.serverRequestListeners,1);assert.equal(snapshot.windows,1);assert.equal(snapshot.liveContents,2);assert(snapshot.processCount<=samples[0].processCount+6,'Unbounded process growth');}
+  await delay(100);
+ }
+ await ui('window.zero.workflowLibrary('+JSON.stringify({action:'delete',id:row.id})+')');await ok('extension remove '+id);await ok('data clear');
+ const beforeIdle=metrics();await delay(15000);const end=metrics(),summary=Object.fromEntries(Object.entries(latencies).map(([k,v])=>{const a=v.slice().sort((x,y)=>x-y);return [k,{count:a.length,median:a[Math.floor(a.length/2)],p95:a[Math.min(a.length-1,Math.ceil(a.length*.95)-1)],max:a.at(-1)}];}));
+ const report={completed,tabLoad,tabPairs:Math.ceil(cycles/2),workspaceSwitches:3*Math.ceil(cycles/2),failures:0,environment:{cpu:os.cpus()[0]?.model,logicalCPUs:os.cpus().length,availableParallelism:os.availableParallelism(),ramMiB:Math.round(os.totalmem()/1048576),platform:process.platform,electron:process.versions.electron,chromium:process.versions.chrome,revision:process.env.GITHUB_SHA||null},samples,beforeIdle,end,summary,limitations:'Synthetic bounded run; aggregate working set may double count shared pages; not proof of leak absence. No physical hardware claim.'};
+ fs.mkdirSync('test-diagnostics',{recursive:true});fs.writeFileSync('test-diagnostics/stability.json',JSON.stringify(report,null,2));console.log('PHASE7_SOAK '+JSON.stringify(report));w.close();
+}
+app.on('will-quit',()=>{server?.closeAllConnections();server?.close();});
+const watchdog=setTimeout(()=>{console.error('Soak watchdog '+phase);app.exit(1);},Math.min(1800000,120000+cycles*1600));watchdog.unref();main().catch(e=>{console.error('SOAK_FAILURE '+JSON.stringify({phase,completed,message:e.message}));app.exit(1);});
