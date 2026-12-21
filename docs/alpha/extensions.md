@@ -10,7 +10,7 @@ A Bowl extension describes a bounded sequence reviewed by the browser. It cannot
 .venv/bin/bowl-ext permissions counter.json
 ```
 
-Open the JSON. Inspect its local dotted ID, name, description, author, category, package version, target application, permissions and entry steps. The author string is self-declared. Reserve zero.* for bundled definitions. Manifest v1 targets 0.0.1. V2 accepts an exact target or a constrained stable interval. Prereleases require an exact target. The maximum size is 64 KiB and the maximum sequence is 12 operations with a 30-second deadline.
+Open the JSON. Inspect its local dotted ID, name, description, author, category, package version, target application, permissions and entry steps. The author string is self-declared. Reserve zero.* for bundled definitions. For Alpha 1, use manifestVersion 2 and appVersion `0.1.0-alpha.1`. Legacy manifest v1 targets 0.0.1. V2 accepts an exact target or a constrained stable interval. Prereleases require an exact target. The maximum size is 64 KiB and the maximum sequence is 12 operations with a 30-second deadline.
 
 ## Install and test
 

@@ -1,6 +1,6 @@
 # System requirements
 
-Bowl 0.0.1 targets Linux x64. Automated native qualification runs on Ubuntu 24.04 GitHub-hosted runners with X11/Xvfb and a window manager. Physical Kali, Debian, native FUSE and Wayland are not yet qualified. Windows/macOS are deferred.
+Bowl 0.1.0-alpha.1 targets Linux x64. Automated native qualification runs on Ubuntu 24.04 GitHub-hosted runners with X11/Xvfb and a window manager. Physical Kali, Debian, native FUSE and Wayland are not yet qualified. Windows/macOS are deferred.
 
 | Component | Requirement |
 |---|---|

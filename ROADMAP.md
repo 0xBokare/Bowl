@@ -1,9 +1,9 @@
 # Roadmap
 
-Phase 20 freezes new capabilities during qualification. [Integration review](docs/release/repository-integration.md) and external signoffs precede any distribution decision.
+[Alpha 1](docs/alpha/notes.md) is available for Linux x86_64. Current priorities include compatibility, user feedback and independent assessment.
 
 
-Version 0.0.1, internal Linux x64. The roadmap describes milestones, not promised dates or publication.
+The roadmap describes milestones, not promised dates or publication.
 
 ## Implemented
 

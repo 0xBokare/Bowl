@@ -1,4 +1,8 @@
-# Manifest v1
+# Extension manifests
+
+For Alpha 1 use manifestVersion 2 with `"appVersion": "0.1.0-alpha.1"`. See the [extension tutorial](alpha/extensions.md).
+
+## Legacy manifest v1
 
 The package is one strict JSON object. Required fields: manifestVersion=1, id (2–4 lowercase dotted components, each starts with a letter, remaining letters/digits/hyphens, max 32 characters per component), name (1–100), version (stable semantic version major.minor.patch, each 0–999999, no leading zero), description (1–500), author (1–100), category (data/security/network/developer), appVersion (exactly 0.0.1 for SDK v1), unique permissions array, entry={type:"declarative",steps:[...]}. Unknown fields and executable entry types rejected. Reserved zero.* IDs may only be installed from the bundled catalog. A package author field is self-asserted metadata, not verified identity. No resource paths or archive entries.
 
