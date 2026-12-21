@@ -1,0 +1,84 @@
+name: Publish Bowl handbook
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'handbook/**'
+      - 'scripts/handbook.py'
+      - '.github/workflows/handbook-pages.yml'
+  # Fetch SDK-only changes daily, 06:47 India time.
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: read
+
+concurrency:
+  group: bowl-handbook-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository == '0xBokare/Bowl'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Read Bowl documentation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: browser
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read public SDK documentation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: 0xBokare/Bowl-SDK
+          ref: main
+          path: sdk
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Build and check the combined handbook
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pandoc
+          python3 browser/scripts/handbook.py site sdk
+          test -s site/index.html
+          test -s site/sdk-connect.html
+          test -s site/sdk-python.html
+          test -s site/sdk-javascript.html
+          test -s site/sdk-typescript.html
+          test -z "$(find site -type l -print -quit)"
+      - name: Upload only the generated website
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish handbook
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Verify public browser and SDK pages
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for page in index.html sdk-connect.html sdk-python.html sdk-javascript.html sdk-typescript.html; do
+            curl --fail --silent --show-error --location --retry 5 --retry-all-errors --max-time 25 \
+              "${SITE_URL%/}/$page" -o "$RUNNER_TEMP/handbook.html"
+            grep -q '<article id="read"' "$RUNNER_TEMP/handbook.html"
+          done
