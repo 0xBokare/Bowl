@@ -11,7 +11,7 @@ test('Bowl vector variants and deterministic transparent raster sizes',()=>{
 });
 test('Bowl display identity preserves stable source and packaged bootstrap aliases',()=>{
  const p=require('../package.json'),l=require('../package-lock.json');
- assert.equal(p.version,'0.0.1');assert.equal(p.name,'0xowl');assert.equal(p.productName,'zero-brouser');assert.equal(p.displayName,'Bowl');
+ assert.equal(p.version,'0.1.0-alpha.1');assert.equal(p.name,'0xowl');assert.equal(p.productName,'zero-brouser');assert.equal(p.displayName,'Bowl');
  assert.equal(l.name,p.name);assert.equal(l.packages[''].name,p.name);
  assert.match(read('src/main.cjs'),/app\.setName\('Bowl'\)/);assert.match(read('scripts/package-linux.cjs'),/productName:'Zero Brouser'/);
  assert.match(read('scripts/package-linux.cjs'),/Name=Bowl/);assert.match(read('scripts/package-linux.cjs'),/Bowl-/);

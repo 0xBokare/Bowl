@@ -8,8 +8,8 @@ const oldManifest=historical(reference.manifest,path.resolve(__dirname,'../src/c
 const oldStore=historical(reference.store,path.resolve(__dirname,'../src/main/extensions/store.cjs'),{'../../core/extensions/manifest.cjs':oldManifest});
 const bundled=catalog(),local={...bundled[0],id:'local.tables'},other={...bundled[1],id:'local.links'};
 function fixture(fn){const root=fs.mkdtempSync(path.join(os.tmpdir(),'zero-final-'));try{fn(root,path.join(root,'zero-extensions.json'));}finally{fs.rmSync(root,{recursive:true,force:true});}}
-test('all six bundled and two local legacy digests match actual Phase 6 validator',()=>{
- for(const m of [...bundled,local,other]){const expected=oldManifest.digest(m);assert.equal(current.digest(m),expected,m.id);console.log('PHASE6_DIGEST',m.id,expected);}
+test('all nine bundled and two local legacy digests match actual Phase 6 validator',()=>{
+ for(const m of [...require('./fixtures/pre-alpha-bundles.json'),{...local,manifestVersion:1,appVersion:'0.0.1'},{...other,manifestVersion:1,appVersion:'0.0.1'}]){const expected=oldManifest.digest(m);assert.equal(current.digest(m),expected,m.id);console.log('PHASE6_DIGEST',m.id,expected);}
 });
 test('compatibility grammar rejects whitespace, equal bounds and oversized components',()=>{
  const m={...local,manifestVersion:2,appVersion:'>=0.0.1 <0.2.0'};

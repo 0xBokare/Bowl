@@ -15,7 +15,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$GITHUB_REPOSITORY" = '0xBokare/zero-brouser'
+          test "$GITHUB_REPOSITORY" = '0xBokare/Bowl'
           gh api repos/$GITHUB_REPOSITORY/actions/runs/50012643786 > /tmp/verified-run.json
           gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17096219769 > /tmp/verified-artifact.json
           python3 - <<'PY'
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           github-token: ${{ github.token }}
-          repository: 0xBokare/zero-brouser
+          repository: 0xBokare/Bowl
           run-id: 50012643786
           name: stabilization-diagnostics
           path: /tmp/verified-diagnostics

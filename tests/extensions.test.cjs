@@ -3,9 +3,9 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {catalog}=require('../src/core/extensions/catalog.cjs'),m=require('../src/core/extensions/manifest.cjs'),e=require('../src/core/extensions/execution.cjs'),{createExtensionStore}=require('../src/main/extensions/store.cjs');
 const sample={...catalog()[0],id:'local.tables'};
 test('nine bundled packages validate and strict manifest rejects executable or escalated input',()=>{
- assert.equal(catalog().length,9);
+ assert.equal(catalog().length,9);assert.equal(m.compatible({...sample,appVersion:'9.0.0'}),false);
  for(const x of catalog())assert.equal(m.validate(x).id,x.id);
- for(const x of [{...sample,entry:{type:'javascript',file:'../../evil.js'}},{...sample,permissions:['security.test']},{...sample,permissions:['page.read']},{...sample,id:'../evil'},{...sample,appVersion:'9.0.0'},{...sample,extra:true},{...sample,description:'x'.repeat(70000)},{...sample,entry:{type:'declarative',steps:[{action:'preview'}]}}])assert.throws(()=>m.validate(x),{code:'INVALID_EXTENSION'});
+ for(const x of [{...sample,entry:{type:'javascript',file:'../../evil.js'}},{...sample,permissions:['security.test']},{...sample,permissions:['page.read']},{...sample,id:'../evil'},{...sample,manifestVersion:1,appVersion:'9.0.0'},{...sample,appVersion:'9.0.0!'},{...sample,extra:true},{...sample,description:'x'.repeat(70000)},{...sample,entry:{type:'declarative',steps:[{action:'preview'}]}}])assert.throws(()=>m.validate(x),{code:'INVALID_EXTENSION'});
 });
 test('local extension store rejects collisions, preserves reviewed identity and disables updates',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zero-ext-'));try{const store=createExtensionStore(root),review=store.candidate(sample,'local');assert.equal(store.install(review).enabled,false);assert.throws(()=>store.candidate(sample,'local'));assert.throws(()=>store.candidate(catalog()[0],'local'));store.setEnabled(sample.id,true);

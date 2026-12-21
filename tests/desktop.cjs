@@ -889,7 +889,7 @@ const networkExt=await runExtension('zero.network-summary');assert(networkExt.ou
 const auditor=await runExtension('zero.page-auditor');assert.equal(auditor.status.completedSteps,4);assert(auditor.outputs.some(o=>o.operation==='security transport'));
 const staleApproval=await ok('extension prepare zero.page-auditor');await ok('extension disable zero.page-auditor');assert.equal((await run(staleApproval.command)).code,'DENIED');await ok('extension enable zero.page-auditor');
 // Real local file chooser, permission increase review, no installation on preview.
-const localPackage={manifestVersion:1,id:'local.desktop-demo',name:'Local desktop demo',version:'1.0.0',description:'Controlled passive inspection',author:'Local test',category:'developer',appVersion:'0.0.1',permissions:['page.read'],entry:{type:'declarative',steps:Array.from({length:12},()=>({action:'pageInfo'}))}};
+const localPackage={manifestVersion:2,id:'local.desktop-demo',name:'Local desktop demo',version:'1.0.0',description:'Controlled passive inspection',author:'Local test',category:'developer',appVersion:'0.1.0-alpha.1',permissions:['page.read'],entry:{type:'declarative',steps:Array.from({length:12},()=>({action:'pageInfo'}))}};
 const extensionFile=path.join(profile,'local-extension.json');fs.writeFileSync(extensionFile,JSON.stringify(localPackage));
 async function chooseExtension(command,title){const pending=run(command);try{await workflowDialog(title,extensionFile,false);const result=await pending;assert.equal(result.ok,true,JSON.stringify(result));return result.data;}catch(e){nativeKey('Escape');await pending.catch(()=>{});throw e;}}
 const beforeLocal=(await ok('extension list')).installed.length;
