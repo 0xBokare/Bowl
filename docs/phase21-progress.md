@@ -46,3 +46,11 @@ Resume from the latest Phase 21 branch and check the two draft PR heads before a
 The maintainer confirms physical Kali Linux x64 testing on an i3-4130 with 8 GB of RAM and a 256 GB SSD. No individual acceptance report, revision or digest supplied by the tester was available for comparison. The archived internal Phase 20 image had SHA-256 fa86448d50f4815aa6e8cc35cc1c576ab68746f4c3e47aa500a9a8a100e5b3f1. No claim is made for a rebuilt binary. The previous ten browser and eight SDK workflow results are historical only.
 
 The previous tips remain the bases. Audit the default branch again before integration. The new draft PR records exact source IDs, merge-tree rehearsal results, checks and artifacts after build. No integration or distribution decision is implied.
+
+## 21C–O · Preparation
+
+The isolated preview-alpha script prints a metadata patch. git apply --check passed without applying it. Rebuild and requalify only after version approval. Added the handbook, local tutorials, issue forms, release plan and preview notes. Existing Phase 20 native images in README are labeled. Search and highlighting build offline with Pandoc. Browser-only build created 13 pages. The 204 registered commands and 15 diagrams remain under validation. Heading extraction is available as an Inspector read only. No new extension operation was introduced.
+
+## 21P–R · Checkpoint
+
+Retrieve the exact push archives after CI and compare the SDK pin, schema and hashes. Record the final runs and actual image provenance on the matching draft. External gates include a verified private security channel, independent reviews, final versions, integration, registration and publication decisions. Follow [the runbook](alpha/release.md) and stop before publication. Resume by checking both draft heads against the latest digest record.

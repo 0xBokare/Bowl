@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..');process.chdir(root);
 const BASE='f68ac8bc91ccbbd38c760f28abd06f7789fcc7c9';
 const git=args=>cp.execFileSync('git',args,{encoding:'utf8',maxBuffer:32*1024*1024});
 const tracked=git(['ls-files','-z']).split('\0').filter(Boolean),set=new Set(tracked);
-const current=p=>/^(?:README|SECURITY|CONTRIBUTING|ROADMAP)\.md$/.test(p)||/^docs\/(?:README\.md|terminal-reference\.md|getting-started\.md|installation\.md|(?:getting-started|user-guide|developer-guide|reference|security|release|maintainer|history|decisions|assets\/screenshots)\/.*\.md)$/.test(p);
+const current=p=>/^(?:README|SECURITY|CONTRIBUTING|ROADMAP)\.md$/.test(p)||/^docs\/(?:README\.md|terminal-reference\.md|getting-started\.md|installation\.md|(?:alpha|getting-started|user-guide|developer-guide|reference|security|release|maintainer|history|decisions|assets\/screenshots)\/.*\.md)$/.test(p);
 const md=p=>/^(?:[^/]+\.md|docs\/.*\.md|\.github\/.*\.md)$/.test(p);
 const read=p=>fs.readFileSync(p,'utf8');
 const strip=s=>s.replace(/^(\s*)(?:\x60{3,}|~{3,})[^\n]*\n[\s\S]*?^\1(?:\x60{3,}|~{3,})[^\n]*$/gm,'').replace(/<!--[\s\S]*?-->/g,'');

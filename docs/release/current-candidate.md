@@ -1,5 +1,8 @@
 # Internal candidate register
 
+[Phase 21 browser PR](https://github.com/0xBokare/zero-brouser/pull/29) and [SDK PR](https://github.com/0xBokare/0xOwl-SDK/pull/12) track new qualification. See [progress](../phase21-progress.md). Earlier digests below are historical.
+
+
 For Phase 20 use [browser PR 28](https://github.com/0xBokare/zero-brouser/pull/28) and [SDK PR 11](https://github.com/0xBokare/0xOwl-SDK/pull/11) as the mutable retrieval register. Accept only a record containing the verified package hashes and matching push revisions. Do not infer package availability from a source commit. No public release is authorized.
 
 The last retrieved checkpoint at branch creation was [4e8401c](https://github.com/0xBokare/zero-brouser/actions/runs/50638347690) with SDK c4df9b3. The Phase 19.1 AppImage digest was `950833c961ad6a3515a41ffbeb2ef4d67c77d36723d898085f4d3f3124511367`. It is historical evidence only.
