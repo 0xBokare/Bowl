@@ -1,7 +1,7 @@
 'use strict';
 const {z}=require('zod'),path=require('node:path');
 const {requireContext}=require('../ipc/contracts.cjs');
-const id=z.string().regex(/^[a-zA-Z0-9._-]{1,100}$/);
+const id=z.string().regex(/^[a-zA-Z0-9._-]{1,131}$/);
 const input=z.strictObject({
  full:z.boolean().optional(),kind:z.enum(['downloads','extensions']),x:z.number().int(),y:z.number().int(),
  tabId:z.number().int(),documentId:z.string().max(128),theme:z.enum(['dark','light']),
@@ -32,7 +32,7 @@ function toolbar({win,ipcMain,WebContentsView,current,downloads,dispatch,openPag
   requireContext(t,{tabId:data.tabId,documentId:data.documentId});
   if(t.private&&data.kind==='extensions')throw Error('Private tab');
   close();
-  if(raw.full&&!t.private){openPage();return null;}
+  if(data.full&&data.kind==='downloads'&&!t.private){openPage();return null;}
   const view=new WebContentsView({webPreferences:{preload:path.join(__dirname,'toolbar-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
   const w=view.webContents;
   return new Promise(resolve=>{
@@ -63,7 +63,7 @@ function toolbar({win,ipcMain,WebContentsView,current,downloads,dispatch,openPag
   }else{
    if(op==='manager'){close(arg===true?'studio':'manager');return;}
    if(op==='pin'){const item=z.strictObject({id,name:z.string().max(200)}).parse(arg);close(item);return;}
-   if(op==='command'&&typeof arg==='string'&&(arg==='extension list'||/^extension prepare [a-zA-Z0-9._-]{1,100}$/.test(arg)||arg===p.challenge)){
+   if(op==='command'&&typeof arg==='string'&&(arg==='extension list'||/^extension prepare [a-zA-Z0-9._-]{1,131}$/.test(arg)||arg===p.challenge)){
     if(arg===p.challenge)p.challenge=null;
     const r=await dispatch(p.event,arg,{tabId:p.t.id,documentId:p.data.documentId});
     if(!valid(p))throw Error('Tab changed');

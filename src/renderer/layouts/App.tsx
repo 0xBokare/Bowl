@@ -77,6 +77,12 @@ export function App(){
  const visual:Settings=settings.followSystem?{...settings,theme:osLight?'light':'dark'}:settings;
  useLayoutEffect(()=>{const d=document.documentElement.dataset;d.theme=visual.theme;d.motion=settings.reduceMotion?'reduced':'normal';d.contrast=settings.highContrast?'high':'normal';},[visual.theme,settings.reduceMotion,settings.highContrast]);
  useEffect(()=>window.zero.onPreferences(()=>{if(toolWindow)void window.zero.getSettings().then(v=>{const next=settingsSchema.parse(v);settingsRef.current=next;setSettings(next)})}),[]);
+ useEffect(()=>{
+  if(toolWindow||active?.url!=='bowl://downloads')return;
+  setTerminalMax(false);
+  if(layout.centerOpen)layoutAction({action:'group-center',open:false});
+  if(layout.workspace==='docked'&&(expanded||workspace==='library'))mode('workspace','hidden');
+ },[active?.id,active?.url]);
  const centerTerminal=layout.terminal==='docked'&&layout.terminalSide==='center'&&!terminalMax;
  const resize=useCallback(()=>{if(toolWindow)return;if(centerTerminal||layout.centerOpen||(layout.terminal==='docked'&&terminalMax)||(layout.workspace==='docked'&&(expanded||workspace==='library')&&workspace!=='browser')||!viewport.current){window.zero.bounds({x:0,y:0,width:0,height:0});return;}const r=viewport.current.getBoundingClientRect();window.zero.bounds({x:Math.max(0,Math.floor(r.x)),y:Math.max(0,Math.floor(r.y)),width:Math.max(0,Math.floor(r.width)),height:Math.max(0,Math.floor(r.height))});},[workspace,expanded,layout.workspace,layout.terminal,terminalMax,layout.centerOpen,centerTerminal]);
  useLayoutEffect(()=>{resize();const observer=new ResizeObserver(resize);if(viewport.current)observer.observe(viewport.current);window.addEventListener('resize',resize);return()=>{observer.disconnect();window.removeEventListener('resize',resize);};},[resize,state.active,settings.inspectorVisible,settings.activityCollapsed,settings.inspectorWidth,settings.terminalHeight,layout.workspace,layout.terminal,layout.side,layout.terminalSide,terminalMax,groupKey,layout.centerOpen]);

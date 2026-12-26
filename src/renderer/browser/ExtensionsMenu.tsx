@@ -38,7 +38,9 @@ export function ExtensionsMenu({
       if(!r.ok||r.tabId!==tabId||r.documentId!==documentId)throw Error();
       if(prepare){
         const {command,approvalRequired,...details}=z.object({command:z.string(),approvalRequired:z.literal(true)}).passthrough().parse(r.data);
-        plan({command,summary:JSON.stringify(details,null,2)});
+        const review=z.object({origin:z.string(),extensionName:z.string(),version:z.string(),capabilities:z.array(z.string()),steps:z.array(z.object({action:z.string()}).passthrough()),deadlineMs:z.number(),warning:z.string()}).parse(details);
+        const actions=review.steps.map(({action,...args},i)=>[i+1+'.',action,...Object.entries(args).map(([k,v])=>k+' = '+v)].join(' '));
+        plan({command,summary:[review.extensionName+' '+review.version,review.origin,review.capabilities.join(', '),...actions,'Time limit '+review.deadlineMs/1000+' s',review.warning].join('\n')});
       }else report('Extension completed. Open Extensions to inspect the result.');
     }catch{report('Unavailable. Check the page, extension status and permissions in Extensions.');}
     finally{lock(false);}
