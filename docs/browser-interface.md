@@ -7,10 +7,10 @@ Tabs have bounded favicons when available, generic icons otherwise, keyboard swi
 Use Ctrl+Shift+E for workspace and Ctrl+backtick for terminal. F6 moves between address and terminal where available. See [workspace management](workspace-management.md), [clipboard behavior](clipboard-behavior.md), and [Phase 8 qualification](phase-8.md). Physical platform and browser-compatibility limitations remain.
 
 ## Phase 10.1
-Compact download toolbar indicator, Ctrl+J/menu, compact and expanded download list; actual status and available actions only. Site information shows origin, connection, limited permission and root cookie count; exact-origin storage deletion requires native confirmation. Settings startup mode and current website permission controls. Ctrl+Tab/Shift+Tab cycle, Ctrl+Shift+T reopens eligible normal root, Ctrl+H library, Ctrl+D bookmark, F11 native window fullscreen, existing find/zoom/workspace/terminal shortcuts preserved. Active audible/muted tab uses Chromium state; background badge informational. No decorative placeholder controls. Existing native floating/docked layout and bowl > prompt preserved.
+The toolbar shows transfer activity. Ctrl+J opens the [Downloads tab](download-manager.md). Site information shows origin, connection, limited permission and root cookie count; exact-origin storage deletion requires native confirmation. Settings startup mode and current website permission controls. Ctrl+Tab/Shift+Tab cycle, Ctrl+Shift+T reopens eligible normal root, Ctrl+H library, Ctrl+D bookmark, F11 native window fullscreen, existing find/zoom/workspace/terminal shortcuts preserved. Active audible/muted tab uses Chromium state; background badge informational. No decorative placeholder controls. Existing native floating/docked layout and bowl > prompt preserved.
 
 ## Phase 11 adaptive workspace
-The browser menu now offers layout presets and new panel groups. Float uses a native embedded view; Detach creates a native tool window. See [workspace layout](workspace-layout.md).
+The browser menu now offers layout presets and new panel groups. Detach creates a native tool window. Independent auxiliary groups can overlay the page. See [workspace layout](workspace-layout.md).
 
 ![Browser-only native interface](assets/screenshots/browser-overview.webp)
 
@@ -18,7 +18,7 @@ The browser menu now offers layout presets and new panel groups. Float uses a na
 
 ## Bowl 19.1
 
-The fresh local new tab uses the selected provider and up to eight editable shortcuts. Yandex is the [fresh default](search-engines.md). Customize Bowl opens Appearance. Home and the bookmarks row are optional. Private tabs have a separate marker, suppress local suggestions and shortcuts and do not expose the extensions menu.
+The fresh local new tab uses the selected provider and up to eight editable shortcuts. DuckDuckGo is the [fresh default](search-engines.md). Customize Bowl opens Appearance. Home and the bookmarks row are optional. Private tabs have a separate marker, suppress local suggestions and shortcuts and do not expose the extensions menu.
 
 Right-click a tab for session pinning, deferred duplication and confirmed bulk closing. Open the extensions menu to review local packages, pin up to three session shortcuts or enter Extension Studio. Management and execution reviews remain separate. The connection button shows current origin, transport, supported site decisions and storage actions. A failed navigation offers recovery alongside Chromium's own error state.
 
@@ -27,4 +27,4 @@ Type one of these trusted destinations into the location or new-tab field.
 - `bowl://newtab`, `bowl://settings`, `bowl://settings/appearance`, `bowl://settings/search`, `bowl://settings/privacy`, `bowl://settings/system`
 - `bowl://history`, `bowl://bookmarks`, `bowl://downloads`, `bowl://extensions`, `bowl://about`, `bowl://help`
 
-These commands open first-party controls while keeping the real location associated with the current tab. Settings has its own Back and Forward buttons. Browser reload and session restoration apply to eligible web content. Library groups history by day and bookmarks by folder, filters locally and shows more entries in batches. Downloads expands in place. See [preferences](settings.md), [keyboard reference](keyboard-shortcuts.md) and [acceptance](phase19.1-acceptance.md).
+These commands open first-party controls while keeping the real location associated with the current tab. Settings has its own Back and Forward buttons. Browser reload and session restoration apply to eligible web content. Library groups history by day and bookmarks by folder, filters locally and shows more entries in batches. Downloads opens a session tab, or a private panel within the initiating private tab. See [preferences](settings.md), [keyboard reference](keyboard-shortcuts.md) and [acceptance](phase19.1-acceptance.md).

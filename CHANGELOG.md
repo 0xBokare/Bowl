@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased browser changes
+
+New profiles search with DuckDuckGo. Browser Identity applies to newly opened regular tabs. The toolbar now offers native download and extension panels, searchable session downloads and review before extension execution. Detach opens separate terminal and workspace windows. Use your own local server for examples. The practice listener moved into tests.
+
 ## [Alpha 1](https://github.com/0xBokare/Bowl/releases/tag/v0.1.0-alpha.1) · 2026-12-21
 
 Bowl 0.1.0-alpha.1 is available as an unsigned Linux x86_64 prerelease with experimental protocol v1.
