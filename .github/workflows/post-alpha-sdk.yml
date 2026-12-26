@@ -76,3 +76,34 @@ jobs:
             label=phase14-$(dirname "$target" | tr / -)
             dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' bash -e -c 'openbox >/tmp/owl14-package-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; NO_AT_BRIDGE=0 ACCESSIBILITY_ENABLED=1 timeout --signal=TERM --kill-after=10s 240s /usr/bin/python3 tests/phase14-sdk-packaged.py "$1" "$2"' _ "$PWD/$target" "$label"
           done
+  browsing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: node scripts/verify-lock.cjs && npm ci && npm run renderer:build
+      - run: |
+          node node_modules/electron/install.js
+          test -f node_modules/electron/dist/chrome-sandbox
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+          source=/etc/apt/sources.list.d/ubuntu.sources
+          opts=(-o "Dir::Etc::sourcelist=$source" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
+          sudo apt-get "${opts[@]}" update
+          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool scrot poppler-utils
+      - name: Measure actual 1, 5 and 10 browser tabs
+        run: |
+          export ZERO_EXTENDED_PROFILE=$(mktemp -d /tmp/owl-extended-fixture-XXXXXX)
+          trap 'rm -rf "$ZERO_EXTENDED_PROFILE"' EXIT
+          xvfb-run -a bash -e -c 'openbox >/tmp/owl-extended-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; timeout 165s ./node_modules/.bin/electron tests/browser-extended.cjs'
+      - name: Check signed-out pages without saving browsing content
+        if: ${{ !cancelled() }}
+        run: |
+          export ZERO_EXTENDED_PROFILE=$(mktemp -d /tmp/owl-extended-fixture-XXXXXX)
+          trap 'rm -rf "$ZERO_EXTENDED_PROFILE"' EXIT
+          xvfb-run -a bash -e -c 'openbox >/tmp/owl-public-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; timeout 380s ./node_modules/.bin/electron tests/browser-extended.cjs --public --compatibility'
