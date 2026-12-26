@@ -1,7 +1,7 @@
 name: Post-alpha installed SDK compatibility
 on:
   push:
-    branches: [phase-16/browser-experience-compatibility]
+    branches: [phase-16/browser-experience-compatibility, qa/live-browser-review-20261226]
   pull_request:
     paths: ['src/**', '.github/workflows/post-alpha-sdk.yml']
 permissions:
@@ -42,6 +42,8 @@ jobs:
           mkdir -p artifacts/javascript
           npm pack ./packages/javascript --pack-destination artifacts/javascript
           bash scripts/prepare-integration.sh artifacts /tmp/owl-sdk-project
+          cp ../browser/tests/live-read.* /tmp/owl-sdk-project/external/
+          cat ../browser/tests/live-stage.inc >> tests/fixtures/navigation-stage.inc
           python3 scripts/prepare-browser-harness.py ../browser
       - name: Verify browser contract and run installed clients
         working-directory: browser
@@ -96,6 +98,9 @@ jobs:
           opts=(-o "Dir::Etc::sourcelist=$source" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
           sudo apt-get "${opts[@]}" update
           sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool scrot poppler-utils
+      - name: Run signed-out console checks
+        run: |
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -e -c 'openbox >/tmp/wm-live.log 2>&1 & sleep 1; timeout 270s ./node_modules/.bin/electron tests/live-web.cjs'
       - name: Measure actual 1, 5 and 10 browser tabs
         run: |
           export ZERO_EXTENDED_PROFILE=$(mktemp -d /tmp/owl-extended-fixture-XXXXXX)
