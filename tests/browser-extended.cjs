@@ -12,7 +12,27 @@ async function main(){await app.whenReady();const w=await until(()=>BrowserWindo
  const environment={cpu:os.cpus()[0]?.model,logicalCPUs:os.cpus().length,ramMiB:Math.round(os.totalmem()/1048576),electron:process.versions.electron,chromium:process.versions.chrome,revision:process.env.GITHUB_SHA||null};
  fs.mkdirSync('test-diagnostics',{recursive:true});
  if(publicMode){const results=[];const sites=[{url:'https://example.com/',marker:'Example Domain'},{url:'https://www.iana.org/domains/reserved',marker:'IANA'},{url:'https://developer.mozilla.org/en-US/',marker:'MDN'}];
-  for(const site of sites){const row={requestedOrigin:new URL(site.url).origin,status:'unverified'},started=performance.now();try{const p=view();let code=null;const onNav=(_e,_url,httpResponseCode)=>{if(Number.isInteger(httpResponseCode))code=httpResponseCode;};p?.on('did-navigate',onNav);try{const r=await command('open '+site.url);if(!r.ok){row.reason=r.code||'navigation failed';continue;}const current=view();const info=await current.executeJavaScript('({marker:document.body?.innerText.includes('+JSON.stringify(site.marker)+')||document.title.includes('+JSON.stringify(site.marker)+'),ready:document.readyState})');row.finalOrigin=new URL(current.getURL()).origin;row.httpStatus=code;row.marker=!!info.marker;row.sandbox=current.getLastWebPreferences().sandbox;row.status=info.marker&&info.ready==='complete'&&row.sandbox&&(!code||code<400)?'passed':'unverified';if(row.status!=='passed')row.reason='Expected public content not verified';}finally{p?.removeListener('did-navigate',onNav);}}catch{row.reason='Navigation or content probe failed';}finally{row.elapsedMs=Math.round(performance.now()-started);results.push(row);console.log('PUBLIC_BROWSER_RESULT '+JSON.stringify(row));}}
+  if(process.argv.includes('--compatibility'))sites.push(
+   {url:'https://web.whatsapp.com/',marker:'WhatsApp',login:true},
+   {url:'https://www.google.com/',marker:'Google'},
+   {url:'https://github.com/',marker:'GitHub'},
+   {url:'https://duckduckgo.com/',marker:'DuckDuckGo'},
+   {url:'https://www.youtube.com/',marker:'YouTube'},
+   {url:'https://www.microsoft.com/',marker:'Microsoft'},
+   {url:'https://caniuse.com/',marker:'Can I use'}
+  );
+  for(const site of sites){const row={requestedOrigin:new URL(site.url).origin,status:'unverified'},started=performance.now();try{const p=view();let code=null;const onNav=(_e,_url,httpResponseCode)=>{if(Number.isInteger(httpResponseCode))code=httpResponseCode;};p?.on('did-navigate',onNav);try{const r=await command('open '+site.url);if(!r.ok){row.reason=r.code||'navigation failed';continue;}const current=view();const info=await current.executeJavaScript('({marker:document.body?.innerText.includes('+JSON.stringify(site.marker)+')||document.title.includes('+JSON.stringify(site.marker)+'),ready:document.readyState})');row.finalOrigin=new URL(current.getURL()).origin;row.httpStatus=code;row.marker=!!info.marker;row.sandbox=current.getLastWebPreferences().sandbox;row.status=info.marker&&info.ready==='complete'&&row.sandbox&&(!code||code<400)?'passed':'unverified';if(site.login){
+    // Only booleans leave the disposable page. No QR contents, DOM dumps or screenshots.
+    await delay(5000);
+    const flags=await current.executeJavaScript(`(()=>{
+     const text=document.body?.innerText||'';
+     return {login:/scan (?:the |this )?QR code|log in with phone number|link with phone number/i.test(text),
+      warning:/update (?:Google )?Chrome|Chrome .{0,45}or (?:newer|later)|browser .{0,20}(?:outdated|unsupported)|update your browser/i.test(text)};
+    })()`);
+    row.login=flags.login;row.warning=flags.warning;
+    if(!row.login||row.warning||row.finalOrigin!==row.requestedOrigin)row.status='unverified';
+   }
+   if(row.status!=='passed')row.reason='Expected public content not verified';}finally{p?.removeListener('did-navigate',onNav);}}catch{row.reason='Navigation or content probe failed';}finally{row.elapsedMs=Math.round(performance.now()-started);results.push(row);console.log('PUBLIC_BROWSER_RESULT '+JSON.stringify(row));}}
   fs.writeFileSync('test-diagnostics/public-browser-compatibility.json',JSON.stringify({environment,results,limitations:'Public informational pages only; no login, CAPTCHA bypass, authentication or DRM. External availability can vary; unverified results are not passes.'},null,2));
  }else{
   server=http.createServer((_req,res)=>{res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});res.end('<title>Bowl bounded tab fixture</title><h1>Bounded browser fixture</h1>'+Array.from({length:200},(_,i)=>'<p>Fixture row '+i+'</p>').join(''));});await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;await ok('open '+origin+'/?tab=1');const ids=[(await state()).active],samples=[];await delay(2000);samples.push({tabs:1,...metrics()});

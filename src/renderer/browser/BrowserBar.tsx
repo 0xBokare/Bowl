@@ -1,9 +1,9 @@
-import { ExtensionsMenu, type Shortcut } from "./ExtensionsMenu";
+import { type Shortcut } from "./ExtensionsMenu";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import logo from "../assets/icon.svg";
 import lightLogo from "../assets/icon-light.svg";
 import { Icon } from "../components/Icon";
-import { DownloadPanel } from "./DownloadPanel";
+
 import type {
   BrowserState,
   BrowserTab,
@@ -151,9 +151,18 @@ export function BrowserBar({
     setSiteInfo(false);
     siteButton.current?.focus();
   };
-  const closeDownloads = () => {
-    setDownloadsOpen(false);
-    document.getElementById("downloads-button")?.focus();
+  const popup = async(kind:'downloads'|'extensions',selected?:string,full=false) => {
+    const anchor=document.getElementById(selected ? 'extension-menu' : kind==='downloads'?'downloads-button':'extension-menu');
+    if(!active||!anchor)return;
+    const box=anchor.getBoundingClientRect();
+    setDownloadsOpen(kind==='downloads');showQuick(kind==='extensions');
+    try {
+      const result=await window.zero.toolbar({kind,selected,full,pins:active.private?[]:pins,theme:settings.theme,x:Math.round(box.right),y:Math.round(box.bottom+5),tabId:active.id,documentId:active.document});
+      if(typeof result==='string')launch(undefined,result==='studio');
+      else if(result)setPins(prev=>prev.some(v=>v.id===result.id)?prev.filter(v=>v.id!==result.id):[...prev,result].slice(0,3));
+      else if(!full)anchor.focus();
+    } catch {anchor.focus();}
+    finally {setDownloadsOpen(false);showQuick(false);}
   };
   useEffect(() => {
     let live = true,
@@ -180,10 +189,10 @@ export function BrowserBar({
     };
   }, [active?.id, active?.document]);
   useEffect(() => {
-    const open = () => setDownloadsOpen((v) => !v);
+    const open = () => void popup("downloads",undefined,true);
     window.addEventListener("owl-downloads", open);
     return () => window.removeEventListener("owl-downloads", open);
-  }, []);
+  }, [active?.id,active?.document,settings.theme]);
   useEffect(() => {
     showQuick(false);
     setDownloadsOpen(false);
@@ -226,6 +235,9 @@ export function BrowserBar({
       }),
     [active?.id, active?.document, settings.searchEngine],
   );
+  useEffect(() => {
+    if (active && (!active.url || active.url === "about:blank") && document.activeElement===document.body) field.current?.focus();
+  }, [active?.id, active?.url]);
   const q = address.trim().toLowerCase(),
     matches =
       active?.private || !suggest || !q
@@ -594,7 +606,7 @@ export function BrowserBar({
           {button(
             "Downloads (Ctrl+J)",
             "download",
-            () => setDownloadsOpen((v) => !v),
+            () => void popup("downloads"),
             false,
             "downloads-button",
             downloadsOpen,
@@ -614,9 +626,9 @@ export function BrowserBar({
               className="chrome-icon extension-pin"
               type="button"
               title={item.name}
-              aria-label={"Manage " + item.name}
+              aria-label={"Review " + item.name}
               key={item.id}
-              onClick={() => launch(item.id)}
+              onClick={() => void popup("extensions",item.id)}
             >
               {item.name.slice(0, 1)}
             </button>
@@ -628,7 +640,7 @@ export function BrowserBar({
             setSiteInfo(false);
             setSuggest(false);
             setDownloadsOpen(false);
-            showQuick((v) => !v);
+            void popup("extensions");
           },
           !!active?.private || !active,
           "extension-menu",
@@ -698,26 +710,6 @@ export function BrowserBar({
             </button>
           </div>
         )}
-      {quick && active && !active.private && (
-        <ExtensionsMenu
-          key={active.id + ":" + active.document}
-          tabId={active.id}
-          documentId={active.document}
-          close={() => showQuick(false)}
-          pins={pins}
-          pin={(item) =>
-            setPins((prev) =>
-              prev.some((v) => v.id === item.id)
-                ? prev.filter((v) => v.id !== item.id)
-                : [...prev, item].slice(0, 3),
-            )
-          }
-          open={(id, studio) => {
-            showQuick(false);
-            launch(id, studio);
-          }}
-        />
-      )}
       {settings.bookmarksBar && !active?.private && (
         <nav className="saved-bar" aria-label="Bookmarks bar">
           {library.bookmarks.length ? (
@@ -820,14 +812,6 @@ export function BrowserBar({
             </button>
           ))}
         </div>
-      )}
-      {downloadsOpen && active && (
-        <DownloadPanel
-          key={active.id + ":" + active.document}
-          context={{ tabId: active.id, documentId: active.document }}
-          privateTab={active.private}
-          close={closeDownloads}
-        />
       )}
       {siteInfo && (
         <div

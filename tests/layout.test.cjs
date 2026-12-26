@@ -19,3 +19,10 @@ test('group schema rejects duplicate tools, duplicate identifiers and invalid ac
 test('external groups keep scoped native placement metadata and reject main-only tool tabs',()=>{const {applyGroup}=require('../src/main/browser/groups.cjs');let v=applyGroup(defaults,{action:'group-add',tool:'network',side:'overlay'});const id=v.groups[0].id;assert.equal(v.groups[0].side,'overlay');assert.throws(()=>applyGroup(v,{action:'group-tab-add',id,tool:'settings'}));v=applyGroup(v,{action:'group-place',id,side:'detached'});assert.equal(v.groups[0].side,'detached');assert(schema.safeParse({...v,groups:[{...v.groups[0],overlayRect:{x:20,y:90,width:400,height:300},detachedRect:{x:-500,y:90,width:600,height:450}}]}).success);assert(!schema.safeParse({...v,groups:[{...v.groups[0],tabs:['settings'],active:'settings'}]}).success);assert(!schema.safeParse({...v,tool:'network'}).success);assert(!schema.safeParse({...defaults,centerOpen:true}).success);assert(action.safeParse({action:'group-geometry',id,dx:10,dy:0,dw:0,dh:0}).success);});
 
 test('primary main-only tools cannot be restored in external modes',()=>{for(const tool of ['settings','library','help'])for(const workspace of ['floating','overlay']){assert(!schema.safeParse({...defaults,tool,workspace}).success);assert(!schema.safeParse({...defaults,savedCustom:{...defaults,tool,workspace,dimensions:{workspaceSize:320,terminalSize:230}}}).success);}});
+test('primary overlay migration preserves detached windows and saved layout details',()=>{
+ const {migratePrimary}=require('../src/main/browser/layout.cjs');
+ const old={...defaults,workspace:'overlay',terminal:'floating',tool:'network',savedCustom:{terminal:'overlay',side:'left'}};
+ const next=migratePrimary(old);
+ assert.equal(next.workspace,'docked');assert.equal(next.terminal,'floating');assert.equal(next.tool,'network');
+ assert.deepEqual(next.savedCustom,{terminal:'docked',side:'left'});
+});

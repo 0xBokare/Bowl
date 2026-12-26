@@ -21,7 +21,6 @@ Read-only discovery operates in the active document/selected supported same-orig
 | `forward` | 0–0 | `forward` | `browser.navigate` | Request next history entry |
 | `reload` | 0–0 | `reload` | `browser.navigate` | Request current document reload |
 | `navigation stop` | 0–0 | `navigation stop` | `browser.navigate` | Stop loading and request cancellation |
-| `demo open` | 0–0 | `demo open` | `browser.navigate` | Open fixed loopback practice page; not in private tabs |
 | `page title` | 0–0 | `page title` | `page.read` | Current document title |
 | `page url` | 0–0 | `page url` | `page.read` | Redacted current URL |
 | `page info` | 0–0 | `page info` | `page.read` | Title and redacted URL |
@@ -265,7 +264,7 @@ Read-only discovery operates in the active document/selected supported same-orig
 ## Example: local fixture
 
 ```text
-bowl > demo open
+bowl > open http://127.0.0.1:8000/
 bowl > help "page scan"
 bowl > page scan 100
 bowl > element list 0 10

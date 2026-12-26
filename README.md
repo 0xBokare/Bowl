@@ -24,7 +24,9 @@ Download the AppImage and save the raw browser checksum file above as `SHA256SUM
 sha256sum -c SHA256SUMS && chmod u+x Bowl-0.1.0-alpha.1-linux-x86_64.AppImage && ./Bowl-0.1.0-alpha.1-linux-x86_64.AppImage
 ```
 
-Press **Ctrl+L** and enter a URL. Searches on new profiles use **Yandex**. Choose Google, Bing or DuckDuckGo in [Settings](docs/settings.md). Upgrades retain valid provider selections.
+Press **Ctrl+L** and enter a URL. This development branch defaults to **DuckDuckGo**. The released Alpha 1 defaults to Yandex. [Settings](docs/settings.md) preserves valid choices on upgrade.
+
+On this branch, Ctrl+J opens a searchable Downloads tab. Use the toolbar buttons for recent transfers and reviewed extension actions. See [browser changes and the Kali checklist](docs/post-alpha-experience.md).
 
 ## From a page to a workflow
 

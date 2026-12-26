@@ -6,7 +6,7 @@ Open Settings from the browser menu or type `bowl://settings/search` in the loca
 | --- | --- |
 | You and Bowl | Local profile, theme and customization. No required account or cloud sync. |
 | Autofill and passwords | Explains the absence of a password vault and automatic filling. |
-| Privacy and security | Future history, site decisions and restrictions. Clear browsing records in Library. |
+| Privacy and security | Browser Identity, future history, site decisions and restrictions. Clear browsing records in Library. |
 | Performance | Opens on-demand diagnostics. No automatic suspension of active jobs. |
 | Appearance | Desktop or explicit theme, Home, homepage, bookmarks bar and shortcuts. |
 | Search engine | Four built-in providers and a separate [search reset](search-engines.md). |
@@ -24,3 +24,9 @@ Open Settings from the browser menu or type `bowl://settings/search` in the loca
 | About Bowl | Application and runtime versions, license and help. |
 
 Switching providers leaves startup and homepage alone. Settings are protected shell views. They do not become remote automation targets. Use the API button to pair alongside a normal, active, visible HTTP(S) document. If a target is obscured, restore its visibility before requesting a fresh review.
+
+## Browser Identity
+
+Open Privacy and security → Browser Identity. Choose a profile and Apply, then open a new regular tab. Existing tabs keep their identity. Check the active tab label and Copy effective User-Agent. Restore default clears the saved custom value. The setting is stored locally in plain text. Never put secrets in it.
+
+Chromium uses the installed engine version on Linux x64. Bowl adds its product token. Chrome and Edge simulate product formatting. Firefox, Safari and Opera are fixed historical test examples. These profiles change the UA string only. They do not install a different engine, alter Chromium client hints or guarantee website access. Custom accepts 1–512 printable ASCII characters without surrounding spaces. Private tabs always use the Chromium default. There are no per-site rules or background profile downloads. Reviewed source updates replace the offline profiles in [identity.cjs](../src/main/browser/identity.cjs) and [identities.json](../src/shared/identities.json).

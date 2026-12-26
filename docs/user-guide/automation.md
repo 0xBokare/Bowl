@@ -3,7 +3,7 @@
 Scan the current document, list references, then inspect one by its opaque ID. References bind tab, document, generation and frame; old references must never retarget. Exact role/name selectors use the supported form `"role=button;name=Submit"`, not caller-supplied CSS/JS. Ambiguity or incomplete discovery fails closed. Use supported same-origin frame catalog; cross-origin/closed shadow trees are restricted.
 
 ```text
-bowl > demo open
+bowl > open http://127.0.0.1:8000/
 bowl > page scan
 bowl > element search "Submit"
 bowl > wait visible "role=button;name=Submit" 5000

@@ -7,9 +7,9 @@ function temp(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'owl-essential-'
 test('download names reject path traversal, control characters, bidi and hidden files; executable warnings',()=>{for(const name of ['../x','a/b','a\\b','.x','..','a\u0000b','a\u202eb','a'.repeat(181)])assert.throws(()=>filename(name));assert.equal(filename('report.txt'),'report.txt');assert(risky('file.AppImage'));assert(risky('file.sh'));assert(!risky('report.txt'));});
 test('download staging publishes actual bytes without replacing an existing destination or symlink',t=>{const root=temp(t),dest=path.join(root,'report.txt'),s=stage(dest);fs.writeFileSync(s.file,'fixture');publish(s,7);assert.equal(fs.readFileSync(dest,'utf8'),'fixture');cleanup(s);assert(!fs.existsSync(s.dir));assert.throws(()=>stage(dest));const link=path.join(root,'link.txt');fs.symlinkSync(dest,link);assert.throws(()=>stage(link));const b=stage(path.join(root,'second.txt'));fs.writeFileSync(b.file,'second');fs.writeFileSync(b.destination,'other');assert.throws(()=>publish(b,6));assert.equal(fs.readFileSync(b.destination,'utf8'),'other');cleanup(b);const q=stage(path.join(root,'third.txt'));fs.symlinkSync(dest,q.file);assert.throws(()=>publish(q,7));cleanup(q);});
 test('destination parent symlink is refused and staged size must match',t=>{const root=temp(t),dir=path.join(root,'real');fs.mkdirSync(dir);fs.symlinkSync(dir,path.join(root,'link'));assert.throws(()=>stage(path.join(root,'link','a.txt')));const s=stage(path.join(dir,'a.txt'));fs.writeFileSync(s.file,'abc');assert.throws(()=>publish(s,2));cleanup(s);assert(!fs.existsSync(s.destination));});
-function downloadFixture(t){const root=temp(t),ses={},frame={},contents={mainFrame:frame,isDestroyed:()=>false,getURL:()=> 'https://example.com/'},tab={id:1,private:false,session:ses,contents,refs:{document:'doc'}};
+function downloadFixture(t,opened=[]){const root=temp(t),ses={},frame={},contents={mainFrame:frame,isDestroyed:()=>false,getURL:()=> 'https://example.com/'},tab={id:1,private:false,session:ses,contents,refs:{document:'doc'}};
  let destination=path.join(root,'one.txt'),enabled=true,focus=true,prompts=0,time=5000;
- const manager=createDownloads({dialog:{showSaveDialog:async()=>{prompts++;return {canceled:!destination,filePath:destination};},showMessageBox:async()=>({response:1})},shell:{openPath:async()=>''},window:()=>null,lookup:c=>c===contents?tab:null,eligible:()=>enabled,focused:()=>focus,gesture:()=>true,changed:()=>{},downloadDir:()=>root,now:()=>time});
+ const manager=createDownloads({dialog:{showMessageBoxSync:()=>1,showSaveDialog:async()=>{prompts++;return {canceled:!destination,filePath:destination};},showMessageBox:async()=>({response:1})},shell:{openPath:async file=>{opened.push(file);return '';}},window:()=>null,lookup:c=>c===contents?tab:null,eligible:()=>enabled,focused:()=>focus,gesture:()=>true,changed:()=>{},downloadDir:()=>root,now:()=>time});
  function item(chain=['https://example.com/file']){const e=new EventEmitter();Object.assign(e,{getURLChain:()=>chain,getFilename:()=> 'fixture.txt',getInitiatorOrigin:()=> 'https://example.com',getTotalBytes:()=>7,getReceivedBytes:()=>e.bytes||0,getMimeType:()=> 'text/plain',setSavePath:p=>e.path=p,isPaused:()=>false,canResume:()=>true,pause:()=>{},resume:()=>{},cancel:()=>e.emit('done',null,'cancelled')});return e;}
  const start=async(i,s=ses,f=frame)=>{let denied=false;await manager.begin({preventDefault:()=>denied=true},i,contents,s,f);return denied;};
  return {root,tab,manager,item,start,advance:()=>time+=2000,destination:p=>destination=p,hide:()=>focus=false,prompts:()=>prompts};
@@ -40,5 +40,25 @@ test('device, display and privileged permission requests remain denied in both s
   }
   assert.equal(f.p.check(f.c,'notifications','https://example.com',f.d),true);f.p.revoke(f.tab);
   assert.equal(f.p.check(f.c,'notifications','https://example.com',f.d),false);
+ }
+});
+test('open is limited to the completed file and removal only drops history',async t=>{
+ const opened=[],f=downloadFixture(t,opened),i=f.item();
+ await f.start(i);fs.writeFileSync(i.path,'fixture');i.bytes=7;i.emit('done',null,'completed');
+ await waitDone(f.manager,f.tab);
+ const [{id}]=f.manager.list(f.tab),file=path.join(f.root,'one.txt');
+ const act=action=>f.manager.act(f.tab,{action,id});
+ act('open');assert.deepEqual(opened,[file]);
+ fs.renameSync(file,file+'.original');fs.writeFileSync(file,'changed');
+ assert.throws(()=>act('open'));assert.deepEqual(opened,[file]);
+ act('remove');assert.equal(f.manager.list(f.tab).length,0);assert.equal(fs.readFileSync(file,'utf8'),'changed');
+});
+test('toolbar panel remains inside small windows at either viewport edge',()=>{
+ const {rectangle}=require('../src/main/browser/toolbar.cjs');
+ for(const [width,height] of [[300,160],[1024,768],[1920,1080]]){
+  for(const x of [-20,12,width,width+30])for(const y of [-1,80,height]){
+   const r=rectangle([width,height],x,y);
+   assert(r.x>=0&&r.y>=0&&r.x+r.width<=width&&r.y+r.height<=height);
+  }
  }
 });

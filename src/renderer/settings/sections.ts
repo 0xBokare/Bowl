@@ -4,7 +4,7 @@ export const categories = [
   [
     "privacy",
     "Privacy and security",
-    "history cookies clipboard notifications camera permissions cache storage site popup",
+    "browser identity user-agent compatibility history cookies clipboard notifications camera permissions cache storage site popup",
   ],
   ["performance", "Performance", "memory cpu metrics sampling"],
   [

@@ -5,6 +5,7 @@ const webURL=z.string().max(2048).refine(value=>{
   try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}
 },'Expected an HTTP(S) URL without credentials');
 const settingsSchema=z.strictObject({
+  identity:require('../browser/identity.cjs').preference.default({profile:'default'}),
   homepage:webURL,
   startupMode:z.enum(['new','restore','home']).default('new'),
   searchEngine:z.enum(Object.keys(providers)),
@@ -18,7 +19,7 @@ const settingsSchema=z.strictObject({
   onboardingDismissed:z.boolean().default(false),
   defaultZoom:z.number().min(0.75).max(2)
 });
-const defaults=Object.freeze({homepage:'https://yandex.com/',startupMode:'new',searchEngine:Object.keys(providers)[0],followSystem:true,showHome:false,bookmarksBar:false,showShortcuts:true,reduceMotion:false,highContrast:false,shortcuts:[],theme:'dark',terminalFontSize:13,inspectorVisible:true,inspectorWidth:320,terminalHeight:230,activityCollapsed:false,rememberHistory:true,onboardingDismissed:false,defaultZoom:1});
+const defaults=Object.freeze({identity:{profile:'default'},homepage:'https://duckduckgo.com/',startupMode:'new',searchEngine:Object.keys(providers)[0],followSystem:true,showHome:false,bookmarksBar:false,showShortcuts:true,reduceMotion:false,highContrast:false,shortcuts:[],theme:'dark',terminalFontSize:13,inspectorVisible:true,inspectorWidth:320,terminalHeight:230,activityCollapsed:false,rememberHistory:true,onboardingDismissed:false,defaultZoom:1});
 const expectedContextSchema=z.strictObject({tabId:z.number().int().positive(),documentId:z.string().min(1).max(256)});
 function requireContext(tab,input){if(input===undefined)return;const expected=expectedContextSchema.parse(input);if(tab.id!==expected.tabId||tab.refs.document!==expected.documentId)throw Error('Active document changed before dispatch');}
 const commandSchema=z.string().min(1).max(4096);

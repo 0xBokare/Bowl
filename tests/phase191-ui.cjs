@@ -103,7 +103,7 @@ async function main() {
   await check('document.documentElement.dataset.theme==="light"');
   stats.startMs = performance.now() - started;
   stats.before = metrics();
-  assert.equal((await call("getSettings")).searchEngine, "yandex");
+  assert.equal((await call("getSettings")).searchEngine, "duckduckgo");
   await shot("fresh-light");
   for (const [width, height] of [
     [1024, 768],
@@ -167,6 +167,13 @@ async function main() {
       'document.querySelector(".pref-heading h2").textContent===' +
         JSON.stringify(title),
     );
+    if(title==="Privacy and security"){
+      const scroll=async()=>{await wait(350);await check('(()=>{const el=document.querySelector(".pref-layout>main");el.scrollTop=el.scrollHeight;return el.clientHeight>0&&el.scrollHeight-el.scrollTop<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1})()');};
+      await scroll();w.maximize();await until(()=>w.isMaximized(),"maximize");await scroll();
+      w.setFullScreen(true);await until(()=>w.isFullScreen(),"fullscreen");await scroll();
+      w.setFullScreen(false);await until(()=>!w.isFullScreen(),"restore");w.unmaximize();await wait(450);
+      await ui('document.querySelector(".pref-layout>main").scrollTop=0');
+    }
     await shot(title.replaceAll(" ", "-"));
   }
   await hide();
@@ -179,7 +186,51 @@ async function main() {
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   await ok("open http://127.0.0.1:" + server.address().port);
+  const panel = async (selector) => until(async()=>{
+    const v=w.contentView.children.find(v=>v.webContents?.getURL().includes('toolbar=1'));
+    return v?.getVisible()&&await v.webContents.executeJavaScript('!!document.querySelector('+JSON.stringify(selector)+')')&&v.webContents;
+  },selector);
+  const pageRect=()=>ui('document.querySelector("#viewport").getBoundingClientRect().toJSON()');
   await shot("normal");
+  const page=w.contentView.children.find(v=>v.webContents?.getURL().startsWith("http://127.0.0.1:")).webContents;
+  const geometry=()=>page.executeJavaScript('[innerWidth,innerHeight,scrollX,scrollY]');
+  const original=await geometry();
+  const install=await ok("extension install zero.page-information");
+  await ok(install.command);
+  await ok("extension enable zero.page-information");
+  await focus();
+  await click("#extension-menu");
+  const pin='button[title="Toolbar shortcut for this session"]';
+  const pinMenu=await panel(pin);
+  const pinAction=async wc=>wc.executeJavaScript('document.querySelector('+JSON.stringify(pin)+').click()').catch(()=>{});
+  await pinAction(pinMenu);
+  await visible(".extension-pin");
+  await click(".extension-pin");
+  const review=await panel(".extension-quick pre");
+  assert.deepEqual(await geometry(),original);
+  assert(await review.executeJavaScript('document.querySelector("pre").textContent.includes("page.read")'));
+  await review.executeJavaScript('document.querySelector(".extension-quick section button").click()');
+  await until(()=>review.executeJavaScript('document.body.textContent.includes("Extension completed")'),"confirmed extension");
+  await focus();
+  await until(()=>review.isDestroyed(),"dismiss on focus loss");
+  await click("#extension-menu");await pinAction(await panel(pin));
+  await check('!document.querySelector(".extension-pin")');
+  stats.menuBefore=metrics();stats.popupMs=[];
+  for(let i=0;i<6;i++){
+    await focus();
+    const t=performance.now();
+    await click(i%2?"#extension-menu":"#downloads-button");
+    const view=await panel(i%2?pin:".download-panel");
+    stats.popupMs.push(performance.now()-t);
+    assert.deepEqual(await geometry(),original);
+    view.sendInputEvent({type:"keyDown",keyCode:"Escape"});
+    await until(()=>view.isDestroyed(),"Escape closes toolbar");
+    assert.deepEqual(await geometry(),original);
+  }
+  await wait(1200);
+  stats.menuAfter=metrics();
+  console.log("BOWL_MENU_MEASUREMENTS "+JSON.stringify({popupMs:stats.popupMs,before:stats.menuBefore,after:stats.menuAfter}));
+
   await focus();
   await click('[aria-label="Automation Server settings"]');
   await visible(".preferences");
@@ -221,17 +272,26 @@ async function main() {
     await hide();
     await wait(300);
   }
+  const beforePanel=await pageRect();
+  await focus();
   await click("#downloads-button");
-  await visible(".download-panel");
+  const dl=await panel('.download-panel');
+  assert.deepEqual(await pageRect(),beforePanel);
+  assert.equal(await dl.executeJavaScript('typeof window.zero.project'),'undefined');
   await shot("downloads");
-  await click(".download-panel header button");
+  await dl.executeJavaScript('document.querySelector(".download-panel header button").click()').catch(()=>{});
+  await until(()=>dl.isDestroyed(),'close downloads popup');
   await visible(".download-panel.expanded");
   await shot("all-downloads");
   await click('[aria-label="Close downloads"]');
+  await until(async()=>!(await ui('!!document.querySelector(".download-panel")')),'return to tab');
+  await focus();
   await click("#extension-menu");
-  await visible(".extension-quick");
+  const ext=await panel('.extension-quick');
+  assert.deepEqual(await pageRect(),beforePanel);
+  await until(()=>ext.executeJavaScript('!document.body.textContent.includes("Loading…")&&!document.body.textContent.includes("unavailable")'),'extension list');
   await shot("extensions-popup");
-  await click(".extension-quick header button:nth-of-type(2)");
+  await ext.executeJavaScript('document.querySelector(".extension-quick header button:nth-of-type(2)").click()').catch(()=>{});
   await visible('[aria-label="Developer mode"]:checked');
   await shot("extension-studio");
   for (const id of ["browser", "workflows", "extensions", "security"]) {
@@ -284,6 +344,7 @@ async function main() {
   delete stats.submittedAt;
   stats.after = metrics();
   fs.writeFileSync(path.join(output, "probe.json"), JSON.stringify(stats));
+  console.log("BOWL_UI_MEASUREMENTS "+JSON.stringify(stats));
   console.log("UI_PASS", stats);
   app.exit(0);
 }
