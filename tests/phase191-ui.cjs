@@ -103,7 +103,7 @@ async function main() {
   await check('document.documentElement.dataset.theme==="light"');
   stats.startMs = performance.now() - started;
   stats.before = metrics();
-  assert.equal((await call("getSettings")).searchEngine, "yandex");
+  assert.equal((await call("getSettings")).searchEngine, "duckduckgo");
   await shot("fresh-light");
   for (const [width, height] of [
     [1024, 768],

@@ -226,6 +226,9 @@ export function BrowserBar({
       }),
     [active?.id, active?.document, settings.searchEngine],
   );
+  useEffect(() => {
+    if (active && (!active.url || active.url === "about:blank")) field.current?.focus();
+  }, [active?.id, active?.url]);
   const q = address.trim().toLowerCase(),
     matches =
       active?.private || !suggest || !q

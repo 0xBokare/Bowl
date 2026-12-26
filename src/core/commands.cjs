@@ -50,9 +50,9 @@ class Executor {
   abort(tab,{navigation=false}={}) {
     tab.revokeAutomation?.();
     const job=this.jobs.get(tab.id);
-    if(!job||navigation&&(['open','demo open','back','forward','reload'].includes(job.name)||job.name==='workflow run'&&job.allowNavigation))return false;
+    if(!job||navigation&&(['open','back','forward','reload'].includes(job.name)||job.name==='workflow run'&&job.allowNavigation))return false;
     job.controller.abort();
-    if((['open','demo open'].includes(job.name)||job.allowNavigation)&&tab.view?.webContents&&!tab.view.webContents.isDestroyed?.()&&!tab.view.webContents.isCrashed?.())tab.view.webContents.stop();
+    if((['open'].includes(job.name)||job.allowNavigation)&&tab.view?.webContents&&!tab.view.webContents.isDestroyed?.()&&!tab.view.webContents.isCrashed?.())tab.view.webContents.stop();
     return true;
   }
   stop(tab) {
