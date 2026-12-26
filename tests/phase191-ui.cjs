@@ -221,17 +221,31 @@ async function main() {
     await hide();
     await wait(300);
   }
+  const panel = async (selector) => until(async()=>{
+    const v=w.contentView.children.find(v=>v.webContents?.getURL().includes('toolbar=1'));
+    return v?.getVisible()&&await v.webContents.executeJavaScript('!!document.querySelector('+JSON.stringify(selector)+')')&&v.webContents;
+  },selector);
+  const pageRect=()=>ui('document.querySelector("#viewport").getBoundingClientRect().toJSON()');
+  const beforePanel=await pageRect();
+  await focus();
   await click("#downloads-button");
-  await visible(".download-panel");
+  const dl=await panel('.download-panel');
+  assert.deepEqual(await pageRect(),beforePanel);
+  assert.equal(await dl.executeJavaScript('typeof window.zero.project'),'undefined');
   await shot("downloads");
-  await click(".download-panel header button");
+  await dl.executeJavaScript('document.querySelector(".download-panel header button").click()').catch(()=>{});
+  await until(()=>dl.isDestroyed(),'close downloads popup');
   await visible(".download-panel.expanded");
   await shot("all-downloads");
   await click('[aria-label="Close downloads"]');
+  await until(async()=>!(await ui('!!document.querySelector(".download-panel")')),'return to tab');
+  await focus();
   await click("#extension-menu");
-  await visible(".extension-quick");
+  const ext=await panel('.extension-quick');
+  assert.deepEqual(await pageRect(),beforePanel);
+  await until(()=>ext.executeJavaScript('!document.body.textContent.includes("Loading…")&&!document.body.textContent.includes("unavailable")'),'extension list');
   await shot("extensions-popup");
-  await click(".extension-quick header button:nth-of-type(2)");
+  await ext.executeJavaScript('document.querySelector(".extension-quick header button:nth-of-type(2)").click()').catch(()=>{});
   await visible('[aria-label="Developer mode"]:checked');
   await shot("extension-studio");
   for (const id of ["browser", "workflows", "extensions", "security"]) {

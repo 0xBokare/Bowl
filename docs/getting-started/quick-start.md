@@ -5,7 +5,7 @@ Launch a verified build with a disposable profile. The browser initially opens a
 ## Practice on the built-in local demo
 
 ```text
-bowl > demo open
+bowl > open http://127.0.0.1:8000/
 bowl > help
 bowl > page info
 bowl > page scan 100
