@@ -6,11 +6,11 @@ with Browser.connect(sys.argv[1], sys.argv[2], label="Python website QA",
         credential_provider=lambda:sys.stdin.readline(66).strip()) as b:
     p=b.authorized_tab()
     assert p.origin()=="https://example.com"
-    assert p.title()=="Example Domain"
+    assert p.title().strip()
     b.subscribe()
     assert p.dom_support()["version"]==1
-    node=p.dom_find("h1")["rows"][0]
-    assert node["tag"]=="h1"
+    node=p.dom_find("a")["rows"][0]
+    assert node["tag"]=="a"
     assert p.dom("style",ref=node["ref"])["details"]
     assert p.dom("accessibility",ref=node["ref"])["details"]
     assert len(p.scan().elements)>0

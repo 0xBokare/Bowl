@@ -42,7 +42,7 @@ jobs:
           mkdir -p artifacts/javascript
           npm pack ./packages/javascript --pack-destination artifacts/javascript
           bash scripts/prepare-integration.sh artifacts /tmp/owl-sdk-project
-          cp ../browser/tests/live-read.* /tmp/owl-sdk-project/external/
+          cp ../browser/tests/live-read.* ../browser/tests/live-form.py /tmp/owl-sdk-project/external/
           cat ../browser/tests/live-stage.inc >> tests/fixtures/navigation-stage.inc
           python3 scripts/prepare-browser-harness.py ../browser
       - name: Verify browser contract and run installed clients

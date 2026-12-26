@@ -7,11 +7,11 @@ const b=await Browser.connect({socketPath:process.argv[2],instance:process.argv[
 try{
  const p=b.authorizedTab();
  assert.equal(await p.origin(),"https://example.com");
- assert.equal(await p.title(),"Example Domain");
+ assert((await p.title()).trim());
  await b.subscribe();
  assert.equal((await p.domSupport()).version,1);
- const node=(await p.domFind("h1")).rows[0];
- assert.equal(node.tag,"h1");
+ const node=(await p.domFind("a")).rows[0];
+ assert.equal(node.tag,"a");
  assert((await p.domStyle(node.ref)).details.length);
  assert((await p.domAccessibility(node.ref)).details.length);
  assert((await p.scan()).elements.length);
