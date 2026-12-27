@@ -62,16 +62,16 @@ jobs:
       - name: Join native recordings
         if: always()
         run: |
-          printf "file '/tmp/JavaScript.mp4'\nfile '/tmp/Python.mp4'\n" >/tmp/demo.list
-          ffmpeg -loglevel error -f concat -safe 0 -i /tmp/demo.list -c copy -movflags +faststart /tmp/Bowl-demo.mp4
-          ffprobe -v error -show_entries stream=width,height,duration,nb_frames /tmp/Bowl-demo.mp4
-          ffmpeg -v error -xerror -i /tmp/Bowl-demo.mp4 -f null -
-          sha256sum /tmp/Bowl-demo.mp4
+          printf "file '/tmp/Python.mp4'\n" >/tmp/demo.list
+          ffmpeg -loglevel error -f concat -safe 0 -i /tmp/demo.list -c copy -movflags +faststart /tmp/Bowl-Scripting.mp4
+          ffprobe -v error -show_entries stream=width,height,duration,nb_frames /tmp/Bowl-Scripting.mp4
+          ffmpeg -v error -xerror -i /tmp/Bowl-Scripting.mp4 -f null -
+          sha256sum /tmp/Bowl-Scripting.mp4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
+        if: success()
         with:
-          name: Bowl-live-demo
-          path: /tmp/Bowl-demo.mp4
+          name: Bowl-Scripting
+          path: /tmp/Bowl-Scripting.mp4
           if-no-files-found: error
       - name: Build and verify candidate browser package
         working-directory: browser
