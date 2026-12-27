@@ -35,17 +35,27 @@ async function main(){
  await call('layout',{action:'mode',kind:'terminal',mode:'hidden'});
  await call('layout',{action:'mode',kind:'workspace',mode:'docked'});
  await call('layout',{action:'tool',tool:'scripts'});
- let guest,context,origin;
+ let guest,context,origin,inFlight=false;
  const open=async url=>{
   win.focus();win.webContents.focus();
   await cmd('open '+url);await pause(900);
   guest=win.contentView.children.find(v=>v.webContents?.getURL()===url)?.webContents;
-  if(!guest||guest.isLoading())throw Error('FIXTURE_UNAVAILABLE');
+  if(!guest){
+   const candidate=win.contentView.children.find(v=>v.webContents?.getURL().startsWith(new URL(url).origin+'/'))?.webContents;
+   if(candidate&&candidate.getURL().replace(/#.*$/,'')===url)guest=candidate;
+   else throw Error('FIXTURE_UNAVAILABLE');
+  }
+  if(['www.w3schools.com','practice.expandtesting.com','demo.playwright.dev'].includes(new URL(url).hostname))
+   await require('./field-settle.cjs')(guest,new URL(url).hostname);
+  guest.on('did-start-navigation',(event,_url,_same,main)=>{
+   if(inFlight)console.log('DURING_FIELD_NAVIGATION',(event.isMainFrame??main)===false?'subframe':'main');
+  });
   const state=await call('getState'),t=state.tabs.find(t=>t.id===state.active);
   context={tabId:t.id,documentId:t.document};origin=new URL(url).origin;
  };
- const find=()=>call('scriptLibrary',{action:'findFields',origin},context);
- const run=(source,slow=false)=>call('scriptLibrary',{action:'runFields',origin,source,slow},context);
+ const op=async request=>{inFlight=true;try{return await call('scriptLibrary',request,context);}finally{inFlight=false;}};
+ const find=()=>op({action:'findFields',origin});
+ const run=(source,slow=false)=>op({action:'runFields',origin,source,slow});
  const check=async(name,fn)=>{
   const start=prompts;
   try{
@@ -92,8 +102,8 @@ async function main(){
    try{await open(url);}catch(e){if(e.message==='FIXTURE_UNAVAILABLE')return 'unavailable';throw e;}
    const target='document.querySelector('+JSON.stringify(selector)+')';
    const data=await guest.executeJavaScript('(()=>{const e='+target+';return e?{name:e.labels?.[0]?.innerText.trim()||e.getAttribute("aria-label")||e.placeholder||"",option:e.options?.[1]?.text.trim(),checked:e.checked}:null})()');
-   if(!data)return 'unavailable';
-   const {fields}=await find();assert.ok(fields);
+   if(!data){console.log('MISSING_SELECTOR',selector);return 'unavailable';}
+   const {fields,error}=await find();assert.ok(fields,error);
    if(action==='unnamed'){
     assert.equal(data.name,'');assert(!fields.some(f=>['select','check'].includes(f.action)));return;
    }
@@ -113,7 +123,7 @@ async function main(){
     assert.equal(await guest.executeJavaScript(target+'.checked'),true);
     await expectRun('uncheck('+name+')');
    }
-   assert.equal(guest.getURL(),url);
+   assert.equal(guest.getURL().replace(/#.*$/,''),url);
   });
  }
  await open(local);
@@ -154,8 +164,11 @@ async function main(){
   const id=await cmd('tab private');
   try{const t=(await call('getState')).tabs.find(t=>t.id===id);assert.ok(t);await assert.rejects(call('scriptLibrary',{action:'findFields',origin},{tabId:id,documentId:t.document}));}finally{await cmd('tab close '+id);}
  });
- server.close();
+ await pause(1000);
+ server.closeAllConnections();server.close();
  console.log('FIELD_TOTAL',JSON.stringify({passed,failed,blocked,effects,prompts}));
- app.exit(failed||prompts?1:0);
+ if(failed||prompts)console.error('FIELD_ERRORS');
+ else console.log('FIELD_COMPLETE');
+ win.close();
 }
 main().catch(e=>{console.error('FIELD_ABORT',e.message.slice(0,140));app.exit(1);});

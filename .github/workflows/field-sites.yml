@@ -26,4 +26,7 @@ jobs:
           sudo apt-get install -y openbox wmctrl xdotool
       - name: Check field behavior and count dialog requests
         run: |
-          xvfb-run -a -s '-screen 0 1600x1000x24' bash -e -c 'openbox >/tmp/field-wm.log 2>&1 & sleep 1; timeout 260s ./node_modules/.bin/electron tests/field-sites.cjs'
+          set -o pipefail
+          xvfb-run -a -s '-screen 0 1600x1000x24' bash -e -c 'openbox >/tmp/field-wm.log 2>&1 & sleep 1; timeout -k 8s 180s ./node_modules/.bin/electron tests/field-sites.cjs' | tee /tmp/fields.log
+          grep -qx FIELD_COMPLETE /tmp/fields.log
+          grep -q 'SHUTDOWN_STAGE window-closed' /tmp/fields.log

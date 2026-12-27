@@ -32,6 +32,7 @@ async function main(){
   if(!await check('open',async()=>{await cmd('open '+url);return win.contentView.children.some(v=>v.webContents?.getURL().startsWith(new URL(url).origin+'/'));}))continue;
   await pause(450);
   const guest=win.contentView.children.find(v=>v.webContents?.getURL().startsWith(new URL(url).origin+'/')).webContents;
+  if(host==='www.w3schools.com')await require('./field-settle.cjs')(guest,host);
   if(host==='example.com'){
    const probe=await guest.executeJavaScript('({title:document.title==="Example Domain",h1:document.querySelectorAll("h1").length,marker:document.body.innerText.includes("Example Domain"),link:document.links.length,body:document.body.innerText.length,paragraph:document.querySelectorAll("p").length})');
    console.log('REFERENCE',JSON.stringify(probe));
