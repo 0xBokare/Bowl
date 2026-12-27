@@ -26,6 +26,8 @@ async function frames(t,doc,signal,send){
  const d=t.view.webContents.debugger;if(!d.isAttached())d.attach('1.3');
  await send(t,doc,signal,'Page.enable');
  const {frameTree}=await send(t,doc,signal,'Page.getFrameTree');
+ // send() checks the document before and after the CDP request.
+ t.inspectionRoot={document:doc,id:frameTree.frame.id};
  return flatten(frameTree,frameTree.frame.securityOrigin);
 }
 async function listFrames(t,doc,signal,send){

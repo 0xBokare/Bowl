@@ -46,3 +46,7 @@ Use one call per line with double-quoted JSON strings. A trailing semicolon is o
 | A dialog appears | Check which tool started the action. SDK pairing, workflow review and website permission requests are separate. Stop if an unexpected prompt appears. |
 
 The editor is temporary. Switching tabs or leaving Scripts can discard your work. Copy any non-sensitive script you want to keep. Bowl compiles the supported calls into workflow v2 steps. Arbitrary expressions, loops, clicks, submission and navigation are outside this editor. For richer logic use [workflows](workflow-node-reference.md) or a [paired SDK client](sdk-field-sessions.md).
+
+## Pages with embedded frames
+
+A background iframe can reload or disappear while the script edits the main document. Bowl discards the old frame list but keeps the main script running when it can identify the change as child-only. This does not enable editing inside frames. Changes to the main document, a selected frame or the target control still invalidate affected work. A script never retries a cancelled write automatically.
