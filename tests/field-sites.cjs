@@ -39,7 +39,9 @@ async function main(){
  const observed=new WeakSet();
  const open=async url=>{
   win.focus();win.webContents.focus();
-  await cmd('open '+url);await pause(900);
+  const started=Date.now();
+  try{await cmd('open '+url);}finally{console.log('FIELD_OPEN_MS',new URL(url).hostname,Date.now()-started);}
+  await pause(900);
   guest=win.contentView.children.find(v=>v.webContents?.getURL()===url)?.webContents;
   if(!guest){
    const candidate=win.contentView.children.find(v=>v.webContents?.getURL().startsWith(new URL(url).origin+'/'))?.webContents;
