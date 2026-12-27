@@ -4,7 +4,7 @@ export const workflowStatusSchema=z.object({nodePath:z.string().optional(),workf
 export type WorkflowStatus=z.infer<typeof workflowStatusSchema>;
 export const workflowApprovalSchema=z.object({iterations:z.number().optional(),expanded:z.number().optional(),approvalRequired:z.literal(true),command:z.string(),origin:z.string(),workflowName:z.string(),capabilities:z.array(z.string()),steps:z.array(z.string()),operationCount:z.number(),deadlineMs:z.number(),planDigest:z.string().regex(/^[a-f0-9]{64}$/),tabId:z.number().int().positive(),documentId:z.string().min(1).max(256),expiresAt:z.number().int(),warning:z.string()});
 export type WorkflowApproval=z.infer<typeof workflowApprovalSchema>;
-export type ScriptLibraryRequest={action:'list'|'import'}|{action:'validate';script:unknown}|{action:'save';id:string|null;script:unknown}|{action:'delete'|'export'|'diagnostics';id:string};
+export type ScriptLibraryRequest={action:'findFields';origin:string}|{action:'runFields';origin:string;source:string;slow:boolean}|{action:'list'|'import'}|{action:'validate';script:unknown}|{action:'save';id:string|null;script:unknown}|{action:'delete'|'export'|'diagnostics';id:string};
 export type WorkflowLibraryRequest={action:'stage-draft';text:string}|{action:'take-draft'}|{action:'extension-open'}|{action:'extension-save'|'extension-check';text:string}|{action:'invalidate'|'list'|'import'|'recording'}|{action:'validate';workflow:unknown}|{action:'save';id:string|null;workflow:unknown}|{action:'delete'|'export'|'diagnostics';id:string};
 export const datasetStateSchema=z.object({datasetId:z.string().nullable(),revision:z.number().nullable(),producer:z.enum(['manual','workflow','extension']).nullable(),collecting:z.boolean()});
 import profiles from './identities.json';

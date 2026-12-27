@@ -1,0 +1,34 @@
+name: Native Bowl field script demonstration
+on:
+  push:
+    branches: [qa/live-browser-review-20261226]
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: |
+          node scripts/verify-lock.cjs
+          npm ci
+          npm run renderer:build
+          node node_modules/electron/install.js
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+          sudo apt-get update -qq
+          sudo apt-get install -y openbox wmctrl xdotool ffmpeg fonts-dejavu-core
+      - run: |
+          xvfb-run -a -s '-screen 0 1700x1100x24' bash -e -c 'openbox >/tmp/wm.log 2>&1 & sleep 1; timeout 130s ./node_modules/.bin/electron tests/workspace-demo.cjs'
+          ffmpeg -v error -xerror -i /tmp/Bowl-Workspace.mp4 -f null -
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Workspace-recording
+          path: /tmp/Bowl-Workspace.mp4
