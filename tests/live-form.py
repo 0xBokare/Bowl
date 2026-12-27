@@ -11,6 +11,7 @@ with Browser.connect(sys.argv[1],sys.argv[2],label="Selenium fixture QA",
                             ("Default checkbox","check",None),("Default checkbox","uncheck",None),
                             ("Dropdown (select)","select","Two")]:
         try:
+            p.scan()
             field=p.find_one(name)
             print("REQUEST",action,flush=True)
             if arg is None: getattr(field,action)()
