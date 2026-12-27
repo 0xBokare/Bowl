@@ -38,7 +38,11 @@ async function main(){
  const done=new Promise(r=>proc.once('close',r));
  try{
  await pause(1800);await click('document.querySelector("#url")');
-  x('key','ctrl+a');x('type','--delay','55',target);await pause(900);x('key','Return');
+  x('key','ctrl+a');await pause(300);
+  require('electron').clipboard.writeText(target);
+  x('key','ctrl+v');await pause(1500);
+  if(await ui('document.querySelector("#url").value')!==target)throw Error('Address entry');
+  x('key','Return');
   await until(()=>win.contentView.children.some(v=>v.webContents?.getURL()===target&&!v.webContents.isLoading()),'page load');
   await pause(2200);
  const guest=win.contentView.children.find(v=>v.webContents?.getURL()===target).webContents;
