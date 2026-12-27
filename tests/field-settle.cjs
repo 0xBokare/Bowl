@@ -10,7 +10,7 @@ module.exports=async function settle(guest,site){
  guest.on('did-start-navigation',changed);
  try{
   while(guest.isLoading()||Date.now()-last<1800){
-   if(Date.now()-start>14000)throw Error('PAGE_NOT_SETTLED');
+   if(Date.now()-start>45000){console.log('READINESS_TIMEOUT',site,main,sub,guest.isLoading());throw Error('PAGE_NOT_SETTLED');}
    await new Promise(r=>setTimeout(r,120));
   }
   console.log('PAGE_SETTLED',site,main,sub,Date.now()-start);

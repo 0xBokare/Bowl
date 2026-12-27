@@ -108,7 +108,10 @@ async function main(){
     assert.equal(data.name,'');assert(!fields.some(f=>['select','check'].includes(f.action)));return;
    }
    const field=fields.find(f=>f.action===action&&f.name===data.name);
-   if(!field){console.log('FIELD_NO_EXACT_NAME',url,fields.length);return 'unavailable';}
+   if(!field){
+    const matching=await guest.executeJavaScript('Array.from(document.querySelectorAll("input,select")).filter(e=>e.labels?.[0]?.innerText.trim()==='+JSON.stringify(data.name)+').length');
+    console.log('FIELD_NO_EXACT_NAME',url,fields.length,matching);return 'unavailable';
+   }
    const name=JSON.stringify(field.name);
    if(action==='fill'){
     await expectRun('fill('+name+',"Bowl QA")');
@@ -160,6 +163,16 @@ async function main(){
   assert.equal(await guest.executeJavaScript('document.querySelector("#b").value'),'');
   await expectRun('fill("Alpha","recovered")');
  });
+ await check('concurrent Run rejected without interrupting the first',async()=>{
+  const pending=run('fill("Alpha","first")\nclear("Alpha")',true);
+  await pause(300);
+  await assert.rejects(run('fill("Beta","competing")'));
+  assert.equal((await pending).completed,2);
+  assert.equal(await guest.executeJavaScript('document.querySelector("#b").value'),'');
+  effects+=2;
+ });
+ await check('an empty source cannot launch',()=>assert.rejects(run('')));
+ await check('oversized source rejected',()=>assert.rejects(run('x'.repeat(4097))));
  await check('private isolation',async()=>{
   const id=await cmd('tab private');
   try{const t=(await call('getState')).tabs.find(t=>t.id===id);assert.ok(t);await assert.rejects(call('scriptLibrary',{action:'findFields',origin},{tabId:id,documentId:t.document}));}finally{await cmd('tab close '+id);}
