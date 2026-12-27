@@ -197,6 +197,18 @@ async function main(){
  });
  await check('an empty source cannot launch',()=>assert.rejects(run('')));
  await check('oversized source rejected',()=>assert.rejects(run('x'.repeat(4097))));
+ await check('links before fields cannot exhaust field discovery',async()=>{
+  await open(local+'?manylinks');
+  await guest.executeJavaScript('document.body.insertAdjacentHTML("afterbegin",\'<a href="#sample">Link</a>\'.repeat(550))');
+  assert.ok((await find()).fields.some(f=>f.name==='Alpha'));
+  await expectRun('fill("Alpha","visible")');
+  assert.equal(await guest.executeJavaScript('document.querySelector("#a").value'),'visible');
+ });
+ await check('incomplete field scans still reject writes',async()=>{
+  await guest.executeJavaScript('document.body.insertAdjacentHTML("beforeend",\'<input aria-label="Many">\'.repeat(501))');
+  assert.match((await run('fill("Alpha","unwanted")')).error,/DISCOVERY_LIMIT/);
+  assert.equal(await guest.executeJavaScript('document.querySelector("#a").value'),'visible');
+ });
  await check('private isolation',async()=>{
   const id=await cmd('tab private');
   try{const t=(await call('getState')).tabs.find(t=>t.id===id);assert.ok(t);await assert.rejects(call('scriptLibrary',{action:'findFields',origin},{tabId:id,documentId:t.document}));}finally{await cmd('tab close '+id);}

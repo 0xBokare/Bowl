@@ -2,6 +2,12 @@
 const {randomUUID}=require('node:crypto');
 const {CommandError}=require('./commands.cjs');
 const selector='input:not([type=hidden]),textarea,button,a[href],select,form,[contenteditable]:not([contenteditable=false]),[role=button],[role=checkbox],[role=textbox],[role=radio],[role=combobox],[role=link],[role=switch],[role=menuitem],[role=tab],[role=slider],[role=spinbutton],[role=listbox],[role=option]';
+// Native field calls never target links or buttons. Keep the same candidate
+// set for listing, preflight, lookup and the final identity check.
+const fieldSelector='input:not([type=hidden]),textarea,select,[role=checkbox],[role=textbox],[role=combobox]';
+function selectorFor(tab,signal){
+ return signal&&tab.fieldScriptSignal===signal?fieldSelector:selector;
+}
 // Runs only in a fixed isolated world. Walk at most 12,000 elements and open roots.
 function discover(selector,limit){
  const roots=[document],rows=[];let visited=0,rootLimit=false;
@@ -57,4 +63,4 @@ async function resolveFrame(t,doc,signal,send){
  return row;
 }
 function resetFrame(t){t.frameSelection=null;t.frameCatalog=null;t.refs.begin();return {selected:'main'};}
-module.exports={selector,discover,flatten,listFrames,selectFrame,resolveFrame,resetFrame};
+module.exports={selector,selectorFor,discover,flatten,listFrames,selectFrame,resolveFrame,resetFrame};

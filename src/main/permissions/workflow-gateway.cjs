@@ -27,6 +27,7 @@ function createGateway({executor,store,isActive,state,extensionStore,confirmExte
   const job={name:'workflow run',controller:new AbortController(),operationId:require('node:crypto').randomUUID()};
   const signal=job.controller.signal;
   executor.jobs.set(tab.id,job);
+  tab.fieldScriptSignal=signal;
   const expiry=setTimeout(()=>job.controller.abort(),60000);
   try{
    const compiled=request.action==='runFields'?compileFields(request.source,origin):null;
@@ -46,7 +47,7 @@ function createGateway({executor,store,isActive,state,extensionStore,confirmExte
    if(calls.length)throw new CommandError('DENIED','Incomplete script');
    return {completed:count};
   }finally{
-   clearTimeout(expiry);delete tab.fieldCall;
+   clearTimeout(expiry);delete tab.fieldCall;delete tab.fieldScriptSignal;
    if(executor.jobs.get(tab.id)===job)executor.jobs.delete(tab.id);
    state();
   }
