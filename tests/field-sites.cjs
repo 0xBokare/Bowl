@@ -40,7 +40,21 @@ async function main(){
  const open=async url=>{
   win.focus();win.webContents.focus();
   const started=Date.now();
-  try{await cmd('open '+url);}finally{console.log('FIELD_OPEN_MS',new URL(url).hostname,Date.now()-started);}
+  // Count readiness events without collecting page data or frame URLs.
+  const progress={committed:false,dom:false,finished:false,children:0,childLoads:0};
+  const listeners={
+   'did-navigate':()=>{progress.committed=true;},
+   'dom-ready':()=>{progress.dom=true;},
+   'did-finish-load':()=>{progress.finished=true;},
+   'did-start-navigation':(event,_url,_same,main)=>{if((event.isMainFrame??main)===false)progress.children++;},
+   'did-frame-finish-load':(_event,main)=>{if(!main)progress.childLoads++;}
+  };
+  const priorPage=guest;
+  for(const [event,listener] of Object.entries(listeners))priorPage?.on(event,listener);
+  try{await cmd('open '+url);}finally{
+   for(const [event,listener] of Object.entries(listeners))priorPage?.removeListener(event,listener);
+   console.log('FIELD_OPEN_MS',new URL(url).hostname,Date.now()-started,JSON.stringify(progress));
+  }
   await pause(900);
   guest=win.contentView.children.find(v=>v.webContents?.getURL()===url)?.webContents;
   if(!guest){
