@@ -31,17 +31,26 @@ function createGateway({executor,store,isActive,state,extensionStore,confirmExte
   const expiry=setTimeout(()=>job.controller.abort(),60000);
   try{
    const compiled=request.action==='runFields'?compileFields(request.source,origin):null;
-   const rows=await require('../../core/elements.cjs').candidates(tab,doc,signal,500);
+   const elements=require('../../core/elements.cjs');
+   const rows=await elements.candidates(tab,doc,signal,500);
    check();guard(signal);
    if(rows.truncated)throw new CommandError('DISCOVERY_LIMIT','Incomplete field scan');
    const unique=new Map();
    for(const row of rows)unique.set(row.name,unique.has(row.name)?null:row);
-   if(!compiled)return {fields:[...unique.values()].flatMap(row=>control(row).map(action=>({name:row.name,action}))).slice(0,100)};
+   if(!compiled)return {fields:[...unique.values()].flatMap(row=>control(row).map(action=>({name:row.name,action})))};
    const calls=compiled.calls.map(call=>{
     const row=unique.get(call.name);
     if(!control(row).includes(call.action))throw new CommandError('DENIED','Missing, ambiguous or unsupported field');
     return {...call,node:row.backendNodeId,frame:row.frameDocument};
    });
+   // Validate every label before the first write. Recheck on dispatch too.
+   for(const call of calls){
+    if(call.action!=='select')continue;
+    const option=await elements.withNode(tab,unique.get(call.name),doc,signal,
+     id=>elements.call(tab,doc,signal,id,elements.optionPlan,[call.value]));
+    check();guard(signal);
+    if(!option)throw new CommandError('INVALID_SCRIPT','Check the dropdown label. Choose one unique, enabled option.');
+   }
    const count=calls.length;
    await executePlan(tab,job.operationId,compiled.plan,signal,calls,request.slow);
    if(calls.length)throw new CommandError('DENIED','Incomplete script');
