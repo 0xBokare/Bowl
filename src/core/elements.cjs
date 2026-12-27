@@ -60,7 +60,7 @@ async function mapInspectionBatch(items,inspectItem,width=4){
 async function candidates(t,doc,signal,limit,filter){
  const frame=await world(t,doc,signal),group='zero-scan-'+randomUUID(),rows=[];
  try{
-  const expression='('+discovery.discover.toString()+')('+JSON.stringify(discovery.selector)+','+limit+')';
+  const expression='('+discovery.discover.toString()+')('+JSON.stringify(discovery.selectorFor(t,signal))+','+limit+')';
   const response=await send(t,doc,signal,'Runtime.evaluate',{expression,contextId:frame.contextId,objectGroup:group});
   if(response.exceptionDetails||!response.result.objectId)throw new CommandError('BROWSER_ERROR','Discovery failed');
   const props=await send(t,doc,signal,'Runtime.getProperties',{objectId:response.result.objectId,ownProperties:true});

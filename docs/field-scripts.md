@@ -39,7 +39,7 @@ Use one call per line with double-quoted JSON strings. A trailing semicolon is o
 | --- | --- |
 | Field script is missing | Verify the build and choose Scripts in the workspace. The JavaScript drafts editor is a separate mode. |
 | No eligible field | Check for a unique accessible name, a visible and enabled top-level control, and a supported type. Unnamed, duplicate, sensitive, hidden, disabled, read-only and embedded fields are excluded. |
-| Missing or ambiguous field | Run Find fields again. Bowl checks the complete list of calls before applying the first one. An incomplete scan cannot establish uniqueness. |
+| Missing or ambiguous field | Run Find fields again. Bowl checks the complete list of calls before applying the first one. Links and buttons do not consume the field budget. A scan that reaches 500 candidate fields or 12,000 visited elements cannot establish uniqueness and stops before editing. |
 | The page changed | A replacement control or document invalidates the target. Check for previous effects before starting another run. |
 | Cancelled during page load | Let embedded content finish loading. Check which steps already took effect. Do not automatically replay a write. |
 | Busy or unavailable | Keep the page visible, finish any other active job, and stop recording or live DOM watching. Private tabs are excluded. |
