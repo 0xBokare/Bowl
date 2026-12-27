@@ -2,7 +2,7 @@
 
 ## Before sharing a computer
 
-Bowl keeps preferences, history, bookmarks and website data locally. There is no mandatory cloud account. The source review found no automatic product usage analytics or crash upload pipeline. Browsing still makes network requests. Entering a search sends terms to the selected search engine, initially Yandex. Sites can load third-party content.
+Bowl keeps preferences, history, bookmarks and website data locally. There is no mandatory cloud account. The source review found no automatic product usage analytics or crash upload pipeline. Browsing still makes network requests. Entering a search sends terms to the selected search engine, initially Yandex on Alpha 1 and DuckDuckGo on the development branch. Sites can load third-party content.
 
 Use Ctrl+Shift+N for an isolated private **tab** in the same main window. Private tabs are excluded from regular history and session restore. They cannot hide traffic from sites or network operators. Downloads, files, clipboard contents and commands run in a terminal can outlive a private tab.
 

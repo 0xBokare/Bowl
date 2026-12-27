@@ -115,3 +115,24 @@ body :is(button,a,select,input,textarea,[tabindex]):focus-visible{outline:var(--
 .load-error{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;color:var(--text);background:var(--chrome);border-bottom:1px solid var(--hairline);font-size:13px}
 .load-error span{color:var(--secondary);flex:1}
 .load-error button{border-radius:var(--pill);padding:7px 14px}
+
+/* Keep the scroll owner inside the available work area at every dock size. */
+.app-shell.phase8-shell {height:100dvh; min-width:0; min-height:0}
+.phase8-shell :is(.workspace-column,.phase8-work-area,.tool-content,.browser-viewport,.terminal-center-pane,.pref-layout,.pref-layout>main,.pref-layout>nav) {min-width:0; min-height:0}
+.pref-layout {grid-template-rows:minmax(0,1fr)}
+:is(.tool-content,.browser-viewport):has(>.preferences) {display:flex; flex-direction:column; overflow:clip}
+.phase8-shell .preferences.settings-workspace {height:auto; padding:0; max-width:none}
+.pref-layout>main,.pref-layout>nav,.collection,.download-panel,.extension-quick {overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--secondary) transparent}
+.pref-layout>main {overflow-wrap:anywhere; scroll-padding-block:12px}
+.pref-layout :is(input,select,textarea),.identity-settings {box-sizing:border-box; min-width:0; max-width:100%}
+.identity-settings :is(textarea,code) {display:block; width:100%; padding-block:8px; white-space:pre-wrap; overflow-wrap:anywhere}
+.identity-settings label {display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+.app-shell dialog {box-sizing:border-box; max-inline-size:calc(100vw - 24px); max-block-size:calc(100dvh - 24px); overflow:auto; overflow-wrap:anywhere}
+:is(.identity-settings,.download-panel,.extension-quick) :focus-visible {outline:2px solid var(--focus); outline-offset:2px}
+.phase8-shell.native-menu {min-width:0; min-height:0; background:var(--surface); border:1px solid var(--border); box-sizing:border-box}
+.native-menu :is(.extension-quick,.download-panel),.phase8-shell .browser-viewport>.download-panel.expanded {width:100%; height:100%; box-sizing:border-box; max-height:none; min-height:0; overflow:auto; padding:12px; overflow-wrap:anywhere}
+.native-menu :is(header,article),.download-panel.expanded header {flex-wrap:wrap; gap:6px}
+.native-menu pre {font:inherit; white-space:pre-wrap; overflow-wrap:anywhere}
+.native-menu .extension-initial {font-weight:700; margin-inline-end:8px}
+.download-panel input[type=search] {box-sizing:border-box; width:100%; padding:8px; margin:12px 0}
+.phase8-shell .browser-viewport>.download-panel.expanded {text-align:left; padding-inline:max(16px,calc((100% - 780px)/2))}

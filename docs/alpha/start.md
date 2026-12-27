@@ -8,7 +8,7 @@ Follow [Install on Linux](install.md). The tab strip switches pages. The address
 
 ![Dark new tab with address bar and local shortcuts, Phase 20](home.png)
 
-A fresh profile searches with Yandex. Open the menu → Settings → Search engine and select Yandex, Google, DuckDuckGo or Bing. Supported saved choices survive upgrades. Local matches can include browsing records. Search submission sends the query to the chosen provider. Private tabs limit local suggestions.
+The released Alpha 1 starts with Yandex. New development builds default to DuckDuckGo. Open the menu → Settings → Search engine and select Yandex, Google, DuckDuckGo or Bing. Supported saved choices survive upgrades. Local matches can include browsing records. Search submission sends the query to the chosen provider. Private tabs limit local suggestions.
 
 ## Move around
 
@@ -18,7 +18,7 @@ Press Ctrl+F to find text, Ctrl+Plus or Ctrl+Minus to zoom and Ctrl+0 to reset. 
 
 ## Files and print
 
-Use Ctrl+J to check progress or cancel a transfer. Review the destination before saving. Removing a download entry leaves its file on disk. For uploads, use the website's file chooser and verify the filenames before submitting. Treat untrusted downloads with caution.
+On the development branch, use the toolbar for recent items or Ctrl+J for searchable history. Use Ctrl+J to check progress or cancel a transfer. Review the destination before saving. Removing a download entry leaves its file on disk. For uploads, use the website's file chooser and verify the filenames before submitting. Treat untrusted downloads with caution.
 
 If a PDF cannot open in the viewer, save it and use a trusted local viewer. Ctrl+P opens the print flow. Check the preview, destination and page range before confirming. Physical printing depends on the desktop and printer driver.
 

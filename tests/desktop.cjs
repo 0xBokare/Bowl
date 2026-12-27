@@ -8,7 +8,7 @@ const fixture=fs.readFileSync(path.join(__dirname,'../demo/index.html'));const a
  if(req.url==='/network-large'){res.writeHead(200,{'Content-Type':'text/plain'});res.end('x'.repeat(128*1024));return;}
  if(req.url==='/network-delay'){setTimeout(()=>{res.writeHead(200,{'Content-Type':'text/plain'});res.end('delayed');},120);return;}
  if(req.url==='/zero-security-lab.html'){res.writeHead(200,{'Content-Type':'text/html','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'unsafe-inline'",'Referrer-Policy':'no-referrer','Set-Cookie':'lab=fixture-secret-592; HttpOnly; SameSite=Lax; Path=/'});res.end(securityLab);return;}
- res.setHeader('Content-Type','text/html');res.end(req.url==='/frame.html'?'<button>Frame button</button>':req.url==='/advanced'?advanced:req.url==='/advanced-frame.html'?frameFixture:fixture);});
+ res.setHeader('Content-Type','text/html');res.end(req.url==='/frame.html'?'<button>Frame button</button>':req.url==='/advanced'?advanced:req.url.split('?')[0]==='/advanced-frame.html'?frameFixture:fixture);});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));async function until(fn){for(let i=0;i<100;i++){const v=await fn();if(v)return v;await delay(100);}throw Error('Timed out waiting for desktop state');}
 let diagnosticPage,diagnosticWindow;
 async function diagnostics(){if(!diagnosticPage||diagnosticPage.isDestroyed()||diagnosticPage.isCrashed())return;const dir=path.join(process.cwd(),'test-diagnostics');fs.mkdirSync(dir,{recursive:true});if(await diagnosticPage.executeJavaScript('document.title==="Zero advanced local fixture"')){fs.writeFileSync(path.join(dir,'advanced-page.png'),(await diagnosticPage.capturePage()).toPNG());fs.writeFileSync(path.join(dir,'advanced-state.json'),JSON.stringify(await diagnosticPage.executeJavaScript('({scrollY,edit:document.querySelector("#edit")?.innerHTML,key:document.querySelector("#key-result")?.textContent,title:document.title})'),null,2));return;}const data=await diagnosticPage.executeJavaScript(`(()=>{const b=document.getElementById('submit');const r=b.getBoundingClientRect();return {events:window.pointerTrace,result:document.getElementById('result').textContent,rect:r.toJSON(),hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},focused:document.hasFocus()}})()`);data.bounds=diagnosticWindow.contentView.children.map(v=>v.getBounds());data.windowFocused=diagnosticWindow.isFocused();data.windowVisible=diagnosticWindow.isVisible();data.pageFocused=diagnosticPage.isFocused();data.uiPointerTrace=await diagnosticWindow.webContents.executeJavaScript('window.uiPointerTrace||[]');console.log('SUBMIT_DIAGNOSTICS',JSON.stringify(data));fs.writeFileSync(path.join(dir,'submit.json'),JSON.stringify(data,null,2));fs.writeFileSync(path.join(dir,'page.png'),(await diagnosticPage.capturePage()).toPNG());}
@@ -91,17 +91,16 @@ async function viewMatches(){
   return view&&JSON.stringify(view.getBounds())===JSON.stringify(rect);
 }
 const run=line=>w.webContents.executeJavaScript('window.zero.command('+JSON.stringify(line)+')');const ok=async line=>{const r=await run(line);assert.equal(r.ok,true,JSON.stringify(r));return r.data;};const url='http://127.0.0.1:'+server.address().port;
-await until(()=>ui('Boolean(document.querySelector(".onboarding-banner"))'));
+await until(()=>ui('Boolean(document.querySelector(".phase8-new-tab"))'));
 await screenshot('zero-phase8-new-tab');await screenshot('zero-phase75-first-run');
-await ui('Array.from(document.querySelectorAll(".onboarding-banner button")).find(b=>b.textContent==="Dismiss").click()');
-await until(()=>ui('!document.querySelector(".onboarding-banner")'));assert.equal((await ui('window.zero.getSettings()')).onboardingDismissed,true);
+assert(await ui('!document.querySelector(".onboarding-banner,.activity,.xterm")'));
 await ui('document.querySelector("#toggle-inspector").click()');await until(()=>ui('Boolean(document.querySelector(".activity"))'));await ui('document.querySelector("#toggle-terminal").click()');await until(()=>ui('Boolean(document.querySelector(".xterm"))'));await ui('Array.from(document.querySelectorAll("button")).find(b=>b.title==="Expand workspace").click()');await ui('document.querySelector("[title=Help]").click()');await until(()=>ui('Boolean(document.querySelector(".help-workspace")&&document.querySelector(".help-steps li"))'));
 await screenshot('zero-phase75-help');
 await ui(`(()=>{const f=document.querySelector('#command-search');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(f,'data.read');f.dispatchEvent(new Event('input',{bubbles:true}));})()`);await until(()=>ui('document.querySelectorAll(".help-group article").length>0&&Array.from(document.querySelectorAll(".help-group article")).every(e=>e.textContent.includes("data.read"))'));
 const registrySpecs=await ui('window.zero.getCommands()');for(const name of ['page info','page scan','element list','extract table','data list','data preview','extension list'])assert(registrySpecs.some(c=>c.name===name&&c.min===0),name);
-await ui('Array.from(document.querySelectorAll(".help-workspace button")).find(b=>b.textContent==="Open local demo").click()');await until(async()=> (await run('page title')).data==='Bowl onboarding demo');
+assert(!registrySpecs.some(c=>c.name==='demo open'));const practice=require('./practice-fixture.cjs').createDemoServer();await ok('open '+await practice.open());practice.close();await ui('document.querySelector("[title=Browser]").click()');
 assert((await ok('extract table')).length>0);assert.equal((await ok('network status')).mode,'stopped');
-console.log('PHASE7_ONBOARDING_REGRESSION first run, persisted dismissal, reopened help, registry examples and local demo verified');
+console.log('PHASE7_ONBOARDING_REGRESSION clean startup, reopened help, registry examples and isolated fixture verified');
 await ok('open '+url);assert.equal(await ok('page title'),'Zero local demo');const page=await until(()=>webContents.getAllWebContents().find(c=>c.getURL().startsWith(url)));assert.equal(await page.executeJavaScript('typeof require'),'undefined');assert.equal(await page.executeJavaScript('typeof window.zero'),'undefined');const prefs=page.getLastWebPreferences();assert.equal(prefs.sandbox,true);assert.equal(prefs.nodeIntegration,false);assert.equal(prefs.contextIsolation,true);assert.equal(prefs.webSecurity,true);
 const outsider=new BrowserWindow({show:false,webPreferences:{preload:path.join(__dirname,'unauthorized-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}});await outsider.loadURL('data:text/html,<title>IPC negative test</title>');assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorized()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedSettings()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedClipboard()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedWorkflowLibrary()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedNetwork()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedSecurity()'),/Untrusted IPC sender/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedExtension()'),/Untrusted IPC sender/);const exactBrowserContext=await ui('window.zero.getState().then(s=>({tabId:s.active,documentId:s.tabs.find(t=>t.id===s.active).document}))');assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedPrint('+JSON.stringify(exactBrowserContext)+')'),/Main window required/);assert.match(await outsider.webContents.executeJavaScript('window.attemptUnauthorizedSiteReset('+JSON.stringify(exactBrowserContext)+')'),/Main window required/);outsider.destroy();
 diagnosticPage=page;diagnosticWindow=w;
@@ -482,6 +481,10 @@ await ok('click '+ref('Nested shadow'));await until(()=>page.executeJavaScript('
 const oldShadow=ref('Nested shadow');await ok('click "Replace shadow"');assert.equal((await run('click '+oldShadow)).ok,false,'Replaced shadow reference rejected');
 advancedRows=(await ok('page scan')).elements;
 await ok('select "Advanced country" "Japan"');assert.equal(await page.executeJavaScript('document.querySelector("#country").value'),'Japan');
+await page.executeJavaScript(`document.querySelector('#country').innerHTML='<option disabled selected>Choose</option><option>India</option><optgroup disabled label="Unavailable"><option>Skip</option></optgroup><option>Japan</option><option>Canada</option>'`);
+advancedRows=(await ok('page scan')).elements;
+await ok('select "Advanced country" "Japan"');
+assert.equal(await page.executeJavaScript('document.querySelector("#country").value'),'Japan','Keyboard selection skips disabled options and groups');
 await ok('press "Keyboard target" Enter');await until(()=>page.executeJavaScript('document.querySelector("#key-result").textContent==="true"'));
 await ok('fill "Editable note" "Updated note"');assert.equal(await page.executeJavaScript('document.querySelector("#edit").innerText'),'Updated note');
 const cleared=await run('clear "Editable note"');console.log('CONTENTEDITABLE_CLEAR',JSON.stringify({result:cleared,dom:await page.executeJavaScript('({text:document.querySelector("#edit").textContent,html:document.querySelector("#edit").innerHTML})')}));assert.equal(cleared.ok,true,JSON.stringify(cleared));assert.equal(await page.executeJavaScript('document.querySelector("#edit").textContent'),'');
@@ -494,6 +497,14 @@ const waitAdvanced=run('wait exists "Never appears" 10000');await until(async()=
 const filtered=await ok('element filter role=button visible=true');assert(filtered.total>0&&filtered.elements.every(x=>x.type==='button'&&x.visible));
 await ok('scroll bottom');assert(await page.executeJavaScript('scrollY>0'));await ok('scroll top');assert.equal(await page.executeJavaScript('scrollY'),0);
 await ok('scroll to "Bottom target"');assert(await page.executeJavaScript('scrollY>0'));await ok('scroll top');
+// A child loading a new document must not retire a main-page reference.
+const mainControl=(await ok('page scan')).elements.find(x=>x.name==='Insert delayed');
+assert(mainControl);
+const oldCatalog=await ok('frame list');
+await page.executeJavaScript('document.querySelector("#same").src="/advanced-frame.html?background=1"');
+await until(()=>page.executeJavaScript('document.querySelector("#same").contentDocument?.location.search==="?background=1"&&document.querySelector("#same").contentDocument.readyState==="complete"'));
+assert.equal((await ok('element info '+mainControl.id)).name,'Insert delayed');
+assert.equal((await run('frame select '+oldCatalog.find(x=>!x.main&&x.supported).id)).code,'STALE');
 const frameRows=await ok('frame list');console.log('PHASE3_FRAME_LIST',JSON.stringify(frameRows));
 const same=frameRows.find(f=>!f.main&&f.supported);assert(same,'Same-origin frame discovered');
 const cross=frameRows.find(f=>!f.supported);assert(cross,'Cross-origin frame reported');assert.equal((await run('frame select '+cross.id)).code,'UNSUPPORTED_FRAME');

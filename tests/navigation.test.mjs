@@ -12,10 +12,10 @@ import {
 const require = createRequire(import.meta.url),
   { defaults, settingsSchema } = require("../src/main/ipc/contracts.cjs"),
   { createStore } = require("../src/main/settings/store.cjs");
-test("fresh installs use Yandex, preserve every saved selection and repair only the invalid provider", (t) => {
+test("fresh installs use DuckDuckGo, preserve every saved selection and repair only the invalid provider", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "bowl-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  assert.equal(createStore(dir).settings().searchEngine, "yandex");
+  assert.equal(createStore(dir).settings().searchEngine, "duckduckgo");
   for (const searchEngine of [
     ...Object.keys(providers),
     undefined,
@@ -29,7 +29,7 @@ test("fresh installs use Yandex, preserve every saved selection and repair only 
     const saved = createStore(dir).settings();
     assert.equal(
       saved.searchEngine,
-      Object.hasOwn(providers, searchEngine) ? searchEngine : "yandex",
+      Object.hasOwn(providers, searchEngine) ? searchEngine : "duckduckgo",
     );
     assert.equal(saved.theme, "light");
   }
@@ -47,7 +47,7 @@ test("provider switching, single encoding and international searches", () => {
   assert.equal(promptFor("yandex"), "Search Yandex or type a URL");
   assert.equal(
     addressTarget("hello world", defaults),
-    "https://yandex.com/search/?text=hello+world",
+    "https://duckduckgo.com/?q=hello+world",
   );
   for (const searchEngine of Object.keys(providers))
     for (const value of [
@@ -80,7 +80,7 @@ test("navigation never becomes a search", () => {
     "https://example.org/path name",
   ]) {
     const url = new URL(addressTarget(v, defaults));
-    assert.notEqual(url.hostname, "yandex.com");
+    assert.notEqual(url.hostname, "duckduckgo.com");
     if (v.includes("q=one")) assert.equal(url.search, "?q=one&b=2");
   }
 });

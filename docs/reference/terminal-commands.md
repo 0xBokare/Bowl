@@ -1,5 +1,7 @@
 # Terminal command reference
 
+The console script commands refer to JavaScript drafts. For prompt-free form operations use [Scripts → Field script](../field-scripts.md) in the development workspace.
+
 Source: [main registration](../../src/main.cjs), [extension registration](../../src/main/extensions/manager.cjs) and [registry/executor](../../src/core/commands.cjs), with Phase 20 validation. **204 registered command names**, including disabled script commands. The argument ranges are extracted from source; syntax and behavior are annotated. The registered capability column is extracted from the actual source registration defaults and overrides. The live `help` command is authoritative for runtime metadata. A capability label alone is not a grant: target, role, private state, manifest, document and native approval rules still apply. For example, element highlight has page.read metadata but follows the action approval path; workflow run has page.read metadata but the validated plan has its own required capability set.
 
 ## Conventions and scope
@@ -21,7 +23,6 @@ Read-only discovery operates in the active document/selected supported same-orig
 | `forward` | 0–0 | `forward` | `browser.navigate` | Request next history entry |
 | `reload` | 0–0 | `reload` | `browser.navigate` | Request current document reload |
 | `navigation stop` | 0–0 | `navigation stop` | `browser.navigate` | Stop loading and request cancellation |
-| `demo open` | 0–0 | `demo open` | `browser.navigate` | Open fixed loopback practice page; not in private tabs |
 | `page title` | 0–0 | `page title` | `page.read` | Current document title |
 | `page url` | 0–0 | `page url` | `page.read` | Redacted current URL |
 | `page info` | 0–0 | `page info` | `page.read` | Title and redacted URL |
@@ -265,7 +266,7 @@ Read-only discovery operates in the active document/selected supported same-orig
 ## Example: local fixture
 
 ```text
-bowl > demo open
+bowl > open http://127.0.0.1:8000/
 bowl > help "page scan"
 bowl > page scan 100
 bowl > element list 0 10

@@ -15,7 +15,7 @@ def register(group, names):
         path = roots[group]/"docs"/(name+".md")
         title = next(line[2:] for line in path.read_text().splitlines() if line.startswith("# "))
         pages.append((group,path,"index.html" if not pages else group.lower()+"-"+path.stem+".html",html.escape(title)))
-register("Browser", ["alpha/"+x for x in "start install privacy tools tutorials extensions".split()]+["keyboard-shortcuts","settings","reference/terminal-commands","workflow-node-reference","extension-manifest","alpha/notes","alpha/release"])
+register("Browser", ["alpha/"+x for x in "start install privacy tools tutorials extensions".split()]+["field-scripts","sdk-field-sessions","keyboard-shortcuts","settings","reference/terminal-commands","workflow-node-reference","extension-manifest","alpha/notes","alpha/release"])
 if "SDK" in roots:
     register("SDK", ["alpha/connect","alpha/examples","api","alpha/python","alpha/javascript","alpha/typescript","event-lifecycle","diagnostics","alpha/notes"])
 offline = {p:url for _,p,url,_ in pages}

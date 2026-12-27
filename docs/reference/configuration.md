@@ -5,8 +5,9 @@ Use Settings and native layout controls. The authoritative strict settings schem
 | Key | Default | Accepted values |
 |---|---|---|
 | homepage | https://duckduckgo.com/ | HTTP(S), no credentials, max 2048 |
-| startupMode | new | new, restore |
-| searchEngine | duckduckgo | duckduckgo, google, bing |
+| startupMode | new | new, restore, home |
+| searchEngine | duckduckgo | duckduckgo, google, bing, yandex |
+| identity | default | [Browser Identity](../settings.md) for new regular tabs |
 | theme | dark | dark, light |
 | terminalFontSize | 13 | integer 11–24 |
 | inspectorVisible | true | boolean |
@@ -14,7 +15,7 @@ Use Settings and native layout controls. The authoritative strict settings schem
 | terminalHeight | 230 | integer 140–600 |
 | activityCollapsed | false | boolean |
 | rememberHistory | true | boolean |
-| onboardingDismissed | false | boolean |
+| onboardingDismissed | false | legacy boolean, ignored by New Tab |
 | defaultZoom | 1 | 0.75–2 |
 
-[Layout schema](../../src/main/browser/layout.cjs) independently stores hidden/docked/floating terminal/workspace, side, tool and bounded window geometry. Fresh layout hides both tools. Local files preserve legacy names: zero-settings.json, zero-library.json, zero-layout.json and optional zero-browser-session.json. The profile location is Electron-resolved before visible renaming; do not assume a single fixed directory. Explicit --user-data-dir allows a disposable test profile. [Privacy](../user-guide/privacy.md).
+[Layout schema](../../src/main/browser/layout.cjs) independently stores hidden, docked or detached terminal and workspace, side, tool and bounded window geometry. Fresh layout hides both tools. Local files preserve legacy names: zero-settings.json, zero-library.json, zero-layout.json and optional zero-browser-session.json. The profile location is Electron-resolved before visible renaming; do not assume a single fixed directory. Explicit --user-data-dir allows a disposable test profile. [Privacy](../user-guide/privacy.md).

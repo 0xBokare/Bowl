@@ -14,11 +14,9 @@ Use Browser menu → Workspace layout → New panel group, or the plus control i
 
 Tool membership is unique. Elements/DOM remains in the primary workspace; terminal is its own independent group. Library, Settings and Help can be docked/centered but cannot float or detach. Other auxiliary groups support edge, center, Float (overlay), and Detach. Workflow preparation or recording requested from an external group opens the primary inspector and prefills the terminal for explicit review/submission rather than granting that group main-only privileges.
 
-## Floating and detached views
+## Detach and return to dock
 
-Float in window creates a separate trusted, sandboxed WebContentsView above the real native Chromium guest, not a CSS element pretending to cover it. The view reserves no extra page area. It is clipped to the available viewport, raised on focus/tab changes, and hidden when the viewport cannot safely contain it. Drag the floating title or corner handle to commit position/size on release; arrow keys move or resize, Shift increases the step, and Escape cancels. The separate native Detach action creates a BrowserWindow. Return to dock reattaches the group; closing releases its native renderer. External group placement menus also return to the dock/center or change between embedded and detached modes. Saved native window rectangles use monitor work areas; removed-display recovery reclamps detached windows.
-
-![Native in-window floating workspace and terminal](assets/screenshots/floating-both.webp)
+Choose Detach on the workspace or terminal header for an independent window. Choose Return to dock to bring it back. Earlier in-window placements for those two surfaces reopen docked. Saved custom layouts keep their tool choices and dimensions. Auxiliary group overlays remain available.
 
 ![Independently floating auxiliary group](assets/screenshots/floating-group.webp)
 

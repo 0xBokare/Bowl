@@ -1,5 +1,7 @@
 # Scripting status
 
-**Executable JavaScript is deferred.** Scripts workspace stores and edits local drafts; syntax validation is compile-only, never evaluated. Registry includes script list, validate, status and stop for draft/status behavior. script prepare and script run explicitly reject with UNAVAILABLE. Private library access is denied. No exposed Node vm, arbitrary CDP/JS bridge or executable extension runtime.
+The development build supports a [field script](../field-scripts.md) through the trusted Scripts workspace. Run authorizes only the displayed calls on the active document. The [parser](../../src/core/field-script.cjs) converts literal arguments to workflow v2 steps. The [gateway](../../src/main/permissions/workflow-gateway.cjs) checks targets before running and binds each operation to a live control. The [permission gateway](../../src/main/permissions/authorization.cjs) consumes a single internal action at a time. External clients cannot use these approvals.
 
-Source: [draft validation](../../src/core/script-drafts.cjs), [future contract](../../src/core/script-api-contract.cjs), [store](../../src/main/settings/script-store.cjs), [library IPC](../../src/main/ipc/script-library.cjs). [Isolation ADR](../adr-0001-script-runtime.md) · [Editor](../script-editor.md).
+General JavaScript execution remains disabled. The console commands `script status`, `script stop`, `script prepare` and `script run` describe the deferred JavaScript runtime. Use the Field script panel's **Stop** button to cancel field calls. Local draft validation only checks syntax.
+
+[Draft validation](../../src/core/script-drafts.cjs) · [Library IPC](../../src/main/ipc/script-library.cjs) · [Isolation decision](../adr-0001-script-runtime.md) · [Editor](../script-editor.md)

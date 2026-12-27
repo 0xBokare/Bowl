@@ -83,7 +83,7 @@ function createAdapter({workflowStore,gateway,tabs,current,isActive,isClosing,ex
      throw error('OPERATION_TIMEOUT');
     }
     if(spec.kind==='mutation'){const actual=await live();if(!actual.visible||!actual.enabled)throw error('ELEMENT_NOT_INTERACTABLE');}
-    if(spec.kind==='mutation')t.protocolReview={signal,label,method,ref:p.ref,name:safeRow(row).name,value:p.value,check};
+    if(spec.kind==='mutation')t.protocolReview={signal,label,method,ref:p.ref,name:safeRow(row).name,value:p.value,check,client:scope,field:row};
    }
    if(method==='page.scroll')t.protocolReview={signal,label,method,direction:p.direction,check};
    if(method==='element.highlight')t.protocolReview={signal,label,method,ref:p.ref,name:safeRow(ref(t,scope,p.ref)).name,check};

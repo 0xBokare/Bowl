@@ -2,6 +2,12 @@
 const {randomUUID}=require('node:crypto');
 const {CommandError}=require('./commands.cjs');
 const selector='input:not([type=hidden]),textarea,button,a[href],select,form,[contenteditable]:not([contenteditable=false]),[role=button],[role=checkbox],[role=textbox],[role=radio],[role=combobox],[role=link],[role=switch],[role=menuitem],[role=tab],[role=slider],[role=spinbutton],[role=listbox],[role=option]';
+// Native field calls never target links or buttons. Keep the same candidate
+// set for listing, preflight, lookup and the final identity check.
+const fieldSelector='input:not([type=hidden]),textarea,select,[role=checkbox],[role=textbox],[role=combobox]';
+function selectorFor(tab,signal){
+ return signal&&tab.fieldScriptSignal===signal?fieldSelector:selector;
+}
 // Runs only in a fixed isolated world. Walk at most 12,000 elements and open roots.
 function discover(selector,limit){
  const roots=[document],rows=[];let visited=0,rootLimit=false;
@@ -26,6 +32,8 @@ async function frames(t,doc,signal,send){
  const d=t.view.webContents.debugger;if(!d.isAttached())d.attach('1.3');
  await send(t,doc,signal,'Page.enable');
  const {frameTree}=await send(t,doc,signal,'Page.getFrameTree');
+ // send() checks the document before and after the CDP request.
+ t.inspectionRoot={document:doc,id:frameTree.frame.id};
  return flatten(frameTree,frameTree.frame.securityOrigin);
 }
 async function listFrames(t,doc,signal,send){
@@ -55,4 +63,4 @@ async function resolveFrame(t,doc,signal,send){
  return row;
 }
 function resetFrame(t){t.frameSelection=null;t.frameCatalog=null;t.refs.begin();return {selected:'main'};}
-module.exports={selector,discover,flatten,listFrames,selectFrame,resolveFrame,resetFrame};
+module.exports={selector,selectorFor,discover,flatten,listFrames,selectFrame,resolveFrame,resetFrame};

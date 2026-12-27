@@ -1,5 +1,19 @@
 # Testing
 
+## Field script regression checks
+
+Run the following after installing browser dependencies.
+
+```bash
+node --test tests/field-script.test.cjs tests/field-session.test.cjs tests/phase15.test.cjs tests/workflows.test.cjs
+```
+
+Use a disposable normal profile for the [Selenium walkthrough](field-scripts.md). Verify the actual input, checkbox and selected option after each change. The field editor must finish without a native permission dialog. For a negative test, add a final call targeting a missing field. Preflight must reject the entire script before the first change. Repeat with a duplicate name and more than 12 calls on a controlled fixture. Test Stop during a paced run, then check that a new run works.
+
+The [dedicated QA branch](https://github.com/0xBokare/Bowl/tree/qa/live-browser-review-20261226) contains the public-site suite and native workspace recording. Check the run revision, prompt count, completed checks and blocked pages independently. A missing public fixture does not demonstrate compatibility. The SDK approval tests use a separate client and deliberately exercise native dialogs.
+
+## Historical results
+
 Original CI run 49501946410 passed four unit cases and unpacked build. Phase 2 tests: reference scope, ambiguity, navigation, validation, permission denial, cancellation, timeout; Electron harness opens local HTTP fixture, checks rendering, input, extraction, stale IDs, tabs, private session, cooperative cancellation while waiting for a disabled element, and bounds. No successful execution claimed until candidate CI completes. `npm test`; `xvfb-run -a npm run test:desktop`. Cross-origin frames, malicious IPC attempts, actual resize geometry, trusted event details and real cancellation need further integration coverage.
 
 CI run [49511645426](https://github.com/0xBokare/zero-brouser/actions/runs/49511645426) passed syntax checks and all 10 unit tests. Desktop launch failed before assertions: Chromium's SUID sandbox helper was not root-owned/mode 4755. Subsequent CI config prepares the helper on the disposable Linux runner; no sandbox-disabling flag is used. Packaging was skipped in that run.

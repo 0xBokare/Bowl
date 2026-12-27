@@ -43,7 +43,7 @@
 | [src/main/browser/shutdown.cjs](../../src/main/browser/shutdown.cjs) | Drain/dispose targets | tabs/executor → confirmed teardown | main; native/soak |
 | [src/main/settings/store.cjs](../../src/main/settings/store.cjs) | Atomic bounded local settings/history/bookmarks | validated data → files | main/IPC; profile regression |
 | [src/main/safe-export.cjs](../../src/main/safe-export.cjs) | Reviewed atomic file export | native selected path and payload → file | dataset/network/security; export tests |
-| [src/main/onboarding-demo.cjs](../../src/main/onboarding-demo.cjs) | Fixed synthetic loopback practice server | explicit demo request → local page | main; desktop |
+| [tests/practice-fixture.cjs](../../tests/practice-fixture.cjs) | Fixed synthetic loopback practice server | test-only listener → local page | main; desktop |
 
 ## Command engine, data and automation
 

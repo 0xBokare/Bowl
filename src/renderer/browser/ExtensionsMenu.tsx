@@ -12,6 +12,7 @@ const entries = z.object({
 });
 export type Shortcut = { id: string; name: string };
 export function ExtensionsMenu({
+  selected,
   tabId,
   documentId,
   close,
@@ -19,6 +20,7 @@ export function ExtensionsMenu({
   pins,
   pin,
 }: {
+  selected?: string;
   tabId: number;
   documentId: string;
   close: () => void;
@@ -26,6 +28,23 @@ export function ExtensionsMenu({
   pins: Shortcut[];
   pin: (entry: Shortcut) => void;
 }) {
+  const [review,plan]=useState<{command:string;summary:string}>();
+  const [status,report]=useState('');
+  const [busy,lock]=useState(false);
+  async function run(line:string,prepare:boolean){
+    lock(true);plan(undefined);report('');
+    try{
+      const r=resultSchema.parse(await window.zero.command(line,{tabId,documentId}));
+      if(!r.ok||r.tabId!==tabId||r.documentId!==documentId)throw Error();
+      if(prepare){
+        const {command,approvalRequired,...details}=z.object({command:z.string(),approvalRequired:z.literal(true)}).passthrough().parse(r.data);
+        const review=z.object({origin:z.string(),extensionName:z.string(),version:z.string(),capabilities:z.array(z.string()),steps:z.array(z.object({action:z.string()}).passthrough()),deadlineMs:z.number(),warning:z.string()}).parse(details);
+        const actions=review.steps.map(({action,...args},i)=>[i+1+'.',action,...Object.entries(args).map(([k,v])=>k+' = '+v)].join(' '));
+        plan({command,summary:[review.extensionName+' '+review.version,review.origin,review.capabilities.join(', '),...actions,'Time limit '+review.deadlineMs/1000+' s',review.warning].join('\n')});
+      }else report('Extension completed. Open Extensions to inspect the result.');
+    }catch{report('Unavailable. Check the page, extension status and permissions in Extensions.');}
+    finally{lock(false);}
+  }
   const root = useRef<HTMLElement>(null);
   const [data, set] = useState<z.infer<typeof entries> | null>(null),
     [error, fail] = useState(false);
@@ -48,7 +67,9 @@ export function ExtensionsMenu({
         const r = resultSchema.parse(raw);
         if (!r.ok || r.tabId !== tabId || r.documentId !== documentId)
           throw Error();
-        set(entries.parse(r.data));
+        const list=entries.parse(r.data);set(list);
+        if(selected&&list.installed.some(v=>v.enabled&&v.manifest.id===selected))void run('extension prepare '+selected,true);
+        else if(selected)report('This shortcut is unavailable. Check Extensions.');
       })
       .catch(() => {
         if (live) fail(true);
@@ -80,7 +101,11 @@ export function ExtensionsMenu({
           ×
         </button>
       </header>
-      {error
+      <div role="status">{busy?'Working…':status}</div>
+      {review&&<section><strong>Review extension action</strong><pre>{review.summary}</pre>
+        <button onClick={()=>void run(review.command,false)}>Confirm reviewed action</button>
+        <button onClick={close}>Cancel</button></section>}
+      {!review&&(error
         ? "Extension list unavailable. Check the active tab."
         : !data
           ? "Loading…"
@@ -90,7 +115,8 @@ export function ExtensionsMenu({
                 const pinned = pins.some((p) => p.id === manifest.id);
                 return (
                   <div key={manifest.id}>
-                    <button onClick={() => open(manifest.id)}>
+                    <button disabled={busy||!enabled||compatibility==='quarantined'} title="Review extension action" onClick={() => void run('extension prepare '+manifest.id,true)}>
+                      <span aria-hidden="true" className="extension-initial">{manifest.name[0]}</span>
                       {manifest.name}
                     </button>
                     <span>
@@ -109,7 +135,7 @@ export function ExtensionsMenu({
                     </button>
                   </div>
                 );
-              })}
+              }))}
     </section>
   );
 }

@@ -12,7 +12,9 @@ import type {
   ExpectedContext,
   SiteInfo,
 } from "../../shared/contracts";
+import { Identity } from './Identity';
 export function SettingsPanel({
+  currentIdentity,
   open,
   expanded,
   dock,
@@ -27,6 +29,7 @@ export function SettingsPanel({
   setPreset,
   context,
 }: {
+  currentIdentity?: import('../../shared/contracts').BrowserTab['identity'];
   open: (tool: Tool) => void;
   expanded: boolean;
   dock: () => void;
@@ -220,6 +223,7 @@ export function SettingsPanel({
     ),
     privacy: (
       <>
+        <Identity current={currentIdentity} settings={settings} save={save} />
         {toggle("rememberHistory", "Remember future browsing history")}
         <p>
           Private tabs skip history. Use Library to clear history and HTTP cache
@@ -307,7 +311,7 @@ export function SettingsPanel({
           type="button"
           onClick={() => update("searchEngine", defaultProvider)}
         >
-          Reset search to Yandex
+          Reset search to DuckDuckGo
         </button>
       </>
     ),

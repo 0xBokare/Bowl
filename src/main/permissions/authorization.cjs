@@ -3,9 +3,19 @@ const {guard,CommandError}=require('../../core/commands.cjs');
 const classes=['focus','hover','scroll'];
 const sessionClass=verb=>verb.startsWith('scroll ')?'scroll':verb;
 function createAuthorization({dialog,getWindow,isActive,now=Date.now,onChanged=()=>{}}){
+ // A tab owns at most one short-lived grant. Never retain field values.
+ const fields=new WeakMap();
+ function fieldGroup(row){
+  if(!row||row.sensitive||row.protocolRestrictedName||row.frameDepth!==0||
+     !Number.isSafeInteger(row.backendNodeId)||row.backendNodeId<1)return null;
+  if(row.tag==='input'&&['','text','search'].includes(row.inputType))return 'focus hover fill clear';
+  if(row.tag==='input'&&row.inputType==='checkbox')return 'check uncheck';
+  if(row.tag==='select'&&row.supportedActions?.includes('select'))return 'select';
+  return null;
+ }
  const fixtureScopes=new Set(),sessions=new WeakMap(),epochs=new WeakMap();
  function authorizeFixture(origin){const u=new URL(origin);if(u.protocol!=='http:'||u.hostname!=='127.0.0.1'||u.origin!==origin)throw Error('Invalid test scope');fixtureScopes.add(origin);}
- const revoke=tab=>{const r=sessions.get(tab);if(r?.timer)clearTimeout(r.timer);sessions.delete(tab);epochs.set(tab,(epochs.get(tab)||0)+1);};
+ const revoke=tab=>{fields.delete(tab);const r=sessions.get(tab);if(r?.timer)clearTimeout(r.timer);sessions.delete(tab);epochs.set(tab,(epochs.get(tab)||0)+1);};
  function scope(tab,frameOrigin,frameId,frameDocument){const origin=new URL(tab.view.webContents.getURL()).origin;return {epoch:epochs.get(tab)||0,tabId:tab.id,document:tab.refs.document,origin,frameOrigin:frameOrigin||origin,frameId:frameId||null,frameDocument:frameDocument||null};}
  const same=(a,b)=>['epoch','tabId','document','origin','frameOrigin','frameId','frameDocument'].every(k=>a[k]===b[k]);
  function valid(tab,record){return !!record&&!tab.private&&isActive(tab.id)&&(!tab.isInteractive||tab.isInteractive())&&record.expires>now()&&record.remaining>0&&same(record,scope(tab,record.frameOrigin,record.frameId,record.frameDocument));}
@@ -13,7 +23,48 @@ function createAuthorization({dialog,getWindow,isActive,now=Date.now,onChanged=(
  async function approve(tab,verb,signal,frameOrigin,frameId,frameDocument){
   guard(signal);if(!isActive(tab.id)||tab.isInteractive&&!tab.isInteractive())throw new CommandError('DENIED','Active tab changed');
   let current=scope(tab,frameOrigin,frameId,frameDocument);
-  const external=tab.protocolReview;if(external&&external.signal===signal){external.check();if(current.frameOrigin!==current.origin)throw new CommandError('DENIED','Cross-origin interaction is unavailable');const detail='Unverified client: '+external.label+'\nTab '+tab.id+' · '+current.origin+'\n'+external.method+' '+(external.ref||external.direction||'')+'\nElement: '+(external.name||'not applicable')+(external.value!==undefined?'\nValue: '+JSON.stringify(external.value):'')+'\nOne reviewed operation only. Dispatched effects cannot be reversed.';const response=await dialog.showMessageBox(getWindow(),{signal,type:'warning',title:'Bowl external automation',message:'Allow external application operation?',detail,buttons:['Deny','Allow once'],defaultId:0,cancelId:0});guard(signal);external.check();if(response.response!==1||!same(current,scope(tab,frameOrigin,frameId,frameDocument)))throw new CommandError('DENIED','Action not approved or page changed');return;}
+  if(tab.fieldCall){
+   const call=tab.fieldCall;
+   delete tab.fieldCall;
+   if(call.signal!==signal||call.verb!==verb||tab.workflowTarget?.id!==call.id||
+      tab.private||tab.protocolReview||current.document!==call.document||
+      current.origin!==call.origin||current.frameOrigin!==current.origin)
+    throw new CommandError('DENIED','Field script scope changed');
+   return;
+  }
+  const external=tab.protocolReview;
+  if(external&&external.signal===signal){
+   external.check();
+   if(current.frameOrigin!==current.origin)throw new CommandError('DENIED','Cross-origin interaction is unavailable');
+   const {field,client}=external;
+   const group=fieldGroup(field);
+   const eligible=!!(group&&client&&client.tab===tab&&!tab.private&&frameId&&frameDocument&&
+    field.frameId===frameId&&field.frameDocument===frameDocument&&field.id===external.ref&&
+    external.method==='element.'+verb&&group.split(' ').includes(verb));
+   const prior=client&&fields.get(tab);
+   if(prior&&prior.owner.deref()===client&&eligible&&prior.group===group&&prior.node===field.backendNodeId&&
+      prior.name===field.name&&prior.type===field.inputType&&prior.expires>now()&&
+      prior.remaining>0&&same(prior,current)){
+    prior.remaining--;
+    return;
+   }
+   fields.delete(tab);
+   const detail=['Unverified client: '+external.label,'Tab '+tab.id+' · '+current.origin,
+    external.method+' '+(external.ref||external.direction||''),
+    'Element: '+(external.name||'not applicable'),
+    ...(external.value===undefined?[]:['Value: '+JSON.stringify(external.value)]),
+    eligible?'Allow field permits '+group.split(' ').join(', ')+' on this control only, including different values. Up to 12 actions in 60 seconds on this document. Page events may send data. Revoke the client to stop.':'One reviewed operation only. Dispatched effects cannot be reversed.'
+   ].join('\n');
+   const response=await dialog.showMessageBox(getWindow(),{signal,type:'warning',title:'Bowl external automation',
+    message:'Allow external application operation?',detail,
+    buttons:eligible?['Deny','Allow once','Allow field (60s)']:['Deny','Allow once'],defaultId:0,cancelId:0});
+   guard(signal);external.check();
+   if(!(response.response===1||eligible&&response.response===2)||!same(current,scope(tab,frameOrigin,frameId,frameDocument)))
+    throw new CommandError('DENIED','Action not approved or page changed');
+   if(response.response===2)fields.set(tab,{owner:new WeakRef(client),...current,node:field.backendNodeId,group,
+    name:field.name,type:field.inputType,expires:now()+60000,remaining:11});
+   return;
+  }
   if(verb==='highlight')return;
   if(current.frameOrigin!==current.origin)throw new CommandError('UNSUPPORTED_FRAME','Cross-origin interaction is unavailable');
   if(fixtureScopes.has(current.origin))return;

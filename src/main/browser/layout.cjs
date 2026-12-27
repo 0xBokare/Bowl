@@ -16,9 +16,17 @@ const defaults={schemaVersion:1,workspace:'hidden',terminal:'hidden',side:'right
 const presets={browser:{...defaults},developer:{...defaults,workspace:'docked',terminal:'docked',preset:'developer'},security:{...defaults,workspace:'docked',terminal:'docked',tool:'network',preset:'security'},automation:{...defaults,workspace:'docked',terminal:'docked',tool:'workflows',preset:'automation'}};
 const action=z.discriminatedUnion('action',[z.strictObject({action:z.literal('mode'),kind:z.enum(['workspace','terminal']),mode}),z.strictObject({action:z.literal('overlay-geometry'),kind:z.enum(['workspace','terminal']),dx:z.number().int().min(-4000).max(4000),dy:z.number().int().min(-4000).max(4000),dw:z.number().int().min(-1600).max(1600),dh:z.number().int().min(-1200).max(1200)}),z.strictObject({action:z.literal('side'),side:edge}),z.strictObject({action:z.literal('terminal-side'),side:z.enum(['left','right','top','bottom','center'])}),z.strictObject({action:z.literal('preset'),preset:z.enum(['browser','developer','security','automation'])}),z.strictObject({action:z.literal('tool'),tool}),z.strictObject({action:z.literal('save-custom')}),z.strictObject({action:z.literal('restore-custom')}),z.strictObject({action:z.literal('reset')}),...groupActions]);
 function constrain(r,area){const width=Math.min(area.width,Math.max(300,r.width)),height=Math.min(area.height,Math.max(200,r.height));return {width,height,x:Math.max(area.x,Math.min(r.x,area.x+area.width-width)),y:Math.max(area.y,Math.min(r.y,area.y+area.height-height))};}
+// Legacy primary overlays return to their docks. Group overlays are independent.
+function migratePrimary(value){
+ for(const placement of [value,value.savedCustom]){
+  if(!placement)continue;
+  for(const key of ['workspace','terminal'])if(placement[key]==='overlay')placement[key]='docked';
+ }
+ return value;
+}
 function createLayout({root,win,BrowserWindow,WebContentsView,screen,preload,html,changed,onWindow=()=>{},onTerminalClose=()=>false,readDimensions=()=>({workspaceSize:320,terminalSize:230}),writeDimensions=()=>{}}){
  const file=path.join(root,'zero-layout.json'),windows=new Map();let value={...defaults},closing=false,viewport=null;
- try{if(fs.statSync(file).size<16384)value=schema.parse(JSON.parse(fs.readFileSync(file,'utf8')));}catch{}
+ try{if(fs.statSync(file).size<16384)value=migratePrimary(schema.parse(JSON.parse(fs.readFileSync(file,'utf8'))));}catch{}
  function persist(){const temp=file+'.'+randomUUID()+'.tmp';try{fs.writeFileSync(temp,JSON.stringify(value),{mode:0o600,flag:'wx'});fs.renameSync(temp,file);}finally{try{fs.unlinkSync(temp);}catch{}}}
  function role(event){for(const [kind,w] of windows)if(!w.isDestroyed()&&event.sender===w.webContents&&event.senderFrame===w.webContents.mainFrame)return kind;return null;}
  function overlayArea(){const [width,height]=win.getContentSize();const a=viewport||{x:0,y:72,width,height:Math.max(0,height-72)};return {x:Math.min(a.x,width),y:Math.min(a.y,height),width:Math.max(0,Math.min(a.width,width-a.x)),height:Math.max(0,Math.min(a.height,height-a.y))};}
@@ -47,4 +55,4 @@ function createLayout({root,win,BrowserWindow,WebContentsView,screen,preload,htm
  function visible(kind){const w=windows.get(kind);return !!w&&!w.isDestroyed()&&w.isVisible()&&!w.isMinimized();}
  return {snapshot:()=>structuredClone(value),role,visible,apply,restore,broadcast,shutdown,windows,raiseOverlays,setViewport,groupToolVisible:(role,tool)=>groupFor(role)?.active===tool&&visible(role)};
 }
-module.exports={createLayout,constrain,schema,defaults,action};
+module.exports={migratePrimary,createLayout,constrain,schema,defaults,action};

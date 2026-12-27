@@ -1,6 +1,6 @@
 {
-  "yandex": {"name":"Yandex","base":"https://yandex.com/search/","parameter":"text"},
-  "google": {"name":"Google","base":"https://www.google.com/search","parameter":"q"},
   "duckduckgo": {"name":"DuckDuckGo","base":"https://duckduckgo.com/","parameter":"q"},
+  "google": {"name":"Google","base":"https://www.google.com/search","parameter":"q"},
+  "yandex": {"name":"Yandex","base":"https://yandex.com/search/","parameter":"text"},
   "bing": {"name":"Bing","base":"https://www.bing.com/search","parameter":"q"}
 }

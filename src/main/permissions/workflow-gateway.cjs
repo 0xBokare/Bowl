@@ -16,6 +16,52 @@ function createGateway({executor,store,isActive,state,extensionStore,confirmExte
   const input=store.get(id),p=workflow.consume(tab,id,token,input);
   checkTarget(tab,p.workflow.origin,tab.refs.document,p.workflow.version===1&&p.workflow.steps[0].action==='open',isActive);
   integration.preflight(extensionStore,p.workflow);
+  return executePlan(tab,id,p,signal);
+ }
+ async function fields(tab,request){
+  const {compileFields,control}=require('../../core/field-script.cjs');
+  const doc=tab.refs.document,origin=request.origin;
+  const check=()=>checkTarget(tab,origin,doc,false,isActive);
+  check();
+  if(executor.jobs.size||executor.recoveries.size||tab.protocolReview||tab.workflowClient)throw new CommandError('BUSY','Finish the active operation');
+  const job={name:'workflow run',controller:new AbortController(),operationId:require('node:crypto').randomUUID()};
+  const signal=job.controller.signal;
+  executor.jobs.set(tab.id,job);
+  tab.fieldScriptSignal=signal;
+  const expiry=setTimeout(()=>job.controller.abort(),60000);
+  try{
+   const compiled=request.action==='runFields'?compileFields(request.source,origin):null;
+   const elements=require('../../core/elements.cjs');
+   const rows=await elements.candidates(tab,doc,signal,500);
+   check();guard(signal);
+   if(rows.truncated)throw new CommandError('DISCOVERY_LIMIT','Incomplete field scan');
+   const unique=new Map();
+   for(const row of rows)unique.set(row.name,unique.has(row.name)?null:row);
+   if(!compiled)return {fields:[...unique.values()].flatMap(row=>control(row).map(action=>({name:row.name,action})))};
+   const calls=compiled.calls.map(call=>{
+    const row=unique.get(call.name);
+    if(!control(row).includes(call.action))throw new CommandError('DENIED','Missing, ambiguous or unsupported field');
+    return {...call,node:row.backendNodeId,frame:row.frameDocument};
+   });
+   // Validate every label before the first write. Recheck on dispatch too.
+   for(const call of calls){
+    if(call.action!=='select')continue;
+    const option=await elements.withNode(tab,unique.get(call.name),doc,signal,
+     id=>elements.call(tab,doc,signal,id,elements.optionPlan,[call.value]));
+    check();guard(signal);
+    if(!option)throw new CommandError('INVALID_SCRIPT','Check the dropdown label. Choose one unique, enabled option.');
+   }
+   const count=calls.length;
+   await executePlan(tab,job.operationId,compiled.plan,signal,calls,request.slow);
+   if(calls.length)throw new CommandError('DENIED','Incomplete script');
+   return {completed:count};
+  }finally{
+   clearTimeout(expiry);delete tab.fieldCall;delete tab.fieldScriptSignal;
+   if(executor.jobs.get(tab.id)===job)executor.jobs.delete(tab.id);
+   state();
+  }
+ }
+ async function executePlan(tab,id,p,signal,calls,slow){
   const job=executor.jobs.get(tab.id);
   if(!job||job.name!=='workflow run'||job.controller.signal!==signal)throw new CommandError('DENIED','Workflow must own the active executor lock');
   if([...executor.jobs.values()].some(j=>j!==job&&j.name==='workflow run'))throw new CommandError('BUSY','Another workflow is running');
@@ -28,7 +74,7 @@ function createGateway({executor,store,isActive,state,extensionStore,confirmExte
     return integration.authorize(extensionStore,step,confirmExtension,p.workflow.origin,signal);
    },
    finalize:()=>commitDataset(tab,job,signal),
-   progress:value=>{tab.workflowStatus={...value,workflowId:id};state();},
+   pace:slow?850:100,progress:value=>{tab.workflowStatus={...value,workflowId:id};state();},
    invoke:async(op,s,caps)=>{
     guard(s);
     if(tab.protocolReview?.signal===s){
@@ -40,9 +86,17 @@ function createGateway({executor,store,isActive,state,extensionStore,confirmExte
     }
     if(!caps.includes(op.cap))throw new CommandError('DENIED','Workflow capability denied');
     if(op.name.startsWith('data ')&&currentDataset(tab,job).origin!==p.workflow.origin)throw new CommandError('DENIED','Dataset is outside the authorized origin');
+    if(calls&&op.name!=='locator find'){
+     const call=calls.shift(),row=tab.refs.resolve(op.args[0]);
+     if(!call||call.action!==op.name||call.value!==op.args[1]||call.name!==row.name||
+        call.node!==row.backendNodeId||call.frame!==row.frameDocument||
+        !require('../../core/field-script.cjs').control(row).includes(op.name))
+      throw new CommandError('STALE','Script target changed');
+     tab.fieldCall={signal,verb:op.name,id:op.args[0],document:tab.refs.document,origin:p.workflow.origin};
+    }
     job.allowNavigation=Boolean(op.navigation);
     try{return await executor.invoke(tab,op.name,op.args,s,caps);}
-    finally{job.allowNavigation=false;}
+    finally{delete tab.fieldCall;job.allowNavigation=false;}
    }
   });if(status.status!=='completed')throw new CommandError('DENIED','Workflow did not complete');return status;}finally{clearTimeout(timer);job.datasetStage=null;job.datasetOwner=null;tab.workflowScope=null;job.allowNavigation=false;state();}
  }
@@ -52,6 +106,6 @@ function createGateway({executor,store,isActive,state,extensionStore,confirmExte
   let origin;try{origin=new URL(url).origin;}catch{return false;}
   return job?.name==='workflow run'&&job.allowNavigation===true&&origin===tab.workflowScope.origin;
  }
- return {prepare,run,navigationAllowed};
+ return {prepare,run,fields,navigationAllowed};
 }
 module.exports={createGateway,checkTarget};

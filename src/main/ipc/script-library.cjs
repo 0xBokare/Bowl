@@ -6,11 +6,13 @@ const {requireContext}=require('./contracts.cjs');
 const {safeExport}=require('../safe-export.cjs');
 const id=z.string().uuid();
 const request=z.discriminatedUnion('action',[
+ z.strictObject({action:z.literal('findFields'),origin:z.string().max(512)}),
+ z.strictObject({action:z.literal('runFields'),origin:z.string().max(512),source:z.string().min(1).max(4096),slow:z.boolean()}),
  z.strictObject({action:z.literal('list')}),z.strictObject({action:z.literal('save'),id:id.nullable(),script:z.unknown()}),
  z.strictObject({action:z.literal('validate'),script:z.unknown()}),z.strictObject({action:z.literal('delete'),id}),
  z.strictObject({action:z.literal('import')}),z.strictObject({action:z.literal('export'),id})
 ]);
-function registerScriptLibrary({ipcMain,win,getDialogWindow=()=>win,requireExpected=()=>false,dialog,executor,current,store,isTrusted}){
+function registerScriptLibrary({gateway,ipcMain,win,getDialogWindow=()=>win,requireExpected=()=>false,dialog,executor,current,store,isTrusted}){
  let pending=false;
  ipcMain.handle('zero:script-library',async(e,input,expected)=>{
   if(!isTrusted(e))throw Error('Untrusted IPC sender');if(requireExpected(e)&&!expected)throw Error('Tool library requires document context');
@@ -19,6 +21,11 @@ function registerScriptLibrary({ipcMain,win,getDialogWindow=()=>win,requireExpec
   check();if(req.action==='list')return store.list();
   if(req.action==='validate')return syntaxCheck(req.script);
   if(executor.jobs.size||executor.recoveries.size||pending)throw Error('Finish current operation before changing script library');
+  if(req.action==='findFields'||req.action==='runFields'){
+   if(!expected||!getDialogWindow()?.isFocused())throw Error('Focus the script workspace');
+   try{return await gateway.fields(tab,req);}
+   catch(error){return {error:error.code==='INVALID_SCRIPT'?error.message:'Stopped: '+(error.code||'unavailable')+'. Check the active page and exact field names.'};}
+  }
   if(req.action==='save')return store.save(req.id,req.script);
   if(req.action==='delete')return store.remove(req.id);
   pending=true;

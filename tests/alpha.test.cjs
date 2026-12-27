@@ -83,3 +83,20 @@ test("symbolic profile entries are never followed", (t) => {
   assert(createStore(dir).settingsLocked());
   assert(fs.lstatSync(file).isSymbolicLink());
 });
+test("restore reserves room for late active and pinned roots without reordering", () => {
+  const tabs = Array.from({ length: 12 }, (_, id) => ({
+    id,
+    url: `https://x${id}.test/`,
+    pinned: id === 10,
+  }));
+  const saved = schema.parse(makeRecord(tabs, 11));
+  assert.deepEqual(saved.tabs, [...tabs.slice(0, 8), ...tabs.slice(10)].map(t => t.url));
+  assert.equal(saved.active, 9);
+  assert.deepEqual(saved.pinned, [8]);
+  for (const tab of tabs) tab.pinned = tab.id !== 11;
+  assert.equal(makeRecord(tabs, 11).tabs[9], tabs[11].url);
+  tabs[11].private = true;
+  tabs[10].url += "?key=excluded";
+  assert.deepEqual(makeRecord(tabs, 11).tabs, tabs.slice(0, 10).map(t => t.url));
+  assert.equal(makeRecord(tabs, 11).active, 0);
+});

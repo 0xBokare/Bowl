@@ -1,10 +1,10 @@
 # Use the developer workspace
 
-Ctrl+Shift+E opens the workspace. Dock beside a page for picking or pairing. Use panel groups for a split view, float a tool over the page or detach it into a native tool window. Save drafts before changing windows. Hide tools to return to browsing.
+Ctrl+Shift+E opens the workspace. Dock beside a page for picking or pairing. Use panel groups for a split view. Choose Detach for an independent tool window. Save drafts before changing windows. Hide tools to return to browsing.
 
 ## Bowl Console
 
-Ctrl+backtick opens the terminal. Choose Bowl Console, then type the text after `bowl >`. Start with help, follow completion suggestions, quote arguments containing spaces and reuse only IDs from the current document. For example, on the local demo run these commands separately.
+Ctrl+backtick opens the terminal. Choose Bowl Console, then type the text after `bowl >`. Start with help, follow completion suggestions, quote arguments containing spaces and reuse only IDs from the current document. For example, on your own local test page run these commands separately.
 
 ```text
 bowl > help

@@ -5,6 +5,8 @@ on:
       - docs/phase21-progress.md
       - docs/phase20-progress.md
       - tests/alpha.test.cjs
+      - src/core/elements.cjs
+      - src/core/field-script.cjs
       - package.json
       - package-lock.json
       - src/main/sessions/security.cjs

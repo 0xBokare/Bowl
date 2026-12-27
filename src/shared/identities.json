@@ -1,0 +1,10 @@
+{
+  "default": "Chromium (actual engine)",
+  "bowl": "Bowl (native)",
+  "chrome": "Google Chrome (simulation)",
+  "edge": "Microsoft Edge (simulation)",
+  "firefox": "Mozilla Firefox 128 ESR (simulation)",
+  "safari": "Safari 17.5 (simulation)",
+  "opera": "Opera 110 (simulation)",
+  "custom": "Custom User-Agent"
+}

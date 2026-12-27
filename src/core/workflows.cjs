@@ -140,7 +140,7 @@ async function execute(p,tab,signal,host){
  try{
    const invoke=async(op,allowInitialNavigation=false)=>{
     checkpoint();if(state.operations>=MAX_OPERATIONS)throw new CommandError('LIMIT','Workflow operation limit exceeded');
-    if(state.operations)await pause(signal,100);
+    if(state.operations)await pause(signal,host.pace||100);
     checkpoint();host.check(tab,p.workflow.origin,document,Boolean(op.navigation)&&allowInitialNavigation);
     state.operations++;
     const result=await host.invoke(op,signal,p.capabilities);

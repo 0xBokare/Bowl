@@ -184,14 +184,6 @@ export function NewTab({
       </div>
       {!privateTab && (
         <footer>
-          {!settings.onboardingDismissed && (
-            <div className="onboarding-banner">
-              <span>New to Bowl?</span>
-              <button onClick={() => update("onboardingDismissed", true)}>
-                Dismiss
-              </button>
-            </div>
-          )}
           <button onClick={customize}>Customize Bowl</button>
         </footer>
       )}

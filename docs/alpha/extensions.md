@@ -14,7 +14,7 @@ Open the JSON. Inspect its local dotted ID, name, description, author, category,
 
 ## Install and test
 
-Open the local demo. In Extensions enable Developer mode, choose New project and inspect the manifest or edit operation properties. Validate and save. Select Install local JSON and review the requested access. Enable separately. Review installed test requires a matching enabled definition. Inspect Result preview. Stop extension to cancel pending work.
+Open a local test page you control. In Extensions enable Developer mode, choose New project and inspect the manifest or edit operation properties. Validate and save. Select Install local JSON and review the requested access. Enable separately. Review installed test requires a matching enabled definition. Inspect Result preview. Stop extension to cancel pending work.
 
 ## Try the supplied readers
 

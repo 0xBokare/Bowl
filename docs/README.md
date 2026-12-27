@@ -19,6 +19,7 @@ Start with [Alpha 1 installation](alpha/install.md), [first steps](alpha/start.m
 | [Browser interface](user-guide/browser-interface.md) | Tabs, menus, address bar and workspaces |
 | [Adaptive workspace](workspace-layout.md) | Dock, split, group, float, detach and restore panels |
 | [Terminal](user-guide/terminal.md) | Input, help, shortcuts and cancellation |
+| [Field scripts](field-scripts.md) | Find fields, run without popups and troubleshoot unsupported controls on development builds |
 | [Automation](user-guide/automation.md) | Discovery, targeting and approvals |
 | [Workflows](user-guide/workflows.md) | Save, validate, review, execute and record |
 | [Data extraction](user-guide/data-extraction.md) | Bounded datasets and reviewed exports |
