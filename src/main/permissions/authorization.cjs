@@ -23,6 +23,15 @@ function createAuthorization({dialog,getWindow,isActive,now=Date.now,onChanged=(
  async function approve(tab,verb,signal,frameOrigin,frameId,frameDocument){
   guard(signal);if(!isActive(tab.id)||tab.isInteractive&&!tab.isInteractive())throw new CommandError('DENIED','Active tab changed');
   let current=scope(tab,frameOrigin,frameId,frameDocument);
+  if(tab.fieldCall){
+   const call=tab.fieldCall;
+   delete tab.fieldCall;
+   if(call.signal!==signal||call.verb!==verb||tab.workflowTarget?.id!==call.id||
+      tab.private||tab.protocolReview||current.document!==call.document||
+      current.origin!==call.origin||current.frameOrigin!==current.origin)
+    throw new CommandError('DENIED','Field script scope changed');
+   return;
+  }
   const external=tab.protocolReview;
   if(external&&external.signal===signal){
    external.check();
