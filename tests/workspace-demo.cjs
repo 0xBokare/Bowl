@@ -16,15 +16,11 @@ async function main(){
  const until=async(fn,what)=>{for(let i=0;i<100;i++){if(await fn())return;await pause(140);}throw Error(what);};
  const target='https://www.selenium.dev/selenium/web/web-form.html';
  win.setBounds({x:8,y:32,width:1664,height:986});
- await call('saveSettings',{...await call('getSettings'),inspectorWidth:560,onboardingDismissed:true});
+
  await call('layout',{action:'mode',kind:'terminal',mode:'hidden'});
- await call('layout',{action:'mode',kind:'workspace',mode:'docked'});
+ await call('layout',{action:'mode',kind:'workspace',mode:'hidden'});
  await call('layout',{action:'side',side:'right'});
  await call('layout',{action:'tool',tool:'browser'});
- await cmd('open '+target);await pause(1300);
- const guest=win.contentView.children.find(v=>v.webContents?.getURL()===target).webContents;
- const read=()=>guest.executeJavaScript('JSON.stringify([document.querySelector("#my-text-id").value,document.querySelector("#my-check-2").checked,document.querySelector("select").selectedOptions[0].text.trim()])');
- console.log('Initial',await read());
  win.focus();win.webContents.focus();await pause(500);
  const rect=win.getContentBounds(),caption=msg=>{console.log('STEP',msg);fs.writeFileSync('/tmp/label.tmp',msg);fs.renameSync('/tmp/label.tmp','/tmp/label.txt');};
  const button=text=>'[...document.querySelectorAll("button")].find(e=>e.textContent.trim()==='+JSON.stringify(text)+'&&e.getClientRects().length)';
@@ -35,19 +31,34 @@ async function main(){
   await pause(650);x('click','1');await pause(800);
  }
  const press=text=>click(button(text));
- caption('Open the Selenium test form in Bowl. The workspace is docked on the right.');
+ caption('Open the public Selenium web form in Bowl.');
  const proc=spawn('ffmpeg',['-loglevel','error','-y','-f','x11grab','-framerate','18','-video_size',rect.width+'x'+rect.height,'-i',process.env.DISPLAY+'+'+rect.x+','+rect.y,
  '-vf','pad=iw:ih+86:0:0:color=0x11161e,drawtext=font=DejaVuSans:fontsize=16:fontcolor=0x9edaff:x=30:y=h-70:text=B O W L    /    S C R I P T S    /    LIVE WORKSPACE,drawtext=font=DejaVuSans:fontsize=25:fontcolor=white:x=30:y=h-46:textfile=/tmp/label.txt:reload=1',
  '-c:v','libx264','-crf','17','-preset','veryfast','-pix_fmt','yuv420p','-movflags','+faststart','/tmp/Bowl-Workspace.mp4'],{stdio:'inherit'});
  const done=new Promise(r=>proc.once('close',r));
  try{
-  await pause(3200);
+ await pause(1800);await click('document.querySelector("#url")');
+  x('key','ctrl+a');x('type','--delay','55',target);await pause(900);x('key','Return');
+  await until(()=>win.contentView.children.some(v=>v.webContents?.getURL()===target&&!v.webContents.isLoading()),'page load');
+  await pause(2200);
+ const guest=win.contentView.children.find(v=>v.webContents?.getURL()===target).webContents;
+ const read=()=>guest.executeJavaScript('JSON.stringify([document.querySelector("#my-text-id").value,document.querySelector("#my-check-2").checked,document.querySelector("select").selectedOptions[0].text.trim()])');
+ console.log('Initial',await read());
+
+  caption('Click the workspace button beside the address bar to open the tools.');
+  await click('document.querySelector("#toggle-inspector")');
+  await pause(1250);
+  caption('Widen the workspace with the divider so the script and page stay visible together.');
+  await click('document.querySelector(\'[aria-label="Resize workspace"]\')');
+  for(let n=0;n<7;n++){x('key','Left');await pause(225);}
+  await pause(900);
+
   caption('01    Open Scripts from the workspace tool list.');
   const selector='document.querySelector("select.compact-tool-select")';
   if(await ui('!!'+selector+'?.getClientRects().length')){
    await click(selector);x('key','s','c','r','i','p','t','s');await pause(850);x('key','Return');await pause(800);
   }else await press('Scripts');
-  if(!await ui('!!('+button('Field script')+')'))await call('layout',{action:'tool',tool:'scripts'});
+  await until(()=>ui('!!('+button('Field script')+')'),'Scripts tool');
   await pause(1300);await press('Field script');
   caption('02    Choose Find fields. Bowl looks for unique, editable controls on this page.');
   await pause(1100);await press('Find fields');
@@ -80,12 +91,12 @@ async function main(){
   for(let i=0;i<160;i++){
    const result=await read();
    if(previous!==result){console.log('STATE',result);states.add(result);previous=result;
-    caption(['Running    /    Fill the text input','Running    /    Check the box','Running    /    Select Two','Running    /    Uncheck the box','Running    /    Clear the text'][states.size-1]||'Running');}
+    caption(({'Hello Bowl|false|Open this select menu':'1    Text entered','Hello Bowl|true|Open this select menu':'2    Checkbox checked','Hello Bowl|true|Two':'3    Dropdown set to Two','Hello Bowl|false|Two':'4    Checkbox cleared','|false|Two':'5    Text cleared'})[JSON.parse(result).join('|')]||'Running');}
    const msg=await status();if(!msg.startsWith('Running')){console.log('STATUS',msg);break;}
    await pause(125);
   }
   const final=await read();states.add(final);
-  if(await status()!=='Completed 5 actions.'||states.size<5||final!==JSON.stringify(['',false,'Two']))throw Error('Unverified effects');
+  if(await status()!=='Completed 5 actions.'||![['Hello Bowl',false,'Open this select menu'],['Hello Bowl',true,'Open this select menu'],['Hello Bowl',true,'Two'],['Hello Bowl',false,'Two'],['',false,'Two']].every(x=>states.has(JSON.stringify(x)))||final!==JSON.stringify(['',false,'Two']))throw Error('Unverified effects');
   caption('Completed    /    5 actions    /    0 permission dialogs    /    No form submission');
   await pause(4500);console.log('WORKSPACE_PASS');
  }finally{proc.kill('SIGINT');await done;}
