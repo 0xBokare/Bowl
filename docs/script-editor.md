@@ -1,6 +1,8 @@
-# Editor status
+# Scripts workspace
 
-The Workflows workspace provides a local JSON editor and searchable CRUD library, duplicate, import/export, preview and explicit approval. The Scripts workspace explains that executable JavaScript is unavailable. Monaco, JS autocomplete, script storage/execution and source-level error mapping are deferred until isolation is verified. No remote editor resources or relaxed CSP.
+On the development branch, the Scripts panel contains two editors.
 
-## Phase 4.1 draft editor
-Local React textarea, syntax-colored preview, proposed API insertion suggestions, syntax checks with line information when available, local search/create/edit/rename/save/duplicate/delete and native draft JSON import/export. Source max 32 KiB, library max 50 drafts / 2 MB. Imported drafts never run. Run control explicitly disabled. CodeMirror 6 is evaluated but not integrated; no CDN or CSP relaxation.
+- **Field script** discovers named form controls. Press **Run** to apply the visible calls once, with no intermediate approval dialogs. **Stop** cancels pending work. Follow the [walkthrough and limits](field-scripts.md).
+- **JavaScript drafts** supports local editing, syntax highlighting, API suggestions, compile-only syntax checks, search, save, duplicate, delete and draft JSON import or export. Suggestions are illustrative. Import never executes code. The maximum source size is 32 KiB and the library holds up to 50 drafts or 2 MB.
+
+The local draft library does not save the field editor. Private tabs cannot use either editor. For a reusable plan with conditions and loops, use [Workflows](workflow-node-reference.md). For runtime boundaries see [scripting status](reference/scripting-status.md).

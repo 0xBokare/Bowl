@@ -1,17 +1,48 @@
-# Run a field script
+# Run a field script without permission popups
 
-Open an HTTP or HTTPS form you are authorized to edit. Dock the workspace beside it and choose **Scripts → Field script → Find fields**. Choose operations to insert their exact accessible names. Enter synthetic values between the empty quotes. For example, on the Selenium web form:
+**Development build only.** The published Alpha 1 AppImage does not include the Field script editor. Check for **Scripts → Field script** before following this guide.
 
-```js
-fill("Text input", "Bowl")
+**Run** starts the visible script once on the current document. You do not need an SDK connection, a pairing code or a separate approval for each line. A page can send data when an input changes, even if you never submit the form. Use synthetic values on a page you are authorized to edit.
+
+## Try the public Selenium form
+
+1. Open the [Selenium web form](https://www.selenium.dev/selenium/web/web-form.html) in a normal tab.
+2. Use **Toggle workspace** beside the address bar. Dock the workspace on the right so the page stays visible. Widen the divider if needed.
+3. Choose **Scripts → Field script → Find fields**. Bowl lists the actions available for each unique accessible name.
+4. Choose **fill · Text input** and enter a value between the empty quotes. Add the remaining actions the same way, or paste the example below.
+5. Check the displayed origin and all lines. Leave **Show each step** enabled to follow the changes, then press **Run**. Use **Stop** to cancel pending work.
+
+```text
+fill("Text input", "Hello Bowl")
 check("Default checkbox")
 select("Dropdown (select)", "Two")
 uncheck("Default checkbox")
 clear("Text input")
 ```
 
-Review the visible source and origin. **Run** authorizes these calls once without extra permission dialogs. **Show each step** slows playback. **Stop** cancels pending work. A page can send data when a control changes, and stopping cannot undo prior effects.
+Expect **Completed 5 actions.** The text box ends empty, the default checkbox ends unchecked and the dropdown shows **Two**. The script never presses Submit. Stopping cannot undo an earlier change.
 
-The editor uses a restricted call syntax compiled to Bowl workflow v2. It accepts one call per line, double-quoted JSON strings of up to 200 characters, 12 calls and 60 seconds per run. Only unique, visible, enabled top-level text/search inputs, checkboxes and native dropdowns are eligible. Missing or ambiguous fields fail preflight. A change of document or target stops the run. Use Find fields again after a page change. The editor is transient. Switching tabs or leaving Scripts can discard its contents.
+## Supported calls
 
-No arbitrary JavaScript, click, submit, navigation, private tabs or external SDK permissions are enabled by this feature. JavaScript drafts remain separate and compile-only.
+| Call | Eligible control | Argument |
+| --- | --- | --- |
+| fill | Text or search input | Exact accessible name and new text |
+| clear | Text or search input | Exact accessible name |
+| check, uncheck | Native checkbox | Exact accessible name |
+| select | Native dropdown | Exact accessible name and option label |
+
+Use one call per line with double-quoted JSON strings. A trailing semicolon is optional. Each string must be nonblank, contain no control characters and fit within 200 characters. The editor allows 4,096 characters, up to 12 calls and 60 seconds per run. Turning off **Show each step** shortens the delay without changing these limits.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Field script is missing | Verify the build and choose Scripts in the workspace. The JavaScript drafts editor is a separate mode. |
+| No eligible field | Check for a unique accessible name, a visible and enabled top-level control, and a supported type. Unnamed, duplicate, sensitive, hidden, disabled, read-only and embedded fields are excluded. |
+| Missing or ambiguous field | Run Find fields again. Bowl checks the complete list of calls before applying the first one. An incomplete scan cannot establish uniqueness. |
+| The page changed | A replacement control or document invalidates the target. Check for previous effects before starting another run. |
+| Cancelled during page load | Let embedded content finish loading. Check which steps already took effect. Do not automatically replay a write. |
+| Busy or unavailable | Keep the page visible, finish any other active job, and stop recording or live DOM watching. Private tabs are excluded. |
+| A dialog appears | Check which tool started the action. SDK pairing, workflow review and website permission requests are separate. Stop if an unexpected prompt appears. |
+
+The editor is temporary. Switching tabs or leaving Scripts can discard your work. Copy any non-sensitive script you want to keep. Bowl compiles the supported calls into workflow v2 steps. Arbitrary expressions, loops, clicks, submission and navigation are outside this editor. For richer logic use [workflows](workflow-node-reference.md) or a [paired SDK client](sdk-field-sessions.md).

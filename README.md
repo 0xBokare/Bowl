@@ -28,6 +28,10 @@ Press **Ctrl+L** and enter a URL. This development branch defaults to **DuckDuck
 
 On this branch, Ctrl+J opens a searchable Downloads tab. Use the toolbar buttons for recent transfers and reviewed extension actions. See [browser changes and the Kali checklist](docs/post-alpha-experience.md).
 
+## Run a field script on the development build
+
+Open a normal form page, toggle the workspace and choose **Scripts → Field script → Find fields**. Insert the named controls, check the values and press **Run**. The five supported calls run without per-action popups on that document. [Try the Selenium example](docs/field-scripts.md) or check [how external SDK approvals differ](docs/sdk-field-sessions.md). The published Alpha 1 build predates this editor.
+
 ## From a page to a workflow
 
 1. Press **Ctrl+Shift+E**. Open Elements → Explore and pick a control. Check its accessible name and preview the match.
