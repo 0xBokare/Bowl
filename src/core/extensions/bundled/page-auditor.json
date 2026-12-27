@@ -6,7 +6,7 @@
   "description": "Combine page metadata, form, header and transport observations.",
   "author": "0xBokare",
   "category": "developer",
-  "appVersion": "0.1.0-alpha.1",
+  "appVersion": "0.1.0-alpha.2",
   "permissions": [
     "page.read",
     "security.read"

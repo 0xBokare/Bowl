@@ -6,7 +6,7 @@
   "description": "Inspect form metadata and submission origins without values.",
   "author": "0xBokare",
   "category": "security",
-  "appVersion": "0.1.0-alpha.1",
+  "appVersion": "0.1.0-alpha.2",
   "permissions": [
     "security.read"
   ],

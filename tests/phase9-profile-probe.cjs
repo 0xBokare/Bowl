@@ -49,7 +49,7 @@ app.whenReady().then(async()=>{
    assert.equal((await call('command','extension enable zero.link-collector')).ok,false);
    const review=await ok('extension update zero.link-collector');
    assert.equal(review.approvalRequired,true);
-   assert.equal(review.manifest.appVersion,'0.1.0-alpha.1');
+   assert.equal(review.manifest.appVersion,'0.1.0-alpha.2');
    assert.deepEqual(review.added,[]);
    await ok(review.command);
    assert.equal((await info()).enabled,false);

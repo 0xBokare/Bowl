@@ -2,6 +2,8 @@
 
 # Bowl
 
+**Alpha 2 candidate · 0.1.0-alpha.2** (unpublished). The Linux build is `Bowl-0.1.0-alpha.2-linux-x86_64.AppImage`. It includes the field script editor, dropdown checks before editing, better session restoration and a terminal divider fix. Review extensions again before enabling them. Alpha 1 extension manifests need an exact version update. Verify candidate files with the SHA256SUMS provided alongside them. The published Alpha 1 checksums apply only to Alpha 1 downloads.
+
 **Browse. Script. Automate. Investigate.**
 
 Bowl puts a Chromium browser, a native terminal and a workflow editor in one Linux window. Browse normally with the tools hidden. Open a workspace to inspect a page, test a local script or turn a form interaction into a reviewed routine.

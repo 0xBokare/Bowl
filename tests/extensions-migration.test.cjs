@@ -13,7 +13,7 @@ test('compatible upgrade preserves enabled state; incompatible upgrade quarantin
 }));
 test('bounded ranges reject malformed versions and exclude prereleases unless exact',()=>{
  for(const range of ['*','^0.1.0','>=0.2.0 <0.1.0','>=0.0.1 <0.2.0 || *','01.0.0','0.1.0-alpha.01'])assert.throws(()=>m.validate({...future,appVersion:range}));
- assert.equal(m.compatible(future,'0.1.0-alpha.1'),false);assert.equal(m.compatible({...future,appVersion:'0.1.0-alpha.1'},'0.1.0-alpha.1'),true);assert.equal(m.compatible(sample,'0.1.0'),false);
+ assert.equal(m.compatible(future,'0.1.0-alpha.2'),false);assert.equal(m.compatible({...future,appVersion:'0.1.0-alpha.2'},'0.1.0-alpha.2'),true);assert.equal(m.compatible(sample,'0.1.0'),false);
 });
 test('changed bundled definition quarantines only its own row and requires reviewed replacement',()=>fixture((root,file)=>{
  const original=catalog()[0],replacement={...original,description:'Updated bundled definition'};fs.writeFileSync(file,JSON.stringify([row(original,'bundled'),row()]));const store=createExtensionStore(root,{getCatalog:()=>[replacement]});const q=store.get(original.id);assert.equal(q.enabled,false);assert.equal(q.reviewRequired,true);assert.equal(store.get(sample.id).enabled,true);assert.throws(()=>execution.prepare({},q,()=>true));assert.throws(()=>store.setEnabled(original.id,true));const review=store.candidate(replacement,'bundled',true);assert.equal(store.install(review).enabled,false);assert.equal(store.setEnabled(original.id,true).enabled,true);assert.throws(()=>store.install(review));

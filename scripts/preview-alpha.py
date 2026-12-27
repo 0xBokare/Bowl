@@ -5,8 +5,8 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 browser = (root / "src/main.cjs").exists()
-alpha = "0.1.0-alpha.1"
-python = "0.1.0a1"
+alpha = "0.1.0-alpha.2"
+python = "0.1.0a2"
 prefix = "" if browser else "packages/javascript/"
 changes = {}
 for name in ["package.json", "package-lock.json"]:

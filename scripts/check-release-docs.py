@@ -7,7 +7,9 @@ root = Path(__file__).resolve().parents[1]
 sdk = (root / "packages/python/pyproject.toml").exists()
 repo = "Bowl-SDK" if sdk else "Bowl"
 package = root / ("packages/javascript/package.json" if sdk else "package.json")
-version = json.loads(package.read_text())["version"]
+candidate = json.loads(package.read_text())["version"]
+# Keep checking the public download inventory independently of candidate builds.
+version = "0.1.0-alpha.1"
 release = f"https://github.com/0xBokare/{repo}/releases/tag/v{version}"
 alpha = root / "docs/alpha"
 pages = [root / name for name in ("README.md", "SECURITY.md", "ROADMAP.md", "CONTRIBUTING.md")]
@@ -22,20 +24,22 @@ def require(path, *values):
             errors.append(f"{path.relative_to(root)} missing {value}")
 
 
-require(root / "README.md", release, version, "docs/alpha/SHA256SUMS")
-require(root / "CHANGELOG.md", release, version)
-require(root / "SECURITY.md", version)
+require(root / "README.md", candidate, release, version, "docs/alpha/SHA256SUMS")
+require(root / "CHANGELOG.md", candidate, release, version)
+require(root / "SECURITY.md", candidate, version)
 require(alpha / "notes.md", release)
 if sdk:
     py = re.search(r'^version = "([^"]+)"', (root / "packages/python/pyproject.toml").read_text(), re.M)[1]
     pin = json.loads((root / "protocol/pin.json").read_text())
     compatibility = root / "docs/protocol-compatibility.md"
     pages.extend([compatibility, root / "docs/development.md", root / "docs/extension-development.md"])
-    require(compatibility, version, py, pin["browserRevision"], pin["schemaSha256"])
-    for language, expected in (("python", py), ("javascript", version)):
+    require(compatibility, version, candidate, py, pin["browserRevision"], pin["schemaSha256"])
+    for language, expected in (("python", py), ("javascript", candidate)):
         page = root / "packages" / language / "README.md"
         pages.append(page)
-        require(page, expected, version)
+        require(page, expected, candidate)
+    require(root / "README.md", f"bowl_sdk-{py}-py3-none-any.whl", f"bowl-sdk-{candidate}.tgz", f"bowl_sdk-{py}.tar.gz")
+    py = "0.1.0a1"
     wheel = f"bowl_sdk-{py}-py3-none-any.whl"
     npm = f"bowl-sdk-{version}.tgz"
     expected_files = {wheel, npm, f"bowl_sdk-{py}.tar.gz", "Bowl-SDK-examples.zip"}
@@ -45,6 +49,7 @@ else:
     pages.extend([root / "docs/README.md", root / "docs/troubleshooting.md"])
     for folder in ("getting-started", "developer-guide"):
         pages.extend((root / "docs" / folder).glob("*.md"))
+    require(root / "README.md", f"Bowl-{candidate}-linux-x86_64.AppImage")
     image = f"Bowl-{version}-linux-x86_64.AppImage"
     expected_files = {image}
     require(root / "README.md", image)
