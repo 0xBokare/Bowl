@@ -27,3 +27,17 @@ test('one internal field call cannot authorize a second action or a replaced doc
  await assert.rejects(fill(),{code:'DENIED'});assert.equal(prompts,1);
  tab.fieldCall=ticket;tab.refs.document='replaced';await assert.rejects(fill(),{code:'DENIED'});
 });
+test('discovery offers only names and dropdowns the script can use',()=>{
+ const row={name:'A',frameDepth:0,backendNodeId:3,tag:'select',supportedActions:['select'],enabled:true,visible:true};
+ assert.deepEqual(control(row),['select']);
+ for(const change of [{name:' '},{name:'A'.repeat(201)},{nameTruncated:true},{name:'A\tB'},{supportedActions:['focus']}]){
+  assert.deepEqual(control({...row,...change}),[]);
+ }
+ assert.throws(()=>compileFields('clear("First")\nfill("Second","REPLACE_WITH_NON_SECRET_VALUE")',origin),{code:'INVALID_SCRIPT'});
+});
+test('generated field calls round-trip quoted and Unicode names at length boundaries',()=>{
+ for(const name of ['A"B','A\\B','A\u2028B','A\u2029B','नाव','A'.repeat(200)]){
+  const source='fill('+JSON.stringify(name)+',"hello")';
+  assert.equal(compileFields(source,origin).calls[0].name,name);
+ }
+});

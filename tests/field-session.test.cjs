@@ -38,7 +38,7 @@ test('no reusable grant for clicks, sensitive controls or embedded frames',async
 test('checkbox and dropdown grants cannot change operation groups',async()=>{
  const s=setup(),box={inputType:'checkbox'};
  await s.run('check',box);await s.run('uncheck',box);
- await s.run('select',{tag:'select'});await s.run('select',{tag:'select'});
+ await s.run('select',{tag:'select',supportedActions:['select']});await s.run('select',{tag:'select',supportedActions:['select']});
  assert.equal(s.prompts.length,2);
  s.choose(0);await assert.rejects(s.run('click'),{code:'DENIED'});
 });

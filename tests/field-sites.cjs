@@ -209,6 +209,27 @@ async function main(){
   assert.match((await run('fill("Alpha","unwanted")')).error,/DISCOVERY_LIMIT/);
   assert.equal(await guest.executeJavaScript('document.querySelector("#a").value'),'visible');
  });
+ await check('dropdown preflight prevents partial writes and skips disabled choices',async()=>{
+  await open(local+'?dropdown');
+  await guest.executeJavaScript(`document.body.insertAdjacentHTML('afterbegin','<select aria-label="Country"><option selected disabled>Choose</option><option>India</option><optgroup disabled label="Unavailable"><option>Skip</option></optgroup><option>Japan</option><option>Canada</option><option>Duplicate</option><option>Duplicate</option></select><select multiple aria-label="Multi"><option>One</option></select>')`);
+  const {fields}=await find();
+  assert.ok(fields.some(f=>f.name==='Country'));
+  assert.ok(!fields.some(f=>f.name==='Multi'));
+  for(const label of ['Missing','Skip','Duplicate']){
+   await negative('fill("Alpha","unexpected")\nselect("Country","'+label+'")');
+   assert.equal(await guest.executeJavaScript('document.querySelector("#a").value'),'');
+  }
+  await expectRun('select("Country","Japan")');
+  assert.equal(await guest.executeJavaScript('document.querySelector("select").value'),'Japan');
+ });
+ await check('more than 100 operations and uppercase input types',async()=>{
+  await open(local+'?manyfields');
+  await guest.executeJavaScript(`for(let i=0;i<60;i++){const el=document.createElement('input');el.setAttribute('type','TEXT');el.setAttribute('aria-label','Item '+i);document.body.append(el)}`);
+  const {fields}=await find();
+  assert.equal(fields.filter(f=>f.name.startsWith('Item ')).length,120);
+  await expectRun('fill("Item 59","last")');
+  assert.equal(await guest.executeJavaScript('document.querySelector("input[aria-label=\\"Item 59\\"]").value'),'last');
+ });
  await check('private isolation',async()=>{
   const id=await cmd('tab private');
   try{const t=(await call('getState')).tabs.find(t=>t.id===id);assert.ok(t);await assert.rejects(call('scriptLibrary',{action:'findFields',origin},{tabId:id,documentId:t.document}));}finally{await cmd('tab close '+id);}

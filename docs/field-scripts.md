@@ -31,6 +31,8 @@ Expect **Completed 5 actions.** The text box ends empty, the default checkbox en
 | check, uncheck | Native checkbox | Exact accessible name |
 | select | Native dropdown | Exact accessible name and option label |
 
+Find fields shows up to 100 actions per page. Use **Next fields** and **Previous fields** for longer lists. Select works on single-select controls with up to 100 options. Use a unique enabled label. Bowl checks the dropdown choices before the first write and again when selecting. A script cannot rely on an earlier line to create a missing option.
+
 Use one call per line with double-quoted JSON strings. A trailing semicolon is optional. Each string must be nonblank, contain no control characters and fit within 200 characters. The editor allows 4,096 characters, up to 12 calls and 60 seconds per run. Turning off **Show each step** shortens the delay without changing these limits.
 
 ## Troubleshooting

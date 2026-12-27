@@ -481,6 +481,10 @@ await ok('click '+ref('Nested shadow'));await until(()=>page.executeJavaScript('
 const oldShadow=ref('Nested shadow');await ok('click "Replace shadow"');assert.equal((await run('click '+oldShadow)).ok,false,'Replaced shadow reference rejected');
 advancedRows=(await ok('page scan')).elements;
 await ok('select "Advanced country" "Japan"');assert.equal(await page.executeJavaScript('document.querySelector("#country").value'),'Japan');
+await page.executeJavaScript(`document.querySelector('#country').innerHTML='<option disabled selected>Choose</option><option>India</option><optgroup disabled label="Unavailable"><option>Skip</option></optgroup><option>Japan</option><option>Canada</option>'`);
+advancedRows=(await ok('page scan')).elements;
+await ok('select "Advanced country" "Japan"');
+assert.equal(await page.executeJavaScript('document.querySelector("#country").value'),'Japan','Keyboard selection skips disabled options and groups');
 await ok('press "Keyboard target" Enter');await until(()=>page.executeJavaScript('document.querySelector("#key-result").textContent==="true"'));
 await ok('fill "Editable note" "Updated note"');assert.equal(await page.executeJavaScript('document.querySelector("#edit").innerText'),'Updated note');
 const cleared=await run('clear "Editable note"');console.log('CONTENTEDITABLE_CLEAR',JSON.stringify({result:cleared,dom:await page.executeJavaScript('({text:document.querySelector("#edit").textContent,html:document.querySelector("#edit").innerHTML})')}));assert.equal(cleared.ok,true,JSON.stringify(cleared));assert.equal(await page.executeJavaScript('document.querySelector("#edit").textContent'),'');

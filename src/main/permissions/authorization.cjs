@@ -10,7 +10,7 @@ function createAuthorization({dialog,getWindow,isActive,now=Date.now,onChanged=(
      !Number.isSafeInteger(row.backendNodeId)||row.backendNodeId<1)return null;
   if(row.tag==='input'&&['','text','search'].includes(row.inputType))return 'focus hover fill clear';
   if(row.tag==='input'&&row.inputType==='checkbox')return 'check uncheck';
-  if(row.tag==='select')return 'select';
+  if(row.tag==='select'&&row.supportedActions?.includes('select'))return 'select';
   return null;
  }
  const fixtureScopes=new Set(),sessions=new WeakMap(),epochs=new WeakMap();
