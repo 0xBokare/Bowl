@@ -36,6 +36,7 @@ async function main(){
  await call('layout',{action:'mode',kind:'workspace',mode:'docked'});
  await call('layout',{action:'tool',tool:'scripts'});
  let guest,context,origin,inFlight=false;
+ const observed=new WeakSet();
  const open=async url=>{
   win.focus();win.webContents.focus();
   await cmd('open '+url);await pause(900);
@@ -45,11 +46,12 @@ async function main(){
    if(candidate&&candidate.getURL().replace(/#.*$/,'')===url)guest=candidate;
    else throw Error('FIXTURE_UNAVAILABLE');
   }
-  if(['www.w3schools.com','practice.expandtesting.com','demo.playwright.dev'].includes(new URL(url).hostname))
+  if(['practice.expandtesting.com','demo.playwright.dev'].includes(new URL(url).hostname))
    await require('./field-settle.cjs')(guest,new URL(url).hostname);
-  guest.on('did-start-navigation',(event,_url,_same,main)=>{
+  if(!observed.has(guest))guest.on('did-start-navigation',(event,_url,_same,main)=>{
    if(inFlight)console.log('DURING_FIELD_NAVIGATION',(event.isMainFrame??main)===false?'subframe':'main');
   });
+  observed.add(guest);
   const state=await call('getState'),t=state.tabs.find(t=>t.id===state.active);
   context={tabId:t.id,documentId:t.document};origin=new URL(url).origin;
  };
@@ -156,6 +158,28 @@ async function main(){
    assert.equal(await guest.executeJavaScript('document.querySelector("#b")?.value||""'),'');
   });
  }
+ await check('unrelated iframe navigation and removal during a paced script',async()=>{
+  await open(local+'?iframe');
+  const pending=run('fill("Alpha","one")\nfill("Beta","two")',true);
+  await pause(350);
+  await guest.executeJavaScript(`new Promise(resolve=>{
+   const frame=document.querySelector('iframe');
+   frame.onload=()=>{frame.onload=null;frame.contentWindow.location.hash='changed';setTimeout(()=>{frame.remove();resolve(true);},150);};
+   frame.srcdoc='<p>different child document</p>';
+  })`);
+  const result=await pending;
+  assert.equal(result.completed,2,result.error);
+  assert.equal(await guest.executeJavaScript('document.querySelector("#b").value'),'two');
+  effects+=2;
+ });
+ await check('main document hash navigation cancels pending writes',async()=>{
+  await open(local+'?hash');
+  const pending=run('fill("Alpha","one")\nfill("Beta","unexpected")',true);
+  await pause(400);
+  await guest.executeJavaScript('location.hash="changed"');
+  assert.ok((await pending).error);
+  assert.equal(await guest.executeJavaScript('document.querySelector("#b").value'),'');
+ });
  await check('Stop and recovery',async()=>{
   await open(local+'?cancel');
   const pending=run('fill("Alpha","first")\nfill("Beta","unexpected")',true);
@@ -180,7 +204,7 @@ async function main(){
  await pause(1000);
  server.closeAllConnections();server.close();
  console.log('FIELD_TOTAL',JSON.stringify({passed,failed,blocked,effects,prompts}));
- if(failed||prompts)console.error('FIELD_ERRORS');
+ if(failed||blocked||prompts)console.error('FIELD_ERRORS');
  else console.log('FIELD_COMPLETE');
  win.close();
 }

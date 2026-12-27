@@ -8,7 +8,7 @@ const fixture=fs.readFileSync(path.join(__dirname,'../demo/index.html'));const a
  if(req.url==='/network-large'){res.writeHead(200,{'Content-Type':'text/plain'});res.end('x'.repeat(128*1024));return;}
  if(req.url==='/network-delay'){setTimeout(()=>{res.writeHead(200,{'Content-Type':'text/plain'});res.end('delayed');},120);return;}
  if(req.url==='/zero-security-lab.html'){res.writeHead(200,{'Content-Type':'text/html','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'unsafe-inline'",'Referrer-Policy':'no-referrer','Set-Cookie':'lab=fixture-secret-592; HttpOnly; SameSite=Lax; Path=/'});res.end(securityLab);return;}
- res.setHeader('Content-Type','text/html');res.end(req.url==='/frame.html'?'<button>Frame button</button>':req.url==='/advanced'?advanced:req.url==='/advanced-frame.html'?frameFixture:fixture);});
+ res.setHeader('Content-Type','text/html');res.end(req.url==='/frame.html'?'<button>Frame button</button>':req.url==='/advanced'?advanced:req.url.split('?')[0]==='/advanced-frame.html'?frameFixture:fixture);});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));async function until(fn){for(let i=0;i<100;i++){const v=await fn();if(v)return v;await delay(100);}throw Error('Timed out waiting for desktop state');}
 let diagnosticPage,diagnosticWindow;
 async function diagnostics(){if(!diagnosticPage||diagnosticPage.isDestroyed()||diagnosticPage.isCrashed())return;const dir=path.join(process.cwd(),'test-diagnostics');fs.mkdirSync(dir,{recursive:true});if(await diagnosticPage.executeJavaScript('document.title==="Zero advanced local fixture"')){fs.writeFileSync(path.join(dir,'advanced-page.png'),(await diagnosticPage.capturePage()).toPNG());fs.writeFileSync(path.join(dir,'advanced-state.json'),JSON.stringify(await diagnosticPage.executeJavaScript('({scrollY,edit:document.querySelector("#edit")?.innerHTML,key:document.querySelector("#key-result")?.textContent,title:document.title})'),null,2));return;}const data=await diagnosticPage.executeJavaScript(`(()=>{const b=document.getElementById('submit');const r=b.getBoundingClientRect();return {events:window.pointerTrace,result:document.getElementById('result').textContent,rect:r.toJSON(),hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},focused:document.hasFocus()}})()`);data.bounds=diagnosticWindow.contentView.children.map(v=>v.getBounds());data.windowFocused=diagnosticWindow.isFocused();data.windowVisible=diagnosticWindow.isVisible();data.pageFocused=diagnosticPage.isFocused();data.uiPointerTrace=await diagnosticWindow.webContents.executeJavaScript('window.uiPointerTrace||[]');console.log('SUBMIT_DIAGNOSTICS',JSON.stringify(data));fs.writeFileSync(path.join(dir,'submit.json'),JSON.stringify(data,null,2));fs.writeFileSync(path.join(dir,'page.png'),(await diagnosticPage.capturePage()).toPNG());}
@@ -493,6 +493,14 @@ const waitAdvanced=run('wait exists "Never appears" 10000');await until(async()=
 const filtered=await ok('element filter role=button visible=true');assert(filtered.total>0&&filtered.elements.every(x=>x.type==='button'&&x.visible));
 await ok('scroll bottom');assert(await page.executeJavaScript('scrollY>0'));await ok('scroll top');assert.equal(await page.executeJavaScript('scrollY'),0);
 await ok('scroll to "Bottom target"');assert(await page.executeJavaScript('scrollY>0'));await ok('scroll top');
+// A child loading a new document must not retire a main-page reference.
+const mainControl=(await ok('page scan')).elements.find(x=>x.name==='Insert delayed');
+assert(mainControl);
+const oldCatalog=await ok('frame list');
+await page.executeJavaScript('document.querySelector("#same").src="/advanced-frame.html?background=1"');
+await until(()=>page.executeJavaScript('document.querySelector("#same").contentDocument?.location.search==="?background=1"&&document.querySelector("#same").contentDocument.readyState==="complete"'));
+assert.equal((await ok('element info '+mainControl.id)).name,'Insert delayed');
+assert.equal((await run('frame select '+oldCatalog.find(x=>!x.main&&x.supported).id)).code,'STALE');
 const frameRows=await ok('frame list');console.log('PHASE3_FRAME_LIST',JSON.stringify(frameRows));
 const same=frameRows.find(f=>!f.main&&f.supported);assert(same,'Same-origin frame discovered');
 const cross=frameRows.find(f=>!f.supported);assert(cross,'Cross-origin frame reported');assert.equal((await run('frame select '+cross.id)).code,'UNSUPPORTED_FRAME');
