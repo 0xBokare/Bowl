@@ -368,14 +368,20 @@ function inspectPage(key, op, { ref, query = "", offset = 0,plan }, picked) {
     let matched=0;
     function chain(n){
       if(!parts.length)return true;
-      let p=n;
-      for(let i=parts.length-1;i>=0;i--){
-        if(!p||p===root||!p.matches(parts[i].css))return false;
-        if(i===0)return true;
-        p=p.parentElement;
-        if(parts[i].axis===' ')while(p&&p!==root&&!p.matches(parts[i-1].css))p=p.parentElement;
+      // A descendant can match several ancestors. Keep all viable prefixes
+      // without revisiting nodes or crossing the search root.
+      let pending=new Set([parts.length-1]);
+      for(let p=n;p&&p!==root&&pending.size;p=p.parentElement){
+        const next=new Set();
+        for(const i of pending){
+          if(i+1<parts.length&&parts[i+1].axis===' ')next.add(i);
+          if(!p.matches(parts[i].css))continue;
+          if(i===0)return true;
+          next.add(i-1);
+        }
+        pending=next;
       }
-      return true;
+      return false;
     }
     const needle = query.toLowerCase();
     function fieldMatch(n,filter) {

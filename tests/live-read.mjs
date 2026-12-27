@@ -5,6 +5,7 @@ const b=await Browser.connect({socketPath:process.argv[2],instance:process.argv[
  label:"Node website QA",capabilities:["metadata","discover","dom","styles","accessibility","events"],
  credentialProvider:()=>readFileSync(0,"utf8").trim()});
 try{
+ await new Promise(resolve=>setTimeout(resolve,1800));
  const p=b.authorizedTab();
  assert.equal(await p.origin(),"https://example.com");
  assert((await p.title()).trim());
@@ -16,6 +17,6 @@ try{
  assert((await p.domAccessibility(node.ref)).details.length);
  assert((await p.scan()).elements.length);
  assert.equal((await b.workflowSupport()).version,2);
- await new Promise(resolve=>setTimeout(resolve,400));
+ await new Promise(resolve=>setTimeout(resolve,2800));
  console.log("LIVE_READER_OK");
 } finally {await b.disconnect();}

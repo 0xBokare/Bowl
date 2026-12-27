@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
-          ref: bf65bb307a57d0f5c1543355eaaf3ccd6c0dbab2
+          ref: 06b406bf864e7ab773a216997ba6f47d823f16c2
           path: sdk
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -56,9 +56,23 @@ jobs:
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
           npm run build
           sudo apt-get update -qq
-          sudo apt-get install -y openbox wmctrl xdotool scrot squashfs-tools binutils python3-pyatspi at-spi2-core dbus-x11 xclip
+          sudo apt-get install -y openbox wmctrl xdotool scrot squashfs-tools binutils python3-pyatspi at-spi2-core dbus-x11 xclip ffmpeg fonts-dejavu-core
           cpus=$(python3 -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0))[:2])))')
           xvfb-run -a -s '-screen 0 1600x1000x24' bash -e -c 'openbox >/tmp/owl-phase14-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; taskset -c "$1" timeout --signal=TERM --kill-after=10s 360s ./node_modules/.bin/electron tests/phase14-sdk.cjs' _ "$cpus"
+      - name: Join native recordings
+        if: always()
+        run: |
+          printf "file '/tmp/JavaScript.mp4'\nfile '/tmp/Python.mp4'\n" >/tmp/demo.list
+          ffmpeg -loglevel error -f concat -safe 0 -i /tmp/demo.list -c copy -movflags +faststart /tmp/Bowl-demo.mp4
+          ffprobe -v error -show_entries stream=width,height,duration,nb_frames /tmp/Bowl-demo.mp4
+          ffmpeg -v error -xerror -i /tmp/Bowl-demo.mp4 -f null -
+          sha256sum /tmp/Bowl-demo.mp4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Bowl-live-demo
+          path: /tmp/Bowl-demo.mp4
+          if-no-files-found: error
       - name: Build and verify candidate browser package
         working-directory: browser
         run: |

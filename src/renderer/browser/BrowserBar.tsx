@@ -157,7 +157,7 @@ export function BrowserBar({
     const box=anchor.getBoundingClientRect();
     setDownloadsOpen(kind==='downloads');showQuick(kind==='extensions');
     try {
-      const result=await window.zero.toolbar({kind,selected,full,pins:active.private?[]:pins,theme:settings.theme,x:Math.round(box.right),y:Math.round(box.bottom+5),tabId:active.id,documentId:active.document});
+      const result=await window.zero.toolbar({kind,anchor:{left:Math.floor(box.left),top:Math.floor(box.top),right:Math.ceil(box.right),bottom:Math.ceil(box.bottom)},selected,full,pins:active.private?[]:pins,theme:settings.theme,x:Math.round(box.right),y:Math.round(box.bottom+5),tabId:active.id,documentId:active.document});
       if(typeof result==='string')launch(undefined,result==='studio');
       else if(result)setPins(prev=>prev.some(v=>v.id===result.id)?prev.filter(v=>v.id!==result.id):[...prev,result].slice(0,3));
       else if(!full)anchor.focus();

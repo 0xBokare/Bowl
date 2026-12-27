@@ -3,6 +3,7 @@ const {z}=require('zod'),path=require('node:path');
 const {requireContext}=require('../ipc/contracts.cjs');
 const id=z.string().regex(/^[a-zA-Z0-9._-]{1,131}$/);
 const input=z.strictObject({
+ anchor:z.strictObject({left:z.int(),top:z.int(),right:z.int(),bottom:z.int()}).optional(),
  full:z.boolean().optional(),kind:z.enum(['downloads','extensions']),x:z.number().int(),y:z.number().int(),
  tabId:z.number().int(),documentId:z.string().max(128),theme:z.enum(['dark','light']),
  pins:z.array(z.strictObject({id,name:z.string().max(200)})).max(3),selected:id.optional()
@@ -16,6 +17,7 @@ function toolbar({win,ipcMain,WebContentsView,current,downloads,dispatch,openPag
  function close(result=null){
   const p=live;if(!p)return;
   live=null;
+  clearTimeout(p.dismissTimer);
   if(p.challenge&&p.t.extensionChallenge?.token===p.challenge.split(' ').at(-1))p.t.extensionChallenge=null;
   if(!win.isDestroyed())win.contentView.removeChildView(p.view);
   if(!p.w.isDestroyed())p.w.close();
@@ -31,7 +33,9 @@ function toolbar({win,ipcMain,WebContentsView,current,downloads,dispatch,openPag
   const data=input.parse(raw),t=current();
   requireContext(t,{tabId:data.tabId,documentId:data.documentId});
   if(t.private&&data.kind==='extensions')throw Error('Private tab');
+  const toggle=valid(live)&&live.data.kind===data.kind&&!data.full&&!data.selected;
   close();
+  if(toggle)return null;
   if(data.full&&data.kind==='downloads'&&!t.private){openPage();return null;}
   const view=new WebContentsView({webPreferences:{preload:path.join(__dirname,'toolbar-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
   const w=view.webContents;
@@ -40,7 +44,17 @@ function toolbar({win,ipcMain,WebContentsView,current,downloads,dispatch,openPag
    const dismiss=()=>{if(p===live)close();};
    w.setWindowOpenHandler(()=>({action:'deny'}));
    for(const name of ['will-navigate','will-redirect','will-attach-webview'])w.on(name,e=>e.preventDefault());
-   for(const name of ['destroyed','render-process-gone','blur'])w.once(name,dismiss);
+   for(const name of ['destroyed','render-process-gone'])w.once(name,dismiss);
+   w.once('blur',()=>{
+    if(p!==live)return;
+    // Native focus moves before the owning button receives its click.
+    // Hide immediately and keep only the toggle decision alive briefly.
+    const a=data.anchor,b=win.getContentBounds(),point=require('electron').screen.getCursorScreenPoint();
+    const x=point.x-b.x,y=point.y-b.y;
+    if(!a||x<a.left||x>=a.right||y<a.top||y>=a.bottom)return dismiss();
+    view.setVisible(false);
+    p.dismissTimer=setTimeout(dismiss,600);
+   });
    w.on('before-input-event',(e,key)=>{if(key.key==='Escape'&&key.type==='keyDown'){e.preventDefault();dismiss();}});
    view.setBounds(rectangle(win.getContentSize(),data.x,data.y));
    view.setVisible(false);win.contentView.addChildView(view);

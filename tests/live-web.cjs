@@ -22,7 +22,7 @@ async function main(){
  }
  const rejected=async(line,...codes)=>{const r=await call('command',line);return !r.ok&&codes.includes(r.code);};
  const sites=[
-  ['https://example.com/','h1'],['https://www.selenium.dev/selenium/web/web-form.html','input'],
+  ['https://example.com/','a'],['https://www.selenium.dev/selenium/web/web-form.html','input'],
   ['https://www.w3schools.com/html/html_tables.asp','#customers'],['https://quotes.toscrape.com/','.quote'],
   ['https://www.python.org/','a'],['https://developer.mozilla.org/en-US/','a'],
   ['https://github.com/','a'],['https://www.wikipedia.org/','a'],['https://www.iana.org/domains/reserved','a'],['https://books.toscrape.com/','article.product_pod'],['https://the-internet.herokuapp.com/tables','#table1'],['https://playwright.dev/','a']
@@ -54,7 +54,8 @@ async function main(){
   await check('links',async()=>!!(await cmd('dom links')).rows.length);
   await check('link dataset',async()=>{const result=await cmd('extract links');return Array.isArray(result)&&result.length>0;});
   if(host==='example.com'){
-   await check('wait text',()=>cmd('wait text "Example Domain" 2500'));
+   const marker=await guest.executeJavaScript('document.querySelector("a").innerText.trim().slice(0,40)');
+   await check('wait text',()=>!!marker&&cmd('wait text '+JSON.stringify(marker)+' 2500'));
    await check('timeout',()=>rejected('wait text "missing-Bowl-42" 500','TIMEOUT','TIMEOUT_ERROR'));
    const draft={name:'QA',version:1,origin:'https://example.com',source:'const n = 3; return n + 1;'};
    await check('draft valid',async()=>{const row=await call('scriptLibrary',{action:'save',id:null,script:draft});return (await cmd('script validate '+row.id)).valid;});
@@ -66,7 +67,7 @@ async function main(){
     const r=await cmd(p.command);return r.status.executionType==='extension'&&await rejected(p.command,'DENIED');
    });
    await check('reviewed workflow',async()=>{
-    const workflow={version:1,name:'QA reader',origin:new URL(url).origin,steps:[{action:'waitText',value:'Example Domain',timeoutMs:3000},{action:'extract',kind:'links'}]};
+    const workflow={version:1,name:'QA reader',origin:new URL(url).origin,steps:[{action:'waitText',value:marker,timeoutMs:3000},{action:'extract',kind:'links'}]};
     const {id}=await call('workflowLibrary',{action:'save',id:null,workflow});
     await cmd('workflow validate '+id);const p=await cmd('workflow prepare '+id);
     if(!p.approvalRequired)return false;
@@ -131,6 +132,6 @@ async function main(){
   });
  }
  console.log('LIVE_TOTAL',rows.length,rows.filter(r=>r.status==='CHECK').length);
- app.exit(0);
+ app.exit(rows.some(r=>r.status==='CHECK')?1:0);
 }
 main().catch(()=>{console.error('Live harness incomplete');app.exit(1);});

@@ -181,7 +181,7 @@ async function main() {
   const server = require("node:http").createServer((req, res) => {
     res.setHeader("Content-Type", "text/html");
     res.end(
-      "<title>Bowl reading list</title><style>body{font:18px system-ui;margin:10% auto;max-width:720px;color:#273248}hr{border:1px solid #eee}</style><small>LOCAL COLLECTION</small><h1>Reading list</h1><hr><p>Getting started with Bowl</p><p>Inspecting local documents</p><p>Using the System Terminal</p>",
+      "<title>Bowl reading list</title><style>body{font:18px system-ui;margin:10% auto;max-width:720px;color:#273248}hr{border:1px solid #eee}</style><small>LOCAL COLLECTION</small><h1>Reading list</h1><hr><p>Getting started with Bowl</p><p>Inspecting local documents</p><p>Using the System Terminal</p><section><div><div><span></span></div></div></section>",
     );
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -194,11 +194,28 @@ async function main() {
   await shot("normal");
   const page=w.contentView.children.find(v=>v.webContents?.getURL().startsWith("http://127.0.0.1:")).webContents;
   const geometry=()=>page.executeJavaScript('[innerWidth,innerHeight,scrollX,scrollY]');
+  await until(()=>page.executeJavaScript('!!document.querySelector("section span")'),'nested fixture');
+  for(const query of ['section > div span','section > div > span','section div > span']){
+    const expected=await page.executeJavaScript('document.querySelectorAll('+JSON.stringify(query)+').length');
+    assert.equal((await ok('dom find '+JSON.stringify(query))).rows.length,expected,query);
+  }
   const original=await geometry();
   const install=await ok("extension install zero.page-information");
   await ok(install.command);
   await ok("extension enable zero.page-information");
   await focus();
+  for(const [button,content] of [['#downloads-button','.download-panel'],['#extension-menu','.extension-quick']]){
+    const r=await ui('document.querySelector('+JSON.stringify(button)+').getBoundingClientRect().toJSON()');
+    const b=w.getContentBounds();
+    const press=()=>execFileSync('xdotool',['mousemove',String(Math.floor(b.x+r.x+r.width/2)),String(Math.floor(b.y+r.y+r.height/2)),'click','1']);
+    press();
+    const popup=await panel(content);
+    await until(()=>popup.isFocused(),'popup focus');
+    press();
+    await until(()=>popup.isDestroyed(),'second click closes panel');
+    await wait(250);
+    assert(!w.contentView.children.some(v=>v.webContents?.getURL().includes('toolbar=1')),button);
+  }
   await click("#extension-menu");
   const pin='button[title="Toolbar shortcut for this session"]';
   const pinMenu=await panel(pin);
