@@ -39,7 +39,11 @@ function createRunner(changed){
   delete env.BOWL_RUN;
   if(ticket)env.BOWL_RUN='1';
   env.PYTHONUNBUFFERED='1';
-  const proc=spawn(exe,[script,...(opts.args||[])],{cwd,env,shell:false,detached:true,stdio:['ignore','pipe','pipe',ticket?'pipe':'ignore']});
+  const proc=spawn(exe,[script,...(opts.args||[])],{cwd,env,shell:false,detached:true,stdio:[opts.payload?'pipe':'ignore','pipe','pipe',ticket?'pipe':'ignore']});
+  if(opts.payload){
+   proc.stdin.on('error',()=>{});
+   proc.stdin.end(opts.payload);
+  }
   child=proc;output='';status='Running';
   let failed=false;
   const cancel=()=>{if(child===proc)void closeAll().catch(()=>{status='Cleanup failed';notify();});};
@@ -50,7 +54,7 @@ function createRunner(changed){
    stream.setEncoding('utf8');
    stream.on('data',chunk=>{
     if(stream===proc.stdout)stdout=capture(stdout,chunk);else stderr=capture(stderr,chunk);
-    append(chunk);
+    if(!opts.payload)append(chunk);
    });
   }
   proc.once('close',(code,signal)=>{

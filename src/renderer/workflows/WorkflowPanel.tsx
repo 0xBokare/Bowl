@@ -755,7 +755,7 @@ export function WorkflowPanel({
         <div className="settings-group">
           <h2>Runtime parameters (not saved)</h2>
           {parameterNames.map((name) => (
-            <label key={name}>
+            <div key={name}>
               {name}
               {types[name] === "array" && (
                 <RuntimeData
@@ -765,13 +765,14 @@ export function WorkflowPanel({
               <input
                 type="password"
                 autoComplete="off"
+                aria-label={name}
                 maxLength={512}
                 value={params[name] || ""}
                 onChange={(e) =>
                   setParams((old) => ({ ...old, [name]: e.target.value }))
                 }
               />
-            </label>
+            </div>
           ))}
         </div>
       )}

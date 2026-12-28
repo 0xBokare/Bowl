@@ -34,6 +34,7 @@ async function check(){
  let launches=0,operations=0;
  dialog.showMessageBox=async(_w,q)=>{
   if(q.title==='Run saved script?'&&q.message==='Run local script?'&&q.detail.includes('/long.js'))return {response:1};
+  if(q.title==='Run saved script?'&&q.detail.includes('Process 2 records via stdin.'))return {response:1};
   if(q.title==='Trust local project?')return {response:1};
   if(q.title==='Run saved script?'&&q.message.includes(origin)){launches++;return {response:1};}
   if(q.title==='Bowl external automation'&&launches===4){operations++;return {response:1};}
@@ -114,6 +115,15 @@ async function check(){
  await ui('getSelection().removeAllRanges()');
  keys('ctrl+c');
  await until(async()=> (await call('localTerminal',{action:'state'})).status==='Stopped','keyboard stop');
+ await focus();
+ fs.writeFileSync(path.join(root,'transform.py'),'import sys,json,os\nassert "BOWL_RUN" not in os.environ\nd=json.load(sys.stdin)\nd["rows"]=[r for r in d["rows"] if int(r["marks"])>=40]\nprint(json.dumps(d))');
+ await call('layout',{action:'tool',tool:'workflows'});
+ await until(()=>ui('!!document.querySelector(".workflow-workspace")'),'studio');
+ await focus();
+ const processed=await call('project',{action:'process',path:'transform.py',rows:[{marks:'70'},{marks:'38'}]});
+ assert.deepEqual(processed,[{marks:'70'}]);
+ assert.equal((await call('localTerminal',{action:'state'})).output,'');
+ console.log('HYBRID_PASS');
  console.log('CLEANUP_PASS');
  server.close();w.close();
 }
