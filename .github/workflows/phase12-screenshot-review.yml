@@ -40,8 +40,8 @@ jobs:
           from PIL import Image
           root=pathlib.Path('/tmp/verified-diagnostics')
           report=json.loads((root/'phase12-report.json').read_text())
-          assert len(report['stages'])==7 and any(s.get('profile')=='bash' and s.get('exit')==0 for s in report['sessions'])
-          for name in ["bash-bottom","bash-right","bash-overlay","bash-detached","browser-console","browser-project-terminal","folder-dialog","javascript-execution","multiple-editor-tabs","multiple-sessions","node-repl","node-run-dialog","profile-selector","project-trusted","python-execution","python-repl","python-run-dialog","shell-execution","trust-dialog"]:
+          assert len(report['stages'])==7 and {s['profile'] for s in report['sessions'] if s['exit']==0} == {'python','javascript'}
+          for name in ["folder-dialog","code-editor","project-restricted","project-trusted","trust-dialog","python-run-dialog","python-execution","node-run-dialog","javascript-execution","multiple-editor-tabs","output-readonly","recursive-search","external-change","editor-conflict"]:
             source=root/('phase12-'+name+'.png')
             with Image.open(source) as im:
               assert im.format=='PNG' and im.width>=640 and im.height>=400

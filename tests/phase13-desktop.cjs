@@ -1,5 +1,5 @@
 'use strict';
-// Actual Electron application, actual native PTY and OS Unix sockets. Only local fixture writes.
+// Actual Electron application, external interpreters and Unix sockets. Local fixture writes only.
 const {app,BrowserWindow,webContents,ipcMain}=require('electron'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http'),net=require('node:net'),{randomUUID}=require('node:crypto'),{spawn,execFileSync}=require('node:child_process');
 const {Client}=require('./reference-clients/node.cjs');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'owl13-test-'));app.setPath('userData',path.join(tmp,'profile'));
@@ -16,7 +16,7 @@ async function until(fn,label,ms=15000){const end=Date.now()+ms;while(Date.now()
 const x=(...args)=>execFileSync('xdotool',args,{timeout:5000});
 async function shot(name){await delay(250);fs.mkdirSync('test-diagnostics',{recursive:true});execFileSync('scrot',['-o',path.resolve('test-diagnostics','phase13-'+name+'.png')]);}
 function dialog(mode,name){const p=spawn('node',[path.join(__dirname,'native-browser-dialog.cjs'),'Bowl external automation|Bowl automation navigation|Bowl saved program',mode,'',name?'phase13-'+name:''],{stdio:'inherit'});const promise=new Promise((resolve,reject)=>{p.once('error',reject);p.once('exit',c=>c===0?resolve():reject(Error('Native review dialog driver failed')));});promise.catch(()=>{});return promise;}
-function nativeConsent(){const p=spawn('node',[path.join(__dirname,'native-browser-dialog.cjs'),'Native local execution','allow'],{stdio:'inherit'});return new Promise((r,j)=>{p.once('error',j);p.once('exit',c=>c===0?r():j(Error('Terminal consent failed')));});}
+
 function metrics(){const rows=execFileSync('ps',['-eo','pid=,ppid=,rss=,cputimes='],{encoding:'utf8',timeout:2000}).trim().split('\n').map(x=>x.trim().split(/\s+/).map(Number));const ids=new Set([process.pid]);let changed=true;while(changed){changed=false;for(const [pid,parent] of rows)if(ids.has(parent)&&!ids.has(pid)){ids.add(pid);changed=true;}}const tree=rows.filter(x=>ids.has(x[0]));return {memoryKiB:app.getAppMetrics().reduce((n,p)=>n+(p.memory?.workingSetSize||0),0),processes:app.getAppMetrics().length,tree:{rssKiB:tree.reduce((v,x)=>v+x[2],0),cpuSeconds:tree.reduce((v,x)=>v+x[3],0),processes:tree.length}};}
 async function main(){
  await Promise.all([first,second].map(s=>new Promise(r=>s.listen(0,'127.0.0.1',r))));
@@ -40,23 +40,30 @@ async function main(){
  async function connect(caps){const p=await issue(),client=new Client(p.socketPath,p.instance),pending=client.connect(p.code,'Native test client',caps);pending.catch(()=>{});await approvePending();await pending;return client;}
  await stage('document-events-and-keyboard-pairing',()=>require('./navigation-events.cjs')({guest,origin,connect,until,act,focus,command,ui,x,held}));
  await stage('readonly-denials-and-revoke',async()=>{const c=await connect(['metadata','events']);try{const begin=performance.now();for(let i=0;i<8;i++)assert.equal((await c.request('page.title')).title,'Bowl protocol fixture');report.timings.push({readCount:8,totalMs:performance.now()-begin});report.connected=metrics();await shot('connected');await assert.rejects(c.request('element.click',{ref:'@0123456789abcdef-1'}),{code:'CAPABILITY_DENIED'});await assert.rejects(c.request('page.title',{tabId:999}),{code:'INVALID_REQUEST'});await assert.rejects(c.request('browser.eval',{}),{code:'UNSUPPORTED_METHOD'});assert.equal(await count(),0);await click('Revoke client');await until(()=>c.closed,'revoked');await assert.rejects(c.request('page.title'));assert.equal(await count(),0);await shot('revoked');}finally{c.closePending();}});
- await stage('native-system-terminal-reference-clients',async()=>{
-  await focus();await layout({action:'mode',kind:'terminal',mode:'docked'});await call('localTerminal',{action:'view',view:'system'});const consent=nativeConsent();consent.catch(()=>{});const shell=await call('localTerminal',{action:'create',profile:'bash'});await consent;assert(shell.id);
-  const output=async()=>{const r=await call('localTerminal',{action:'read',id:shell.id,after:0});return r.entries.map(x=>x.text).join('');};
-  await until(async()=> (await output()).length>0,'native shell');
-  async function input(text){await focus();await call('localTerminal',{action:'input',id:shell.id,text});}
+ await stage('external-reference-clients',async()=>{
+  await focus();
+
+
+
   for(const [label,exe,file,marker] of [['Python','python3','python.py','PYTHON'],['Node','node','node.cjs','NODE']]){
-   const pair=await issue(),script=path.join(__dirname,'reference-clients',file),before=(await output()).length;
-   await input(exe+' '+JSON.stringify(script)+' '+JSON.stringify(pair.socketPath)+' '+JSON.stringify(pair.instance)+' --fixture\n');
-   await until(async()=> (await output()).slice(before).includes('One-use pairing code (hidden):'),'private code prompt');
-   await input(pair.code+'\n');const d=dialog('allow',label.toLowerCase()+'-review');await approvePending();await d;
+   const pair=await issue(),script=path.join(__dirname,'reference-clients',file);
+   const proc=spawn(exe,[script,pair.socketPath,pair.instance,'--fixture'],{stdio:'pipe'});
+   let captured='';
+   for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{captured=(captured+chunk).slice(-65536);});
+   const exited=new Promise(resolve=>proc.once('close',resolve));
+   try{
+    proc.stdin.end(pair.code+'\n');
+
+
+   const d=dialog('allow',label.toLowerCase()+'-review');await approvePending();await d;
    for(let i=1;i<4;i++)await dialog('allow');
-   await until(async()=> (await output()).slice(before).includes(marker+'_CLIENT_PASS'),label+' native client completion',25000);
-   const text=(await output()).slice(before);assert(text.includes(marker+'_TITLE'));assert(text.includes(marker+'_DISCOVERY'));assert(text.includes(marker+'_TABLE'));assert(text.includes(marker+'_PROCESSED'));assert(text.includes(marker+'_FIXTURE_PASS'));assert(!text.includes(pair.code),'Pairing credential echoed in native terminal');
-   assert.equal(await count(),label==='Python'?2:4);report.clients.push({language:label,nativePty:true,fixtureOperations:4,success:true});await shot(label.toLowerCase()+'-terminal');
-   await until(async()=> (await status()).clients.length===0,'client disconnect');
+   await until(()=>captured.includes(marker+'_CLIENT_PASS'),label+' native client completion',25000);
+   const text=captured;assert(text.includes(marker+'_TITLE'));assert(text.includes(marker+'_DISCOVERY'));assert(text.includes(marker+'_TABLE'));assert(text.includes(marker+'_PROCESSED'));assert(text.includes(marker+'_FIXTURE_PASS'));assert(!text.includes(pair.code),'Pairing credential echoed by external client');
+   assert.equal(await count(),label==='Python'?2:4);report.clients.push({language:label,externalProcess:true,fixtureOperations:4,success:true});await shot(label.toLowerCase()+'-external');
+   await until(async()=> (await status()).clients.length===0,'client disconnect');assert.equal(await exited,0);
+   }finally{if(proc.exitCode===null)proc.kill();}
   }
-  await focus();await call('localTerminal',{action:'close',id:shell.id});await layout({action:'mode',kind:'terminal',mode:'hidden'});
+
  });
  await stage('complete-method-registry',async()=>{const c=await connect(['metadata','discover','interact','extract','events','navigate']);try{
  const seen=new Set(['session.connect']);

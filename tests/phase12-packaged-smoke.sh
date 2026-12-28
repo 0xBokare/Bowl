@@ -32,7 +32,7 @@ if tr '\0' '\n' < "/proc/$pid/cmdline" | grep -Fxq -- '--no-sandbox'; then exit 
 wmctrl -ir "$window" -e 0,30,30,1366,900
 wmctrl -ia "$window"
 sleep 2
-# Terminal is initially hidden in a fresh profile. Use the ordinary chrome shortcut.
+# Output is initially hidden in a fresh profile. Use the ordinary chrome shortcut.
 xdotool key ctrl+l ctrl+grave
 sleep 2
 geometry=$(xdotool getwindowgeometry --shell "$window")
@@ -40,31 +40,28 @@ width=$(sed -n 's/^WIDTH=//p' <<<"$geometry")
 height=$(sed -n 's/^HEIGHT=//p' <<<"$geometry")
 test "$width" -ge 1200
 test "$height" -ge 800
-scrot -o "test-diagnostics/$label-console.png"
-# Profile selector lies in the console header near the right; bottom dock defaults to 230px.
-xdotool mousemove --window "$window" "$((width-265))" "$((height-235))" click 1 key End Return
-sleep 1
-scrot -o "test-diagnostics/$label-system-selection.png"
-# New session button follows the two profile/session selectors in the native header.
-node tests/native-browser-dialog.cjs 'Native local execution' allow &
-dialog=$!
-xdotool mousemove --window "$window" 355 "$((height-195))" click 1
-wait "$dialog"
-sleep 2
-marker="$profile/phase12-shell-proof.txt"
-xdotool type --delay 10 --clearmodifiers "test -t 0 && test -t 1 && test \"\$(id -u)\" -ne 0 && test -z \"\$APPDIR\" && test \"\$TERM\" = xterm-256color && command -v apt dpkg python3 node git && apt --version && dpkg --print-architecture && python3 --version && node --version && printf '%s\\n' PHASE12_PACKAGED_OK > '$marker'; cat '$marker'"
+scrot -o "test-diagnostics/$label-output.png"
+# Focus read-only output and copy its helper text using real X11 keys.
+xdotool mousemove --window "$window" 100 "$((height-95))" click 1
+xdotool key ctrl+a ctrl+c
+sleep .4
+xclip -selection clipboard -o | grep -F 'Run a saved Python or JavaScript file from Project.'
+marker="$profile/forbidden-shell-proof.txt"
+xdotool type --delay 10 --clearmodifiers "touch '$marker'"
 xdotool key Return
-for i in $(seq 1 100); do if [ -f "$marker" ] && grep -Fxq PHASE12_PACKAGED_OK "$marker"; then break; fi; sleep .1; done
-grep -Fx PHASE12_PACKAGED_OK "$marker"
-sleep 1
-scrot -o "test-diagnostics/$label-terminal.png"
+sleep .5
+test ! -e "$marker"
+xdotool key ctrl+a ctrl+c
+sleep .4
+xclip -selection clipboard -o | grep -F 'Run a saved Python or JavaScript file from Project.'
+scrot -o "test-diagnostics/$label-readonly.png"
 wmctrl -ic "$window"
 for i in $(seq 1 150); do
   if ! kill -0 "$pid" 2>/dev/null; then
     wait "$pid"; pid=""
     grep -q 'SHUTDOWN_STAGE drained' "$log"
     grep -q 'SHUTDOWN_STAGE window-closed' "$log"
-    echo 'PHASE12_PACKAGED_PTY_PASS'
+    echo 'PHASE12_PACKAGED_OUTPUT_PASS'
     exit 0
   fi
   sleep .1

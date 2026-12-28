@@ -34,7 +34,7 @@ export function TerminalWorkspace(props:Props){
  function stop(){
   if(props.privateTab)return;
   if(state.running)void control('stop');
-  else if(props.busy)void props.run('stop');
+  else void props.run('stop');
  }
  return <section className="terminal-panel" aria-label="Script output">
   <div className="tool-title terminal-title"><strong>{props.titleContent??'Output'}</strong>
@@ -42,6 +42,12 @@ export function TerminalWorkspace(props:Props){
    <button disabled={props.privateTab||(!state.running&&!props.busy)} onClick={stop}>Stop</button>
    <button onClick={()=>void control('clear')}>Clear</button></>}{props.headerActions}</div>
   <pre id="terminal" key={props.context?.tabId} ref={view} onKeyDown={e=>{
+   if(e.key==='Escape'||e.key==='F6'){
+    e.preventDefault();e.stopPropagation();document.getElementById('url')?.focus();
+   }
+   if(e.ctrlKey&&e.key.toLowerCase()==='a'){
+    e.preventDefault();window.getSelection()?.selectAllChildren(e.currentTarget);
+   }
    if(e.ctrlKey&&e.key.toLowerCase()==='c'&&!window.getSelection()?.toString()){
     e.preventDefault();stop();
    }

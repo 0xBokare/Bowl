@@ -65,7 +65,7 @@ jobs:
           test -f "$source"
           opts=(-o "Dir::Etc::sourcelist=$source" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
           sudo apt-get "${opts[@]}" update
-          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool squashfs-tools binutils scrot libnss3-tools openssl python3-jsonschema ffmpeg python3-gi gir1.2-gtk-3.0 cups cups-client printer-driver-cups-pdf poppler-utils
+          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool xclip squashfs-tools binutils scrot libnss3-tools openssl python3-jsonschema ffmpeg python3-gi gir1.2-gtk-3.0 cups cups-client printer-driver-cups-pdf poppler-utils
       - run: npm run renderer:build
       - name: Configure an isolated virtual PDF printer for native print qualification
         run: |
