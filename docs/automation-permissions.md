@@ -2,6 +2,10 @@
 
 The [field script editor](field-scripts.md) uses the visible Run button to authorize one bounded run. That authorization never transfers to a console command, saved workflow or SDK client.
 
+## Local programs
+
+A trusted project permits you to request a launch. Check the file, interpreter, target and arguments each time. Run File and Studio data processing receive no SDK ticket. Run on active tab sends a one-use ticket over a separate file descriptor. Approve only the intended client on that document. Switching tabs, closing a page or revoking access can interrupt the run. Local processes have host privileges even if pairing fails.
+
 ## External clients
 
 Grant the requested set or deny. Metadata is the default reference-client capability. Discovery, extraction, interaction, navigation and events are separate opt-ins. Pairing alone cannot approve a write. A native review identifies the client, origin, operation, element and value where applicable. Development builds offer [Allow field (60s)](sdk-field-sessions.md) for eligible controls. Other interactions and navigation retain one-use review. Revalidate scope before/after review and before native dispatch. Existing executor locks and restrictions remain in force; external clients cannot use pre-approved console sessions to bypass action review. One selected normal tab, one document, one origin, main frame only. Tab switch, new document, origin change, private tab, recovery, close or unsafe visibility prevents continued access. Same-origin navigation and reload end authorization; no inherited grant. No generic coordinates, arbitrary evaluation or hidden sensitive inputs. Visible content may itself contain confidential information; approve extraction only on an appropriate page.

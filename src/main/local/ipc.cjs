@@ -52,7 +52,7 @@ function registerLocal({automation,current,ipcMain,win,layout,dialog,shell,html,
   if(opts.payload&&!studio())throw Error('Dock Workflows to process records');
   if(!await confirm('Run saved script?',a.active?'Run on '+target+'?':'Run local script?',
    'File: '+JSON.stringify(script)+'\nDirectory: '+JSON.stringify(cwd)+'\nInterpreter: '+JSON.stringify(exe.resolved)+
-   (opts.payload?'\nProcess '+opts.records+' records via stdin. No browser access. Limit 30 seconds.':opts.send?'\nReturn stdout and stderr to the requesting local program.\nArguments: '+JSON.stringify(opts.args)+'\nDataset: '+JSON.stringify(data)+'\nTime limit: '+opts.timeout+' ms':'\nArguments: '+JSON.stringify(opts.args||[])+'\nTime limit: '+(opts.timeout??300000)+' ms')+
+   (opts.payload?'\nProcess '+opts.records+' records via stdin. No SDK ticket. Limit 30 seconds.':opts.send?'\nReturn stdout and stderr to the requesting local program.\nArguments: '+JSON.stringify(opts.args)+'\nDataset: '+JSON.stringify(data)+'\nTime limit: '+opts.timeout+' ms':'\nArguments: '+JSON.stringify(opts.args||[])+'\nTime limit: '+(opts.timeout??300000)+' ms')+
    '\nThis code has your account’s file and network access.'+(a.active?' A one-use SDK pairing code for this document will be sent to this process. Review access in Automation Server.':''),'Run'))return opts.send?.(4,'DECLINED');
   if(e)await afterDialog(e,win,!opts.payload);
   if(opts.payload&&!studio())throw Error('Workflow workspace changed');

@@ -20,7 +20,7 @@ function hostEnvironment(source=process.env,account=os.userInfo()){
  for(const k of Object.keys(env))if(/^(?:ELECTRON_|CHROME_|CHROMIUM_|APPIMAGE(?:$|_)|APPDIR$|ARGV0$|OWD$|LD_|DYLD_|NODE_OPTIONS$|NODE_PATH$|PYTHON(?:PATH|HOME|STARTUP|INSPECT)$|GCONV_PATH$|BASH_ENV$|ENV$|BASH_FUNC_|0XOWL_|ZERO_)/i.test(k))delete env[k];
  const paths=(source.PATH||'').split(path.delimiter).filter(x=>path.isAbsolute(x)&&!insideBundle(x));
  env.PATH=[...new Set([...paths,'/usr/local/sbin','/usr/local/bin','/usr/sbin','/usr/bin','/sbin','/bin'])].join(path.delimiter);
- env.HOME=account.homedir;env.USER=account.username;env.LOGNAME=account.username;env.SHELL=account.shell||'/bin/bash';env.TERM='xterm-256color';env.COLORTERM='truecolor';
+ env.HOME=account.homedir;env.USER=account.username;env.LOGNAME=account.username;env.SHELL=account.shell||'/bin/bash';env.TERM='dumb';delete env.COLORTERM;
  return env;
 }
 module.exports={profiles,hostEnvironment,inspectInterpreter};

@@ -1,6 +1,6 @@
 # Start browsing
 
-Bowl is a Linux x64 browser for people who sometimes need a terminal or a repeatable page task. Alpha 1 is an unsigned public prerelease. Start with a local sample site. Avoid personal accounts and production systems.
+This guide covers Alpha 1 on Linux x64. For the development build, see [Project, Output and the external CLI](../script-runner.md). Alpha 1 is an unsigned public prerelease. Start with a local sample site. Avoid personal accounts and production systems.
 
 ## Your first tab
 
