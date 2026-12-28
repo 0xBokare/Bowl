@@ -368,7 +368,7 @@ await until(()=>ui('!!document.querySelector("#explore-dom")'));
 await ui('document.querySelector(".inspector-mode button").click()');
 await until(()=>ui('!!document.querySelector("#element-search")'));
 await until(async()=>!(await ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active).busy)')));
-await ui('window.terminalKeyTrace=[];document.addEventListener("keydown",e=>window.terminalKeyTrace.push({key:e.ctrlKey?e.key:"[key]",ctrl:e.ctrlKey,target:e.target.className}),true)');
+await ui('window.terminalKeyTrace=[];document.addEventListener("keydown",e=>window.terminalKeyTrace.push({key:e.ctrlKey?e.key:"[key]",ctrl:e.ctrlKey,target:e.target.id,selected:!getSelection().isCollapsed}),true)');
 const generationBeforeCompletion=await ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active).scanGeneration)');
 await focusTerminal();
 execFileSync('xdotool',['type','--clearmodifiers','page s'],{timeout:3000});
@@ -386,10 +386,15 @@ assert(await ui('!document.querySelector("#terminal").isContentEditable'));await
 await screenshot('bowl-phase18-console');
 const cancelViaTerminal=run('wait "Disabled"');
 await until(async()=> (await run('page title')).code==='BUSY');
-await focusTerminal();nativeKey('ctrl+c');
+await focusTerminal();
+// Repeated X11 clicks on selectable output can select a word. Ctrl+C copies
+// selected text, so establish the cancellation case explicitly.
+await ui('getSelection().removeAllRanges()');
+assert(await ui('getSelection().isCollapsed && document.activeElement.id==="terminal"'));
+nativeKey('ctrl+c');
 const cancelled=await cancelViaTerminal;
 console.log('TERMINAL_KEY_DIAGNOSTICS',JSON.stringify({keys:await ui('window.terminalKeyTrace'),status:await ui('document.querySelector(".statusbar").textContent')}));
-assert.equal(cancelled.code,'CANCELLED','Native terminal Ctrl+C cancels pending operation');
+assert.equal(cancelled.code,'CANCELLED','Output Ctrl+C cancels pending operation');
 await until(viewMatches);
 const oldBounds=w.contentView.children.find(v=>v.webContents===page).getBounds();
 await ui(`document.querySelector('[aria-label="Resize workspace"]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))`);

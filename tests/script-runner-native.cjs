@@ -33,6 +33,7 @@ async function check(){
  fs.writeFileSync(path.join(root,'register.py'),fs.readFileSync(path.join(classroom,'register.py'),'utf8').replace('http://127.0.0.1:8765',origin));
  let launches=0,operations=0;
  dialog.showMessageBox=async(_w,q)=>{
+  if(q.title==='Run saved script?'&&q.message==='Run local script?'&&q.detail.includes('/long.js'))return {response:1};
   if(q.title==='Trust local project?')return {response:1};
   if(q.title==='Run saved script?'&&q.message.includes(origin)){launches++;return {response:1};}
   if(q.title==='Bowl external automation'&&launches===4){operations++;return {response:1};}
@@ -93,6 +94,18 @@ async function check(){
  assert.equal(stopped.resources.connections,0);
  assert.equal(stopped.resources.active,0);
  assert.equal(stopped.resources.pending,0);
+ fs.writeFileSync(path.join(root,'long.js'),'console.log("READY");setInterval(()=>{},1000)');
+ await focus();
+ await call('project',{...run,active:false,path:'long.js'});
+ await until(()=>ui('document.querySelector("pre#terminal")?.textContent.includes("READY")'),'long script');
+ const keys=(...args)=>require('node:child_process').execFileSync('xdotool',['key',...args],{timeout:3000});
+ await ui('document.querySelector("pre#terminal").focus()');
+ keys('ctrl+a','ctrl+c');
+ await until(()=>ui('getSelection().toString().includes("READY")'),'selection');
+ assert.equal((await call('localTerminal',{action:'state'})).running,true);
+ await ui('getSelection().removeAllRanges()');
+ keys('ctrl+c');
+ await until(async()=> (await call('localTerminal',{action:'state'})).status==='Stopped','keyboard stop');
  console.log('CLEANUP_PASS');
  server.close();w.close();
 }
