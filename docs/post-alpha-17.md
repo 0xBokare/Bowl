@@ -33,7 +33,7 @@ The additive v1 schema digest is d352af7a54bf701f314e7efe490d6d82428f3ed918c6120
 
 ## Evidence and outstanding scope
 
-[08e692c native run](https://github.com/0xBokare/Bowl/actions/runs/52307941773) verified GUI and CLI launches, Python and Node two-row synthetic registration, the saved workflow with SDK inputs, direct CLI descriptor execution, local row processing and cleanup. [Installed clients](https://github.com/0xBokare/Bowl-SDK/actions/runs/52307978819) passed against this browser revision. These results cover those revisions only. The added Studio exercise on d5e2e30 stopped at an independent write review. The updated test expects four individual confirmations for each mode. Check the latest PR runs before drawing conclusions.
+[08e692c native run](https://github.com/0xBokare/Bowl/actions/runs/52307941773) verified GUI and CLI launches, Python and Node two-row synthetic registration, the saved workflow with SDK inputs, direct CLI descriptor execution, local row processing and cleanup. [Installed clients](https://github.com/0xBokare/Bowl-SDK/actions/runs/52307978819) passed against this browser revision. These results cover those revisions only. The added Studio exercise on d5e2e30 stopped at an independent write review. The updated test expects four individual confirmations for each mode. [The 3323387 native run](https://github.com/0xBokare/Bowl/actions/runs/52309044680) passed visual and hybrid execution with both receipts and independent reviews. Check the latest PR runs before drawing conclusions.
 
 A local Node 24.24.0 comparison used the same five-row students.csv fixture in one process. After 500 warmups per function, 11 rotating batches of 1,000 calls gave medians of 16.95 ms for the starting parser, 21.31 ms for the delimiter-aware parser and 41.20 ms for parsing plus descriptor rules. The parser adds about 4.4 microseconds per file in this sample. Post-GC heap change across all batches was +3,536 bytes. This measures the data helper only. Desktop startup, full script latency and physical memory need separate measurements.
 
@@ -47,10 +47,10 @@ A local Node 24.24.0 comparison used the same five-row students.csv fixture in o
 
 ## Physical acceptance on Kali x64
 
-Use a disposable non-root desktop account on the i3-4130 machine. Keep the ordinary account closed. Retrieve the internal candidate and matching SDK packages from successful checks on the same browser pin. Verify the supplied checksum manifests inside each extracted artifact directory with sha256sum -c SHA256SUMS. Stop on a mismatch. Use the source setup in [the exercise](script-runner.md) with the matching browser checkout and SDK, or set the following in the test account before launching the packaged build.
+Use a disposable non-root desktop account on the i3-4130 machine. Keep the ordinary account closed. Retrieve the internal candidate and matching SDK packages from successful checks on the same browser pin. Verify the supplied checksum manifests inside each extracted artifact directory with sha256sum -c SHA256SUMS. Stop on a mismatch. The internal CI image uses linux-x64 in its name. The separate bowl-automation-kit artifact contains the executable launcher and synthetic examples. Extract its tar in a new folder after checking SHA256SUMS and comparing BROWSER_REVISION to the browser pin. Use the source setup in [the exercise](script-runner.md) with the matching browser checkout and SDK, or set the following in the test account before launching the packaged build.
 
 ```sh
-export BOWL_APPIMAGE="$(realpath ./Bowl-0.1.0-alpha.2-linux-x86_64.AppImage)"
+export BOWL_APPIMAGE="$(realpath ./Bowl-0.1.0-alpha.2-linux-x64.AppImage)"
 chmod u+x "$BOWL_APPIMAGE"
 export PATH="$HOME/Bowl/bin:$HOME/bowl-practice/node_modules/.bin:$PATH"
 bowl doctor

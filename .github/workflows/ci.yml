@@ -208,7 +208,7 @@ jobs:
       - name: Build exact 0xOwl unpacked baseline for packaged profile verification
         if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
         run: |
-          (cd phase13-baseline && node scripts/package-linux.cjs dir)
+          (cd phase13-baseline && node node_modules/electron/install.js && node scripts/package-linux.cjs dir)
           sudo chown root:root phase13-baseline/dist/linux-unpacked/chrome-sandbox
           sudo chmod 4755 phase13-baseline/dist/linux-unpacked/chrome-sandbox
       - name: Verify 0xOwl and Bowl packaged default profile continuity

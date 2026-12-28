@@ -2,6 +2,32 @@
 
 Development branch only. Check out `phase-17/automation-first` in Bowl and `phase-17/automation-sdk` in Bowl-SDK. Released binaries and SDKs do not provide this interface. Older screenshots and terminal walkthroughs describe earlier builds.
 
+## Internal packaged build
+
+Use matching push artifacts from the [browser](https://github.com/0xBokare/Bowl/actions) and [SDK](https://github.com/0xBokare/Bowl-SDK/actions) branches. Extract each ZIP into its own directory. Verify the candidate and kit checksums there. Use the SDK distributions from the corresponding SDK run. Set the paths below to your own extracted directories. Use a fresh practice directory. The launcher uses Node 22 or newer.
+
+```sh
+cd "$HOME/bowl-candidate"
+sha256sum -c SHA256SUMS
+export BOWL_APPIMAGE="$PWD/Bowl-0.1.0-alpha.2-linux-x64.AppImage"
+chmod u+x "$BOWL_APPIMAGE"
+cd "$HOME/bowl-kit"
+sha256sum -c SHA256SUMS
+cat BROWSER_REVISION
+tar -xf bowl-automation.tar
+export BOWL_SOURCE="$PWD"
+export PATH="$BOWL_SOURCE/bin:$PATH"
+mkdir "$HOME/bowl-practice"
+cd "$HOME/bowl-practice"
+python3 -m venv .venv
+.venv/bin/python -m pip install "$HOME"/bowl-sdk/python/*.whl
+npm install --ignore-scripts "$HOME"/bowl-sdk/javascript/*.tgz
+bowl doctor
+bowl &
+```
+
+Keep this terminal open. Follow Student registration below. If AppImage mounting fails, use the normal desktop prerequisites. Never disable Chromium sandboxing.
+
 ## Linux source setup
 
 Use Node 22, npm, Python 3 with venv support and the normal Linux desktop sandbox. Start from the browser checkout with Bowl-SDK beside it. Use the same Linux account and profile for both launches.

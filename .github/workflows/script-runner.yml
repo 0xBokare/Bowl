@@ -55,3 +55,24 @@ jobs:
           grep -qx CLASSROOM_PASS /tmp/runner.log
           grep -qx CLEANUP_PASS /tmp/runner.log
           grep -qx HYBRID_PASS /tmp/runner.log
+      - name: Bundle external launcher and synthetic exercises
+        run: |
+          mkdir -p automation-kit
+          git archive --format=tar HEAD bin/bowl examples/classroom examples/registration docs/script-runner.md docs/workflow-inputs.md docs/post-alpha-17.md LICENSE > automation-kit/bowl-automation.tar
+          cd automation-kit
+          git rev-parse HEAD > BROWSER_REVISION
+          sha256sum BROWSER_REVISION bowl-automation.tar > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          mkdir check
+          tar -xf bowl-automation.tar -C check
+          test -x check/bin/bowl
+          check/bin/bowl --help
+          cmp check/bin/bowl ../bin/bowl
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bowl-automation-kit
+          path: |
+            automation-kit/bowl-automation.tar
+            automation-kit/BROWSER_REVISION
+            automation-kit/SHA256SUMS
+          if-no-files-found: error
