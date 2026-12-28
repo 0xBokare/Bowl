@@ -17,7 +17,7 @@ async function check(){
  }
  const focus=async()=>{w.focus();w.webContents.focus();await sleep(200);};
  await until(()=>ui('!!window.zero&&!!document.querySelector("#tabs button")'),'renderer');
- const server=http.createServer((_,res)=>{res.setHeader('Content-Type','text/html');res.end('<title>Local classroom</title><h1>Fixture</h1>');});
+ const server=http.createServer((_,res)=>{res.setHeader('Content-Type','text/html');res.end(fs.readFileSync(path.join(__dirname,'../examples/classroom/site/index.html')));});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  await focus();
  const origin='http://127.0.0.1:'+server.address().port;
@@ -28,10 +28,14 @@ async function check(){
  await until(()=>ui('!!document.querySelector(".project-workspace")'),'editor');
  // Only synthetic test files. Keep production IPC, document checks and pairing.
  dialog.showOpenDialog=async(_w,q)=>{assert.match(q.title,/project folder/);return {filePaths:[root],canceled:false};};
- let launches=0;
+ const classroom=path.join(__dirname,'../examples/classroom');
+ fs.copyFileSync(path.join(classroom,'students.csv'),path.join(root,'students.csv'));
+ fs.writeFileSync(path.join(root,'register.py'),fs.readFileSync(path.join(classroom,'register.py'),'utf8').replace('http://127.0.0.1:8765',origin));
+ let launches=0,operations=0;
  dialog.showMessageBox=async(_w,q)=>{
   if(q.title==='Trust local project?')return {response:1};
   if(q.title==='Run saved script?'&&q.message.includes(origin)){launches++;return {response:1};}
+  if(q.title==='Bowl external automation'&&launches===3){operations++;return {response:1};}
   console.error('Unexpected dialog',q.message,q.detail);return {response:0};
  };
  await focus();
@@ -57,6 +61,18 @@ async function check(){
  await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',code=>code===0?resolve():reject(Error('secondary exit '+code)));});
  await verify();assert.equal(launches,2);
  console.log('CLI_RUN_PASS');
+ await focus();
+ await call('project',{...run,profile:'python',path:'register.py',interpreter:path.join(root,'.venv/bin/python')});
+ const pending=await until(async()=> (await call('automationServer',{action:'status'})).pending[0],'classroom approval');
+ assert.equal(pending.target.origin,origin);
+ assert.deepEqual([...pending.capabilities].sort(),['discover','extract','interact','metadata']);
+ await focus();const begin=Date.now();
+ await call('automationServer',{action:'approve',id:pending.id,allow:true});
+ const result=await until(async()=>{const s=await call('localTerminal',{action:'state'});return !s.running&&s;},'classroom exit');
+ assert.equal(result.status,'Exit 0',result.output);
+ assert.match(result.output,/Verified record 1 of 2\s+Verified record 2 of 2/);
+ assert.equal(operations,12);assert(Date.now()-begin>=10000);
+ console.log('CLASSROOM_PASS');
  await call('automationServer',{action:'disable'});
  server.close();w.close();
 }

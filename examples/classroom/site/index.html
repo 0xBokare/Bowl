@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Local classroom</title>
+<style>
+body{font:16px system-ui;max-width:32rem;margin:4vh auto;padding:1rem;color-scheme:light dark}
+label,input{display:block;width:100%;box-sizing:border-box}
+input,button{font:inherit;padding:.45rem;margin:.2rem 0 .6rem}
+</style>
+<h1>Classroom practice</h1>
+<p>Synthetic records only. Refresh to start over.</p>
+<form autocomplete="off">
+<label>Student name<input required aria-label="Student name"></label>
+<label>Birth date<input required aria-label="Birth date"></label>
+<label>School subject<input required aria-label="School subject"></label>
+<label>Exam marks<input required aria-label="Exam marks"></label>
+<label>Grade result<input required aria-label="Grade result"></label>
+<button>Register student</button>
+</form>
+<ol></ol>
+<script>
+const form=document.querySelector('form'), records=document.querySelector('ol');
+form.onsubmit=event=>{
+ event.preventDefault();
+ const row=document.createElement('li');
+ row.textContent='Receipt '+(records.children.length+1)+' '+Array.from(form.querySelectorAll('input'),e=>e.value).join(' | ');
+ records.append(row);
+ form.reset();
+};
+</script>

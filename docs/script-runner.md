@@ -40,3 +40,15 @@ bowl -a -s automation.mjs
 The command dispatches to an existing instance. Its exit code does not report script success. Check Output for the process result. One process can run at a time. Output retains the last 65,536 characters. Interactive stdin, shell scripts and private tabs are unavailable. Use .js for CommonJS or a project configured for modules, .mjs for ES modules and .cjs for explicit CommonJS.
 
 Use Browser.current() once per active-tab launch. It requests metadata by default. Additional capabilities still need authorization. Navigation or revocation can invalidate access. Check the last confirmed record before retrying any submission.
+
+## Classroom exercise
+
+Copy the contents of `examples/classroom` into the practice project. In that folder run the following in a separate Linux terminal.
+
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1 --directory site
+```
+
+Only the fixture page is served. Open http://127.0.0.1:8765/ in Bowl. In the first terminal, run `bowl -a -s register.py`. Approve the requested operations in Bowl. The example validates both synthetic rows before any edits, calculates the percentage with a sample 40% pass threshold, and checks the complete receipt before waiting ten seconds for the next student. The page keeps receipts in memory. If interrupted, inspect the page before doing anything else. Refresh to reset this demonstration only.
+
+The existing five-minute session and twelve-mutation limit allow two records with five fields and one submit each. This is a practice form. Do not put real student information in this sample.
