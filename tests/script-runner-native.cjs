@@ -15,7 +15,7 @@ async function check(){
   for(let i=0;i<200;i++){const v=await fn();if(v)return v;await sleep(100);}
   throw Error('Timeout: '+label);
  }
- const focus=async()=>{w.focus();w.webContents.focus();await sleep(200);};
+ const focus=async()=>{w.focus();w.webContents.focus();await until(()=>w.isFocused()&&w.webContents.isFocused(),'focused main renderer');};
  await until(()=>ui('!!window.zero&&!!document.querySelector("#tabs button")'),'renderer');
  const server=http.createServer((_,res)=>{res.setHeader('Content-Type','text/html');res.end(fs.readFileSync(path.join(__dirname,'../examples/classroom/site/index.html')));});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -35,7 +35,7 @@ async function check(){
  dialog.showMessageBox=async(_w,q)=>{
   if(q.title==='Trust local project?')return {response:1};
   if(q.title==='Run saved script?'&&q.message.includes(origin)){launches++;return {response:1};}
-  if(q.title==='Bowl external automation'&&launches===3){operations++;return {response:1};}
+  if(q.title==='Bowl external automation'&&launches===4){operations++;return {response:1};}
   console.error('Unexpected dialog',q.message,q.detail);return {response:0};
  };
  await focus();
@@ -66,9 +66,13 @@ async function check(){
  await ui(`document.querySelector('[role="treeitem"][title="active.mjs"]').dispatchEvent(new MouseEvent("dblclick",{bubbles:true}))`);
  await press('Run on active tab');
  await verify();console.log('GUI_RUN_PASS');
- const child=require('node:child_process').spawn(process.execPath,[__filename,'-a','-s','active.py'],{cwd:root,stdio:'inherit'});
+ fs.copyFileSync(path.join(classroom,'automation.js'),path.join(root,'automation.js'));
+ for(const file of ['active.py','automation.js']){
+ const child=require('node:child_process').spawn(process.execPath,[__filename,'-a','-s',file],{cwd:root,stdio:'inherit'});
  await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',code=>code===0?resolve():reject(Error('secondary exit '+code)));});
- await verify();assert.equal(launches,2);
+ await verify();
+ }
+ assert.equal(launches,3);
  console.log('CLI_RUN_PASS');
  await focus();
  await call('project',{...run,profile:'python',path:'register.py',interpreter:path.join(root,'.venv/bin/python')});
@@ -82,7 +86,14 @@ async function check(){
  assert.match(result.output,/Verified record 1 of 2\s+Verified record 2 of 2/);
  assert.equal(operations,12);assert(Date.now()-begin>=10000);
  console.log('CLASSROOM_PASS');
+ await focus();
  await call('automationServer',{action:'disable'});
+ const stopped=await call('automationServer',{action:'status'});
+ assert.equal(stopped.enabled,false);
+ assert.equal(stopped.resources.connections,0);
+ assert.equal(stopped.resources.active,0);
+ assert.equal(stopped.resources.pending,0);
+ console.log('CLEANUP_PASS');
  server.close();w.close();
 }
 if(!process.argv.includes('-a'))check().catch(e=>{console.error(e);app.exit(1);});

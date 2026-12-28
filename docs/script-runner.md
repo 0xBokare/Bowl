@@ -37,7 +37,7 @@ bowl -a -s automation.mjs
 
 5. Confirm the script and target in Bowl. Review the SDK request in Automation Server before the pairing code expires. The examples print the page title. Use **Ctrl+backtick** to view Output, stop the process or clear its text.
 
-The command dispatches to an existing instance. Its exit code does not report script success. Check Output for the process result. One process can run at a time. Output retains the last 65,536 characters. Interactive stdin, shell scripts and private tabs are unavailable. Use .js for CommonJS or a project configured for modules, .mjs for ES modules and .cjs for explicit CommonJS.
+The command dispatches to an existing instance. Its exit code does not report script success. Check Output for the process result. One process can run at a time. Output retains the last 65,536 characters. Interactive stdin, shell scripts and private tabs are unavailable. Use .mjs for ES modules. In CommonJS use dynamic import to load the SDK, as shown in [automation.js](../examples/classroom/automation.js). Run it with `bowl -a -s automation.js`.
 
 Use Browser.current() once per active-tab launch. It requests metadata by default. Additional capabilities still need authorization. Navigation or revocation can invalidate access. Check the last confirmed record before retrying any submission.
 

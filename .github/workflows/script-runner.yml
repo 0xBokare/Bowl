@@ -35,6 +35,7 @@ jobs:
           persist-credentials: false
       - name: Exercise Python and JavaScript through active-tab launches
         run: |
+          set -o pipefail
           node --test tests/script-runner.test.cjs
           export BOWL_FIXTURE_PROJECT=$(mktemp -d /tmp/bowl-script-XXXXXXXX)
           export BOWL_TEST_PROFILE=$(mktemp -d)
@@ -49,3 +50,4 @@ jobs:
           grep -qx GUI_RUN_PASS /tmp/runner.log
           grep -qx CLI_RUN_PASS /tmp/runner.log
           grep -qx CLASSROOM_PASS /tmp/runner.log
+          grep -qx CLEANUP_PASS /tmp/runner.log
