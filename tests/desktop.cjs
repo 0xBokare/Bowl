@@ -386,11 +386,11 @@ assert(await ui('!document.querySelector("#terminal").isContentEditable'));await
 await screenshot('bowl-phase18-console');
 const cancelViaTerminal=run('wait "Disabled"');
 await until(async()=> (await run('page title')).code==='BUSY');
-await focusTerminal();
-// Repeated X11 clicks on selectable output can select a word. Ctrl+C copies
-// selected text, so establish the cancellation case explicitly.
-await ui('getSelection().removeAllRanges()');
-assert(await ui('getSelection().isCollapsed && document.activeElement.id==="terminal"'));
+// Focus with the keyboard path here. The pointer tests above exercise
+// clicks, which can create a selection or move focus during the wait.
+w.focus();w.webContents.focus();
+await ui('getSelection().removeAllRanges();document.querySelector("#terminal").focus()');
+await until(()=>w.webContents.isFocused()&&ui('getSelection().isCollapsed && document.activeElement.id==="terminal"'));
 nativeKey('ctrl+c');
 const cancelled=await cancelViaTerminal;
 console.log('TERMINAL_KEY_DIAGNOSTICS',JSON.stringify({keys:await ui('window.terminalKeyTrace'),status:await ui('document.querySelector(".statusbar").textContent')}));
