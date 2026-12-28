@@ -154,7 +154,7 @@ async function main() {
     "Privacy and security",
     "Appearance",
     "Performance",
-    "Terminal",
+    "Output",
     "Automation",
     "About Bowl",
   ]) {

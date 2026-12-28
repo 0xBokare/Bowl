@@ -5,7 +5,7 @@ import type {TerminalHandle} from './TerminalPanel';
 import type {Settings} from '../../shared/contracts';
 
 const schema=z.object({running:z.boolean(),status:z.string(),output:z.string().max(65536)});
-type Props={apiRef:RefObject<TerminalHandle|null>;titleContent?:ReactNode;headerActions?:ReactNode;privateTab:boolean;settings:Settings;[key:string]:unknown;run:(line:string)=>Promise<void>};
+type Props={context?:{tabId:number;documentId:string};busy:boolean;apiRef:RefObject<TerminalHandle|null>;titleContent?:ReactNode;headerActions?:ReactNode;privateTab:boolean;settings:Settings;[key:string]:unknown;run:(line:string)=>Promise<void>};
 export function TerminalWorkspace(props:Props){
  const [state,update]=useState({running:false,status:'Idle',output:''});
  const view=useRef<HTMLPreElement>(null);
@@ -31,12 +31,21 @@ export function TerminalWorkspace(props:Props){
  async function control(action:'clear'|'stop'){
   try{setError('');await window.zero.localTerminal({action});}catch{setError('Focus this panel and try again.');}
  }
+ function stop(){
+  if(props.privateTab)return;
+  if(state.running)void control('stop');
+  else if(props.busy)void props.run('stop');
+ }
  return <section className="terminal-panel" aria-label="Script output">
   <div className="tool-title terminal-title"><strong>{props.titleContent??'Output'}</strong>
    {!props.privateTab&&<><span role="status">{error||state.status}</span>
-   <button disabled={!state.running} onClick={()=>void control('stop')}>Stop</button>
+   <button disabled={props.privateTab||(!state.running&&!props.busy)} onClick={stop}>Stop</button>
    <button onClick={()=>void control('clear')}>Clear</button></>}{props.headerActions}</div>
-  <pre ref={view} tabIndex={0} style={{overflow:'auto',flex:1,userSelect:'text',margin:8,whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:props.settings.terminalFontSize}}>
+  <pre id="terminal" key={props.context?.tabId} ref={view} onKeyDown={e=>{
+   if(e.ctrlKey&&e.key.toLowerCase()==='c'&&!window.getSelection()?.toString()){
+    e.preventDefault();stop();
+   }
+  }} tabIndex={0} style={{overflow:'auto',flex:1,userSelect:'text',margin:8,whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:props.settings.terminalFontSize}}>
    {props.privateTab?'Output hidden in private tabs.':state.output||'Run a saved Python or JavaScript file from Project.'}
   </pre>
  </section>;

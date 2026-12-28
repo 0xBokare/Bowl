@@ -24,7 +24,7 @@ export const categories = [
     "Developer tools",
     "trust project workspace dock layout inspector preset",
   ],
-  ["terminal", "Terminal", "shell placement size font"],
+  ["terminal", "Output", "script placement size font"],
   ["automation", "Automation", "pairing clients api server"],
   ["extensions", "Extensions", "manager installation permissions"],
   ["reset", "Reset settings", "restore defaults"],

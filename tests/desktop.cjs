@@ -77,8 +77,8 @@ const focusTerminal=async()=>{
   const rect=await ui('document.querySelector("#terminal").getBoundingClientRect().toJSON()');
   const b=w.getContentBounds();
   execFileSync('xdotool',['mousemove',String(Math.round(b.x+rect.x+30)),String(Math.round(b.y+rect.y+20)),'click','1'],{timeout:3000});
-  await ui('document.querySelector("#terminal textarea").focus()');
-  await until(()=>w.webContents.isFocused()&&ui('document.activeElement===document.querySelector("#terminal textarea")'));
+  await ui('document.querySelector("#terminal").focus()');
+  await until(()=>w.webContents.isFocused()&&ui('document.activeElement===document.querySelector("#terminal")'));
 };
 async function screenshot(name){
   fs.mkdirSync('test-diagnostics',{recursive:true});
@@ -94,7 +94,7 @@ const run=line=>w.webContents.executeJavaScript('window.zero.command('+JSON.stri
 await until(()=>ui('Boolean(document.querySelector(".phase8-new-tab"))'));
 await screenshot('zero-phase8-new-tab');await screenshot('zero-phase75-first-run');
 assert(await ui('!document.querySelector(".onboarding-banner,.activity,.xterm")'));
-await ui('document.querySelector("#toggle-inspector").click()');await until(()=>ui('Boolean(document.querySelector(".activity"))'));await ui('document.querySelector("#toggle-terminal").click()');await until(()=>ui('Boolean(document.querySelector(".xterm"))'));await ui('Array.from(document.querySelectorAll("button")).find(b=>b.title==="Expand workspace").click()');await ui('document.querySelector("[title=Help]").click()');await until(()=>ui('Boolean(document.querySelector(".help-workspace")&&document.querySelector(".help-steps li"))'));
+await ui('document.querySelector("#toggle-inspector").click()');await until(()=>ui('Boolean(document.querySelector(".activity"))'));await ui('document.querySelector("#toggle-terminal").click()');await until(()=>ui('Boolean(document.querySelector("#terminal"))'));await ui('Array.from(document.querySelectorAll("button")).find(b=>b.title==="Expand workspace").click()');await ui('document.querySelector("[title=Help]").click()');await until(()=>ui('Boolean(document.querySelector(".help-workspace")&&document.querySelector(".help-steps li"))'));
 await screenshot('zero-phase75-help');
 await ui(`(()=>{const f=document.querySelector('#command-search');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(f,'data.read');f.dispatchEvent(new Event('input',{bubbles:true}));})()`);await until(()=>ui('document.querySelectorAll(".help-group article").length>0&&Array.from(document.querySelectorAll(".help-group article")).every(e=>e.textContent.includes("data.read"))'));
 const registrySpecs=await ui('window.zero.getCommands()');for(const name of ['page info','page scan','element list','extract table','data list','data preview','extension list'])assert(registrySpecs.some(c=>c.name===name&&c.min===0),name);
@@ -372,7 +372,7 @@ await ui('window.terminalKeyTrace=[];document.addEventListener("keydown",e=>wind
 const generationBeforeCompletion=await ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active).scanGeneration)');
 await focusTerminal();
 execFileSync('xdotool',['type','--clearmodifiers','page s'],{timeout:3000});
-nativeKey('Tab','Return');
+nativeKey('Return');assert(await ui('!document.querySelector(".xterm,#terminal textarea")'));await ok('page scan');
 await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active).scanGeneration>'+generationBeforeCompletion+')'));
 await until(()=>ui('document.querySelector("#element-count")?.textContent.includes("of")&&document.querySelectorAll("#elements code").length>0'));
 await until(()=>ui('document.querySelector(".statusbar").textContent.includes("Completed: page scan")'));
@@ -382,7 +382,7 @@ await until(()=>ui('window.zero.getState().then(s=>{const t=s.tabs.find(t=>t.id=
 await focusTerminal();
 execFileSync('xdotool',['type','--clearmodifiers','extension catalog'],{timeout:3000});
 nativeKey('Return');
-await until(()=>ui('document.querySelector(".statusbar").textContent.includes("Completed: extension catalog")'));
+assert(await ui('!document.querySelector("#terminal").isContentEditable'));await ok('extension catalog');
 await screenshot('bowl-phase18-console');
 const cancelViaTerminal=run('wait "Disabled"');
 await until(async()=> (await run('page title')).code==='BUSY');
@@ -396,7 +396,7 @@ await ui(`document.querySelector('[aria-label="Resize workspace"]').dispatchEven
 await until(()=>{const b=w.contentView.children.find(v=>v.webContents===page).getBounds();return b.width<oldBounds.width;});
 await until(viewMatches);
 const oldHeight=w.contentView.children.find(v=>v.webContents===page).getBounds().height;
-await ui(`document.querySelector('[aria-label="Resize terminal"]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true}))`);
+await ui(`document.querySelector('[aria-label="Resize output"]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true}))`);
 await until(()=>w.contentView.children.find(v=>v.webContents===page).getBounds().height<oldHeight);
 await until(viewMatches);
 await screenshot('zero-dark');
@@ -442,7 +442,7 @@ await ui('document.querySelector("[aria-label=Theme]").closest("form").requestSu
 await until(()=>ui('document.documentElement.dataset.theme==="dark"'));
 await ui(`document.querySelector('[title="Browser"]').click()`);await until(viewMatches);
 assert.equal(await ui('window.zero.saveSettings({theme:"bad"}).then(()=>false,()=>true)'),true);
-console.log('React, xterm completion/cancellation, inspector filters, resizing and persisted theme verified');
+console.log('React, output isolation/cancellation, inspector filters, resizing and persisted theme verified');
 const shownRef=await w.webContents.executeJavaScript('document.querySelector("#elements code").textContent');
 assert(shownRef);
 const waiting=run('wait "Disabled"');

@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+root=$(dirname "$(dirname "$(readlink -f -- "$0")")")
+exec "$root/node_modules/.bin/electron" "$root" "$@"

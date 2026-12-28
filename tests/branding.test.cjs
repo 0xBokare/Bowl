@@ -17,10 +17,11 @@ test('Bowl display identity preserves stable source and packaged bootstrap alias
  assert.match(read('scripts/package-linux.cjs'),/Name=Bowl/);assert.match(read('scripts/package-linux.cjs'),/Bowl-/);
  assert.match(read('src/renderer/index.html'),/<title>Bowl<\/title>/);
 });
-test('Bowl Console prompt is distinct from System Terminal',()=>{
- assert.match(read('src/renderer/terminal/TerminalPanel.tsx'),/bowl >/);
- assert.match(read('src/renderer/terminal/TerminalWorkspace.tsx'),/>Bowl Console</);
- assert.match(read('src/renderer/terminal/TerminalWorkspace.tsx'),/>System Terminal</);
+test('Output keeps both command inputs out of Bowl',()=>{
+ const panel=read('src/renderer/terminal/TerminalWorkspace.tsx');
+ assert.match(panel,/aria-label="Script output"/);
+ assert.match(panel,/<pre id="terminal"/);
+ assert.doesNotMatch(panel,/Bowl Console|System Terminal|xterm|<textarea|<input|contentEditable/);
  assert.match(read('src/renderer/automation/AutomationPanel.tsx'),/>Bowl Automation Server</);
 });
 function pixels(png,n){

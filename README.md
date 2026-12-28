@@ -6,7 +6,7 @@
 
 **Browse. Script. Automate. Investigate.**
 
-Bowl puts a Chromium browser, a native terminal and a workflow editor in one Linux window. Browse normally with the tools hidden. Open a workspace to inspect a page, test a local script or turn a form interaction into a reviewed routine.
+Bowl puts a Chromium browser, a local script editor and a workflow editor in one Linux window. Browse normally with the tools hidden. Open a workspace to inspect a page, test a local script or turn a form interaction into a reviewed routine.
 
 [![MIT license](https://img.shields.io/badge/license-MIT-394451)](LICENSE) [Checks](https://github.com/0xBokare/Bowl/actions) · [Handbook](docs/alpha/start.md) · [Bowl SDK](https://github.com/0xBokare/Bowl-SDK/tree/phase-21/public-alpha-sdk) · [Contribute](CONTRIBUTING.md)
 
@@ -38,7 +38,7 @@ Open a normal form page, toggle the workspace and choose **Scripts → Field scr
 
 1. Press **Ctrl+Shift+E**. Open Elements → Explore and pick a control. Check its accessible name and preview the match.
 2. Use **Add to Workflow** to open [Automation Studio](docs/alpha/tutorials.md). Validate before running and inspect the origin and actions before approving.
-3. Open the terminal with **Ctrl+backtick**. Type `help` in [Bowl Console](docs/reference/terminal-commands.md). Choose [System Terminal](docs/alpha/tools.md) for real shell commands executed under your Linux account.
+3. Open **Project** to run a saved file. **Ctrl+backtick** toggles read-only Output. See [the development branch guide](docs/script-runner.md) for Linux commands and SDK setup.
 
 ![A branching visual workflow in the Phase 20 Linux build](docs/alpha/studio.png)
 
