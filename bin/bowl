@@ -9,9 +9,11 @@ const help=`Bowl · Browse. Script. Automate.
   bowl [open] [https://example.com]
   bowl -a -s FILE [-d DATA] [--timeout MS] [--json] [-- ARG ...]
   bowl run --active --script FILE [--data DATA] [--timeout MS]
+           [--cwd DIR] [--interpreter PATH] [--json] [-- ARG ...]
   bowl doctor | --version | --help
-  bowl status | tabs list | inspect | extract text|tables|links
-  bowl workflow validate|run SAVED_ID
+  bowl status | tabs list | inspect | extract text|tables|links|images
+  bowl workflow validate|run SAVED_ID [--data FILE]
+  bowl workflow run DESCRIPTOR.json -d FILE
 Use a trusted project in the open browser. Only run local files you trust.
 Session commands require the Bowl SDK CLI and explicit pairing.`;
 function launch(extra,stdio){

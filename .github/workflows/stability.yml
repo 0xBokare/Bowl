@@ -2,6 +2,10 @@ name: Bounded stability qualification
 on:
   push:
     paths:
+      - src/main/local/**
+      - src/renderer/workflows/**
+      - tests/script-runner-native.cjs
+      - .github/workflows/stability.yml
       - docs/phase21-progress.md
       - docs/phase20-progress.md
       - tests/alpha.test.cjs

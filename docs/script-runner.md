@@ -1,6 +1,6 @@
 # Run a saved script in Bowl
 
-Development branch only. Install both repositories from `feature/script-runner`. Released binaries and SDKs do not provide this interface. Older screenshots and terminal walkthroughs describe earlier builds.
+Development branch only. Check out `phase-17/automation-first` in Bowl and `phase-17/automation-sdk` in Bowl-SDK. Released binaries and SDKs do not provide this interface. Older screenshots and terminal walkthroughs describe earlier builds.
 
 ## Linux source setup
 
@@ -10,6 +10,7 @@ Use Node 22, npm, Python 3 with venv support and the normal Linux desktop sandbo
 npm ci
 node node_modules/electron/install.js
 npm run renderer:build
+export BOWL_SOURCE="$PWD"
 export PATH="$PWD/bin:$PATH"
 sdk="$(realpath ../Bowl-SDK)"
 npm ci --prefix "$sdk/packages/javascript"
@@ -37,7 +38,7 @@ bowl -a -s automation.mjs
 
 5. Confirm the script and target in Bowl. Review the SDK request in Automation Server before the pairing code expires. The examples print the page title. Use **Ctrl+backtick** to view Output, stop the process or clear its text.
 
-The command dispatches to an existing instance. Its exit code does not report script success. Check Output for the process result. One process can run at a time. Output retains the last 65,536 characters. Interactive stdin, shell scripts and private tabs are unavailable. Use .mjs for ES modules. In CommonJS use dynamic import to load the SDK, as shown in [automation.js](../examples/classroom/automation.js). Run it with `bowl -a -s automation.js`.
+The CLI waits for the process in the existing instance. It returns the exit code and bounded stdout and stderr. Use --json for one result object. Ctrl+C disconnects and requests cancellation. Check the page before repeating a write. One process can run at a time. Output retains the last 65,536 characters. Interactive stdin, shell scripts and private tabs are unavailable. Use .mjs for ES modules. In CommonJS use dynamic import to load the SDK, as shown in [automation.js](../examples/classroom/automation.js). Run it with `bowl -a -s automation.js`.
 
 Use Browser.current() once per active-tab launch. It requests metadata by default. Additional capabilities still need authorization. Navigation or revocation can invalidate access. Check the last confirmed record before retrying any submission.
 
@@ -52,3 +53,43 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory site
 Only the fixture page is served. Open http://127.0.0.1:8765/ in Bowl. In the first terminal, run `bowl -a -s register.py`. Approve the requested operations in Bowl. The example validates both synthetic rows before any edits, calculates the percentage with a sample 40% pass threshold, and checks the complete receipt before waiting ten seconds for the next student. The page keeps receipts in memory. If interrupted, inspect the page before doing anything else. Refresh to reset this demonstration only.
 
 The existing five-minute session and twelve-mutation limit allow two records with five fields and one submit each. This is a practice form. Do not put real student information in this sample.
+
+## Student registration
+
+Use a new practice folder with both SDKs installed as above. Copy the files and start a loopback-only page. The web root contains only the public fixture.
+
+```sh
+cp -R "$BOWL_SOURCE/examples/registration/." .
+export PATH="$PWD/node_modules/.bin:$PATH"
+python3 -m http.server 8766 --bind 127.0.0.1 --directory site
+```
+
+In another Linux terminal with the same PATH, open the folder in Project. Trust the reviewed samples only. Enable Automation Server. Open http://127.0.0.1:8766/ in a regular tab. Run one of these commands or select the corresponding saved file in Project and choose **Run on active tab**.
+
+```sh
+bowl -a -s registration.py
+bowl -a -s registration.js
+bowl run --active --script registration.py -d students.csv --timeout 60000 --json
+```
+
+Review the target and pairing request. Use a fresh fixture page for each comparison. Both scripts check existing roll numbers, fill five fields, submit and wait for a matching receipt. There is a ten-second delay between submissions. Expect 101 and 102 alongside pre-existing 106. Row 3 is below 40, row 4 duplicates 101 and row 5 has an invalid email. Check python-report.jsonl or node-report.jsonl. Each report records row numbers and statuses. Keep it until reconciled. Move the report aside before another run. A started row without confirmation needs manual review. Reloading resets this in-memory practice page. Never use that as recovery on a real service.
+
+### Studio and hybrid runs
+
+1. On a fresh fixture, import roster.json in Workflows and review the two-iteration loop. Save it locally. The page looks up known students by roll number. It rejects duplicates and unknown students. The workflow checks the confirmation after each click.
+2. In the records input, expand **Data · import and prepare records**, select students.csv and set Required to name, Check email to email, Duplicate key to roll_number, Minimum field to marks and Minimum value to 40. Confirm that only rows 1 and 2 remain. Bind with **Use 2 rows**.
+3. For the hybrid alternative, leave those rules empty after loading the CSV. In the docked workspace choose **Process with a local script**, enter prepare.py and review **Process selected rows**. Check and bind the two returned rows. The processor reads and writes one JSON object with version 1 and a rows array. It receives no Bowl session ticket. The 30-second limit and JSON validation do not sandbox host code.
+4. Validate, review and run. Compare receipts with the script run. This path uses the fixture roster and has no script delay or persistent row journal. Imported workflows cannot start local scripts.
+
+For external workflow use, replace the placeholder workflowId in registration.json with the UUID of your saved workflow. Set BOWL_SOCKET and BOWL_INSTANCE from Automation settings. Use the hidden prompt for each one-use code. The descriptor specifies input rules and points to an existing plan. It cannot import or execute arbitrary workflow files.
+
+```sh
+bowl workflow validate registration.json -d students.csv
+bowl workflow run registration.json -d students.csv
+```
+
+### CLI reference
+
+Use bowl doctor to check the executable and display environment. Launch with bowl or bowl open URL. For a packaged development build set BOWL_APPIMAGE to its absolute executable path and keep bin/bowl on PATH. Node 22 is required. Script commands accept --cwd, --interpreter, --timeout (100–300000 ms), --json and arguments after --. The dataset path is passed as --data PATH to your program. Keep paths inside the project. Avoid secrets in arguments. A rejected launch can return 4, a missing browser 3, invalid arguments 2, timeout 124 and interruption 130. Programs can independently return those codes.
+
+The npm companion bowl-session handles status, tabs list, inspect, extract text|links|images|tables and workflow validate|run. Only the approved tab is visible. Redirect sensitive output only to a protected location. Studio accepts UTF-8 CSV, TSV and JSON records with string fields. Maximums are 20 rows, 10 fields, 200 characters per field, 16 KiB per file and 512 serialized characters per bound input. Use Python or Node to process larger local files before binding a small batch. See [workflow inputs](workflow-inputs.md).
