@@ -65,7 +65,15 @@ app.whenReady().then(async()=>{
   const p=await call('project',{action:'state'});assert.equal(p.root,null);assert.deepEqual(p.recents,[path.join(path.dirname(profile),'project')]);assert.equal(p.dirty,false);
   const owner=await until(()=>BrowserWindow.getAllWindows().find(x=>x!==w&&x.isVisible()));
   const state=await owner.webContents.executeJavaScript('window.zero.localTerminal({action:"state"})');
-  assert.equal(state.preferredProfile,'bash');assert.equal(state.profile,'console');assert.equal(state.sessions.length,0);
+  if(path.resolve(root)===path.resolve(__dirname,'..')){
+   assert.deepEqual(state,{running:false,status:'Idle',output:''});
+   assert.equal(owner.getTitle(),'Bowl Output');
+   await until(()=>owner.webContents.executeJavaScript('!!document.querySelector("pre#terminal")&&!document.querySelector(".xterm,.local-terminal")'));
+   // Leave old preferences untouched for an offline rollback.
+   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(profile,'zero-native-terminal-preferences.json'),'utf8')),{view:'console',profile:'bash'});
+  }else{
+    assert.equal(state.preferredProfile,'bash');assert.equal(state.profile,'console');assert.equal(state.sessions.length,0);
+  }
   const a=await call('automationServer',{action:'status'});assert.equal(a.enabled,false);assert.equal(a.socketPath,null);assert.equal(a.clients.length,0);
   assert.equal(fs.readFileSync(path.join(path.dirname(profile),'project','README.md'),'utf8'),'synthetic retained project\n');
   console.log('BOWL_PROFILE_PREFS_PROJECT_AND_NO_AUTO_AUTH_VERIFIED '+mode);

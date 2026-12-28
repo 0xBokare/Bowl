@@ -68,13 +68,14 @@ async function main(){
   await stage('settings',async()=>{await tool('settings');await until(()=>ui('document.querySelector(".settings-workspace h1")?.textContent==="Settings"'),'settings');});
   await stage('automation-disabled',async()=>{await until(()=>ui('document.querySelector("[aria-label=\\"Automation Server\\"]")?.textContent.includes("Disabled")'),'automation disabled');await ui('document.querySelector("[aria-label=\\"Automation Server\\"]").scrollIntoView({block:"start"})');});
   await layout({action:'mode',kind:'workspace',mode:'hidden'});await layout({action:'mode',kind:'terminal',mode:'docked'});
-  await stage('console',async()=>{await until(()=>ui('document.querySelector("#terminal")?.textContent.replaceAll(/\\s/g," ").includes("bowl >")'),'console');});
-  await stage('system-terminal',async()=>{await focus();await call('localTerminal',{action:'view',view:'system'});await until(()=>ui('!!document.querySelector(".local-terminal")'),'system terminal');});
-  await focus();const driver=spawn('node',[path.join(root,'tests/native-browser-dialog.cjs'),'Native local execution','allow','','bowl-visual/after-terminal-consent'],{stdio:'inherit'});
-  const approved=new Promise((res,rej)=>{driver.once('error',rej);driver.once('exit',c=>c===0?res():rej(Error('Native terminal consent driver failed')));});approved.catch(()=>{});
-  const create=call('localTerminal',{action:'create',profile:'bash'});await approved;await create;
-  await stage('system-shell',async()=>{await until(async()=>{const s=await call('localTerminal',{action:'state'});return s.sessions.some(t=>t.pid&&t.status==='running')&&await ui('document.querySelector(".native-terminal-host")?.dataset.nativeReady==="true"');},'native Bash prompt');});
-  const state=await call('localTerminal',{action:'state'});assert(state.active);await focus();await call('localTerminal',{action:'close',id:state.active});
+  await stage('script-output',async()=>{
+   await until(()=>ui('document.querySelector("pre#terminal")?.textContent.includes("Run a saved")'),'output');
+   assert(await ui('!document.querySelector(".xterm,.local-terminal")'));
+   await assert.rejects(call('localTerminal',{action:'create',profile:'bash'}));
+   assert.deepEqual(await call('localTerminal',{action:'state'}),{running:false,status:'Idle',output:''});
+  });
+  await stage('script-output-light',()=>setTheme('light'));
+  await stage('script-output-dark',()=>setTheme('dark'));
   await layout({action:'mode',kind:'terminal',mode:'hidden'});
   await stage('menu',async()=>{await focus();await ui('document.querySelector("#browser-menu").click()');await wait(300);});
   execFileSync('xdotool',['key','Escape'],{timeout:3000});
