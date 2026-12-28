@@ -18,7 +18,7 @@ let launch=null,externalScript;
 try{launch=require('./main/local/script-runner.cjs').request(process.argv.slice(app.isPackaged?1:2),process.cwd());}
 catch(error){console.error(error.message);app.exit(2);}
 const ownsProfile=app.requestSingleInstanceLock(launch||{});
-if(ownsProfile&&launch){console.error('Open Bowl with a trusted project and active web tab first.');app.exit(2);}
+if(ownsProfile&&(launch?.script||launch?.job)){console.error('Open Bowl with a trusted project and active web tab first.');app.exit(2);}
 if(!ownsProfile){app.exit(0);}else{app.setName('Bowl');}
 
 const path=require('node:path');
@@ -371,6 +371,10 @@ const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
 const datasetOps=createDatasetOperations(executor);
 const extensionManager=registerExtensions({cmd,store:{list:()=>extensionStore.list(),get:id=>extensionStore.get(id),candidate:(...args)=>extensionStore.candidate(...args),install:x=>extensionStore.install(x),configure:(...args)=>extensionStore.configure(...args),setEnabled:(...args)=>extensionStore.setEnabled(...args),remove:id=>extensionStore.remove(id)},executor,tabs,isActive:id=>!closing&&id===active&&tabs.has(id),getWindow:dialogWindow,dialog,state});
 if(ownsProfile)app.on('second-instance',(_event,_argv,_cwd,data)=>{if(win&&!win.isDestroyed()&&!closing){if(win.isMinimized())win.restore();win.show();win.focus();
+ if(data?.job&&externalScript)void require('./main/local/launch.cjs').dispatch(data.job,externalScript).catch(()=>console.error('Invalid CLI dispatch'));
+ if(typeof data?.url==='string'&&/^https?:\/\//i.test(data.url)&&tabs.has(active)){
+  try{const url=safeURL(data.url);tabs.get(add()).contents.loadURL(url).catch(()=>{});}catch{}
+ }
  if(typeof data?.script==='string'&&externalScript)void externalScript(data.script).catch(error=>{
   if(!closing)void dialog.showMessageBox(win,{type:'error',message:'Cannot run script',detail:String(error.message).slice(0,300)});
  });
@@ -401,7 +405,7 @@ terminalCount=local.terminalCount;externalScript=local.external;
 libraryRequest=registerWorkflowLibrary({isStudio:e=>!closing&&layout.groupToolVisible(layout.role(e),'extensions'),ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>!isTrustedSender(win.webContents,e),dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace'&&layout.visible('workspace')||layout.groupToolVisible(layout.role(e),'workflows'))});
 registerScriptLibrary({gateway,ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>!isTrustedSender(win.webContents,e),dialog,executor,current,store:scriptStore,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace'&&layout.visible('workspace')||layout.groupToolVisible(layout.role(e),'scripts'))});
 win.on('resize',()=>{if(!closing&&tabs.has(active)&&!current().retiring){const b=clampBounds(bounds,win.getContentSize());displayPage(current(),b);layout?.setViewport(b);}});
-win.loadFile(path.join(__dirname,'renderer-dist','index.html'));win.webContents.once('did-finish-load',()=>{if(store.profileLocked())void dialog.showMessageBox(win,{type:'warning',message:'Bowl preserved unreadable profile data',detail:'History recording is paused. The affected settings or library file is read-only. Quit and back up your profile before repair.',buttons:['Continue']});let saved=null;try{if(!store.settingsLocked())saved=sessionStore.consume(store.settings().startupMode==='restore');}catch{console.warn('Session restoration unavailable');}if(saved){const ids=saved.tabs.map((url,index)=>{const id=add(false,false),t=tabs.get(id);t.pinned=saved.pinned?.includes(index)===true;t.pendingRestore=url;return id;});show(ids[saved.active]);}else {const id=add();if(store.settings().startupMode==="home")tabs.get(id).contents.loadURL(store.settings().homepage).catch(()=>{});}layout.restore();});let shutdownComplete=false,discardApproved=false,closePrompt=false;
+win.loadFile(path.join(__dirname,'renderer-dist','index.html'));win.webContents.once('did-finish-load',()=>{if(store.profileLocked())void dialog.showMessageBox(win,{type:'warning',message:'Bowl preserved unreadable profile data',detail:'History recording is paused. The affected settings or library file is read-only. Quit and back up your profile before repair.',buttons:['Continue']});let saved=null;try{if(!store.settingsLocked())saved=sessionStore.consume(store.settings().startupMode==='restore');}catch{console.warn('Session restoration unavailable');}if(saved){const ids=saved.tabs.map((url,index)=>{const id=add(false,false),t=tabs.get(id);t.pinned=saved.pinned?.includes(index)===true;t.pendingRestore=url;return id;});show(ids[saved.active]);}else {const id=add();if(store.settings().startupMode==="home")tabs.get(id).contents.loadURL(store.settings().homepage).catch(()=>{});}if(launch?.url){try{const url=safeURL(launch.url);tabs.get(saved?add():active).contents.loadURL(url).catch(()=>{});}catch{}}layout.restore();});let shutdownComplete=false,discardApproved=false,closePrompt=false;
 win.on('close',e=>{
  if(shutdownComplete)return;
  e.preventDefault();

@@ -14,12 +14,12 @@
 | [src/renderer/browser/BrowserBar.tsx](../../src/renderer/browser/BrowserBar.tsx) | Navigation/tab controls, find/site info | state and gestures → scoped callbacks | App and IPC; native/AX |
 | [src/renderer/browser/DownloadPanel.tsx](../../src/renderer/browser/DownloadPanel.tsx) | Native transfer list and progress UI | download rows → controls | BrowserBar/IPC; native |
 | [src/renderer/browser/LibraryPanel.tsx](../../src/renderer/browser/LibraryPanel.tsx) | History/bookmark UI | library → native commands | App/settings; desktop |
-| [src/renderer/terminal/TerminalPanel.tsx](../../src/renderer/terminal/TerminalPanel.tsx) | xterm input/output, completion and focus | command metadata and text → bounded requests | shared terminal/IPC; phase8 |
+| [Script output](../../src/renderer/terminal/TerminalWorkspace.tsx) | Read-only output | bounded process text | Project |
 | [src/renderer/inspector/Inspector.tsx](../../src/renderer/inspector/Inspector.tsx) | Snapshot/frame/DOM display | scoped metadata → reviewed commands | elements/shared filters; desktop |
 | [src/renderer/components/useRequestScope.ts](../../src/renderer/components/useRequestScope.ts) | Reject stale async UI requests | context/revision → guard | shared request scope; UI regression |
 | [src/renderer/styles/theme.css](../../src/renderer/styles/theme.css) | Theme and layout/focus/reduced motion | UI state → CSS presentation | App/panels; AX/layout |
 | [src/shared/contracts.ts](../../src/shared/contracts.ts) | Typed runtime response schemas | IPC data → validated state | renderer; typecheck |
-| [src/shared/terminal.mjs](../../src/shared/terminal.mjs) | Safe history, masking, completion/sanitization | input/result → terminal-safe presentation | terminal/handlers; units |
+| [Script runner](../../src/main/local/script-runner.cjs) | Isolated process and cancellation | saved file → output | Project |
 | [src/shared/element-filter.mjs](../../src/shared/element-filter.mjs) | Shared bounded filtering | snapshot/query → rows | inspector/main; units |
 | [src/shared/request-scope.mjs](../../src/shared/request-scope.mjs) | Request identity helpers | context → validity | renderer hook; unit tests |
 
@@ -98,7 +98,7 @@
 | [src/renderer/security/SecurityPanel.tsx](../../src/renderer/security/SecurityPanel.tsx) | Passive findings UI | observations → review/delete/export | App; desktop |
 | [src/renderer/extensions/ExtensionPanel.tsx](../../src/renderer/extensions/ExtensionPanel.tsx) | Local install/run/preview UI | catalog/review metadata → commands | manager; desktop |
 | [src/renderer/settings/SettingsPanel.tsx](../../src/renderer/settings/SettingsPanel.tsx) | Settings/permission/retention controls | validated settings → IPC | store/handlers; native |
-| [src/renderer/help/HelpPanel.tsx](../../src/renderer/help/HelpPanel.tsx) | Search registry and insert command | command metadata → terminal prefill | App; native |
+| [Help](../../src/renderer/help/HelpPanel.tsx) | Operation reference | search | browser |
 
 ## Build and qualification
 

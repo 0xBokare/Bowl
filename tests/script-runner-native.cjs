@@ -68,10 +68,18 @@ async function check(){
  await press('Run on active tab');
  await verify();console.log('GUI_RUN_PASS');
  fs.copyFileSync(path.join(classroom,'automation.js'),path.join(root,'automation.js'));
+ const launcher=path.join(root,'fixture-launcher');
+ fs.writeFileSync(launcher,'#!/bin/sh\nexec "$TEST_ELECTRON" "$TEST_MAIN" "$@"\n',{mode:0o700});
  for(const file of ['active.py','automation.js']){
- const child=require('node:child_process').spawn(process.execPath,[__filename,'-a','-s',file],{cwd:root,stdio:'inherit'});
- await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',code=>code===0?resolve():reject(Error('secondary exit '+code)));});
- await verify();
+  const args=file.endsWith('py')?['-a','-s',file]:['run','--active','--script',file];
+  const child=require('node:child_process').spawn(path.resolve(__dirname,'../bin/bowl'),[...args,'--json'],{
+   cwd:root,env:{...process.env,BOWL_APPIMAGE:launcher,TEST_ELECTRON:process.execPath,TEST_MAIN:__filename},stdio:['ignore','pipe','inherit']});
+  let output='';child.stdout.on('data',chunk=>output+=chunk);
+  const exited=new Promise(resolve=>child.once('close',resolve));
+  await verify();
+  assert.equal(await exited,0,output);
+  const record=JSON.parse(output);
+  assert.equal(record.stdout.trim(),'Local classroom');assert.equal(record.stderr,'');assert.equal(record.truncated,false);
  }
  assert.equal(launches,3);
  console.log('CLI_RUN_PASS');
@@ -109,4 +117,4 @@ async function check(){
  console.log('CLEANUP_PASS');
  server.close();w.close();
 }
-if(!process.argv.includes('-a'))check().catch(e=>{console.error(e);app.exit(1);});
+if(!process.argv.some(arg=>arg==='-a'||arg.startsWith('--bowl-request=')))check().catch(e=>{console.error(e);app.exit(1);});

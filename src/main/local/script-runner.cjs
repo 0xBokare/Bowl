@@ -3,6 +3,12 @@ const path=require('node:path');
 const {spawn}=require('node:child_process');
 const {hostEnvironment}=require('./interpreters.cjs');
 function request(args,cwd){
+ if(args.length===1&&args[0].startsWith('--bowl-request='))return {job:require('./launch.cjs').parse(args[0])};
+ if(args.length===1&&/^https?:\/\//i.test(args[0])){
+  const u=new URL(args[0]);
+  if(u.username||u.password)throw Error('Credentials in URLs are unsupported');
+  return {url:u.href};
+ }
  if(!args.includes('-a')&&!args.includes('-s'))return null;
  if(args.length!==3||args[0]!=='-a'||args[1]!=='-s'||typeof args[2]!=='string'||
     !/\.(py|m?js|cjs)$/i.test(args[2])||/[\p{C}]/u.test(args[2])||args[2].length>4096)
@@ -19,24 +25,40 @@ function createRunner(changed){
   output=(output+chunk.replace(/[\x00-\x08\x0b-\x1f\x7f]/g,'')).slice(-65536);
   notify();
  }
- function start(exe,script,cwd,ticket){
+ function start(exe,script,cwd,ticket,opts={}){
+  if(opts.signal?.aborted)throw Error('Cancelled');
+  const id=require('node:crypto').randomUUID(),began=Date.now();
+  let stdout='',stderr='',truncated=false,timedOut=false;
+  const capture=(previous,chunk)=>{
+   const next=previous+chunk.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g,'');
+   if(next.length>65536)truncated=true;
+   return next.slice(-65536);
+  };
   if(child)throw Error('Stop the running script first');
   const env=hostEnvironment();
   delete env.BOWL_RUN;
   if(ticket)env.BOWL_RUN='1';
   env.PYTHONUNBUFFERED='1';
-  const proc=spawn(exe,[script],{cwd,env,shell:false,detached:true,stdio:['ignore','pipe','pipe',ticket?'pipe':'ignore']});
+  const proc=spawn(exe,[script,...(opts.args||[])],{cwd,env,shell:false,detached:true,stdio:['ignore','pipe','pipe',ticket?'pipe':'ignore']});
   child=proc;output='';status='Running';
   let failed=false;
+  const cancel=()=>{if(child===proc)void closeAll().catch(()=>{status='Cleanup failed';notify();});};
+  opts.signal?.addEventListener('abort',cancel,{once:true});
+  const deadline=setTimeout(()=>{timedOut=true;cancel();},opts.timeout??300000);
   proc.once('error',()=>{failed=true;status='Launch failed';notify();});
   for(const stream of [proc.stdout,proc.stderr]){
    stream.setEncoding('utf8');
-   stream.on('data',append);
+   stream.on('data',chunk=>{
+    if(stream===proc.stdout)stdout=capture(stdout,chunk);else stderr=capture(stderr,chunk);
+    append(chunk);
+   });
   }
   proc.once('close',(code,signal)=>{
-   clearTimeout(killTimer);
-   status=failed?'Launch failed':status==='Stopping'?'Stopped':signal?'Interrupted':'Exit '+code;
+   clearTimeout(deadline);clearTimeout(killTimer);
+   opts.signal?.removeEventListener('abort',cancel);
+   status=timedOut?'Timed out':failed?'Launch failed':status==='Stopping'?'Stopped':signal?'Interrupted':'Exit '+code;
    child=null;notify();
+   opts.send?.(timedOut?124:status==='Stopped'?130:failed?126:code??1,status,stdout,stderr,{id,elapsedMs:Date.now()-began,truncated});
   });
   if(ticket){
    proc.stdio[3].on('error',()=>{});

@@ -1,4 +1,100 @@
-#!/bin/sh
-set -eu
-root=$(dirname "$(dirname "$(readlink -f -- "$0")")")
-exec "$root/node_modules/.bin/electron" "$root" "$@"
+#!/usr/bin/env node
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),net=require('node:net'),{spawn}=require('node:child_process');
+const root=path.dirname(path.dirname(fs.realpathSync(__filename)));
+const source=path.join(root,'node_modules/.bin/electron');
+const image=process.env.BOWL_APPIMAGE;
+const args=process.argv.slice(2);
+const help=`Bowl · Browse. Script. Automate.
+  bowl [open] [https://example.com]
+  bowl -a -s FILE [-d DATA] [--timeout MS] [--json] [-- ARG ...]
+  bowl run --active --script FILE [--data DATA] [--timeout MS]
+  bowl doctor | --version | --help
+  bowl status | tabs list | inspect | extract text|tables|links
+  bowl workflow validate|run SAVED_ID
+Use a trusted project in the open browser. Only run local files you trust.
+Session commands require the Bowl SDK CLI and explicit pairing.`;
+function launch(extra,stdio){
+ if(!image&&!fs.existsSync(path.join(root,'src/main.cjs')))throw Error('Set BOWL_APPIMAGE to the absolute AppImage path');
+ if(image&&!path.isAbsolute(image))throw Error('Use an absolute AppImage path');
+ return spawn(image||source,image?extra:[root,...extra],{stdio,shell:false});
+}
+function print(value){process.stdout.write(JSON.stringify(value)+'\n');}
+async function main(){
+ if(args.length===1&&['-h','--help'].includes(args[0]))return console.log(help);
+ if(args.length===1&&args[0]==='--version')return console.log('Bowl 0.1.0-alpha.2');
+ if(args[0]==='doctor'&&args.length===1){
+  let executable=false;
+  try{fs.accessSync(image||source,fs.constants.X_OK);executable=true;}catch{}
+  print({platform:process.platform,node:process.versions.node,executable,display:!!(process.env.DISPLAY||process.env.WAYLAND_DISPLAY)});
+  if(!executable)process.exitCode=3;
+  return;
+ }
+ if(['tabs','inspect','extract','workflow','status'].includes(args[0])){
+  const session=spawn('bowl-session',args,{stdio:'inherit',shell:false});
+  session.once('error',()=>{console.error('Install the matching @bowl/sdk CLI');process.exitCode=3;});
+  session.once('exit',code=>{process.exitCode=code??130;});return;
+ }
+ if(!args.length||args[0]==='open'||/^https?:\/\//i.test(args[0])){
+  if(args[0]==='open')args.shift();
+  if(args.length>1)throw Error('Provide a single HTTP(S) URL');
+  const url=args.length?new URL(args[0]):null;
+  if(url&&(!['http:','https:'].includes(url.protocol)||url.username||url.password))throw Error('Use HTTP(S) without credentials');
+  const child=launch(url?[url.href]:[],'inherit');
+  child.once('error',()=>{process.exitCode=3;console.error('Cannot start Bowl');});
+  child.once('exit',code=>{process.exitCode=code??1;});return;
+ }
+ if(args[0]==='run')args.shift();
+ const {values,positionals}=require('node:util').parseArgs({args,allowPositionals:true,options:{
+  active:{short:'a',type:'boolean'},script:{short:'s',type:'string'},data:{short:'d',type:'string'},
+  timeout:{type:'string'},json:{type:'boolean'},cwd:{type:'string'},interpreter:{type:'string'}
+ }});
+ const timeout=Number(values.timeout??300000);
+ if(!values.active||!values.script||!/[.](py|m?js|cjs)$/i.test(values.script)||!Number.isSafeInteger(timeout)||timeout<100||timeout>300000||
+    (positionals.length&&!args.includes('--')))throw Error('Use bowl -a -s FILE with a timeout of 100–300000 ms');
+ const spec={script:path.resolve(values.script),timeout,args:positionals};
+ for(const key of ['cwd','data','interpreter'])if(values[key])spec[key]=path.resolve(values[key]);
+ if(Buffer.byteLength(JSON.stringify(spec))>16000||positionals.length>32)throw Error('Too many arguments');
+ render(spec,values.json);
+}
+function render(spec,json){
+ const dir=fs.mkdtempSync('/tmp/bowl-result-');
+ const reply=path.join(dir,'reply');
+ let done=false,channel,child;
+ const server=net.createServer(socket=>{
+  if(channel||done)return socket.destroy();
+  channel=socket;server.close();
+  let data='';
+  socket.setEncoding('utf8');
+  socket.on('data',chunk=>{data+=chunk;if(data.length>1000000)finish(1,'RESULT_LIMIT');});
+  socket.on('error',()=>finish(1,'INTERRUPTED'));
+  socket.on('end',()=>{
+   let result;
+   try{result=JSON.parse(data);}catch{return finish(1,'INTERRUPTED');}
+   if(!Number.isInteger(result.code)||result.code<0||result.code>255||typeof result.stdout!=='string'||typeof result.stderr!=='string')return finish(1,'INVALID_RESULT');
+   finish(result.code,result.status,result);
+  });
+ });
+ const timer=setTimeout(()=>finish(3,'NO_BROWSER'),20000);
+ function finish(code,status,result){
+  if(done)return;
+  done=true;clearTimeout(timer);server.close();channel?.destroy();
+  fs.rmSync(dir,{force:true,recursive:true});
+  process.exitCode=code;
+  if(json)print(result||{code,status});
+  else if(result){process.stdout.write(result.stdout);process.stderr.write(result.stderr);if(code)console.error(status);}
+  else console.error(status);
+ }
+ process.once('SIGINT',()=>finish(130,'CANCELLED'));
+ process.once('SIGTERM',()=>finish(143,'CANCELLED'));
+ server.once('error',()=>finish(3,'CHANNEL_FAILED'));
+ server.listen(reply,()=>{
+  try{
+   child=launch(['--bowl-request='+Buffer.from(JSON.stringify({...spec,reply})).toString('base64url')],'ignore');
+   child.once('error',()=>finish(3,'LAUNCH_FAILED'));
+   child.once('exit',code=>{if(code&&!channel)finish(3,'NO_BROWSER');});
+   server.once('connection',()=>clearTimeout(timer));
+  }catch{finish(3,'NO_BROWSER');}
+ });
+}
+main().catch(e=>{console.error(e.code||e.message);process.exitCode=2;});
