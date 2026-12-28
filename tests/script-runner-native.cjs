@@ -35,6 +35,7 @@ async function check(){
  dialog.showMessageBox=async(_w,q)=>{
   if(q.title==='Run saved script?'&&q.message==='Run local script?'&&q.detail.includes('/long.js'))return {response:1};
   if(q.title==='Run saved script?'&&q.detail.includes('Process 2 records via stdin.'))return {response:1};
+  if(q.title==='Run saved script?'&&q.detail.includes('Process 5 records via stdin.')&&q.detail.includes('prepare.py'))return {response:1};
   if(q.title==='Trust local project?')return {response:1};
   if(q.title==='Run saved script?'&&q.message.includes(origin)){launches++;return {response:1};}
   if(q.title==='Bowl saved program'&&launches===7&&q.message.includes('Practice roster'))return {response:1};
@@ -189,6 +190,55 @@ async function check(){
  assert.deepEqual(processed,[{marks:'70'}]);
  assert.equal((await call('localTerminal',{action:'state'})).output,'');
  console.log('HYBRID_PASS');
+ for(const mode of ['visual','hybrid']){
+  const address=origin+'/registration/'+mode;
+  await focus();
+  assert((await call('command','open '+address)).ok);
+  const guest=await until(()=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL()===address&&v.webContents.getTitle()==='Practice registration')?.webContents,mode+' page');
+  await focus();
+  await call('layout',{action:'tool',tool:'workflows'});
+  const row='[...document.querySelectorAll(".workflow-workspace .library-row")].find(b=>b.textContent.includes("Practice roster"))';
+  await until(()=>ui('!!'+row),mode+' saved roster');
+  await ui(row+'.click()');
+  await until(()=>ui('!!document.querySelector(".runtime-data")'),mode+' data');
+  const csv=fs.readFileSync(path.join(root,'students.csv'),'utf8');
+  await ui(`(()=>{
+    const d=document.querySelector('.runtime-data');d.open=true;
+    const input=d.querySelector('input[type=file]'),files=new DataTransfer();
+    files.items.add(new File([${JSON.stringify(csv)}],'students.csv',{type:'text/csv'}));
+    input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+  })()`);
+  await until(()=>ui('document.querySelector(".runtime-data")?.textContent.includes("5 records")'),mode+' import');
+  const set=async(selector,value)=>ui(`(()=>{
+    const el=document.querySelector('.runtime-data '+${JSON.stringify(selector)});
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,${JSON.stringify(value)});
+    el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));
+  })()`);
+  const pressStudio=async label=>{
+   const target='[...document.querySelectorAll(".workflow-workspace button")].find(b=>!b.disabled&&b.textContent.trim().startsWith('+JSON.stringify(label)+'))';
+   await until(()=>ui('!!'+target),mode+' '+label);
+   await focus();await ui(target+'.click()');
+  };
+  if(mode==='visual'){
+   for(const [label,value] of [['Required','name'],['Check email','email'],['Duplicate key','roll_number'],['Minimum field','marks']]){
+    await ui(`(()=>{const el=[...document.querySelectorAll('.runtime-data label')].find(l=>l.textContent.startsWith('${label}')).querySelector('select');el.value='${value}';el.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   }
+   await set('[aria-label="Minimum value"]','40');
+  }else{
+   await ui("document.querySelector('.runtime-data details').open=true");
+   await set('[aria-label="Project script"]','prepare.py');
+   await pressStudio('Process selected rows');
+  }
+  await pressStudio('Use 2 rows');
+  assert.deepEqual(await ui(`JSON.parse(document.querySelector('input[type=password][aria-label=records]').value).map(r=>r.roll_number)`),['101','102']);
+  await pressStudio('Review and run');
+  const confirm='[...document.querySelectorAll("button")].find(b=>b.textContent==="Run approved workflow")';
+  await until(()=>ui('!!'+confirm),mode+' approval');
+  await focus();await ui(confirm+'.click()');
+  await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active)?.workflowStatus?.status==="completed")'),mode+' complete');
+  assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
+  console.log('STUDIO_REGISTRATION_PASS',mode);
+ }
  console.log('CLEANUP_PASS');
  server.close();w.close();
 }

@@ -895,12 +895,11 @@ export function WorkflowPanel({
         <details>
           <summary>Paired SDK snippets</summary>
           <p>
-            Use an explicitly paired browser. Only eligible saved plans without
-            runtime inputs are supported.
+            Use an explicitly paired browser. Use the matching development SDK. Supply each declared input as a string, encoding arrays and objects as JSON.
           </p>
           {[
-            'job = browser.run_workflow("' + selected + '")',
-            'const job = await browser.runWorkflow("' + selected + '");',
+            'job = browser.run_workflow("' + selected + '"' + (parameterNames.length ? ', inputs=inputs' : '') + ')',
+            'const job = await browser.runWorkflow("' + selected + '"' + (parameterNames.length ? ', { inputs }' : '') + ');',
           ].map((line) => (
             <p key={line}>
               <code>{line}</code>{" "}
