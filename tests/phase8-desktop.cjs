@@ -198,7 +198,7 @@ await stage('phase11-independent-native-groups',async()=>{
  assert.match(await child('window.zero.layout({action:"group-remove",id:'+JSON.stringify(other)+'}).then(()=>"unexpected",e=>e.message)'),/denied/i);
  assert.match(await child('window.zero.getLibrary().then(()=>"unexpected",e=>e.message)'),/Main window required/);
  const context=await ui('window.zero.getState().then(s=>({tabId:s.active,documentId:s.tabs.find(t=>t.id===s.active).document}))');
- assert.match(await child('window.zero.terminalHistory(null,'+JSON.stringify(context)+').then(()=>"unexpected",e=>e.message)'),/Terminal context required/);
+ assert.equal(await child('typeof window.zero.terminalHistory'), 'undefined');
  assert.match(await child('window.zero.command("page info").then(()=>"unexpected",e=>e.message)'),/requires document context/);
  wc.focus();await until(()=>wc.isFocused());const b=view.getBounds();await child('document.querySelector(".overlay-move").focus()');nativeKey('Right');await until(()=>view.getBounds().x===b.x+10);
  await child('window.zero.layout({action:"group-tab-add",id:'+JSON.stringify(id)+',tool:"scripts"})');await until(()=>child('document.querySelector(".workflow-workspace h1")?.textContent==="Scripts"').catch(()=>false));await screenshot('0xowl-phase11-independent-floating-group');

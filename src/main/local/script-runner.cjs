@@ -1,7 +1,7 @@
 'use strict';
 const path=require('node:path');
 const {spawn}=require('node:child_process');
-const {hostEnvironment}=require('./terminal.cjs');
+const {hostEnvironment}=require('./interpreters.cjs');
 function request(args,cwd){
  if(!args.includes('-a')&&!args.includes('-s'))return null;
  if(args.length!==3||args[0]!=='-a'||args[1]!=='-s'||typeof args[2]!=='string'||

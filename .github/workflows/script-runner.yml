@@ -1,7 +1,7 @@
 name: Native script runner
 on:
   push:
-    branches: [feature/script-runner]
+    branches: [feature/script-runner, phase-17/automation-first]
 permissions:
   contents: read
 jobs:

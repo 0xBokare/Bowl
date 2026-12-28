@@ -11,7 +11,6 @@ export function TerminalWorkspace(props:Props){
  const view=useRef<HTMLPreElement>(null);
  useImperativeHandle(props.apiRef,()=>({
   focus(){view.current?.focus();},report(){},message(){},prefill(){},
-  async snapshotForLayout(id,expected){await window.zero.terminalSnapshotReply(id,null,expected);},
   async transfer(mode){await window.zero.layout({action:'mode',kind:'terminal',mode});}
  }),[]);
  useEffect(()=>{

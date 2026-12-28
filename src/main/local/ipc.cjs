@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),{randomUUID}=require('node:crypto'),path=require('node:path'),os=require('node:os'),{fileURLToPath}=require('node:url'),{z}=require('zod');
-const {profiles,inspectInterpreter}=require('./terminal.cjs'),{createProject}=require('./project.cjs');
+const {profiles,inspectInterpreter}=require('./interpreters.cjs'),{createProject}=require('./project.cjs');
 const {isTrustedSender,hasClipboardFocus}=require('../ipc/handlers.cjs');
 const id=z.string().uuid(),rel=z.string().max(4096),profile=z.enum(['default','bash','zsh','fish','python','node']),name=z.string().min(1).max(80).regex(/^[^\x00-\x1f\x7f]+$/),text=z.string().max(1048576),revision=z.string().regex(/^[0-9a-f]{64}$/);
 const terminalAction=z.strictObject({action:z.enum(['state','stop','clear'])});
