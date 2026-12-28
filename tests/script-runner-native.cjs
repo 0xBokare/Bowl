@@ -17,7 +17,7 @@ async function check(){
  }
  const focus=async()=>{w.focus();w.webContents.focus();await until(()=>w.isFocused()&&w.webContents.isFocused(),'focused main renderer');};
  await until(()=>ui('!!window.zero&&!!document.querySelector("#tabs button")'),'renderer');
- const server=http.createServer((_,res)=>{res.setHeader('Content-Type','text/html');res.end(fs.readFileSync(path.join(__dirname,'../examples/classroom/site/index.html')));});
+ const server=http.createServer((_,res)=>{res.setHeader('Content-Type','text/html');res.end(fs.readFileSync(path.join(__dirname,_.url.startsWith('/registration/')?'../examples/registration/site/index.html':'../examples/classroom/site/index.html')));});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  await focus();
  const origin='http://127.0.0.1:'+server.address().port;
@@ -37,7 +37,8 @@ async function check(){
   if(q.title==='Run saved script?'&&q.detail.includes('Process 2 records via stdin.'))return {response:1};
   if(q.title==='Trust local project?')return {response:1};
   if(q.title==='Run saved script?'&&q.message.includes(origin)){launches++;return {response:1};}
-  if(q.title==='Bowl external automation'&&launches===4){operations++;return {response:1};}
+  if(q.title==='Bowl saved program'&&launches===7&&q.message.includes('Practice roster'))return {response:1};
+  if(q.title==='Bowl external automation'&&launches>=4&&launches<=7){operations++;return {response:1};}
   console.error('Unexpected dialog',q.message,q.detail);return {response:0};
  };
  await focus();
@@ -96,6 +97,46 @@ async function check(){
  assert.match(result.output,/Verified record 1 of 2\s+Verified record 2 of 2/);
  assert.equal(operations,12);assert(Date.now()-begin>=10000);
  console.log('CLASSROOM_PASS');
+ const registration=path.join(__dirname,'../examples/registration');
+ for(const file of ['students.csv','prepare.py','registration.py','registration.js']){
+  fs.writeFileSync(path.join(root,file),fs.readFileSync(path.join(registration,file),'utf8').replace('http://127.0.0.1:8766',origin));
+ }
+ const workflow={...require('../examples/registration/roster.json'),origin};
+ const saved=await call('workflowLibrary',{action:'save',id:null,workflow});
+ fs.writeFileSync(path.join(root,'roster.mjs'),`
+ import {Browser} from '@bowl/sdk';
+ import {records,prepare} from '@bowl/sdk/records';
+ import fs from 'node:fs';
+ const rows=prepare(records(fs.readFileSync('students.csv','utf8'),false),${JSON.stringify(require('../examples/registration/registration.json').rules)}).filter(r=>!r.issues.length).map(r=>r.output);
+ const b=await Browser.current(['metadata','discover','extract','interact']);
+ try{
+  const op=await b.runWorkflow('${saved.id}',{inputs:{records:JSON.stringify(rows)}});
+  console.log(await op.result);
+ } finally {await b.disconnect();}
+ `);
+ for(const file of ['registration.py','registration.js','roster.mjs']){
+  const url=origin+'/registration/'+file;
+  await focus();assert((await call('command','open '+url)).ok);
+  const page=await until(()=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL()===url&&v.webContents.getTitle()==='Practice registration')?.webContents,'registration page');
+  await focus();
+  const child=require('node:child_process').spawn(path.resolve(__dirname,'../bin/bowl'),['-a','-s',file,'--json',...file.endsWith('mjs')?[]:['-d','students.csv']],{
+   cwd:root,env:{...process.env,BOWL_APPIMAGE:launcher,TEST_ELECTRON:process.execPath,TEST_MAIN:__filename},stdio:['ignore','pipe','inherit']});
+  let output='',closed=false;child.stdout.on('data',chunk=>output+=chunk);
+  const exited=new Promise(resolve=>child.once('close',code=>{closed=true;resolve(code);}));
+  const approval=await until(async()=>{assert(!closed,output);return (await call('automationServer',{action:'status'})).pending[0];},'registration approval');
+  assert.equal(approval.target.origin,origin);
+  await focus();const started=Date.now();
+  await call('automationServer',{action:'approve',id:approval.id,allow:true});
+  assert.equal(await exited,0,output);
+  assert.deepEqual(await page.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
+  if(!file.endsWith('mjs')){
+   assert(Date.now()-started>=10000);
+   const report=fs.readFileSync(path.join(root,file.endsWith('py')?'python-report.jsonl':'node-report.jsonl'),'utf8');
+   assert.deepEqual(report.trim().split('\n').map(s=>JSON.parse(s).status),['started','confirmed','started','confirmed','ineligible','duplicate','invalid']);
+  }
+  console.log('REGISTRATION_PASS',file);
+ }
+
  await focus();
  await call('automationServer',{action:'disable'});
  const stopped=await call('automationServer',{action:'status'});

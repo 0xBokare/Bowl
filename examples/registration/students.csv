@@ -1,0 +1,6 @@
+name,email,roll_number,course,marks
+Aarav,aarav@example.com,101,BCA,75
+Diya,diya@example.com,102,BCA,82
+Kabir,kabir@example.com,103,BCA,38
+Aarav,aarav@example.com,101,BCA,75
+Ira,invalid,104,BCA,74

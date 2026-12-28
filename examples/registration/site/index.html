@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Practice registration</title>
+<style>body{font:16px system-ui;max-width:38rem;margin:4vh auto;color:#272933;background:#fafafa}label{display:grid;grid-template-columns:10em 1fr;margin:10px 0}button,input{font:inherit;padding:.45em}button{background:#253957;color:white;border:0;border-radius:4px}li{margin:.5rem}</style>
+<h1>Practice registration</h1><p>Synthetic BCA roster · Session only</p>
+<form id="entry" autocomplete="off">
+<label>Student name<input name="student"></label>
+<label>Contact address<input name="address"></label>
+<label>Roll number<input name="roll"></label>
+<label>Course code<input name="course"></label>
+<label>Exam marks<input name="marks"></label>
+<button>Register student</button></form>
+<h2>Roster lookup</h2>
+<form id="lookup"><label>Roster number<input name="key" required></label><button>Register from roster</button></form>
+<p role="status" id="result"></p><ol id="receipts"><li>Registered [106]</li></ol>
+<script>
+const roster=new Map([['101',['Aarav','aarav@example.com','101','BCA','75']],['102',['Diya','diya@example.com','102','BCA','82']]]);
+const used=new Set(['106']);
+const statusLine=document.querySelector('#result');
+for(const form of document.forms){
+ form.oninput=()=>statusLine.textContent='';
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const values=Array.from(new FormData(form).values());
+  const id=form.id==='entry'?values[2]:values[0];
+  if(used.has(id)){statusLine.textContent='Already registered';return;}
+  if(!roster.has(id)||form.id==='entry'&&roster.get(id).some((v,i)=>v!==values[i])){
+   statusLine.textContent='Record rejected';return;
+  }
+  used.add(id);
+  const item=document.createElement('li');
+  item.textContent='Registered ['+id+']';
+  document.querySelector('#receipts').append(item);
+  form.reset();
+  statusLine.textContent='Registration confirmed';
+ };
+}
+</script></html>

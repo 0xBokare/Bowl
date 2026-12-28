@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "name": "Practice roster",
+  "origin": "http://127.0.0.1:8766",
+  "inputs": ["records"],
+  "inputTypes": {"records":"array"},
+  "limits": {"steps":20,"iterations":2,"ms":30000},
+  "steps": [
+    {"action":"forEach","as":"row","value":{"from":"records"},"count":2,"steps":[
+      {"action":"fill","target":{"label":"Roster number"},"value":{"from":"row","field":"roll_number"}},
+      {"action":"click","target":{"name":"Register from roster"}},
+      {"action":"wait","when":{"is":"text","value":"Registration confirmed"},"timeoutMs":3000}
+    ]}
+  ]
+}
