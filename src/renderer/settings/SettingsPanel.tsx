@@ -412,7 +412,7 @@ export function SettingsPanel({
           </p>
           <p className="muted">
             Trust permits local processes to run with your normal OS
-            permissions. Revoking trust stops application-owned terminal
+            permissions. Revoking trust stops application-owned script
             sessions, not completed effects or deliberately detached processes.
           </p>
           {project?.root && (
@@ -490,7 +490,7 @@ export function SettingsPanel({
           Reset layout
         </button>
         <p className="muted">
-          Ctrl+Shift+E toggles workspace. Ctrl+` toggles terminal. Dock and
+          Ctrl+Shift+E toggles workspace. Ctrl+` toggles output. Dock and
           detach controls are in each tool header. Save or restore a custom
           layout from the browser menu.
         </p>
@@ -500,9 +500,9 @@ export function SettingsPanel({
       <>
         {" "}
         <label>
-          Terminal font size · {draft.terminalFontSize}px
+          Output font size · {draft.terminalFontSize}px
           <input
-            aria-label="Terminal font size"
+            aria-label="Output font size"
             type="range"
             min="11"
             max="24"
@@ -511,9 +511,9 @@ export function SettingsPanel({
           />
         </label>{" "}
         <label>
-          Terminal height · {draft.terminalHeight}px
+          Output height · {draft.terminalHeight}px
           <input
-            aria-label="Terminal height"
+            aria-label="Output height"
             type="range"
             min="140"
             max="600"
@@ -522,9 +522,9 @@ export function SettingsPanel({
           />
         </label>
         <label>
-          Terminal placement
+          Output placement
           <select
-            aria-label="Terminal dock side"
+            aria-label="Output dock side"
             value={layout.terminalSide}
             onChange={(e) =>
               setTerminalSide(e.target.value as Layout["terminalSide"])
@@ -538,8 +538,7 @@ export function SettingsPanel({
           </select>
         </label>
         <p>
-          Use System Terminal to select an installed shell. Bowl Console is
-          separate. Ctrl+` toggles the terminal.
+          Run a saved Python or JavaScript file from Project. Ctrl+` toggles script output.
         </p>
       </>
     ),

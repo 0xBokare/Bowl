@@ -14,7 +14,11 @@ const legacyPaths=['userData','sessionData'].map(key=>[key,app.getPath(key)]);
 for(const [key,dir] of legacyPaths){fsProfile.mkdirSync(dir,{recursive:true,mode:0o700});app.setPath(key,dir);}
 // Electron owns the profile lock for the entire process lifetime.
 // Tests set their isolated userData path before loading this module.
-const ownsProfile=app.requestSingleInstanceLock();
+let launch=null,externalScript;
+try{launch=require('./main/local/script-runner.cjs').request(process.argv.slice(app.isPackaged?1:2),process.cwd());}
+catch(error){console.error(error.message);app.exit(2);}
+const ownsProfile=app.requestSingleInstanceLock(launch||{});
+if(ownsProfile&&launch){console.error('Open Bowl with a trusted project and active web tab first.');app.exit(2);}
 if(!ownsProfile){app.exit(0);}else{app.setName('Bowl');}
 
 const path=require('node:path');
@@ -366,7 +370,11 @@ const granted=new Set(['diagnostics.read','page.read','data.read','tab.manage','
 const executor=new Executor(registry,caps=>caps.every(c=>granted.has(c)));
 const datasetOps=createDatasetOperations(executor);
 const extensionManager=registerExtensions({cmd,store:{list:()=>extensionStore.list(),get:id=>extensionStore.get(id),candidate:(...args)=>extensionStore.candidate(...args),install:x=>extensionStore.install(x),configure:(...args)=>extensionStore.configure(...args),setEnabled:(...args)=>extensionStore.setEnabled(...args),remove:id=>extensionStore.remove(id)},executor,tabs,isActive:id=>!closing&&id===active&&tabs.has(id),getWindow:dialogWindow,dialog,state});
-if(ownsProfile)app.on('second-instance',()=>{if(win&&!win.isDestroyed()&&!closing){if(win.isMinimized())win.restore();win.show();win.focus();}});
+if(ownsProfile)app.on('second-instance',(_event,_argv,_cwd,data)=>{if(win&&!win.isDestroyed()&&!closing){if(win.isMinimized())win.restore();win.show();win.focus();
+ if(typeof data?.script==='string'&&externalScript)void externalScript(data.script).catch(error=>{
+  if(!closing)void dialog.showMessageBox(win,{type:'error',message:'Cannot run script',detail:String(error.message).slice(0,300)});
+ });
+}});
 if(ownsProfile)app.whenReady().then(()=>{store=createStore(app.getPath('userData'));sessionStore=createSessionStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));scriptStore=createScriptStore(app.getPath('userData'));extensionStore=createExtensionStore(app.getPath('userData'));gateway=createGateway({executor,extensionStore,confirmExtension:async({origin,id,version,digest,operation,signal})=>(await dialog.showMessageBox(dialogWindow(),{signal,type:'warning',title:'Review extension step',message:'Allow one page read on '+origin+'?',detail:[id+' v'+version,JSON.stringify(operation),digest,'Only a count or completion flag is returned.'].join('\n'),buttons:['Deny','Allow once'],defaultId:0,cancelId:0})).response===1,store:workflowStore,isActive:id=>!closing&&id===active&&tabs.has(id),state});Menu.setApplicationMenu(null);win=new BrowserWindow({title:'Bowl',width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 secureSession(win.webContents.session); // Trusted chrome and floating tools do not need website permissions or native downloads.
 installEditing(win.webContents,Menu,()=>win);
@@ -388,8 +396,8 @@ toolbar=require('./main/browser/toolbar.cjs').toolbar({win,ipcMain,WebContentsVi
  const id=add(false,false);tabs.get(id).downloadPage=true;show(id);win.webContents.focus();
 }});
 registerAutomation({ipcMain,win,server:automation,isClosing:()=>closing});
-const local=registerLocal({ipcMain,win,layout,dialog,shell,html:path.join(__dirname,'renderer-dist','index.html'),profileDir:app.getPath('userData'),isClosing:()=>closing});
-terminalCount=local.terminalCount;
+const local=registerLocal({automation,current,ipcMain,win,layout,dialog,shell,html:path.join(__dirname,'renderer-dist','index.html'),profileDir:app.getPath('userData'),isClosing:()=>closing});
+terminalCount=local.terminalCount;externalScript=local.external;
 libraryRequest=registerWorkflowLibrary({isStudio:e=>!closing&&layout.groupToolVisible(layout.role(e),'extensions'),ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>!isTrustedSender(win.webContents,e),dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace'&&layout.visible('workspace')||layout.groupToolVisible(layout.role(e),'workflows'))});
 registerScriptLibrary({gateway,ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>!isTrustedSender(win.webContents,e),dialog,executor,current,store:scriptStore,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace'&&layout.visible('workspace')||layout.groupToolVisible(layout.role(e),'scripts'))});
 win.on('resize',()=>{if(!closing&&tabs.has(active)&&!current().retiring){const b=clampBounds(bounds,win.getContentSize());displayPage(current(),b);layout?.setViewport(b);}});

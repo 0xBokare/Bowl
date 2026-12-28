@@ -1,0 +1,63 @@
+'use strict';
+const {app,BrowserWindow,dialog}=require('electron');
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),os=require('node:os'),assert=require('node:assert/strict');
+const root=process.env.BOWL_FIXTURE_PROJECT;
+assert(root&&root.startsWith('/tmp/bowl-script-'));
+app.setPath('userData',process.env.BOWL_TEST_PROFILE);
+require('../src/main.cjs');
+async function check(){
+ await app.whenReady();
+ const w=await until(()=>BrowserWindow.getAllWindows()[0],'main window');
+ const ui=code=>w.webContents.executeJavaScript(code);
+ const call=(name,arg)=>ui('window.zero.'+name+'('+JSON.stringify(arg)+')');
+ function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+ async function until(fn,label){
+  for(let i=0;i<200;i++){const v=await fn();if(v)return v;await sleep(100);}
+  throw Error('Timeout: '+label);
+ }
+ const focus=async()=>{w.focus();w.webContents.focus();await sleep(200);};
+ await until(()=>ui('!!window.zero&&!!document.querySelector("#tabs button")'),'renderer');
+ const server=http.createServer((_,res)=>{res.setHeader('Content-Type','text/html');res.end('<title>Local classroom</title><h1>Fixture</h1>');});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ await focus();
+ const origin='http://127.0.0.1:'+server.address().port;
+ assert((await call('command','open '+origin+'/')).ok);
+ await focus();
+ await call('layout',{action:'mode',kind:'workspace',mode:'docked'});
+ await call('layout',{action:'tool',tool:'project'});
+ await until(()=>ui('!!document.querySelector(".project-workspace")'),'editor');
+ // Only synthetic test files. Keep production IPC, document checks and pairing.
+ dialog.showOpenDialog=async(_w,q)=>{assert.match(q.title,/project folder/);return {filePaths:[root],canceled:false};};
+ let launches=0;
+ dialog.showMessageBox=async(_w,q)=>{
+  if(q.title==='Trust local project?')return {response:1};
+  if(q.title==='Run saved script?'&&q.message.includes(origin)){launches++;return {response:1};}
+  console.error('Unexpected dialog',q.message,q.detail);return {response:0};
+ };
+ await focus();
+ const {root:{id}}=await call('project',{action:'open'});
+ const run={action:'run',active:true,profile:'node',path:'active.mjs',id};
+ await assert.rejects(call('project',run));
+ await call('project',{action:'trust',id,value:true});
+ await call('automationServer',{action:'enable'});
+ async function verify(){
+  const pending=await until(async()=> (await call('automationServer',{action:'status'})).pending[0],'pair request');
+  assert.deepEqual(pending.capabilities,['metadata']);assert.equal(pending.target.origin,origin);
+  await focus();await call('automationServer',{action:'approve',id:pending.id,allow:true});
+  await until(()=>ui('document.querySelector("[aria-label=\\"Script output\\"] pre")?.textContent.includes("Local classroom")'),'page title output');
+  const result=await until(async()=>{const s=await call('localTerminal',{action:'state'});return !s.running&&s;},'exit');
+  assert.equal(result.status,'Exit 0');assert.equal(result.output.trim(),'Local classroom');
+  assert(!await ui('!!document.querySelector(".xterm,.native-terminal-host")'));
+  await assert.rejects(call('localTerminal',{action:'create',profile:'bash'}));
+  await call('localTerminal',{action:'clear'});
+ }
+ await call('project',run);
+ await verify();console.log('GUI_RUN_PASS');
+ const child=require('node:child_process').spawn(process.execPath,[__filename,'-a','-s','active.py'],{cwd:root,stdio:'inherit'});
+ await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',code=>code===0?resolve():reject(Error('secondary exit '+code)));});
+ await verify();assert.equal(launches,2);
+ console.log('CLI_RUN_PASS');
+ await call('automationServer',{action:'disable'});
+ server.close();w.close();
+}
+if(!process.argv.includes('-a'))check().catch(e=>{console.error(e);app.exit(1);});

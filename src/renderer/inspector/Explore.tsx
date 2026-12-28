@@ -558,7 +558,7 @@ export function Explore({
             ))}
           {control && (
             <div>
-              Prepare in Bowl console{" "}
+              Prepare action{" "}
               {control.actions
                 .filter((a) =>
                   [

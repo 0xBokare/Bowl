@@ -1,0 +1,47 @@
+name: Native script runner
+on:
+  push:
+    branches: [feature/script-runner]
+permissions:
+  contents: read
+jobs:
+  runner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: |
+          node scripts/verify-lock.cjs
+          npm ci
+          npm run renderer:build
+          node node_modules/electron/install.js
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+          sudo apt-get update -qq
+          sudo apt-get install -y openbox wmctrl xdotool
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: 0xBokare/Bowl-SDK
+          ref: fad1210dbba9bdd1bd71a996c4d79c15ef1d23e9
+          path: sdk
+          persist-credentials: false
+      - name: Exercise Python and JavaScript through active-tab launches
+        run: |
+          node --test tests/script-runner.test.cjs
+          export BOWL_FIXTURE_PROJECT=$(mktemp -d /tmp/bowl-script-XXXXXXXX)
+          export BOWL_TEST_PROFILE=$(mktemp -d)
+          python3 -m venv "$BOWL_FIXTURE_PROJECT/.venv"
+          "$BOWL_FIXTURE_PROJECT/.venv/bin/pip" install ./sdk/packages/python
+          npm ci --prefix sdk/packages/javascript
+          npm run build --prefix sdk/packages/javascript
+          npm pack ./sdk/packages/javascript --pack-destination "$BOWL_FIXTURE_PROJECT"
+          npm install --prefix "$BOWL_FIXTURE_PROJECT" --ignore-scripts "$BOWL_FIXTURE_PROJECT"/*.tgz
+          cp sdk/examples/python/active.py sdk/examples/javascript/active.mjs "$BOWL_FIXTURE_PROJECT/"
+          xvfb-run -a bash -e -c 'openbox >/tmp/runner-wm.log 2>&1 & sleep 1; timeout 100s ./node_modules/.bin/electron tests/script-runner-native.cjs' | tee /tmp/runner.log
+          grep -qx GUI_RUN_PASS /tmp/runner.log
+          grep -qx CLI_RUN_PASS /tmp/runner.log

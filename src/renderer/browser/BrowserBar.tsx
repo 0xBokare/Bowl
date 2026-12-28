@@ -485,7 +485,7 @@ export function BrowserBar({
             <div id="status" className="browser-status">
               <span>
                 {active.crashed
-                  ? "Renderer crashed — recover from terminal"
+                  ? "Renderer crashed — reload the tab"
                   : "Automation running"}
               </span>
               <button onClick={() => void run("stop")}>Stop</button>
@@ -655,7 +655,7 @@ export function BrowserBar({
           state.layout?.workspace !== "hidden",
         )}
         {button(
-          "Toggle terminal (Ctrl+`)",
+          "Toggle script output (Ctrl+`)",
           "terminal",
           toggleTerminal,
           false,
