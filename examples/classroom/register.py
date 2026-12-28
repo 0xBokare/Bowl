@@ -4,7 +4,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from bowl_sdk import Browser
+from bowl_sdk import BowlError, Browser
 
 ORIGIN = "http://127.0.0.1:8765"
 FIELDS = ("Student name", "Birth date", "School subject", "Exam marks", "Grade result")
@@ -45,4 +45,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except BowlError as exc:
+        raise SystemExit(f"{exc.code} — check the last receipt before retrying") from None

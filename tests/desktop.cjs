@@ -372,7 +372,7 @@ await ui('window.terminalKeyTrace=[];document.addEventListener("keydown",e=>wind
 const generationBeforeCompletion=await ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active).scanGeneration)');
 await focusTerminal();
 execFileSync('xdotool',['type','--clearmodifiers','page s'],{timeout:3000});
-nativeKey('Return');assert(await ui('!document.querySelector(".xterm,#terminal textarea")'));await ok('page scan');
+nativeKey('Return');assert(await ui('!document.querySelector(".xterm,#terminal textarea")'));await ui(`document.querySelector('[data-command="page scan"]').click()`);
 await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active).scanGeneration>'+generationBeforeCompletion+')'));
 await until(()=>ui('document.querySelector("#element-count")?.textContent.includes("of")&&document.querySelectorAll("#elements code").length>0'));
 await until(()=>ui('document.querySelector(".statusbar").textContent.includes("Completed: page scan")'));

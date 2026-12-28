@@ -39,10 +39,17 @@ async function check(){
   console.error('Unexpected dialog',q.message,q.detail);return {response:0};
  };
  await focus();
- const {root:{id}}=await call('project',{action:'open'});
+ const press=async label=>{
+  const button='[...document.querySelectorAll(".project-workspace button")].find(b=>b.textContent.trim()==='+JSON.stringify(label)+'&&!b.disabled)';
+  await until(()=>ui('!!'+button),label);
+  await focus();await ui(button+'.click()');
+ };
+ await press('Open folder');
+ const id=await until(async()=> (await call('project',{action:'state'})).root?.id,'folder open');
  const run={action:'run',active:true,profile:'node',path:'active.mjs',id};
  await assert.rejects(call('project',run));
- await call('project',{action:'trust',id,value:true});
+ await press('Trust project');
+ await until(async()=> (await call('project',{action:'state'})).root?.trusted,'trust');
  await call('automationServer',{action:'enable'});
  async function verify(){
   const pending=await until(async()=> (await call('automationServer',{action:'status'})).pending[0],'pair request');
@@ -55,7 +62,9 @@ async function check(){
   await assert.rejects(call('localTerminal',{action:'create',profile:'bash'}));
   await call('localTerminal',{action:'clear'});
  }
- await call('project',run);
+ await until(()=>ui(`!!document.querySelector('[role="treeitem"][title="active.mjs"]')`),'script in explorer');
+ await ui(`document.querySelector('[role="treeitem"][title="active.mjs"]').dispatchEvent(new MouseEvent("dblclick",{bubbles:true}))`);
+ await press('Run on active tab');
  await verify();console.log('GUI_RUN_PASS');
  const child=require('node:child_process').spawn(process.execPath,[__filename,'-a','-s','active.py'],{cwd:root,stdio:'inherit'});
  await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',code=>code===0?resolve():reject(Error('secondary exit '+code)));});
