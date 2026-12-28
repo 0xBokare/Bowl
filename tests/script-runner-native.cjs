@@ -31,7 +31,7 @@ async function check(){
  const classroom=path.join(__dirname,'../examples/classroom');
  fs.copyFileSync(path.join(classroom,'students.csv'),path.join(root,'students.csv'));
  fs.writeFileSync(path.join(root,'register.py'),fs.readFileSync(path.join(classroom,'register.py'),'utf8').replace('http://127.0.0.1:8765',origin));
- let launches=0,operations=0;
+ let launches=0,operations=0,expectedWrites=[];
  dialog.showMessageBox=async(_w,q)=>{
   if(q.title==='Run saved script?'&&q.message==='Run local script?'&&q.detail.includes('/long.js'))return {response:1};
   if(q.title==='Run saved script?'&&q.detail.includes('Process 2 records via stdin.'))return {response:1};
@@ -40,6 +40,9 @@ async function check(){
   if(q.title==='Run saved script?'&&q.message.includes(origin)){launches++;return {response:1};}
   if(q.title==='Bowl saved program'&&launches===7&&q.message.includes('Practice roster'))return {response:1};
   if(q.title==='Bowl external automation'&&launches>=4&&launches<=7){operations++;return {response:1};}
+  if(expectedWrites.length&&q.message==='Allow '+expectedWrites[0]+' on '+origin+'?'&&q.buttons[1]==='Allow &once'){
+   expectedWrites.shift();return {response:1};
+  }
   console.error('Unexpected dialog',q.message,q.detail);return {response:0};
  };
  await focus();
@@ -234,9 +237,11 @@ async function check(){
   await pressStudio('Review and run');
   const confirm='[...document.querySelectorAll("button")].find(b=>b.textContent==="Run approved workflow")';
   await until(()=>ui('!!'+confirm),mode+' approval');
+  expectedWrites=['fill','click','fill','click'];
   await focus();await ui(confirm+'.click()');
   await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active)?.workflowStatus?.status==="completed")'),mode+' complete');
   assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
+  assert.equal(expectedWrites.length,0);
   console.log('STUDIO_REGISTRATION_PASS',mode);
  }
  console.log('CLEANUP_PASS');
