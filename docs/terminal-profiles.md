@@ -1,5 +1,7 @@
 # Terminal profiles
 
+> Historical instructions. On the current branch use [Project, Output and the external CLI](script-runner.md). The embedded console and shell have been removed.
+
 Use the Terminal profile selector to switch between the browser-only Bowl Console and System Terminal. The system mode has a separate selector for new sessions.
 
 | Profile | Actual execution |

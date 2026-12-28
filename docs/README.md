@@ -4,7 +4,13 @@
 
 Start with [Alpha 1 installation](alpha/install.md), [first steps](alpha/start.md), [Automation Studio](alpha/tutorials.md) and [privacy limits](alpha/privacy.md). Developers can use the [SDK guide](https://github.com/0xBokare/Bowl-SDK/blob/main/docs/alpha/connect.md), [handbook build](../handbook/README.md) and [release runbook](alpha/release.md). Phase reports and candidate registers are historical evidence.
 
-## Start here
+## Current development build
+
+[Run saved scripts and process data](script-runner.md) · [Workflow input contract](workflow-inputs.md) · [Change inventory](post-alpha-17.md)
+
+The current build uses Project, Automation Studio and read-only Output. Use a Linux terminal for external commands. The remaining guide and screenshots below document earlier releases and development builds.
+
+## Historical guides
 
 - [System requirements](getting-started/system-requirements.md) — what is qualified and what is not.
 - [Installation](getting-started/installation.md) — candidate verification, source build and FUSE.
@@ -18,7 +24,7 @@ Start with [Alpha 1 installation](alpha/install.md), [first steps](alpha/start.m
 |---|---|
 | [Browser interface](user-guide/browser-interface.md) | Tabs, menus, address bar and workspaces |
 | [Adaptive workspace](workspace-layout.md) | Dock, split, group, float, detach and restore panels |
-| [Terminal](user-guide/terminal.md) | Input, help, shortcuts and cancellation |
+| [Output](user-guide/terminal.md) | Script results, copying and cancellation |
 | [Field scripts](field-scripts.md) | Find fields, run without popups and troubleshoot unsupported controls on development builds |
 | [Automation](user-guide/automation.md) | Discovery, targeting and approvals |
 | [Workflows](user-guide/workflows.md) | Save, validate, review, execute and record |

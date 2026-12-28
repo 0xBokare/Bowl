@@ -32,7 +32,7 @@ On this branch, Ctrl+J opens a searchable Downloads tab. Use the toolbar buttons
 
 ## Run a local program
 
-On this development branch, open a trusted Project and choose **Run on active tab** or use `bowl -a -s registration.py` in Linux. [Register synthetic students](docs/script-runner.md#student-registration) with Python, JavaScript or a reviewed Studio workflow. The embedded shell and command console have been removed. Local code runs with your account privileges.
+On this development branch, open a trusted Project and choose **Run on active tab** or use `bowl -a -s registration.py` in Linux. [Register synthetic students](docs/script-runner.md) with Python, JavaScript or a reviewed Studio workflow. The embedded shell and command console have been removed. Local code runs with your account privileges.
 
 ## Run a field script on the development build
 

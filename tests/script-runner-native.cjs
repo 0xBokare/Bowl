@@ -137,6 +137,30 @@ async function check(){
   console.log('REGISTRATION_PASS',file);
  }
 
+ // Exercise the installed SDK executable in a real, isolated test TTY.
+ const cliUrl=origin+'/registration/cli';
+ await focus();assert((await call('command','open '+cliUrl)).ok);
+ const cliPage=await until(()=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL()===cliUrl&&v.webContents.getTitle()==='Practice registration')?.webContents,'workflow CLI page');
+ fs.writeFileSync(path.join(root,'registration.json'),JSON.stringify({...require('../examples/registration/registration.json'),workflowId:saved.id}));
+ await focus();
+ const ticket=await call('automationServer',{action:'pair'});
+ const cli=require('node:child_process').spawn('script',['-qefc','bowl workflow run registration.json -d students.csv --json','/dev/null'],{
+  cwd:root,env:{...process.env,BOWL_SOCKET:ticket.socketPath,BOWL_INSTANCE:ticket.instance,PATH:[path.resolve(__dirname,'../bin'),path.join(root,'node_modules/.bin'),process.env.PATH].join(':')},stdio:'pipe'});
+ let transcript='',finished=false;
+ const end=new Promise(resolve=>cli.once('close',code=>{finished=true;resolve(code);}));
+ cli.stdout.on('data',chunk=>transcript+=chunk);
+ try{
+  await until(()=>{assert(!finished,'CLI exited before pairing');return transcript.includes('code (hidden)');},'hidden pairing prompt');
+  cli.stdin.write(ticket.code+'\n');
+  const cliRequest=await until(async()=>{assert(!finished,'CLI exited before approval');return (await call('automationServer',{action:'status'})).pending[0];},'workflow CLI approval');
+  assert.equal(cliRequest.target.origin,origin);
+  await focus();await call('automationServer',{action:'approve',id:cliRequest.id,allow:true});
+  assert.equal(await end,0,transcript.replaceAll(ticket.code,'[redacted]'));
+  assert(!transcript.includes(ticket.code));
+  assert.match(transcript,/"accepted":2/);
+  assert.deepEqual(await cliPage.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
+  console.log('WORKFLOW_CLI_PASS');
+ }finally{if(!finished)cli.kill();}
  await focus();
  await call('automationServer',{action:'disable'});
  const stopped=await call('automationServer',{action:'status'});

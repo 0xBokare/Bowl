@@ -1,5 +1,7 @@
 # Local script execution
 
+> Historical instructions. On the current branch use [Project, Output and the external CLI](script-runner.md). The embedded console and shell have been removed.
+
 See [Run a saved script](script-runner.md) for the current Python and Node runner. The interactive shell and browser command console have been removed.
 
 Example local Python file:

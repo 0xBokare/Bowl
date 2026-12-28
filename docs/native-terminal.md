@@ -1,5 +1,7 @@
 # Native system terminal
 
+> Historical instructions. On the current branch use [Project, Output and the external CLI](script-runner.md). The embedded console and shell have been removed.
+
 Bowl has two distinct terminal modes. The Bowl Console retains the `bowl >` prompt and reviewed browser commands. System Terminal is a real Linux controlling PTY, owned by the main process and driven by an xterm.js view. It is not a browser automation interface.
 
 ## Requirements and first use

@@ -1,5 +1,7 @@
 # Quick start
 
+> Historical instructions. On the current branch use [Project, Output and the external CLI](../script-runner.md). The embedded console and shell have been removed.
+
 Launch a verified build with a disposable profile. The browser initially opens a new tab on a fresh profile. Open the terminal using Ctrl+backtick or its UI control.
 
 ## Practice on your own local page
