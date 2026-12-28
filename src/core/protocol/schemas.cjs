@@ -23,13 +23,15 @@ add('page.reload','navigate',empty,'reload',()=>[],'navigation');
 for(const name of ['visible','hidden','exists','enabled'])add('wait.'+name,'discover',z.strictObject({ref,timeoutMs:ms}),'wait '+name,p=>[p.ref,String(p.timeoutMs)]);
 add('wait.text','extract',z.strictObject({text:waitTarget,timeoutMs:ms}),'wait text',p=>[p.text,String(p.timeoutMs)]);
 for(const [name,kind] of Object.entries({extractText:'text',extractLinks:'links',extractImages:'images',extractTable:'table'}))add('data.'+name,'extract',empty,'extract '+kind);
-add('workflow.support','metadata');
+add('workflow.support','metadata',z.strictObject({inputsVersion:z.literal(1).optional()}));
 add('dom.support','metadata');
 add('dom.data','extract',z.strictObject({ref:z.string().min(1).max(64),offset:z.int().min(0).max(499).optional()}));
 const inspection=require('../inspection.cjs');
 add('dom.read','dom',inspection.params.extend({op:z.enum(['inspect','find','search','parent','children','siblings','ancestors','selector','html','tables','forms','links','lists'])}));
 for(const [op,grant] of [['style','styles'],['accessibility','accessibility'],['highlight','highlight']])add('dom.'+op,grant,z.strictObject({ref:z.string().min(1).max(64)}));
-const saved=z.strictObject({workflowId:z.string().uuid()});
+const inputPair=z.strictObject({name:z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/),value:z.string().max(512)});
+const saved=z.strictObject({workflowId:z.string().uuid(),inputs:z.array(inputPair).min(1).max(8).optional()})
+ .refine(({inputs=[]})=>new Set(inputs.map(x=>x.name)).size===inputs.length&&inputs.every(x=>!['constructor','prototype'].includes(x.name)));
 add('workflow.validate','interact',saved);
 add('workflow.run','interact',saved,null,()=>[],'mutation');
 for(const op of ['pause','resume','status'])add('workflow.'+op,'interact',z.strictObject({id}));

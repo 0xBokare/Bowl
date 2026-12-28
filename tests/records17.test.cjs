@@ -24,3 +24,18 @@ test('process requests and replies require public uniform data and version',()=>
  assert.throws(()=>decode(JSON.stringify({version:2,rows})));
  assert(!request.safeParse({...spec,path:'bad.sh'}).success);
 });
+test('optional input negotiation retains legacy saved IDs and rejects unsafe fields',()=>{
+ const {methods}=require('../src/core/protocol/schemas.cjs');
+ const {randomUUID}=require('node:crypto'),workflowId=randomUUID();
+ assert(methods['workflow.support'].params.safeParse({inputsVersion:1}).success);
+ assert(!methods['workflow.support'].params.safeParse({inputsVersion:2}).success);
+ const pair={name:'records',value:'[]'};
+ for(const method of ['workflow.validate','workflow.run']){
+  const s=methods[method].params;
+  assert(s.safeParse({workflowId}).success);
+  assert(s.safeParse({workflowId,inputs:[pair]}).success);
+  for(const inputs of [[pair,pair],[{...pair,name:'constructor'}],[{...pair,value:'X'.repeat(513)}],[],[{...pair,value:1}]]){
+   assert(!s.safeParse({workflowId,inputs}).success);
+  }
+ }
+});

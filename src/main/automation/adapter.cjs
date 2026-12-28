@@ -42,17 +42,21 @@ function createAdapter({workflowStore,gateway,tabs,current,isActive,isClosing,ex
     let plan;
     try{plan=require('../../core/workflows.cjs').plan(workflowStore.get(p.workflowId));}
     catch{throw error('INVALID_REQUEST');}
-    if(plan.workflow.version!==2||plan.workflow.steps.some(x=>x.action==='extension')||plan.parameters.length||plan.operationCount>12||
+    if(plan.workflow.version!==2||plan.workflow.steps.some(x=>x.action==='extension')||plan.parameters.length&&!p.inputs||plan.operationCount>12||
       plan.workflow.origin!==scope.origin||plan.capabilities.includes('data.read')||plan.capabilities.includes('browser.navigate')||
       JSON.stringify(plan.workflow).includes('"ref":')||JSON.stringify(plan.workflow).includes('"action":"read"'))throw error('TARGET_NOT_AUTHORIZED');
+    const inputs=Object.fromEntries((p.inputs||[]).map(x=>[x.name,x.value]));
+    try{require('../../core/workflows.cjs').bindParameters(plan.workflow,inputs);}
+    catch{throw error('INVALID_REQUEST');}
     if(method==='workflow.validate')return {operations:plan.operationCount,deadlineMs:plan.workflow.limits.ms};
-    const review=gateway.prepare(t,p.workflowId);
+    const review=gateway.prepare(t,p.workflowId,inputs);
     const challenge=t.workflowChallenge;
     try{
      const choice=await dialog.showMessageBox(window(),{signal,type:'warning',title:'Bowl saved program',
       message:'Run '+review.workflowName+' for '+label+'?',
       detail:['Unverified client · '+scope.origin,'Tab '+scope.tabId+' · document '+scope.documentId,
        review.capabilities.join(', '),review.operationCount+' operations maximum · '+review.deadlineMs+' ms',
+       'Runtime fields: '+(plan.parameters.join(', ')||'none')+' (values hidden)',
        'No navigation or export. Review each site interaction separately.',...review.steps].join('\n'),
       buttons:['Deny','Run once'],defaultId:0,cancelId:0});
      check();
