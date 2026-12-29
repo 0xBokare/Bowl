@@ -1,7 +1,7 @@
 name: Record public site walkthrough
 on:
   push:
-    branches: [phase-17/automation-first]
+    branches: [testing/live-capture-b497aa7]
     paths:
       - 'tests/workspace-demo.cjs'
       - 'tests/record-public.cjs'
@@ -15,7 +15,7 @@ jobs:
       matrix:
         scene: [workspace, scripts]
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -34,11 +34,11 @@ jobs:
         run: |
           opts=(-o "Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
           sudo apt-get "${opts[@]}" update
-          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool ffmpeg fonts-dejavu-core xterm
+          sudo apt-get "${opts[@]}" install -y --no-install-recommends openbox wmctrl xdotool ffmpeg fonts-dejavu-core xterm
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
-          ref: af789c84abdfd193ca910d3bb3641208f9346b19
+          ref: 3b128e942b6f7c5c5734a46fd093811f3eb3f05b
           path: sdk
           persist-credentials: false
       - name: Capture a disposable Linux session
