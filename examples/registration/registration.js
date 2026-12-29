@@ -4,12 +4,14 @@ async function main() {
   const { parseArgs } = await import("node:util");
   const { Browser } = await import("@bowl/sdk");
   const { records } = await import("@bowl/sdk/records");
-  const { values } = parseArgs({ options: { data: { type: "string" } } });
+  const { values } = parseArgs({ options: { resume: {type:"boolean"}, data: { type: "string" } } });
   const data = values.data || "students.csv";
   if (fs.statSync(data).size > 16384) throw Error("File too large");
   const fields = {name:"Student name",email:"Contact address",roll_number:"Roll number",course:"Course code",marks:"Exam marks"};
   const seen = new Set();
-  const rows = records(fs.readFileSync(data, "utf8"), false).map((row,i) => {
+  const raw = fs.readFileSync(data);
+  const batch = (await import("node:crypto")).createHash("sha256").update(raw).digest("hex");
+  const rows = records(new TextDecoder("utf-8",{fatal:true}).decode(raw), false).map((row,i) => {
     const {name,email,roll_number:id,course,marks} = row;
     let state;
     if (!/^\d{3}$/.test(id) || !name?.trim() || !course?.trim() ||
@@ -27,14 +29,31 @@ async function main() {
     const page = browser.authorizedTab();
     if (await page.origin() !== "http://127.0.0.1:8766" || await page.title() !== "Practice registration")
       throw Error("Open the local registration fixture");
-    const fd = fs.openSync("node-report.jsonl","wx",0o600);
+    const c=fs.constants;
+    const fd=fs.openSync("node-report.jsonl",c.O_RDWR|c.O_NOFOLLOW|c.O_NONBLOCK|c.O_APPEND|
+      (values.resume?0:c.O_CREAT|c.O_EXCL),0o600);
     try {
-      const record = (row,status) => fs.writeSync(fd,JSON.stringify({row,status})+"\n");
+      const info=fs.fstatSync(fd);
+      if(!info.isFile()||info.size>65536||info.nlink!==1)throw Error("Unsafe report");
+      const previous=new Map();
+      for(const line of fs.readFileSync(fd,"utf8").split("\n").filter(Boolean)){
+        const event=JSON.parse(line);
+        if(event.batch!==batch)throw Error("CSV changed");
+        previous.set(event.row,event.status);
+      }
+      const record=(row,status)=>{
+        fs.writeSync(fd,JSON.stringify({row,status,batch})+"\n");
+        fs.fsyncSync(fd);
+      };
       let submitted = false;
       for(const {row,state,index} of rows) {
-        if(state!=="eligible"){record(index,state);continue;}
+        if(state!=="eligible"){if(!previous.has(index))record(index,state);continue;}
         const receipt = "Registered ["+row.roll_number+"]";
-        if((await page.extractText()).includes(receipt)){record(index,"existing");continue;}
+        if((await page.extractText()).includes(receipt)){
+          if(!["confirmed","existing"].includes(previous.get(index)))record(index,"existing");
+          continue;
+        }
+        if(previous.has(index))throw Error("Reconcile row "+index+" before continuing. Missing receipt");
         if(submitted) await new Promise(resolve=>setTimeout(resolve,10000));
         record(index,"started");
         try {

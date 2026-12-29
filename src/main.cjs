@@ -10,8 +10,12 @@ app.enableSandbox();
 // The source and staged package productName aliases intentionally differ; Electron
 // resolves the existing default or explicit --user-data-dir path before this code.
 const fsProfile=require('node:fs');
+const management=require('./main/local/management.cjs');
+const profiles=management.profiles(app.getPath('appData'),process.env.BOWL_LOCAL_PROFILE);
+delete process.env.BOWL_LOCAL_PROFILE;
+const namedProfile=profiles.directory();
 const legacyPaths=['userData','sessionData'].map(key=>[key,app.getPath(key)]);
-for(const [key,dir] of legacyPaths){fsProfile.mkdirSync(dir,{recursive:true,mode:0o700});app.setPath(key,dir);}
+for(const [key,dir] of legacyPaths){if(namedProfile){app.setPath(key,namedProfile);continue;}fsProfile.mkdirSync(dir,{recursive:true,mode:0o700});app.setPath(key,dir);}
 // Electron owns the profile lock for the entire process lifetime.
 // Tests set their isolated userData path before loading this module.
 let launch=null,externalScript;
@@ -404,7 +408,8 @@ toolbar=require('./main/browser/toolbar.cjs').toolbar({win,ipcMain,WebContentsVi
 }});
 registerAutomation({ipcMain,win,server:automation,isClosing:()=>closing});
 const local=registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,html:path.join(__dirname,'renderer-dist','index.html'),profileDir:app.getPath('userData'),isClosing:()=>closing});
-terminalCount=local.terminalCount;externalScript=local.external;
+terminalCount=local.terminalCount;const manage=management.manage({tabs,current,window:win,dialog,executor,local,runs,profiles,state,isClosing:()=>closing});
+externalScript=(script,opts)=>opts?.command?manage(opts):local.external(script,opts);
 libraryRequest=registerWorkflowLibrary({isStudio:e=>!closing&&layout.groupToolVisible(layout.role(e),'extensions'),ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>!isTrustedSender(win.webContents,e),dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace'&&layout.visible('workspace')||layout.groupToolVisible(layout.role(e),'workflows'))});
 registerScriptLibrary({gateway,ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>!isTrustedSender(win.webContents,e),dialog,executor,current,store:scriptStore,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace'&&layout.visible('workspace')||layout.groupToolVisible(layout.role(e),'scripts'))});
 win.on('resize',()=>{if(!closing&&tabs.has(active)&&!current().retiring){const b=clampBounds(bounds,win.getContentSize());displayPage(current(),b);layout?.setViewport(b);}});

@@ -36,6 +36,7 @@ async function check(){
   if(q.title==='Run saved script?'&&q.message==='Run local script?'&&q.detail.includes('/long.js'))return {response:1};
   if(q.title==='Run saved script?'&&q.detail.includes('Process 2 records via stdin.'))return {response:1};
   if(q.title==='Run saved script?'&&q.detail.includes('Process 5 records via stdin.')&&q.detail.includes('prepare.py'))return {response:1};
+  if(q.title==='Bowl local request'&&/^(profiles list|runs list|tabs list|tabs new|tabs close [0-9]+|tabs select [0-9]+)\?$/.test(q.message))return {response:1};
   if(q.title==='Trust local project?')return {response:1};
   if(q.title==='Run saved script?'&&q.message.includes(origin)){launches++;return {response:1};}
   if(q.title==='Bowl saved program'&&launches===7&&q.message.includes('Practice roster'))return {response:1};
@@ -165,6 +166,18 @@ async function check(){
   assert.deepEqual(await cliPage.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
   console.log('WORKFLOW_CLI_PASS');
  }finally{if(!finished)cli.kill();}
+ for(const file of ['registration.py','registration.js']){
+  await focus();
+  const child=require('node:child_process').spawn(path.resolve(__dirname,'../bin/bowl'),['-a','-s',file,'--resume','--json'],{
+   cwd:root,env:{...process.env,BOWL_APPIMAGE:launcher,TEST_ELECTRON:process.execPath,TEST_MAIN:__filename},stdio:['ignore','pipe','inherit']});
+  let output='';child.stdout.on('data',chunk=>output+=chunk);
+  const done=new Promise(resolve=>child.once('close',resolve));
+  const request=await until(async()=> (await call('automationServer',{action:'status'})).pending[0],'resume permission');
+  await focus();await call('automationServer',{action:'approve',id:request.id,allow:true});
+  assert.equal(await done,0,output);
+  assert.equal(fs.readFileSync(path.join(root,file.endsWith('.py')?'python-report.jsonl':'node-report.jsonl'),'utf8').trim().split('\n').length,7);
+ }
+ console.log('RESUME_PASS');
  await focus();
  await call('automationServer',{action:'disable'});
  const stopped=await call('automationServer',{action:'status'});
@@ -259,6 +272,21 @@ async function check(){
   assert.equal(expectedWrites.length,0);
   console.log('STUDIO_REGISTRATION_PASS',mode);
  }
+ async function manage(...args){
+  await focus();
+  const {stdout}=await require('node:util').promisify(require('node:child_process').execFile)(path.resolve(__dirname,'../bin/bowl'),args,{
+    cwd:root,env:{...process.env,BOWL_APPIMAGE:launcher,TEST_ELECTRON:process.execPath,TEST_MAIN:__filename},timeout:12000});
+  return JSON.parse(stdout);
+ }
+ assert((await manage('runs','list')).some(r=>r.kind==='processor'&&r.state==='completed'));
+ assert((await manage('profiles','list')).some(p=>p.selected));
+ const before=(await manage('tabs','list','--all')).find(t=>t.active);
+ const created=await manage('tabs','new');
+ assert.notEqual(created,before.id);
+ await manage('tabs','select',String(before.id));
+ await manage('tabs','close',String(created));
+ assert.deepEqual((await manage('tabs','list','--all')).find(t=>t.active),before);
+ console.log('MANAGEMENT_PASS');
  console.log('CLEANUP_PASS');
  server.close();w.close();
 }

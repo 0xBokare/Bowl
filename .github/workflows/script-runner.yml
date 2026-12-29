@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
-          ref: 31884a380b3e31184b6ec672309ddf056d548380
+          ref: e89371530a6d8f137e8461c9124bdf7e2ef34dde
           path: sdk
           persist-credentials: false
       - name: Exercise Python and JavaScript through active-tab launches
@@ -50,6 +50,8 @@ jobs:
           grep -qx 'STUDIO_REGISTRATION_PASS visual' /tmp/runner.log
           grep -qx 'STUDIO_REGISTRATION_PASS hybrid' /tmp/runner.log
           grep -qx WORKFLOW_CLI_PASS /tmp/runner.log
+          grep -qx MANAGEMENT_PASS /tmp/runner.log
+          grep -qx RESUME_PASS /tmp/runner.log
           grep -qx GUI_RUN_PASS /tmp/runner.log
           grep -qx CLI_RUN_PASS /tmp/runner.log
           grep -qx CLASSROOM_PASS /tmp/runner.log

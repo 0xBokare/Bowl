@@ -49,3 +49,26 @@ test('local step inside loop is scoped, returns an object and cannot select exte
  assert.equal((await execute(p,tab,new AbortController().signal,host)).status,'completed');
  await assert.rejects(execute(p,tab,new AbortController().signal,{...host,processRows:null}));
 });
+test('named profiles reject links and traversal and isolate session paths',t=>{
+ const profiles=require('../src/main/local/management.cjs').profiles;
+ const base=dir(t);
+ assert.equal(profiles(base).directory(),null);
+ assert.throws(()=>profiles(base,'../other'));
+ const first=profiles(base,'demo').directory(),second=profiles(base,'research').directory();
+ assert.notEqual(first,second);
+ fs.symlinkSync(first,path.join(base,'BowlProfiles','link'));
+ assert.throws(()=>profiles(base,'link').directory());
+ assert.deepEqual(profiles(base,'demo').list().filter(p=>p.selected),[{name:'demo',selected:true}]);
+});
+test('CLI refuses private and changed targets and arbitrary commands',async()=>{
+ const {manage}=require('../src/main/local/management.cjs');
+ const tab={id:1,refs:{document:1}},target={id:2,private:true,refs:{document:2}};
+ const tabs=new Map([[1,tab],[2,target]]);
+ let reviews=0;
+ const action=manage({tabs,current:()=>tab,executor:{jobs:new Map(),recoveries:new Map()},runs:{list:()=>[]},local:{terminalCount:()=>0},dialog:{async showMessageBox(){reviews++;target.refs.document++;return {response:1};}},isClosing:()=>false});
+ const req={command:'tabs close',id:2,signal:new AbortController().signal,send:assert.fail};
+ await assert.rejects(action(req));assert.equal(reviews,0);
+ target.private=false;await assert.rejects(action(req));assert.equal(reviews,1);
+ const {parse}=require('../src/main/local/launch.cjs');
+ assert.throws(()=>parse('--bowl-request='+Buffer.from(JSON.stringify({command:'shell',reply:'/tmp/bowl-result-123456/reply'})).toString('base64url')));
+});
