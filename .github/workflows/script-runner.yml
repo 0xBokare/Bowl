@@ -56,6 +56,7 @@ jobs:
           grep -qx DISCOVERY_EXPORT_PASS /tmp/runner.log
           grep -qx "COLLEGE_PASS python" /tmp/runner.log
           grep -qx "COLLEGE_PASS node" /tmp/runner.log
+          test "$(grep -c '^FILE_REPORT_PASS ' /tmp/runner.log)" -eq 4
           grep -qx RESUME_PASS /tmp/runner.log
           grep -qx GUI_RUN_PASS /tmp/runner.log
           grep -qx CLI_RUN_PASS /tmp/runner.log
@@ -66,7 +67,7 @@ jobs:
       - name: Bundle external launcher and synthetic exercises
         run: |
           mkdir -p automation-kit
-          git archive --format=tar HEAD bin/bowl examples/classroom examples/registration examples/college docs/script-runner.md docs/workflow-inputs.md docs/post-alpha-17.md LICENSE > automation-kit/bowl-automation.tar
+          git archive --format=tar HEAD bin/bowl examples/classroom examples/registration examples/college examples/file-reports docs/script-runner.md docs/workflow-inputs.md docs/post-alpha-17.md LICENSE > automation-kit/bowl-automation.tar
           cd automation-kit
           git rev-parse HEAD > BROWSER_REVISION
           sha256sum BROWSER_REVISION bowl-automation.tar > SHA256SUMS

@@ -50,3 +50,41 @@ test('bounded output, exit status, stop and reuse',async t=>{
  assert.equal((await finished(r)).status,'Exit 9');
  assert.equal(r.state().output.length,65536);
 });
+test('binary data paths stay independent from UTF-8 editing and detect replacements',t=>{
+ const root=temp(t),project=require('../src/main/local/project.cjs').createProject();
+ const id=project.open(root).root.id;
+ t.after(()=>project.close());
+ const name='grade sheet 📝.bin',file=path.join(root,name);
+ fs.writeFileSync(file,Buffer.from([0,255,13]));
+ assert.throws(()=>project.attachment(id,name));
+ project.trust(id,true);
+ assert.throws(()=>project.read(id,name));
+ const first=project.attachment(id,name);
+ assert.equal(first.path,file);
+ fs.writeFileSync(file,Buffer.from([0,254,13]));
+ assert.notEqual(first.revision,project.attachment(id,name).revision);
+ fs.truncateSync(file,8*1024*1024);
+ const large=project.attachment(id,name);
+ fs.truncateSync(file,9*1024*1024);
+ assert.notEqual(large.revision,project.attachment(id,name).revision);
+ fs.symlinkSync(file,path.join(root,'alias'));
+ for(const bad of ['../file',root,'alias',''])assert.throws(()=>project.attachment(id,bad));
+ fs.linkSync(file,path.join(root,'copy'));
+ assert.throws(()=>project.attachment(id,name));
+});
+test('multi-input launches bound both GUI and CLI and preserve single paths',()=>{
+ const id=require('node:crypto').randomUUID();
+ const gui=data=>projectAction.parse({action:'run',id,path:'report.py',profile:'python',data});
+ const cli=data=>require('../src/main/local/launch.cjs').parse('--bowl-request='+Buffer.from(JSON.stringify({
+  script:'/project/report.py',args:[],reply:'/tmp/bowl-result-a3Dk32/reply',timeout:5000,data
+ })).toString('base64url'));
+ for(const data of ['x.pdf',['x.pdf','y.db']]){
+  assert.deepEqual(gui(data).data,data);
+  const paths=[].concat(data).map(p=>'/project/'+p);
+  assert.deepEqual(cli(paths).data,paths);
+  assert.equal(cli(paths[0]).data,paths[0]);
+ }
+ for(const data of [[],[''],Array(17).fill('/project/file'),[5]]){
+  assert.throws(()=>cli(data));assert.throws(()=>gui(data));
+ }
+});

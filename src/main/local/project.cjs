@@ -7,7 +7,7 @@ const fdPath=fd=>'/proc/self/fd/'+fd;
 const identity=s=>s.dev+':'+s.ino;
 function same(a,b){return identity(a)===identity(b);}
 function regular(st){if(!st.isFile()||st.nlink!==1)throw Error('Only ordinary single-link files are supported');}
-function readFd(fd){const a=fs.fstatSync(fd);regular(a);if(a.size>MAX_FILE)throw Error('Text file exceeds 1 MiB limit');const buf=Buffer.alloc(MAX_FILE+1);let n=0;while(n<buf.length){const count=fs.readSync(fd,buf,n,buf.length-n,n);if(!count)break;n+=count;}const b=fs.fstatSync(fd);if(n>MAX_FILE||a.size!==b.size||a.mtimeMs!==b.mtimeMs||a.ctimeMs!==b.ctimeMs||!same(a,b))throw Error('File changed during read');const bytes=buf.subarray(0,n);let text;try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}catch{throw Error('Only UTF-8 text files are supported');}if(text.includes('\0'))throw Error('Binary file unsupported');return {text,revision:createHash('sha256').update(identity(b)+':'+b.mtimeMs+':'+b.ctimeMs+':').update(bytes).digest('hex'),mode:b.mode&0o777};}
+function readFd(fd,binary=false){const a=fs.fstatSync(fd);regular(a);if(a.size>MAX_FILE)throw Error('Text file exceeds 1 MiB limit');const buf=Buffer.alloc(MAX_FILE+1);let n=0;while(n<buf.length){const count=fs.readSync(fd,buf,n,buf.length-n,n);if(!count)break;n+=count;}const b=fs.fstatSync(fd);if(n>MAX_FILE||a.size!==b.size||a.mtimeMs!==b.mtimeMs||a.ctimeMs!==b.ctimeMs||!same(a,b))throw Error('File changed during read');const bytes=buf.subarray(0,n);let text;if(!binary){try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}catch{throw Error('Only UTF-8 text files are supported');}if(text.includes('\0'))throw Error('Binary file unsupported');}return {text,revision:createHash('sha256').update(identity(b)+':'+b.mtimeMs+':'+b.ctimeMs+':').update(bytes).digest('hex'),mode:b.mode&0o777};}
 const noReplaceCode='import ctypes,os,sys\nlib=ctypes.CDLL(None,use_errno=True)\nf=lib.renameat2; f.argtypes=[ctypes.c_int,ctypes.c_char_p,ctypes.c_int,ctypes.c_char_p,ctypes.c_uint]; f.restype=ctypes.c_int\nif f(3,os.fsencode(sys.argv[1]),4,os.fsencode(sys.argv[2]),1): raise OSError(ctypes.get_errno(),os.strerror(ctypes.get_errno()))';
 function createProject({profileDir,changed=()=>{},invalidated=()=>{}}={}){
  let root=null,trusted=false,dirty=false,recents=[],activeSearch=null;const recentFile=profileDir&&path.join(profileDir,'zero-project-recents.json');
@@ -110,7 +110,24 @@ function createProject({profileDir,changed=()=>{},invalidated=()=>{}}={}){
  function inspect(id,relative){return parent(id,relative,(fd,name)=>{const {s}=entry(fd,name);return {kind:s.isDirectory()?'directory':'file',identity:identity(s),version:s.ctimeMs};});}
  function remove(id,relative,expected){return parent(id,relative,(fd,name,r)=>{const {p,s}=entry(fd,name);if(identity(s)!==expected.identity||s.ctimeMs!==expected.version)throw Error('Item changed before deletion');validateDir(fd,r);if(s.isDirectory())fs.rmdirSync(p);else fs.unlinkSync(p);changed();return true;});}
  function absoluteDir(id,relative){return dir(id,relative,(fd,r)=>{validateDir(fd,r);return fs.realpathSync(fdPath(fd));});}
+ // Pass paths to trusted local interpreters. Never decode attachments in the editor.
+ function attachment(id,relative){
+  requireTrust(id);
+  return parent(id,relative,(fd,name,r)=>{
+   const {p,s}=entry(fd,name);
+   regular(s);
+   const file=fs.openSync(p,C.O_RDONLY|C.O_NOFOLLOW|C.O_NONBLOCK);
+   try{
+    const st=fs.fstatSync(file,{bigint:true});
+    if(!st.isFile()||st.nlink!==1n||!same(s,st))throw Error('Data file changed');
+    const revision=st.size<=MAX_FILE?readFd(file,true).revision:
+     [st.dev,st.ino,st.size,st.mtimeNs,st.ctimeNs].join(':');
+    validateDir(fd,r);
+    return {path:path.join(fs.realpathSync(fdPath(fd)),name),revision};
+   }finally{fs.closeSync(file);}
+  });
+ }
  function absoluteFile(id,relative){return parent(id,relative,(fd,name,r)=>{entry(fd,name);readAt(fd,name);validateDir(fd,r);return path.join(fs.realpathSync(fdPath(fd)),name);});}
- return {state,open,close,trust,setDirty,assertRoot,requireTrust,list,search,cancelSearch,watch,read,create,save,saveAs,move,inspect,remove,absoluteDir,absoluteFile};
+ return {state,open,close,trust,setDirty,assertRoot,requireTrust,list,search,cancelSearch,watch,read,create,save,saveAs,move,inspect,remove,absoluteDir,absoluteFile,attachment};
 }
 module.exports={createProject,parts,MAX_FILE};

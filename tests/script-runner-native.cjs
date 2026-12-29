@@ -378,6 +378,56 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   }
   console.log('COLLEGE_PASS',profile);
  }
+ const previousDialog=dialog.showMessageBox;
+ const inputs=['terms.json','minimum.txt.gz'];
+ for(const name of ['report.py','report.mjs','terms.json','make-input.py'])
+  fs.copyFileSync(path.join(__dirname,'../examples/file-reports',name),path.join(root,name));
+ require('node:child_process').execFileSync('python3',['make-input.py'],{cwd:root});
+ dialog.showOpenDialog=async(_w,q)=>{
+  assert(q.properties.includes('multiSelections'));
+  return {filePaths:inputs.map(file=>path.join(root,file)),canceled:false};
+ };
+ dialog.showMessageBox=async(_w,q)=>{
+  if(q.title==='Run saved script?'&&inputs.every(file=>q.detail.includes(path.join(root,file))))return {response:1};
+  if(q.title==='Bowl external automation'&&q.detail.includes(origin))return {response:1};
+  throw Error('Unexpected report dialog '+q.title);
+ };
+ await focus();
+ const chosen=await call('project',{action:'choose-data',id});
+ assert.deepEqual(chosen,inputs);
+ const reports=()=>fs.readdirSync(root).filter(name=>/^report-/.test(name)&&fs.statSync(path.join(root,name)).isDirectory());
+ for(const mode of ['gui','cli'])for(const file of ['report.py','report.mjs']){
+  const previous=reports();
+  await focus();
+  let pending;
+  if(mode==='gui'){
+   await call('project',{action:'run',id,active:true,path:file,data:chosen,
+    ...(file.endsWith('.py')?{profile:'python',interpreter:path.join(root,'.venv/bin/python')}:{profile:'node'})});
+  }else{
+   pending=manage('-a','-s',file,'-d',inputs[1],'--data',inputs[0],'--json').catch(e=>e);
+  }
+  const request=await until(async()=> (await call('automationServer',{action:'status'})).pending[0],'report '+mode+' '+file);
+  assert.equal(request.target.origin,origin);
+  await focus();await call('automationServer',{action:'approve',id:request.id,allow:true});
+  if(pending){
+   const result=await pending;
+   if(result instanceof Error)throw result;
+   assert.equal(result.code,0);
+  }else{
+   const state=await until(async()=>{const s=await call('localTerminal',{action:'state'});return !s.running&&s;},file);
+   assert.equal(state.status,'Exit 0',state.output);
+  }
+  const created=reports().filter(name=>!previous.includes(name));
+  assert.equal(created.length,1);
+  const output=path.join(root,created[0]);
+  assert.equal(fs.statSync(output).mode&0o077,0);
+  const csv=fs.readFileSync(path.join(output,'counts.csv'),'utf8').replaceAll('\r','');
+  assert.equal(csv,'term,count\nRegistered,3\n');
+  const summary=require('node:zlib').gunzipSync(fs.readFileSync(path.join(output,'summary.json.gz')));
+  assert.deepEqual(JSON.parse(summary),{counts:{Registered:3},total:3});
+  console.log('FILE_REPORT_PASS',mode,file);
+ }
+ dialog.showMessageBox=previousDialog;
  for(const [query,dest] of [['inspect fields','fields.json'],['find input','inputs.json'],['inspect links','links.json']]){
   await focus();
  const ticket=await call('automationServer',{action:'pair'});

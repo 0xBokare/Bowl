@@ -10,7 +10,7 @@ const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictOb
  z.strictObject({action:z.literal('trust'),id,value:z.boolean()}),z.strictObject({action:z.literal('dirty'),id,value:z.boolean()}),
  z.strictObject({action:z.literal('list'),id,path:rel,query:z.string().max(200).optional()}),z.strictObject({action:z.literal('search'),id,token:id,query:z.string().trim().min(1).max(200),includeDependencies:z.boolean()}),z.strictObject({action:z.literal('search-cancel'),id,token:id}),z.strictObject({action:z.literal('watch'),id,paths:z.array(rel).max(64)}),z.strictObject({action:z.literal('read'),id,path:rel}),z.strictObject({action:z.literal('create'),id,path:rel,kind:z.enum(['file','directory'])}),
  z.strictObject({action:z.literal('save'),id,path:rel,text,revision}),z.strictObject({action:z.literal('save-as'),id,path:rel,text}),z.strictObject({action:z.literal('move'),id,path:rel,to:rel}),z.strictObject({action:z.literal('delete'),id,path:rel}),
- z.strictObject({action:z.literal('reveal'),id,path:rel,kind:z.enum(['file','directory'])}),z.strictObject({action:z.literal('run'),id,path:rel,data:rel.min(1).optional(),cwd:rel.optional(),interpreter:rel.optional(),active:z.boolean().optional(),timeout:z.number().int().min(100).max(300000).optional(),args:z.array(z.string().max(1024).regex(/^[^\p{C}]*$/u)).max(32).optional(),profile:z.enum(['python','node'])})]);
+ z.strictObject({action:z.literal('reveal'),id,path:rel,kind:z.enum(['file','directory'])}),z.strictObject({action:z.literal('run'),id,path:rel,data:z.union([rel.min(1),z.array(rel.min(1)).min(1).max(16)]).optional(),cwd:rel.optional(),interpreter:rel.optional(),active:z.boolean().optional(),timeout:z.number().int().min(100).max(300000).optional(),args:z.array(z.string().max(1024).regex(/^[^\p{C}]*$/u)).max(32).optional(),profile:z.enum(['python','node'])})]);
 function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,html,profileDir,isClosing}){
  let busy=false,homeConsent=false;
  const windowForTerminal=()=>{const m=layout.snapshot().terminal;return m==='docked'?win:['floating','overlay'].includes(m)?layout.windows.get('terminal'):null;};
@@ -46,8 +46,14 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   const target=a.active?new URL(tab.contents.getURL()).origin:null;
   if(a.active&&(!automation.status().enabled||!/^https?:/.test(target)))throw Error('Open a regular web page and enable Automation Server first');
   if(opts.data&&opts.args?.some(arg=>arg==='--data'||arg.startsWith('--data=')))throw Error('Choose a dataset only once');
-  const data=opts.data?project.absoluteFile(a.id,opts.data):null;
-  const revision=data?project.read(a.id,opts.data).revision:null;
+  const paths=[].concat(opts.data||[]);
+  const files=paths.map(p=>project.attachment(a.id,p));
+  const data=files.map(f=>f.path);
+  if(new Set(data).size!==data.length)throw Error('Duplicate input file');
+  const changed=()=>files.some((file,i)=>{
+   const now=project.attachment(a.id,paths[i]);
+   return file.path!==now.path||file.revision!==now.revision;
+  });
   if(terminal.count())throw Error('Stop the current script first');
   const studio=()=>layout.snapshot().workspace==='docked'&&layout.snapshot().tool==='workflows';
   if(opts.payload&&!opts.inPlan&&!studio())throw Error('Dock Workflows to process records');
@@ -58,7 +64,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   if(e)await afterDialog(e,win,!opts.payload);
   if(opts.payload&&!opts.inPlan&&!studio())throw Error('Workflow workspace changed');
   project.requireTrust(a.id);
-  if(opts.signal?.aborted||data&&(project.absoluteFile(a.id,opts.data)!==data||project.read(a.id,opts.data).revision!==revision)||isClosing()||current()!==tab||tab.retiring||tab.refs.document!==doc||project.state().dirty||
+  if(opts.signal?.aborted||changed()||isClosing()||current()!==tab||tab.retiring||tab.refs.document!==doc||project.state().dirty||
      project.absoluteFile(a.id,a.path)!==script||project.read(a.id,a.path).revision!==before||
      project.absoluteDir(a.id,relative)!==cwd||(relative&&project.inspect(a.id,relative).identity!==identity)||
      inspectInterpreter(exe.path).identity!==exe.identity)throw Error('Script, project or target changed');
@@ -66,7 +72,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   const ticket=a.active?automation.issue():null;
   const finish=runs?.begin(opts.payload?'processor':a.profile);
   const send=(code,...rest)=>{finish?.(code===0?'completed':code===124?'timeout':code===130?'cancelled':'failed');opts.send?.(code,...rest);};
-  try{terminal.start(exe.path,script,cwd,ticket,{...opts,send,args:data?['--data',data,...opts.args]:opts.args});}
+  try{terminal.start(exe.path,script,cwd,ticket,{...opts,send,args:[...data.flatMap(p=>['--data',p]),...(opts.args||[])]});}
   catch(error){finish?.('failed');throw error;}
   if(!opts.payload)showTerminal();
  }
@@ -79,8 +85,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
    const profile=relative.toLowerCase().endsWith('.py')?'python':'node';
    const venv=path.join(root.path,'.venv/bin/python');
    const cwd=opts.cwd?path.relative(root.path,opts.cwd):'';
-   const data=opts.data?path.relative(root.path,opts.data):undefined;
-   if(opts.data&&!data)throw Error('Dataset file required');
+   const data=opts.data?[].concat(opts.data).map(p=>path.relative(root.path,p)):undefined;
    await run({id:root.id,path:relative,profile,active:true,cwd,interpreter:opts.interpreter||(profile==='python'&&fs.existsSync(venv)?venv:undefined)},null,{...opts,data});
   });
  }
@@ -112,15 +117,17 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
  if(a.action==='choose-data')return exclusive(async()=>{
   project.requireTrust(a.id);
   const root=project.state().root;
-  const selected=await dialog.showOpenDialog(win,{title:'Choose project data',defaultPath:root.path,properties:['openFile'],
-   filters:[{name:'Text records',extensions:['csv','tsv','json','jsonl','txt']}]});
+  const selected=await dialog.showOpenDialog(win,{title:'Choose project data',defaultPath:root.path,properties:['openFile','multiSelections']});
   await afterDialog(e,win,true);
   project.requireTrust(a.id);
-  if(selected.canceled||selected.filePaths.length!==1)return null;
-  const relative=path.relative(root.path,selected.filePaths[0]);
-  if(!/\.(csv|tsv|json|jsonl|txt)$/i.test(relative)||project.absoluteFile(a.id,relative)!==selected.filePaths[0])
-   throw Error('Select a text data file in this project');
-  return relative;
+  if(selected.canceled||!selected.filePaths.length)return null;
+  if(selected.filePaths.length>16)throw Error('Choose up to 16 project files');
+  const paths=selected.filePaths.map(file=>{
+   const relative=path.relative(root.path,file);
+   if(project.attachment(a.id,relative).path!==file)throw Error('Choose project files');
+   return relative;
+  });
+  return paths.length===1?paths[0]:paths;
  });
  switch(a.action){case 'list':return project.list(a.id,a.path,a.query);case 'search':return project.search(a.id,a.token,a.query,a.includeDependencies);case 'search-cancel':return project.cancelSearch(a.id,a.token);case 'watch':return project.watch(a.id,a.paths);case 'read':return project.read(a.id,a.path);case 'create':return project.create(a.id,a.path,a.kind);case 'save':return project.save(a.id,a.path,a.text,a.revision);case 'save-as':return project.saveAs(a.id,a.path,a.text);case 'move':return project.move(a.id,a.path,a.to);case 'delete':return exclusive(async()=>{const expected=project.inspect(a.id,a.path);if(!await confirm('Delete project item?','Permanently delete '+a.path+'?','Only empty directories can be deleted. This operation cannot be undone here.','Delete'))return false;await afterDialog(e,win,true);return project.remove(a.id,a.path,expected);});case 'reveal':{const absolute=a.kind==='directory'?project.absoluteDir(a.id,a.path):project.absoluteFile(a.id,a.path);shell.showItemInFolder(absolute);return true;}case 'run':return exclusive(()=>run(a,e,{args:a.args||[],timeout:a.timeout,data:a.data}));}
  });
