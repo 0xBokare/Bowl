@@ -5,7 +5,7 @@ const {isTrustedSender,hasClipboardFocus}=require('../ipc/handlers.cjs');
 const id=z.string().uuid(),rel=z.string().max(4096),profile=z.enum(['default','bash','zsh','fish','python','node']),name=z.string().min(1).max(80).regex(/^[^\x00-\x1f\x7f]+$/),text=z.string().max(1048576),revision=z.string().regex(/^[0-9a-f]{64}$/);
 const terminalAction=z.strictObject({action:z.enum(['state','stop','clear'])});
 const rowProcess=require('./process-rows.cjs');
-const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictObject({action:z.literal('choose-data'),id,details:z.boolean().optional()}),z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
+const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictObject({action:z.literal('export-data'),format:z.enum(['csv','tsv','json','jsonl','txt']),data:z.string().max(8388608)}),z.strictObject({action:z.literal('choose-data'),id,details:z.boolean().optional()}),z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
  z.strictObject({action:z.literal('state')}),z.strictObject({action:z.literal('open')}),z.strictObject({action:z.literal('profiles')}),z.strictObject({action:z.literal('recent'),index:z.number().int().min(0).max(9)}),z.strictObject({action:z.literal('close'),id}),
  z.strictObject({action:z.literal('trust'),id,value:z.boolean()}),z.strictObject({action:z.literal('dirty'),id,value:z.boolean()}),
  z.strictObject({action:z.literal('list'),id,path:rel,query:z.string().max(200).optional()}),z.strictObject({action:z.literal('search'),id,token:id,query:z.string().trim().min(1).max(200),includeDependencies:z.boolean()}),z.strictObject({action:z.literal('search-cancel'),id,token:id}),z.strictObject({action:z.literal('watch'),id,paths:z.array(rel).max(64)}),z.strictObject({action:z.literal('read'),id,path:rel}),z.strictObject({action:z.literal('create'),id,path:rel,kind:z.enum(['file','directory'])}),
@@ -108,7 +108,19 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
      project.state().root?.id!==root.id||!project.state().root.trusted)throw Error('Processing interrupted');
   try{return rowProcess.decode(completed.stdout);}catch{throw Error('Invalid structured result');}
  }
- ipcMain.handle('zero:project',async(e,input)=>{const a=projectAction.parse(input);if(a.action==='runs'){checkMain(e);if(current().private)throw Error('Unavailable in private tabs');return runs.list();}if(a.action==='workbook'){
+ ipcMain.handle('zero:project',async(e,input)=>{const a=projectAction.parse(input);if(a.action==='runs'){checkMain(e);if(current().private)throw Error('Unavailable in private tabs');return runs.list();}if(a.action==='export-data')return exclusive(async()=>{
+  checkMain(e);const tab=current(),doc=tab.refs.document;
+  const verify=()=>{checkMain(e);if(tab.private||current()!==tab||tab.refs.document!==doc||layout.snapshot().tool!=='workflows'||Buffer.byteLength(a.data)>8388608)throw Error('Export unavailable');};
+  verify();
+  const choice=await dialog.showSaveDialog(win,{title:'Save prepared data to a new file',defaultPath:'prepared.'+a.format});
+  if(choice.canceled)return false;
+  verify();
+  if(path.extname(choice.filePath)!=='.'+a.format)throw Error('Check file extension');
+  const fd=await fs.promises.open(choice.filePath,'wx',0o600);
+  try{await fd.writeFile(a.data);await fd.sync();}finally{await fd.close();}
+  return true;
+ });
+ if(a.action==='workbook'){
   checkMain(e);const tab=current(),doc=tab.refs.document;
   const check=()=>{if(current()!==tab||tab.private||tab.refs.document!==doc||layout.snapshot().tool!=='workflows')throw Error('Select Workflows on a regular tab');};
   check();const data=await require('./workbook.cjs').decode(a.bytes);check();return data;

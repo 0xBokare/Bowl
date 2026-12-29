@@ -234,6 +234,42 @@ async function check(){
   await until(()=>ui('!!'+row),mode+' saved roster');
   await ui(row+'.click()');
   await until(()=>ui('!!document.querySelector(".runtime-data")'),mode+' data');
+  if(mode==='visual'){
+   const inputs=async(label,files)=>{
+    const uploads=files.map(file=>[file,[...fs.readFileSync(path.join(root,'mixed',file))]]);
+    await ui(`(()=>{
+     document.querySelector('.runtime-data').open=true;
+     const panel=document.querySelector('.dataset-grid');panel.open=true;
+     const picker=panel.querySelector('[aria-label="'+${JSON.stringify(label)}+'"]');
+     const transfer=new DataTransfer();
+     for(const [name,bytes] of ${JSON.stringify(uploads)})transfer.items.add(new File([new Uint8Array(bytes)],name));
+     picker.files=transfer.files;picker.dispatchEvent(new Event('change',{bubbles:true}));
+    })()`);
+   };
+   await inputs('Join sources',['students.xlsx','marks.csv','attendance.json']);
+   await until(()=>ui('document.querySelector(".dataset-grid").textContent.includes("students.xlsx")'),'three sources');
+   await inputs('Load data plan',['rules.json']);
+   await until(()=>ui('document.querySelector(".dataset-grid").textContent.includes("2 accepted · 10 rejected")'),'eligible preview');
+   const gridButton=label=>ui(`Array.from(document.querySelectorAll('.dataset-grid button')).find(b=>b.textContent===${JSON.stringify(label)}).click()`);
+   await gridButton('Preview values');
+   await until(()=>ui('document.querySelector(".dataset-grid table")?.textContent.includes("82.00")'),'grade preview');
+   await ui("document.querySelector('.dataset-grid table').scrollIntoView({block:'center'})");
+   await sleep(300);
+   const capture=await w.webContents.capturePage();
+   assert(!capture.isEmpty());fs.writeFileSync('/tmp/bowl-data-preview.png',capture.toPNG());
+   const dest=path.join(root,'mixed','preview.csv');
+   const original=dialog.showSaveDialog;
+   dialog.showSaveDialog=async()=>({canceled:false,filePath:dest});
+   await focus();await gridButton('Export view');
+   await until(()=>ui('document.querySelector(".dataset-grid").textContent.includes("Saved a new file")'),'export');
+   dialog.showSaveDialog=original;
+   assert(fs.readFileSync(dest,'utf8').includes('"0001","Aarav","101","225","75.00"'));
+   await gridButton('Use prepared output');
+   await until(()=>ui('document.querySelector(".runtime-data").textContent.includes("2 records")'),'apply output');
+   await gridButton('Clear sources');
+   await ui("document.querySelector('.dataset-grid').open=false");
+   console.log('MIXED_STUDIO_PASS');
+  }
   const excel=mode==='visual';
   const csv=fs.readFileSync(path.join(root,'students.csv'),'utf8');
   const data=excel?require('node:child_process').execFileSync('/usr/bin/python3',['-I','-c',`import csv,io,sys,zipfile
@@ -271,7 +307,7 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
    }
    await set('[aria-label="Minimum value"]','40');
   }else{
-   await ui("document.querySelector('.runtime-data details').open=true");
+   await ui("document.querySelector('.runtime-data details:not(.dataset-grid):has([aria-label=\"Project script\"])').open=true");
    await set('[aria-label="Project script"]','prepare.py');
    await pressStudio('Process selected rows');
   }

@@ -1,5 +1,6 @@
+import {DataTable} from "./DataTable";
 import {useMemo,useRef,useState} from "react";
-import {records,prepare} from "./dataset";
+import {records,prepare,readTextRows} from "./dataset";
 import type {Rules} from "./dataset";
 
 export function RuntimeData({bind}:{bind:(value:string)=>void}){
@@ -51,15 +52,16 @@ export function RuntimeData({bind}:{bind:(value:string)=>void}){
    <label>CSV delimiter<select value={delimiter} onChange={e=>{separator(e.target.value as typeof delimiter);reset();}}>
     <option value=",">Comma</option><option value=";">Semicolon</option><option value={"\t"}>Tab</option>
    </select></label>
-   <input type="file" aria-label="Local CSV or JSON" accept=".csv,.tsv,.json,.xlsx" onChange={async e=>{
+   <input type="file" aria-label="Local CSV or JSON" accept=".csv,.tsv,.json,.jsonl,.txt,.xlsx" onChange={async e=>{
     const f=e.target.files?.[0];e.target.value="";const id=reset();if(!f)return;
     try{
-     if(f.size>2097152||!/[.](csv|tsv|json|xlsx)$/i.test(f.name))throw Error("Select CSV, TSV, XLSX or JSON up to 2 MiB");
+     if(f.size>2097152||!/[.](csv|tsv|json|jsonl|txt|xlsx)$/i.test(f.name))throw Error("Select CSV, TSV, XLSX or JSON up to 2 MiB");
      const bytes=new Uint8Array(await f.arrayBuffer());
-     const next=/\.xlsx$/i.test(f.name)?records(String(await window.zero.project({action:"workbook",bytes})),true,",",true):records(new TextDecoder("utf-8",{fatal:true}).decode(bytes),/\.json$/i.test(f.name),/\.tsv$/i.test(f.name)?"\t":delimiter,true);
+     const next=/\.xlsx$/i.test(f.name)?records(String(await window.zero.project({action:"workbook",bytes})),true,",",true):readTextRows(new TextDecoder("utf-8",{fatal:true}).decode(bytes),f.name,delimiter);
      if(epoch.current===id)setRows(next);
     }catch{if(epoch.current===id)say("Check size, public headers and UTF-8 text. For XLSX use Python 3 and one visible sheet without formulas.");}
    }}/>
+   <DataTable apply={next=>{reset();setRows(next);}}/>
    {!!rows.length&&<>
     <p>{rows.length} records · {keys.join(", ")}</p>
     {field("required","Required")}{field("email","Check email")}{field("unique","Duplicate key")}

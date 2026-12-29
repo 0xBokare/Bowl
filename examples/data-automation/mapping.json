@@ -1,0 +1,7 @@
+{
+  "origin":"http://127.0.0.1:8766",
+  "title":"Practice registration",
+  "fields":{"roll":"Roll number","name":"Student name","email":"Contact address","subject":"Course code","percentage":"Exam marks"},
+  "button":"Register student",
+  "receipt":"Registered [{roll}]"
+}
