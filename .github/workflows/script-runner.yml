@@ -46,10 +46,11 @@ jobs:
           npm pack ./sdk/packages/javascript --pack-destination "$BOWL_FIXTURE_PROJECT"
           npm install --prefix "$BOWL_FIXTURE_PROJECT" --ignore-scripts "$BOWL_FIXTURE_PROJECT"/*.tgz
           cp sdk/examples/python/active.py sdk/examples/javascript/active.mjs "$BOWL_FIXTURE_PROJECT/"
-          xvfb-run -a bash -e -c 'openbox >/tmp/runner-wm.log 2>&1 & sleep 1; timeout 100s ./node_modules/.bin/electron tests/script-runner-native.cjs' | tee /tmp/runner.log
+          xvfb-run -a bash -e -c 'openbox >/tmp/runner-wm.log 2>&1 & sleep 1; timeout 150s ./node_modules/.bin/electron tests/script-runner-native.cjs' | tee /tmp/runner.log
           grep -qx 'STUDIO_REGISTRATION_PASS visual' /tmp/runner.log
           grep -qx 'STUDIO_REGISTRATION_PASS hybrid' /tmp/runner.log
           grep -qx WORKFLOW_CLI_PASS /tmp/runner.log
+          grep -qx VERIFIED_BATCH_PASS /tmp/runner.log
           grep -qx MANAGEMENT_PASS /tmp/runner.log
           grep -qx RESUME_PASS /tmp/runner.log
           grep -qx GUI_RUN_PASS /tmp/runner.log

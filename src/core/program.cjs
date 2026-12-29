@@ -18,7 +18,7 @@ const step=z.discriminatedUnion('action',[
  op('extension',{extensionId:z.string().max(131).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*){1,3}$/),version:z.string().max(20).regex(/^\d+\.\d+\.\d+$/),digest:z.string().regex(/^[0-9a-f]{64}$/),as:key}),
  op('set',{as:key,value}),op('return',{value}),op('log'),op('stop'),op('break'),op('continue'),
  op('if',{when,then:steps,otherwise:steps.optional()}),op('assert',{when}),
- op('forMatches',{target:locator,as:key,count,steps}),op('repeat',{count,steps}),op('while',{when,count,steps}),op('forEach',{checkpoint:z.boolean().optional(),as:key,value,count,steps}),
+ op('forMatches',{target:locator,as:key,count,steps}),op('repeat',{count,steps}),op('while',{when,count,steps}),op('forEach',{checkpoint:z.boolean().optional(),reviewBatch:z.boolean().optional(),as:key,value,count,steps}),
  op('wait',{when:condition,timeoutMs:z.int().min(100).max(15000)}),
  op('locate',{target:locator,as:key}),
  op('read',{target:locator,as:key,property:z.enum(['name','role','visible','enabled','text','title','alt','placeholder','data-testid','aria-checked','aria-expanded'])}),op('scan'),op('extract',{kind:z.enum(['table','text','links','images'])}),
@@ -67,12 +67,19 @@ function compile(input){
     if(depth!==1||raw!==list.at(-1)||u.origin!==workflow.origin||u.username||u.password||u.search||u.hash||u.href!==s.url)invalid();
     cap.add('browser.navigate');
    }
+   if(s.reviewBatch){
+    const writes=s.steps.filter(x=>x?.action==='fill'||x?.action==='click');
+    if(!s.checkpoint||s.steps.some(x=>!['fill','click','wait','delay'].includes(x?.action))||
+       s.steps.at(-1)?.when?.is!=='text'||writes.length<2||writes.length*s.count>12||
+       writes.some((x,i)=>!x.target?.name||Object.keys(x.target).length!==1||
+        (i===writes.length-1?x.action!=='click':x.action!=='fill'||x.value?.from!==s.as||!x.value?.field)))invalid();
+   }
    if(s.checkpoint&&(depth!==1||workflow.steps.length!==1||!s.value.from||s.steps.some(x=>!['fill','click','wait','assert','delay','check','select','clear','focus','uncheck'].includes(x?.action))||!['wait','assert'].includes(s.steps.at(-1)?.action)))invalid();
    if(a==='extension'&&depth!==1)invalid();
    if(a==='extract')cap.add('data.read');
    operations+=mult*(a==='while'?s.count:s.target&&write?2:1);
    const target=s.target?Object.entries(s.target).map(([k,v])=>['visible','enabled','pick','role'].includes(k)?k+'='+String(v).slice(0,40):k).join(', '):'';
-   review.push(n+'. '+a+(s.checkpoint?' · checkpoint after verified row':'')+(a==='process'?' · '+s.path+' · local code, separate review':'')+(a==='delay'?' '+s.ms+' ms':'')+(a==='extension'?' '+s.extensionId+' v'+s.version+' · page.read · separate confirmation':'')+(s.url?' · end program at '+s.url:'')+(target?' by '+target:'')+(write?' · site input':'')+(s.count?' · up to '+s.count:'')+(s.kind?' · '+s.kind:'')+(s.property?' · '+s.property:'')+' × '+mult);
+   review.push(n+'. '+a+(s.reviewBatch?' · separate one-time review of every write':'')+(s.checkpoint?' · checkpoint after verified row':'')+(a==='process'?' · '+s.path+' · local code, separate review':'')+(a==='delay'?' '+s.ms+' ms':'')+(a==='extension'?' '+s.extensionId+' v'+s.version+' · page.read · separate confirmation':'')+(s.url?' · end program at '+s.url:'')+(target?' by '+target:'')+(write?' · site input':'')+(s.count?' · up to '+s.count:'')+(s.kind?' · '+s.kind:'')+(s.property?' · '+s.property:'')+' × '+mult);
    if(s.steps){iterations+=mult*s.count;s.steps=visit(s.steps,depth+1,mult*s.count,true);}
    for(const k of ['then','otherwise'])if(s[k])s[k]=visit(s[k],depth+1,mult,loop);
    return s;

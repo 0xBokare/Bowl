@@ -26,7 +26,7 @@ function createAuthorization({dialog,getWindow,isActive,now=Date.now,onChanged=(
   if(tab.fieldCall){
    const call=tab.fieldCall;
    delete tab.fieldCall;
-   if(call.signal!==signal||call.verb!==verb||tab.workflowTarget?.id!==call.id||
+   if(call.valid&&!call.valid()||call.signal!==signal||call.verb!==verb||tab.workflowTarget?.id!==call.id||
       tab.private||tab.protocolReview||current.document!==call.document||
       current.origin!==call.origin||current.frameOrigin!==current.origin)
     throw new CommandError('DENIED','Field script scope changed');
@@ -75,6 +75,18 @@ function createAuthorization({dialog,getWindow,isActive,now=Date.now,onChanged=(
   guard(signal);if(![1,2].includes(result.response)||result.response===2&&!eligible||!same(current,scope(tab,frameOrigin,frameId,frameDocument))||!isActive(tab.id)||tab.isInteractive&&!tab.isInteractive())throw new CommandError('DENIED','Action not approved or page changed');
   if(result.response===2){const record={...current,expires:now()+60000,remaining:11};record.timer=setTimeout(()=>{if(sessions.get(tab)===record){revoke(tab);onChanged();}},60000);record.timer.unref?.();sessions.set(tab,record);}
  }
- return {authorizeFixture,approve,revoke,status};
+ async function authorizeBatch(tab,calls,signal){
+  const original=scope(tab),expires=now()+60000;
+  const valid=()=>!signal.aborted&&now()<expires&&!tab.private&&!tab.protocolReview&&!tab.workflowClient&&
+   isActive(tab.id)&&tab.isInteractive()&&same(original,scope(tab));
+  if(!valid()||!calls.length||calls.length>12)throw new CommandError('DENIED','Batch unavailable');
+  const detail=['Tab '+tab.id+' · '+original.origin,
+    'These exact actions can submit data. Each runs at most once, in order, on the current document. Expires in 60 seconds. Stop to revoke.',
+    ...calls.map((c,i)=>(i+1)+'. '+c.verb+' '+JSON.stringify(c.name)+(c.value===undefined?'':' = '+JSON.stringify(c.value)))].join('\n');
+  const answer=await dialog.showMessageBox(getWindow(),{signal,type:'warning',title:'Review exact batch',message:'Authorize '+calls.length+' writes once?',detail,buttons:['Cancel','Run listed actions'],defaultId:0,cancelId:0});
+  if(answer.response!==1||!valid())throw new CommandError('DENIED','Batch declined or stale');
+  return valid;
+ }
+ return {authorizeFixture,approve,revoke,status,authorizeBatch};
 }
 module.exports={createAuthorization};

@@ -492,7 +492,8 @@ export function Properties({
       </label>
       {s.action==="process"&&<><Text title="Trusted project script" value={s.path} set={path=>patch({path})}/><p>Runs with your Linux account after separate approval. Pass a row or array of rows.</p></>}
       {s.action==="delay"&&<NumberBox title="Delay (ms)" value={s.ms} min={100} max={30000} set={ms=>patch({ms})}/>}
-      {s.action==="forEach"&&<label><input type="checkbox" checked={!!s.checkpoint} onChange={e=>patch({checkpoint:e.target.checked})}/>Checkpoint verified rows (single top-level loop ending in Wait or Assert)</label>}
+      {s.action==="forEach"&&<label><input type="checkbox" checked={!!s.checkpoint} onChange={e=>patch({checkpoint:e.target.checked,reviewBatch:false})}/>Checkpoint verified rows (single top-level loop ending in Wait or Assert)</label>}
+      {s.action==="forEach"&&s.checkpoint&&<label><input type="checkbox" checked={!!s.reviewBatch} onChange={e=>patch({reviewBatch:e.target.checked})}/>Review all writes together (exact names, fills from row fields, one button, then wait for text)</label>}
       {"as" in s && (
         <Text
           title={s.steps ? "Loop item" : "Output variable"}

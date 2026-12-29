@@ -72,3 +72,25 @@ test('CLI refuses private and changed targets and arbitrary commands',async()=>{
  const {parse}=require('../src/main/local/launch.cjs');
  assert.throws(()=>parse('--bowl-request='+Buffer.from(JSON.stringify({command:'shell',reply:'/tmp/bowl-result-123456/reply'})).toString('base64url')));
 });
+test('reviewed batches bind the exact value and node and expire on revocation',async()=>{
+ const {review}=require('../src/main/permissions/batch.cjs');
+ const {createAuthorization}=require('../src/main/permissions/authorization.cjs');
+ const target={visible:true,enabled:true,frameDepth:0,frameId:'top',frameDocument:'doc'};
+ const fields=[{...target,backendNodeId:1,tag:'input',inputType:'text',type:'textbox',name:'Roster number'},{...target,backendNodeId:2,tag:'button',type:'button',name:'Register from roster'}];
+ const tab={id:1,isInteractive:()=>true,view:{webContents:{getURL:()=>'http://127.0.0.1:8766/'}},refs:{document:'doc',resolve:i=>fields[i]}};
+ let answer=1,now=0;
+ const auth=createAuthorization({now:()=>now,isActive:()=>true,getWindow:()=>null,dialog:{async showMessageBox(_,options){assert.match(options.detail,/101/);return {response:answer};}}});
+ const flow=require('../examples/registration/verified-batch.json');
+ const loop=compile(flow).workflow.steps[0];
+ const start=()=>review(tab,loop,[{roll_number:'101'}],0,new AbortController().signal,auth.authorizeBatch,async(_,q)=>fields.filter(f=>f.name===q.name));
+ const op={name:'fill',args:[0,'101']};
+ let dispatch=await start();
+ assert.throws(()=>dispatch({name:'fill',args:[0,'102']}));
+ dispatch=await start();auth.revoke(tab);assert.throws(()=>dispatch(op));
+ dispatch=await start();now=60001;assert.throws(()=>dispatch(op));
+ dispatch=await start();fields[0].backendNodeId++;assert.throws(()=>dispatch(op));
+ dispatch=await start();dispatch(op);dispatch({name:'click',args:[1]});assert.throws(()=>dispatch(op));
+ answer=0;await assert.rejects(start());
+ fields[0].sensitive=true;await assert.rejects(start());
+ assert.throws(()=>compile({...flow,steps:[{...loop,count:20}]}));
+});

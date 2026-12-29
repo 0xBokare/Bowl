@@ -1,0 +1,58 @@
+{
+  "version": 2,
+  "name": "Checkpoint registration",
+  "origin": "http://127.0.0.1:8766",
+  "inputs": [
+    "records"
+  ],
+  "inputTypes": {
+    "records": "array"
+  },
+  "limits": {
+    "steps": 20,
+    "iterations": 2,
+    "ms": 60000
+  },
+  "steps": [
+    {
+      "action": "forEach",
+      "as": "row",
+      "value": {
+        "from": "records"
+      },
+      "count": 2,
+      "steps": [
+        {
+          "action": "fill",
+          "target": {
+            "name": "Roster number"
+          },
+          "value": {
+            "from": "row",
+            "field": "roll_number"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "name": "Register from roster"
+          }
+        },
+        {
+          "action": "delay",
+          "ms": 10000
+        },
+        {
+          "action": "wait",
+          "when": {
+            "is": "text",
+            "value": "Registration confirmed"
+          },
+          "timeoutMs": 3000
+        }
+      ],
+      "checkpoint": true,
+      "reviewBatch": true
+    }
+  ]
+}

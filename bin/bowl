@@ -48,7 +48,7 @@ async function main(){
  if(withTab||withRun||['profiles list','tabs new','workflow list','runs list','record start','record stop','record discard','record pause','record resume','stop'].includes(command)||command==='tabs list'&&words[2]==='--all'){
   if(words.length!==(withTab||withRun||command==='tabs list'?3:command==='stop'?1:2)||
     withTab&&!/^[1-9]\d{0,8}$/.test(words[2])||withRun&&!/^[a-f0-9-]{36}$/.test(words[2]))throw Error('Check command arguments');
-  return render({command,...withTab?{id:Number(words[2])}:withRun?{id:words[2]}:{}},true);
+  return render({command,...withTab?{id:Number(words[2])}:withRun?{id:words[2]}:{}},false);
  }
  if(['tabs','inspect','extract','workflow','status'].includes(args[0])){
   if(selected)throw Error('Paired commands use the selected socket and instance. Omit --profile.');

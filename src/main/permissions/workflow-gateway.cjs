@@ -10,7 +10,7 @@ function checkTarget(tab,origin,document,allowInitialNavigation,isActive){
  if(!allowInitialNavigation&&currentOrigin(tab)!==origin)throw new CommandError('DENIED','Workflow origin scope changed');
 }
 const integration=require('../../core/extensions/workflow.cjs');
-function createGateway({runs,processRows,reviewResume,executor,store,isActive,state,extensionStore,confirmExtension=async()=>false}){
+function createGateway({authorizeBatch,runs,processRows,reviewResume,executor,store,isActive,state,extensionStore,confirmExtension=async()=>false}){
  function prepare(tab,id,params={}){const input=store.get(id);checkTarget(tab,input.origin,tab.refs.document,input.version===1&&input.steps[0].action==='open',isActive);integration.preflight(extensionStore,input);return workflow.prepare(tab,id,input,Date.now(),params);}
  async function run(tab,id,token,signal){
   const input=store.get(id),p=workflow.consume(tab,id,token,input);
@@ -68,12 +68,14 @@ function createGateway({runs,processRows,reviewResume,executor,store,isActive,st
   const timer=setTimeout(()=>{job.timedOut=true;job.controller.abort();},p.workflow.limits?.ms||workflow.MAX_DURATION);
   tab.workflowScope={origin:p.workflow.origin};job.datasetOwner={producer:'workflow',producerId:id};
   const finish=runs?.begin(calls?'field':'workflow');
-  let outcome='failed';
+  let outcome='failed',batchWrite;
   try{const status=await workflow.execute(p,tab,signal,{operationId:job.operationId,timedOut:()=>job.timedOut,
    check:(t,origin,doc,allow)=>checkTarget(t,origin,doc,allow,isActive),
-   batch:async()=>{
+   batch:async(step,items)=>{
     if(!runs||!reviewResume||tab.protocolReview||tab.workflowClient)throw new CommandError('DENIED','Checkpoints require a local workflow');
-    return runs.checkpoint({id,workflow:p.workflow,inputs:p.inputs},(next,pending)=>reviewResume(next,pending,signal));
+    const saved=await runs.checkpoint({id,workflow:p.workflow,inputs:p.inputs},(next,pending)=>reviewResume(next,pending,signal));
+    if(step.reviewBatch)batchWrite=await require('./batch.cjs').review(tab,step,items,saved.start,signal,authorizeBatch);
+    return saved;
    },
    processRows:async(path,rows)=>{
     if(!processRows||tab.protocolReview||tab.workflowClient)throw new CommandError('DENIED','Local workflow required');
@@ -96,6 +98,10 @@ function createGateway({runs,processRows,reviewResume,executor,store,isActive,st
     }
     if(!caps.includes(op.cap))throw new CommandError('DENIED','Workflow capability denied');
     if(op.name.startsWith('data ')&&currentDataset(tab,job).origin!==p.workflow.origin)throw new CommandError('DENIED','Dataset is outside the authorized origin');
+    if(batchWrite&&op.cap==='page.interact'){
+     const valid=batchWrite(op);
+     tab.fieldCall={signal,verb:op.name,id:op.args[0],document:tab.refs.document,origin:p.workflow.origin,valid};
+    }
     if(calls&&op.name!=='locator find'){
      const call=calls.shift(),row=tab.refs.resolve(op.args[0]);
      if(!call||call.action!==op.name||call.value!==op.args[1]||call.name!==row.name||

@@ -222,7 +222,7 @@ async function execute(p,tab,signal,host){
           (await invoke({name:'locator preview',args:[JSON.stringify(s.target)],cap:'page.read'})).map(({role,visible,enabled})=>({role,visible,enabled})):null;
         if(['forEach','forMatches'].includes(s.action)&&(!Array.isArray(items)||items.length>s.count))throw new CommandError('LIMIT','Expected bounded array');
         if(s.checkpoint&&!host.batch)throw new CommandError('DENIED','Row checkpoints unavailable');
-        const batch=s.checkpoint?await host.batch():null;
+        const batch=s.checkpoint?await host.batch(s,items):null;
         for(let i=batch?.start||0;i<(items?items.length:s.count);i++){
          scoped();
          if(s.when&&!await condition(s.when))break;

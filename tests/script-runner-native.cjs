@@ -31,12 +31,14 @@ async function check(){
  const classroom=path.join(__dirname,'../examples/classroom');
  fs.copyFileSync(path.join(classroom,'students.csv'),path.join(root,'students.csv'));
  fs.writeFileSync(path.join(root,'register.py'),fs.readFileSync(path.join(classroom,'register.py'),'utf8').replace('http://127.0.0.1:8765',origin));
- let launches=0,operations=0,expectedWrites=[];
+ let launches=0,operations=0,expectedWrites=[],batchReviews=0,resumes=0;
  dialog.showMessageBox=async(_w,q)=>{
   if(q.title==='Run saved script?'&&q.message==='Run local script?'&&q.detail.includes('/long.js'))return {response:1};
   if(q.title==='Run saved script?'&&q.detail.includes('Process 2 records via stdin.'))return {response:1};
   if(q.title==='Run saved script?'&&q.detail.includes('Process 5 records via stdin.')&&q.detail.includes('prepare.py'))return {response:1};
   if(q.title==='Bowl local request'&&/^(profiles list|runs list|tabs list|tabs new|tabs close [0-9]+|tabs select [0-9]+)\?$/.test(q.message))return {response:1};
+  if(q.title==='Review exact batch'&&q.message==='Authorize 4 writes once?'&&q.detail.includes(origin)&&q.detail.includes('"101"')&&q.detail.includes('"102"')){batchReviews++;return {response:1};}
+  if(q.title==='Resume reviewed rows'&&q.message==='Skip 2 completed rows?'){resumes++;return {response:1};}
   if(q.title==='Trust local project?')return {response:1};
   if(q.title==='Run saved script?'&&q.message.includes(origin)){launches++;return {response:1};}
   if(q.title==='Bowl saved program'&&launches===7&&q.message.includes('Practice roster'))return {response:1};
@@ -272,6 +274,22 @@ async function check(){
   assert.equal(expectedWrites.length,0);
   console.log('STUDIO_REGISTRATION_PASS',mode);
  }
+ const verifiedUrl=origin+'/registration/verified';
+ await focus();assert((await call('command','open '+verifiedUrl)).ok);
+ const verifiedPage=await until(()=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL()===verifiedUrl&&v.webContents.getTitle()==='Practice registration')?.webContents,'batch fixture');
+ const verified={...require('../examples/registration/verified-batch.json'),origin};
+ const batch=await call('workflowLibrary',{action:'save',id:null,workflow:verified});
+ const input=JSON.stringify(JSON.stringify({records:JSON.stringify([{roll_number:'101'},{roll_number:'102'}])}));
+ for(let i=0;i<2;i++){
+  await focus();
+  const preview=await call('command','workflow prepare '+batch.id+' '+input);
+  assert(preview.ok,JSON.stringify(preview));
+  const result=await call('command',preview.data.command);
+  assert(result.ok,JSON.stringify(result));
+  assert.deepEqual(await verifiedPage.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
+ }
+ assert.equal(batchReviews,1);assert.equal(resumes,1);
+ console.log('VERIFIED_BATCH_PASS');
  async function manage(...args){
   await focus();
   const {stdout}=await require('node:util').promisify(require('node:child_process').execFile)(path.resolve(__dirname,'../bin/bowl'),args,{
