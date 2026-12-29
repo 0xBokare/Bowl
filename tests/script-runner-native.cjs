@@ -493,7 +493,6 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   else assert(Array.isArray(result.rows));
  } finally {cli.kill();}
  }
- await focus();await call('automationServer',{action:'disable'});
  console.log('DISCOVERY_EXPORT_PASS');
  const inventory=http.createServer((_,res)=>{
   res.setHeader('Content-Type','text/html');
@@ -521,6 +520,8 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,directory,'restock.json'),'utf8')),{Pen:12});
   console.log('INVENTORY_PASS');
  }finally{inventory.close();}
+ await focus();await call('automationServer',{action:'disable'});
+ assert.equal((await call('automationServer',{action:'status'})).enabled,false);
  console.log('CLEANUP_PASS');
  server.close();w.close();
 }

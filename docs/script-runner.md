@@ -156,3 +156,7 @@ bowl --profile practice -a -s registration.py
 ```
 
 Use tabs new, tabs select ID or tabs close ID with a listed tab. Use record start, pause, resume, stop or discard with the record prefix. Use runs show UUID for a run summary. Use runs cancel UUID or stop for a running local script. Workflows retains the latest 200 profile summaries with ID, run type, state, start and duration. Inputs and console output stay out of these summaries. Stopping cannot undo a submission.
+
+## Multi-file preparation
+
+See [the Excel and website tutorials](data-automation.md) and [the recipe and command reference](data-transformation.md). Project supports adding, replacing, reordering and removing attachments. A named input adds --alias name=1 after the ordered --data arguments. Positions start at one. Only set aliases for programs that accept them. From a terminal use `bowl -a -s process_inputs.py -d marks.csv -- --alias marks=1`. Changes clear manually entered arguments. Check file paths and interpreter again before running.
