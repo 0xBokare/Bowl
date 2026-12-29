@@ -17,7 +17,8 @@ async function main(){
  for(const key of ['showMessageBox','showMessageBoxSync','showOpenDialog','showSaveDialog']){
   dialog[key]=()=>{prompts++;throw Error('UNEXPECTED_DIALOG');};
  }
- const server=require('node:http').createServer((_,res)=>{
+ const publicOnly=process.argv.includes('--public-only');
+ const server=!publicOnly&&require('node:http').createServer((_,res)=>{
   res.setHeader('Content-Type','text/html; charset=utf-8');
   res.end(`<title>Field tests</title><label>Alpha<input id=a></label>
   <label>Beta<input id=b></label><input aria-label=Twin><input aria-label=Twin>
@@ -29,8 +30,8 @@ async function main(){
    if(e.target.value==='remove')document.querySelector('#b').remove();
   }</script>`);
  });
- await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const local='http://127.0.0.1:'+server.address().port+'/';
+ if(server)await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const local=server&&'http://127.0.0.1:'+server.address().port+'/';
  win.setBounds({x:15,y:30,width:1450,height:900});
  await call('layout',{action:'mode',kind:'terminal',mode:'hidden'});
  await call('layout',{action:'mode',kind:'workspace',mode:'docked'});
@@ -147,6 +148,7 @@ async function main(){
    assert.equal(guest.getURL().replace(/#.*$/,''),url);
   });
  }
+ if(server){
  await open(local);
  await check('stale document',()=>assert.rejects(call('scriptLibrary',{action:'findFields',origin},prior)));
  await check('discovery excludes unsupported and duplicate fields',async()=>{
@@ -252,6 +254,7 @@ async function main(){
  });
  await pause(1000);
  server.closeAllConnections();server.close();
+ }
  console.log('FIELD_TOTAL',JSON.stringify({passed,failed,blocked,effects,prompts}));
  if(failed||blocked||prompts)console.error('FIELD_ERRORS');
  else console.log('FIELD_COMPLETE');

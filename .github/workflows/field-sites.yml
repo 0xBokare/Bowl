@@ -1,7 +1,7 @@
 name: Field scripts across sites
 on:
   push:
-    branches: [release/alpha-2-candidate]
+    branches: [release/alpha-2-candidate, phase-17/automation-first]
 permissions:
   contents: read
 jobs:
@@ -27,7 +27,7 @@ jobs:
       - name: Check field behavior and count dialog requests
         run: |
           set -o pipefail
-          xvfb-run -a -s '-screen 0 1600x1000x24' bash -e -c 'openbox >/tmp/field-wm.log 2>&1 & sleep 1; timeout -k 8s 180s ./node_modules/.bin/electron tests/field-sites.cjs' | tee /tmp/fields.log
+          xvfb-run -a -s '-screen 0 1600x1000x24' bash -e -c 'openbox >/tmp/field-wm.log 2>&1 & sleep 1; timeout -k 8s 180s ./node_modules/.bin/electron tests/field-sites.cjs ${{ github.ref_name == 'phase-17/automation-first' && '--public-only' || '' }}' | tee /tmp/fields.log
           grep -qx FIELD_COMPLETE /tmp/fields.log
           grep -q 'SHUTDOWN_STAGE window-closed' /tmp/fields.log
   browsing:
@@ -50,10 +50,11 @@ jobs:
           opts=(-o "Dir::Etc::sourcelist=$source" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
           sudo apt-get "${opts[@]}" update
           sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool scrot poppler-utils
-      - name: Run signed-out console checks
+      - name: Run signed-out browser checks
         run: |
           xvfb-run -a -s '-screen 0 1440x900x24' bash -e -c 'openbox >/tmp/wm-live.log 2>&1 & sleep 1; timeout 270s ./node_modules/.bin/electron tests/live-web.cjs'
       - name: Measure actual 1, 5 and 10 browser tabs
+        if: github.ref_name == 'release/alpha-2-candidate'
         run: |
           export ZERO_EXTENDED_PROFILE=$(mktemp -d /tmp/owl-extended-fixture-XXXXXX)
           trap 'rm -rf "$ZERO_EXTENDED_PROFILE"' EXIT
@@ -64,3 +65,47 @@ jobs:
           export ZERO_EXTENDED_PROFILE=$(mktemp -d /tmp/owl-extended-fixture-XXXXXX)
           trap 'rm -rf "$ZERO_EXTENDED_PROFILE"' EXIT
           xvfb-run -a bash -e -c 'openbox >/tmp/owl-public-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; timeout 380s ./node_modules/.bin/electron tests/browser-extended.cjs --public --compatibility'
+  public-cli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: |
+          node scripts/verify-lock.cjs
+          npm ci
+          npm run renderer:build
+          node node_modules/electron/install.js
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - name: Install window manager
+        run: |
+          opts=(-o "Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
+          sudo apt-get "${opts[@]}" update
+          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: 0xBokare/Bowl-SDK
+          ref: c814e1455514a67487932c98c456810c5f181bb0
+          path: sdk
+          persist-credentials: false
+      - name: Test real pages from Project and the system CLI
+        run: |
+          set -o pipefail
+          node --test tests/script-runner.test.cjs
+          export BOWL_FIXTURE_PROJECT=$(mktemp -d /tmp/bowl-script-XXXXXXXX)
+          export BOWL_TEST_PROFILE=$(mktemp -d)
+          python3 -m venv "$BOWL_FIXTURE_PROJECT/.venv"
+          "$BOWL_FIXTURE_PROJECT/.venv/bin/pip" install ./sdk/packages/python
+          npm ci --prefix sdk/packages/javascript
+          npm run build --prefix sdk/packages/javascript
+          npm pack ./sdk/packages/javascript --pack-destination "$BOWL_FIXTURE_PROJECT"
+          npm install --prefix "$BOWL_FIXTURE_PROJECT" --ignore-scripts "$BOWL_FIXTURE_PROJECT"/*.tgz
+          cp tests/public/active.* "$BOWL_FIXTURE_PROJECT/"
+          xvfb-run -a bash -e -c 'openbox >/tmp/runner-wm.log 2>&1 & sleep 1; timeout 150s ./node_modules/.bin/electron tests/public-cli.cjs' | tee /tmp/public.log
+          grep -qx GUI_RUN_PASS /tmp/public.log
+          test "$(grep -c ^PUBLIC_CLI_PASS /tmp/public.log)" = 2
