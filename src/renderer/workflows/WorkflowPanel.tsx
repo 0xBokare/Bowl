@@ -64,6 +64,8 @@ export function WorkflowPanel({
     [forward, redoStack] = useState<string[]>([]);
   const [sort, sortBy] = useState(false),
     [favorites, favorite] = useState<string[]>([]);
+  const latestDraft = useRef(draft);
+  latestDraft.current = draft;
   const fileInput = useRef<HTMLTextAreaElement>(null);
   const [pending, replace] = useState<Plan | null>(null);
   const [modified, stamp] = useState<Record<string, number>>({});
@@ -753,6 +755,7 @@ export function WorkflowPanel({
                   context={context}
                   origin={origin}
                   create={mapped=>{
+                    if(latestDraft.current!==draft){setNotice("Draft changed during validation. Review your edits before mapping again.");return;}
                     remember();setSelected(null);change(JSON.stringify(mapped,null,2));
                     setNotice("Review the mapped draft, save and bind a single record before execution.");
                   }}

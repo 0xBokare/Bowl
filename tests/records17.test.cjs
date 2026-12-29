@@ -81,3 +81,32 @@ test('calculation precision, invalid operands, ranges, groups and unsupported op
  for(const bad of [{version:2},{columns:['__proto__']},{sort:'missing'},{calculate:[{as:'x',op:'eval',fields:['n']}]},{filters:[{field:'n',op:'regex'}]},{stride:0},{limit:-1}])
   assert.throws(()=>transform([a],{version:1,...bad}));
 });
+test('ambiguous JSON headers including escaped keys fail closed without printing values',()=>{
+ for(const [suffix,text] of [['json','[{"a":"private","a":"2"}]'],['jsonl','{"a":"private","\\u0061":"2"}']]){
+  assert.throws(()=>readTextRows(text,suffix),e=>/duplicate|invalid json/i.test(e.message)&&!e.message.includes('private'));
+ }
+ assert.deepEqual(readTextRows(JSON.stringify([{a:'"a":{} []'}, {a:'x'}]),'json'),[{a:'"a":{} []'},{a:'x'}]);
+});
+test('decimal comparisons, rounding and sorting agree across preparation modes',()=>{
+ const scores=['1.005','-1.005','0.005','.5','1.','+1.2'].map(n=>({n}));
+ assert.deepEqual(prepare(scores,{field:'n',change:'percentage',maximum:'100'}).map(x=>x.output.n),
+  ['1.01','-1.01','0.01','0.50','1.00','1.20']);
+ assert.deepEqual(prepare([{n:'9007199254740992'}],{numeric:'n',minimum:'9007199254740993'})[0].issues,['below minimum']);
+ const rows=['-10','1.2','1.12','-2','0001','1.0'].map(n=>({n}));
+ const order=['-10','-2','0001','1.0','1.12','1.2'];
+ assert.deepEqual(prepare(rows,{sort:'n'}).map(x=>x.output.n),order);
+ assert.deepEqual(transform([rows],{version:1,sort:'n'}).rows.map(x=>x.n),order);
+});
+test('plans reject silently ignored operands, empty join keys and malformed calculation options',()=>{
+ const rows=[{a:'4',b:'9'}];
+ for(const extra of [{op:'round',fields:['a','b']},{op:'trim',constant:'1'},{op:'multiply',constant:'typo'},
+  {op:'sum',digits:null},{op:'round',constant:'10'},{op:'days',constant:'2024-02-30'}]){
+   assert.throws(()=>transform([rows],{version:1,calculate:[{as:'v',fields:['a'],...extra}]}));
+ }
+ for(const key of ['',false,0,null])assert.throws(()=>transform([rows],{version:1,key}));
+});
+test('direct SDK tables cannot skip parser checks through projection',()=>{
+ for(const table of [[{id:'1',extra:12}],[{id:'1',password:'private'}],[{id:'1',x:''},{id:'2'}]]){
+  assert.throws(()=>transform([table],{version:1,columns:['id']}));
+ }
+});

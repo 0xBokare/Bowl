@@ -16,7 +16,8 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
  const [offset,page]=useState(0);
  const [sourceStart,viewSource]=useState(0);
  const [processed,setProcessed]=useState<typeof rows>();
- function unbind(){setProcessed(undefined);bind("");say("");}
+ const [mappingEpoch,invalidateMapping]=useState(0);
+ function unbind(){invalidateMapping(v=>v+1);setProcessed(undefined);bind("");say("");}
  const epoch=useRef(0);
  const keys=Object.keys(rows[0]||{});
  function change(next:Rules){viewSource(0);page(0);unbind();exclude([]);setRules(next);}
@@ -90,7 +91,7 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
      <span> Rows {sourceStart+1}–{Math.min(results.length,sourceStart+100)} of {results.length} </span>
      <button type="button" disabled={sourceStart+100>=results.length} onClick={()=>viewSource(sourceStart+100)}>Next rows</button>
     </div>}
-    <label>Batch size<input type="number" min={1} max={20} value={size} onChange={e=>{unbind();page(0);resize(Math.max(1,Math.min(20,Math.trunc(Number(e.target.value))||1)));}}/></label>
+    <label>Batch size<input type="number" aria-label="Batch size" min={1} max={20} value={size} onChange={e=>{unbind();page(0);resize(Math.max(1,Math.min(20,Math.trunc(Number(e.target.value))||1)));}}/></label>
     {show&&<pre>{data}</pre>}
     <p>{valid.length} valid · {valid.length?offset+1:0}–{offset+batch.length} selected</p>
     {processed&&<p>Processed output · {processed.length} rows <button type="button" onClick={unbind}>Restore batch</button></p>}
@@ -102,7 +103,7 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
      <input aria-label="Project script" placeholder="process.py or process.mjs" value={path} onChange={e=>{unbind();script(e.target.value);}}/>
      <button type="button" disabled={!path||!batch.length||!!processed} onClick={()=>void processRows()}>Process selected rows</button>
     </details>
-    <ColumnMapping key={context.documentId+offset} rows={accepted} context={context} origin={origin} create={create}/>
+    <ColumnMapping key={mappingEpoch} rows={accepted} context={context} origin={origin} create={create}/>
     <button type="button" disabled={!accepted.length||data.length>512} onClick={()=>{bind(data);reveal(false);say("Bound to masked input");}}>Use {accepted.length} rows · {data.length} / 512 characters</button>
     <button type="button" onClick={reset}>Clear rows</button>
    </>}

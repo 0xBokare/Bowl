@@ -1,5 +1,5 @@
 import {useMemo,useRef,useState} from "react";
-import {calculations,comparisons,encodeRows,readTextRows,records,transform,type Recipe} from "./dataset";
+import {parseDataJSON,calculations,comparisons,encodeRows,readTextRows,records,transform,type Recipe} from "./dataset";
 
 type Row=Record<string,string>;
 type Source={name:string;rows:Row[]};
@@ -63,9 +63,9 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
     <label>Load plan<input type="file" accept=".json" aria-label="Load data plan" onChange={async e=>{
      const file=e.target.files?.[0];e.target.value="";if(!file)return;
      working(true);apply([]);
-     try{if(file.size>16384)throw Error();const next=JSON.parse(await file.text());transform(sources.map(s=>s.rows),next);
+     try{if(file.size>16384)throw Error();const next=parseDataJSON(await file.text());if(!mounted.current)return;transform(sources.map(s=>s.rows),next);
       back([...past.slice(-24),plan]);forward([]);update(next);pick([]);column("");
-     }catch{say("Invalid plan. Check source columns and operations.");}finally{working(false);}
+     }catch{say("Invalid plan. Previous plan retained. Check for duplicate keys, columns and operations.");}finally{working(false);}
     }}/></label>
     <button type="button" disabled={!past.length} onClick={()=>{forward([plan,...future]);update(past[past.length-1]);back(past.slice(0,-1));}}>Undo changes</button>
     <button type="button" disabled={!future.length} onClick={()=>{back([...past,plan]);update(future[0]);forward(future.slice(1));}}>Redo changes</button>
@@ -81,9 +81,9 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
      {plan.filters?.map((p,i)=><button key={i} type="button" onClick={()=>edit({filters:plan.filters?.filter((_,j)=>i!==j)})}>Remove {p.field} {p.op} {p.value} {p.high}</button>)}
     </details>
     <details><summary>Calculated columns</summary>
-     <select aria-label="Calculation" value={op} onChange={e=>operation(e.target.value)}>{calculations.map(k=><option key={k}>{k}</option>)}</select>
+     <select aria-label="Calculation" value={op} onChange={e=>{operation(e.target.value);arg("");pick([]);}}>{calculations.map(k=><option key={k}>{k}</option>)}</select>
      {op==="if"?<p>Uses the condition above · {field} {predicate} {value}</p>:names.map(k=><label key={k}><input type="checkbox" checked={fields.includes(k)} onChange={()=>pick(fields.includes(k)?fields.filter(f=>f!==k):[...fields,k])}/>{k}</label>)}
-     <input aria-label="Constant or separator" placeholder="Constant or separator" maxLength={200} value={constant} onChange={e=>arg(e.target.value)}/>
+     {!["round","trim","upper","lower","count","if"].includes(op)&&<input aria-label="Constant or separator" placeholder="Constant or separator" maxLength={200} value={constant} onChange={e=>arg(e.target.value)}/>}
      {["replace","if"].includes(op)&&<input aria-label="True or replacement" value={yes} onChange={e=>y(e.target.value)}/>}
      {op==="if"&&<input aria-label="False value" value={no} onChange={e=>n(e.target.value)}/>}
      <label>Decimals<input type="number" min={0} max={6} value={digits} onChange={e=>round(+e.target.value)}/></label>
@@ -105,7 +105,7 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
     <div>{["output","rejected","groups",...sources.map((_,i)=>String(i))].map(k=><button type="button" aria-pressed={view===k} key={k} onClick={()=>{tab(k);page(0);}}>{sources[Number(k)]?.name??k}</button>)}</div>
     <p>{result?.rows.length??0} accepted · {result?.rejected.length??0} rejected · {rows.length} in view</p>
     <button type="button" onClick={()=>reveal(!show)}>{show?"Hide table":"Preview values"}</button>
-    {show&&<div style={{overflow:"auto",maxHeight:260}}><table><thead><tr><th>#</th>{keys.map(k=><th key={k}>{k}</th>)}</tr></thead>
+    {show&&<div style={{overflow:"auto",maxHeight:260}}><table style={{whiteSpace:"nowrap",width:"max-content"}}><thead><tr><th>#</th>{keys.map(k=><th key={k} style={{padding:"3px 8px"}}>{k}</th>)}</tr></thead>
      <tbody>{rows.slice(offset,offset+50).map((r,i)=><tr key={i}><th>{offset+i+1}</th>{keys.map(k=><td key={k} style={{padding:"3px 8px",whiteSpace:"nowrap"}}>{r[k]||"∅"}</td>)}</tr>)}</tbody></table></div>}
     <button type="button" disabled={!offset} onClick={()=>page(offset-50)}>Previous 50</button>
     <button type="button" disabled={offset+50>=rows.length} onClick={()=>page(offset+50)}>Next 50</button>

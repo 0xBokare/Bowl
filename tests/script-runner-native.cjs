@@ -266,6 +266,19 @@ async function check(){
    assert(fs.readFileSync(dest,'utf8').includes('"0001","Aarav","101","225","75.00"'));
    await gridButton('Use prepared output');
    await until(()=>ui('document.querySelector(".runtime-data").textContent.includes("2 records")'),'apply output');
+   for(const size of [1,20]){
+    await ui(`(()=>{
+     document.querySelector('.column-mapping').open=true;
+     const el=document.querySelector('.runtime-data [aria-label="Batch size"]');
+     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,String(${size}));
+     el.dispatchEvent(new Event('input',{bubbles:true}));
+    })()`);
+    await until(()=>ui('document.querySelector(".column-mapping")?.open===false'),'reset previous mapping');
+   }
+   fs.writeFileSync(path.join(root,'mixed','ambiguous.json'),'{"version":1,"version":1}');
+   await inputs('Load data plan',['ambiguous.json']);
+   await until(()=>ui('document.querySelector(".dataset-grid").textContent.includes("Invalid plan")'),'duplicate plan keys');
+   assert(await ui('!document.querySelector(".column-mapping")'));
    await gridButton('Clear sources');
    await ui("document.querySelector('.dataset-grid').open=false");
    console.log('MIXED_STUDIO_PASS');

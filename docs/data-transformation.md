@@ -14,6 +14,8 @@ Each structured source supports up to 2 MiB, 10,000 rows, ten public columns and
 
 ## CLI reference
 
+JSON records and plans must have unique object keys, including escaped spellings of the same key. Give each single-value CLI option only once. Script inputs can still use repeated `-d` arguments.
+
 Run `bowl-session data --help`. With the matching bin directory on PATH, `bowl data` delegates to the same command. Supply one to four ordered source paths. Use - once for CSV stdin. Provide a local recipe with --plan. The primary source defines row order before sorting.
 
 - inspect reports counts and columns. validate returns 1 when any row is rejected, including intentional filters. Input and syntax errors return 2.
@@ -26,7 +28,7 @@ Run `bowl-session data --help`. With the matching bin directory on PATH, `bowl d
 2. calculate takes up to twelve ordered operations. Choose as, op and fields in operand order. Optionally append a constant. Use sum, subtract, multiply, divide, average, min, max, count, percentage, round or days (ISO date subtraction). Text operations include trim, lower, upper, combine, default, split (zero-based highIndex) and replace (constant to yes). To create a renamed copy use combine with one field and omit the old name from columns. if uses when with yes and no string values.
 3. Decimal inputs accept a sign, up to 24 integer digits and six fractional digits. Division by zero and malformed numbers reject that row. Integer arithmetic rounds half away from zero. digits sets zero to six places, default two. Each calculated value is stored as the displayed string. Subsequent operations consume that rounded value. Use decimal.Decimal or equivalent for other precision requirements.
 4. filters takes up to sixteen comparisons with field, op, value and optional high. Use match all or any. Exact eq and ne preserve leading zeros. Numeric gt, ge, lt, le and inclusive between use decimal comparison. Other operators are contains, starts, ends, in (comma-separated exact values), empty and present. Every condition is checked. A bad numeric field rejects the row even under any.
-5. unique keeps the first eligible trimmed key. sort uses natural English text order with optional descending. Use start (one-based), limit and stride to take a range or regular sample. group counts selected rows per value. columns chooses and orders up to ten output fields. Reopen the plan against the same ordered sources for repeatability.
+5. unique keeps the first eligible trimmed key. sort compares decimal columns numerically with exact precision. Mixed columns use natural English text order. Both support descending order. Use start (one-based), limit and stride to take a range or regular sample. group counts selected rows per value. columns chooses and orders up to ten output fields. Reopen the plan against the same ordered sources for repeatability.
 
 ## Capability boundaries
 

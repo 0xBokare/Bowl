@@ -1,10 +1,52 @@
+// JSON.parse keeps only the final occurrence of a property. Scan the original
+// tokens as well, so equivalent escaped and literal headers cannot shadow data.
+export function parseDataJSON(text:string){
+  let value;
+  try{value=JSON.parse(text);}catch{throw Error("Invalid JSON");}
+  const stack:Set<string>[]=[];
+  for(const token of text.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?|[{}\[\]]/g)){
+    const t=token[0];
+    if(t==="{"||t==="["){
+      if(stack.length>=20)throw Error("JSON nesting limit exceeded");
+      stack.push(new Set());
+    }else if(t==="}"||t==="]")stack.pop();
+    else if(token[1]){
+      const key=JSON.parse(t.slice(0,-token[1].length)),keys=stack[stack.length-1];
+      if(keys.has(key))throw Error("Duplicate JSON field");
+      keys.add(key);
+    }
+  }
+  return value;
+}
+
+// Preserve the simple importer's decimal syntax, including .5 and 1.
+function exact(raw:string){
+  const s=raw.trim();
+  if(s.length>200||!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s))return null;
+  const [whole,fraction=""]=s.replace(/^[+-]/,"").split(".");
+  return {n:BigInt(whole+fraction)*(s.startsWith("-")?-1n:1n),d:10n**BigInt(fraction.length)};
+}
+function ordering(rows:Row[],key:string){
+  const values=new Map(rows.map(row=>[row[key],exact(row[key])]));
+  if([...values.values()].some(v=>v===null))return new Intl.Collator("en",{numeric:true}).compare;
+  return (a:string,b:string)=>{
+    const x=values.get(a)!,y=values.get(b)!;
+    const delta=x.n*y.d-y.n*x.d;
+    return delta<0n?-1:delta>0n?1:0;
+  };
+}
+function isoDay(v:string){
+  if(!/^\d{4}-\d\d-\d\d$/.test(v)||v.startsWith("0000")||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)
+    throw Error("Expected ISO date");
+  return Date.parse(v);
+}
 export function records(text: string, json: boolean, delimiter: ","|"\t"|";" = ",", bulk=false) {
   if (new TextEncoder().encode(text).length > (bulk?4194304:16384))
     throw Error(bulk?"File exceeds 4 MiB":"File exceeds 16 KiB");
   text = text.replace(/^\uFEFF/, "");
   let rows: unknown[], keys: string[];
   if (json) {
-    const items = JSON.parse(text);
+    const items = parseDataJSON(text);
     if (!Array.isArray(items) || !items.length || !items[0])
       throw Error("Choose an array of records");
     keys = Object.keys(items[0]);
@@ -49,6 +91,11 @@ export function records(text: string, json: boolean, delimiter: ","|"\t"|";" = "
       return Object.fromEntries(keys.map((k, i) => [k, r[i]]));
     });
   }
+  validateTable(rows,keys,bulk);
+  return rows as Record<string, string>[];
+}
+
+function validateTable(rows:unknown[],keys:string[],bulk:boolean){
   if (
     !rows.length ||
     rows.length > (bulk?10000:20) ||
@@ -77,7 +124,7 @@ export function records(text: string, json: boolean, delimiter: ","|"\t"|";" = "
     )
       throw Error("Use uniform string fields up to 200 characters");
   }
-  return rows as Record<string, string>[];
+
 }
 
 type Row = Record<string,string>;
@@ -89,22 +136,24 @@ export type Rules = {
 };
 export function prepare(rows: Row[], rules: Rules, bulk=false) {
   const keys=Object.keys(rows[0]||{});
+  validateTable(rows,keys,bulk);
   const {field,rename,numeric,required,email,unique,sort}=rules;
   for(const key of [field,numeric,required,email,unique,sort])
     if(key&&!keys.includes(key))throw Error("Select an existing field");
   if(rename&&(!field||(field!==rename&&keys.includes(rename))))throw Error("Choose a unique output field");
   if(rules.change&&!["trim","upper","lower","percentage","replace","date"].includes(rules.change))
     throw Error("Unknown field transformation");
-  const decimal=(s:string)=>/^[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)$/.test(s)&&Number.isFinite(Number(s));
+  const minimum=exact(rules.minimum?.trim()||"0");
+  const maximum=exact(rules.maximum??"");
   const seen=new Set<string>();
   const results=rows.map((row,index)=>{
     const issues:string[]=[];
     if(required&&!row[required].trim())issues.push("missing");
     if(email&&!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(row[email].trim()))issues.push("email");
     if(numeric){
-      const v=row[numeric].trim(),min=rules.minimum?.trim()||"0";
-      if(!decimal(v)||!decimal(min))issues.push("number");
-      else if(Number(v)<Number(min))issues.push("below minimum");
+      const v=exact(row[numeric]);
+      if(!v||!minimum)issues.push("number");
+      else if(v.n*minimum.d<minimum.n*v.d)issues.push("below minimum");
     }
     const output={...row};
     if(field){
@@ -113,11 +162,11 @@ export function prepare(rows: Row[], rules: Rules, bulk=false) {
         case "upper":value=value.toUpperCase();break;
         case "lower":value=value.toLowerCase();break;
         case "percentage":{
-          const max=Number(rules.maximum);
-          if(!decimal(value)||!decimal(rules.maximum?.trim()||"")||!(max>0)||!Number.isFinite(Number(value)*100/max)){
+          const score=exact(value);
+          if(!score||!maximum||maximum.n<=0n){
             if(!issues.includes("number"))issues.push("number");
-          }
-          else value=(Number(value)*100/max).toFixed(2);break;
+          }else value=rounded(score.n*100n*maximum.d,score.d*maximum.n,2,200);
+          break;
         }
         case "date":{
           const d=new Date(value);
@@ -140,7 +189,7 @@ export function prepare(rows: Row[], rules: Rules, bulk=false) {
     return {index:index+1,issues,output};
   });
   records(JSON.stringify(results.map(r=>r.output)),true,",",bulk);
-  if(sort){const collator=new Intl.Collator(undefined,{numeric:true});results.sort((a,b)=>collator.compare(rows[a.index-1][sort],rows[b.index-1][sort]));}
+  if(sort){const compare=ordering(rows,sort);results.sort((a,b)=>compare(rows[a.index-1][sort],rows[b.index-1][sort]));}
   return results;
 }
 
@@ -165,7 +214,7 @@ export function readTextRows(text:string,ext:string,delimiter:","|"\t"|";"=","){
   if(!text||lines.length>10000)throw Error("Supply 1–10,000 lines");
   return records(JSON.stringify(lines.map((line,i)=>{
     if(kind==="txt")return {text:line};
-    try{return JSON.parse(line);}catch{throw Error("Invalid JSON at line "+(i+1));}
+    try{return parseDataJSON(line);}catch{throw Error("Invalid JSON at line "+(i+1));}
   })),true,",",true);
 }
 
@@ -195,12 +244,12 @@ function decimal(raw:string){
   const [whole,fraction=""]=s.replace(/^[+-]/,"").split(".");
   return (s.startsWith("-")?-1n:1n)*(BigInt(whole)*scale+BigInt(fraction.padEnd(6,"0")));
 }
-function rounded(n:bigint,d:bigint,digits:number){
+function rounded(n:bigint,d:bigint,digits:number,maxDigits=24){
   if(!d)throw Error("Division by zero");
   const abs=(v:bigint)=>v<0n?-v:v;
   const unit=10n**BigInt(digits),v=(abs(n)*unit+abs(d)/2n)/abs(d);
   const s=(v/unit).toString();
-  if(s.length>24)throw Error("Result exceeds decimal precision");
+  if(s.length>maxDigits)throw Error("Result exceeds decimal precision");
   return ((n<0n)!==(d<0n)&&v?"-":"")+s+(digits?"."+(v%unit).toString().padStart(digits,"0"):"");
 }
 function match(row:Row,p:Predicate){
@@ -234,13 +283,7 @@ function compute(row:Row,c:Calculation){
     case "upper":return s.toUpperCase();
     case "lower":return s.toLowerCase();
     case "count":return String(values.filter(v=>v.trim()).length);
-    case "days":{
-      const date=(v:string)=>{
-        if(!/^\d{4}-\d\d-\d\d$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw Error("Expected ISO date");
-        return Date.parse(v);
-      };
-      return String((date(s)-date(values[1]??arg))/86400000);
-    }
+    case "days":return String((isoDay(s)-isoDay(values[1]??arg))/86400000);
   }
   if(arg)values.push(arg);
   const nums=values.map(decimal),[a,b]=nums;
@@ -272,13 +315,16 @@ export function transform(tables:Row[][],plan:Recipe){
   check(plan.descending===undefined||typeof plan.descending==="boolean");
   check(plan.match===undefined||["all","any"].includes(plan.match));
   const {key,calculate=[],filters=[]}=plan;
+  if(key!==undefined)check(string(key)&&key.length>0,"Select a shared join key");
+  check(plan.columns!==null);
   check(Array.isArray(calculate)&&calculate.length<=12&&Array.isArray(filters)&&filters.length<=16);
   const rejected:{source:number;row:number;reason:string}[]=[];
   const reject=(source:number,row:number,reason:string)=>rejected.push({source:source+1,row:row+1,reason});
   const names:string[]=[];
   const indexes=tables.map((table,i)=>{
     check(table.length&&table.length<=10000,"Supply 1–10,000 rows per source");
-    const headers=Object.keys(table[0]);
+    const headers=Object.keys(table[0]??{});
+    validateTable(table,headers,true);
     check(tables.length===1&&!key||key&&headers.includes(key),"Select a shared join key");
     for(const name of headers){
       if(i&&name===key)continue;
@@ -309,10 +355,20 @@ export function transform(tables:Row[][],plan:Recipe){
     check(string(c.as)&&!names.includes(c.as),"Choose a new calculated column name");
     records(JSON.stringify([{[c.as]:""}]),true);
     check([c.constant,c.yes,c.no].every(v=>v===undefined||string(v)));
-    check(c.digits===undefined||integer(c.digits+1,7),"Choose 0–6 decimal places");
+    check(c.digits===undefined||(Number.isInteger(c.digits)&&integer(c.digits+1,7)),"Choose 0–6 decimal places");
     if(["divide","percentage","subtract","multiply","days"].includes(c.op))
       check(c.fields.length+Number(!!c.constant)===2,"Choose two operands");
-    if(c.op==="if"){check(c.when&&string(c.yes)&&string(c.no));predicate(c.when!);}
+    if(["round","trim","upper","lower","replace","split","default","if"].includes(c.op))
+      check(c.fields.length===1,"Choose one column for this operation");
+    if(["round","trim","upper","lower","count","if"].includes(c.op))
+      check(!c.constant,"Remove the unused constant");
+    if(c.constant&&c.op==="days")isoDay(c.constant);
+    if(c.constant&&["sum","average","min","max","divide","percentage","multiply","subtract"].includes(c.op))decimal(c.constant);
+    if(c.highIndex!==undefined)check(c.op==="split"&&Number.isInteger(c.highIndex));
+    if(c.op==="if"){
+      check(c.when&&string(c.yes)&&string(c.no));predicate(c.when!);
+      check(c.when!.field===c.fields[0],"Use the condition column for if");
+    }
     if(c.op==="split"||c.op==="replace")check(c.constant&&integer((c.highIndex??0)+1,201));
     names.push(c.as);
   }
@@ -353,8 +409,8 @@ export function transform(tables:Row[][],plan:Recipe){
     }catch(e){reject(source,index,stage+" · "+(e as Error).message);}
   }
   if(plan.sort){
-    const k=plan.sort,compare=new Intl.Collator("en",{numeric:true});
-    accepted.sort((a,b)=>compare.compare(a.row[k],b.row[k])*(plan.descending?-1:1));
+    const k=plan.sort,compare=ordering(accepted.map(x=>x.row),k);
+    accepted.sort((a,b)=>compare(a.row[k],b.row[k])*(plan.descending?-1:1));
   }
   const groups=new Map<string,number>();
   const rows:Row[]=[];

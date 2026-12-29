@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useRef,useState} from "react";
 import {z} from "zod";
 import type {ExpectedContext} from "../../shared/contracts";
 import {blank,type Plan} from "./studio";
@@ -7,6 +7,7 @@ type Row=Record<string,string>;
 type Target={action:"fill"|"select";name:string};
 const response=z.object({fields:z.array(z.object({name:z.string(),action:z.string()}))});
 export function ColumnMapping({context,origin,rows,create}:{context:ExpectedContext;origin:string;rows:Row[];create:(plan:Plan)=>void}){
+ const mounted=useRef<HTMLDetailsElement>(null);
  const [targets,list]=useState<Target[]>([]),[links,map]=useState<string[]>([]);
  const [message,say]=useState(""),[busy,wait]=useState(false),[preview,show]=useState(false);
  const columns=Object.keys(rows[0]??{});
@@ -24,7 +25,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
   finally{wait(false);}
  }
  function assign(index:number,key:string){
-  if(key&&!columns.includes(key))return;
+  if(busy||(key&&!columns.includes(key)))return;
   const next=links.slice();next[index]=key;map(next);
  }
  async function stage(){
@@ -35,11 +36,11 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
   try{
    const checked=z.object({ok:z.boolean()}).parse(await window.zero.workflowLibrary({action:"validate",workflow:draft},context));
    if(!checked.ok)throw Error();
-   create(draft);
+   if(mounted.current)create(draft);
   }catch{say("Check the field names, operation budget and document. Draft unchanged.");}
   finally{wait(false);}
  }
- return <details><summary>Map one record to form fields</summary>
+ return <details className="column-mapping" ref={mounted}><summary>Map one record to form fields</summary>
   <p>Creates a new unsaved workflow. Save the current draft first. Rebind the record after creating the mapping. No submit step is added.</p>
   <button type="button" disabled={busy} onClick={()=>void scan()}>Refresh form fields</button>
   {columns.map(k=><span key={k} draggable onDragStart={e=>e.dataTransfer.setData("text/plain",k)}> {k} </span>)}
