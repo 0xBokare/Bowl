@@ -52,3 +52,9 @@ bowl -a -s college.mjs -d "$PWD/class.csv" -- --submit
 Choose one implementation per batch. Approval is limited to 12 mutations. Each field costs one and Submit costs one. Seven fields allow one record, five allow two. Each confirmed record within a batch is followed by a ten-second wait before the next. A continuation using --start above 1 waits ten seconds before processing. Review the receipts. Continue only from the next verified record number. For example, after record 1 use --submit, --start and 2 on three separate argument lines or append --start 2 after --submit in the terminal.
 
 Each submission-N.csv in the project records started before the first edit and confirmed after a matching visible receipt. These files are shared between languages. Keep the file order and working directory fixed. A pre-existing receipt or journal stops execution. If you see only started, a timeout, a duplicate or navigation, check the portal independently before any further action. Never assume a missing confirmation means a failed submission. Do not delete journals to force retries. Use a new private project for another roster.
+
+### Continuing a batch
+
+Both scripts check the entire sequence of journals before connecting. Each journal includes a SHA-256 fingerprint of the exact CSV and form.json bytes. A missing, skipped, incomplete or older journal, a reordered roster or even a change in line endings blocks continuation. Preserve the original files and journals together in a private folder. The fingerprint detects mismatches, it cannot prove a portal accepted anything. Reconcile interrupted or legacy batches against the portal before preparing a separate roster of independently verified outstanding records.
+
+In the GUI, choose the data file before entering arguments. Selecting or removing a file clears the arguments, including --submit and --start.

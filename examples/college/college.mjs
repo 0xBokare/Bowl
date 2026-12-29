@@ -1,4 +1,5 @@
 // Local preview by default. --submit requires an approved Bowl active-tab launch.
+import {createHash} from "node:crypto";
 import fs from "node:fs";
 import {parseArgs} from "node:util";
 import {setTimeout as wait} from "node:timers/promises";
@@ -8,7 +9,8 @@ const {values:args} = parseArgs({options:{
   data:{type:"string"}, start:{type:"string",default:"1"}, submit:{type:"boolean"}
 }});
 if (!args.data || fs.statSync(args.data).size > 1048576) throw Error("Choose a CSV up to 1 MiB");
-const rows = records(new TextDecoder("utf8",{fatal:true}).decode(fs.readFileSync(args.data)),false,",",true);
+const data=fs.readFileSync(args.data);
+const rows = records(new TextDecoder("utf8",{fatal:true}).decode(data),false,",",true);
 const seen = new Set();
 for(const [i,row] of rows.entries()){
   const {roll,dob,marks,maximum,email}=row;
@@ -25,7 +27,8 @@ for(const [i,row] of rows.entries()){
   row.percentage=String(Math.floor((+marks*10000+Math.floor(+maximum/2))/+maximum)/100);
   row.result=+marks*100>=+maximum*40?"Pass":"Fail";
 }
-const cfg=JSON.parse(fs.readFileSync(new URL("./form.json",import.meta.url),"utf8"));
+const form=fs.readFileSync(new URL("./form.json",import.meta.url));
+const cfg=JSON.parse(new TextDecoder("utf8",{fatal:true}).decode(form));
 const fields=Object.entries(cfg.fields), labels=[...Object.values(cfg.fields),cfg.button];
 if(!Object.hasOwn(cfg.fields,"roll")||fields.some(([key])=>!Object.hasOwn(rows[0],key))||
    labels.some(s=>typeof s!=="string"||!s.trim())||new Set(labels).size!==labels.length||
@@ -40,6 +43,17 @@ if(!args.submit){
   fs.writeFileSync("grades.csv","record,percentage,result\n"+lines.join("\n")+"\n",{flag:"wx",mode:0o600});
   console.log("Preview only. Saved grades.csv");
 }else{
+  const digest=createHash("sha256").update(data).update("\0").update(form).digest("hex");
+  const header="record,status,batch\n";
+  const logs=new Set(fs.readdirSync(".").filter(name=>/^submission-[0-9]+\.csv$/.test(name)));
+  if(logs.size!==start-1)throw Error("Check submission history and --start before continuing");
+  for(let i=1;i<start;i++){
+    const file="submission-"+i+".csv";
+    const expected=header+i+",started,"+digest+"\n"+i+",confirmed,"+digest+"\n";
+    const stat=logs.has(file)&&fs.lstatSync(file);
+    if(!stat||!stat.isFile()||stat.size!==expected.length||fs.readFileSync(file,"utf8")!==expected)
+      throw Error("Unconfirmed or changed batch at record "+i+". Review portal receipts.");
+  }
   const {Browser}=await import("@bowl/sdk");
   const client=await Browser.current(["metadata","discover","interact","extract"]);
   try{
@@ -60,14 +74,14 @@ if(!args.submit){
       }
       const fd=fs.openSync("submission-"+i+".csv","wx",0o600);
       try{
-        fs.writeSync(fd,"record,status\n"+i+",started\n");fs.fsyncSync(fd);
+        fs.writeSync(fd,header+i+",started,"+digest+"\n");fs.fsyncSync(fd);
         for(const [key,label] of fields){
           await wait(200); // Keep discovery and writes within the session rate limit.
           await (await page.locator(label).one()).fill(row[key]);
         }
         await (await page.locator(cfg.button).one()).click();
         await page.waitForText(receipt);
-        fs.writeSync(fd,i+",confirmed\n");fs.fsyncSync(fd);
+        fs.writeSync(fd,i+",confirmed,"+digest+"\n");fs.fsyncSync(fd);
       }finally{fs.closeSync(fd);}
       console.log("Confirmed record",i);
       if(i<last)await wait(10000);

@@ -1,6 +1,7 @@
 """Review synthetic grades offline before a bounded, explicitly requested submission."""
 import argparse
 import csv
+import hashlib
 import io
 import json
 import os
@@ -48,8 +49,10 @@ def main():
     ap.add_argument("--submit", action="store_true")
     args = ap.parse_args()
     with args.data.open("rb") as f:
-        rows = calculate(f.read(1048577))
-    cfg = json.loads(Path(__file__).with_name("form.json").read_text(encoding="utf8"))
+        data = f.read(1048577)
+    rows = calculate(data)
+    form = Path(__file__).with_name("form.json").read_bytes()
+    cfg = json.loads(form.decode("utf8"))
     fields = cfg["fields"]
     labels = [*fields.values(), cfg["button"]]
     if (not fields or not fields.keys() <= rows[0].keys() or "roll" not in fields
@@ -71,6 +74,16 @@ def main():
         print("Preview only. Saved grades.csv")
         return
 
+    digest = hashlib.sha256(data + b"\0" + form).hexdigest()
+    header = "record,status,batch\n"
+    logs = {p.name for p in Path.cwd().glob("submission-*.csv") if re.fullmatch(r"submission-[0-9]+\.csv", p.name)}
+    if logs != {f"submission-{i}.csv" for i in range(1, args.start)}:
+        raise ValueError("Check submission history and --start before continuing")
+    for i in range(1, args.start):
+        log = Path(f"submission-{i}.csv")
+        expected = header + f"{i},started,{digest}\n{i},confirmed,{digest}\n"
+        if log.is_symlink() or not log.is_file() or log.stat().st_size != len(expected) or log.read_bytes() != expected.encode():
+            raise ValueError(f"Unconfirmed or changed batch at record {i}. Review portal receipts.")
     from bowl_sdk import Browser
     with Browser.current(capabilities=["metadata", "discover", "interact", "extract"]) as browser:
         page = browser.authorized_tab()
@@ -94,7 +107,7 @@ def main():
                     raise RuntimeError("A control is missing, ambiguous or unavailable.")
             fd = os.open(f"submission-{i}.csv", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w") as f:
-                f.write(f"record,status\n{i},started\n")
+                f.write(header + f"{i},started,{digest}\n")
                 f.flush()
                 os.fsync(fd)
                 for key, label in fields.items():
@@ -102,7 +115,7 @@ def main():
                     page.locator(label).one().fill(row[key])
                 page.locator(cfg["button"]).one().click()
                 page.wait_for_text(receipt)
-                f.write(f"{i},confirmed\n")
+                f.write(f"{i},confirmed,{digest}\n")
                 f.flush()
                 os.fsync(fd)
             print(f"Confirmed record {i}", flush=True)

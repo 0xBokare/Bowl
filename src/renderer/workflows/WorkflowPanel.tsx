@@ -749,6 +749,7 @@ export function WorkflowPanel({
               {name}
               {types[name] === "array" && (
                 <RuntimeData
+                  key={selected ?? "draft"}
                   bind={(v) => setParams((old) => ({ ...old, [name]: v }))}
                 />
               )}

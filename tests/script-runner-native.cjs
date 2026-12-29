@@ -275,6 +275,13 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
    await set('[aria-label="Project script"]','prepare.py');
    await pressStudio('Process selected rows');
   }
+  if(mode!=='visual'){
+   await until(()=>ui('document.querySelector(".runtime-data")?.textContent.includes("Processed output")'),mode+' output');
+   assert(await ui('document.querySelector(".runtime-data").textContent.includes("5 records")'));
+   await pressStudio('Restore batch');
+   assert(await ui('!document.querySelector(".runtime-data").textContent.includes("Processed output")'));
+   await pressStudio('Process selected rows');
+  }
   await pressStudio('Use 2 rows');
   assert.deepEqual(await ui(`JSON.parse(document.querySelector('input[type=password][aria-label=records]').value).map(r=>r.roll_number)`),['101','102']);
   await pressStudio('Review and run');
@@ -365,7 +372,8 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   assert.deepEqual(await page.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
   for(const i of [1,2]){
    const log=path.join(root,'submission-'+i+'.csv');
-   assert(fs.readFileSync(log,'utf8').endsWith(i+',confirmed\n'));
+   const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(dataset)).update('\0').update(fs.readFileSync(path.join(root,'form.json'))).digest('hex');
+   assert.equal(fs.readFileSync(log,'utf8'),'record,status,batch\n'+i+',started,'+hash+'\n'+i+',confirmed,'+hash+'\n');
    fs.renameSync(log,log+'.'+profile);
   }
   console.log('COLLEGE_PASS',profile);

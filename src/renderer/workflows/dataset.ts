@@ -1,6 +1,6 @@
 export function records(text: string, json: boolean, delimiter: ","|"\t"|";" = ",", bulk=false) {
   if (new TextEncoder().encode(text).length > (bulk?4194304:16384))
-    throw Error("File exceeds 16 KiB");
+    throw Error(bulk?"File exceeds 4 MiB":"File exceeds 16 KiB");
   text = text.replace(/^\uFEFF/, "");
   let rows: unknown[], keys: string[];
   if (json) {
@@ -63,7 +63,7 @@ export function records(text: string, json: boolean, delimiter: ","|"\t"|";" = "
         ),
     )
   )
-    throw Error("Use 1–20 rows and 1–10 unique public field names");
+    throw Error(`Use 1–${bulk?"10,000":"20"} rows and 1–10 unique public field names`);
   for (const r of rows) {
     if (
       !r ||
@@ -93,21 +93,18 @@ export function prepare(rows: Row[], rules: Rules, bulk=false) {
   for(const key of [field,numeric,required,email,unique,sort])
     if(key&&!keys.includes(key))throw Error("Select an existing field");
   if(rename&&(!field||(field!==rename&&keys.includes(rename))))throw Error("Choose a unique output field");
+  if(rules.change&&!["trim","upper","lower","percentage","replace","date"].includes(rules.change))
+    throw Error("Unknown field transformation");
+  const decimal=(s:string)=>/^[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)$/.test(s)&&Number.isFinite(Number(s));
   const seen=new Set<string>();
   const results=rows.map((row,index)=>{
     const issues:string[]=[];
     if(required&&!row[required].trim())issues.push("missing");
     if(email&&!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(row[email].trim()))issues.push("email");
-    if(unique){
-      const value=row[unique].trim().toLowerCase();
-      if(!value)issues.push("missing key");
-      else if(seen.has(value))issues.push("duplicate");
-      else if(!issues.length)seen.add(value);
-    }
     if(numeric){
-      const v=row[numeric].trim(),min=Number(rules.minimum??0);
-      if(!v||!Number.isFinite(Number(v))||!Number.isFinite(min))issues.push("number");
-      else if(Number(v)<min)issues.push("below minimum");
+      const v=row[numeric].trim(),min=rules.minimum?.trim()||"0";
+      if(!decimal(v)||!decimal(min))issues.push("number");
+      else if(Number(v)<Number(min))issues.push("below minimum");
     }
     const output={...row};
     if(field){
@@ -117,7 +114,9 @@ export function prepare(rows: Row[], rules: Rules, bulk=false) {
         case "lower":value=value.toLowerCase();break;
         case "percentage":{
           const max=Number(rules.maximum);
-          if(!value||!(max>0)||!Number.isFinite(max)||!Number.isFinite(Number(value)*100/max))issues.push("number");
+          if(!decimal(value)||!decimal(rules.maximum?.trim()||"")||!(max>0)||!Number.isFinite(Number(value)*100/max)){
+            if(!issues.includes("number"))issues.push("number");
+          }
           else value=(Number(value)*100/max).toFixed(2);break;
         }
         case "date":{
@@ -132,6 +131,12 @@ export function prepare(rows: Row[], rules: Rules, bulk=false) {
       Object.defineProperty(output,rename||field,{value,enumerable:true,configurable:true});
     }
     if(rules.search&&!Object.values(output).some(x=>x.toLowerCase().includes(rules.search!.toLowerCase())))issues.push("filtered");
+    if(unique){
+      const value=row[unique].trim().toLowerCase();
+      if(!value)issues.push("missing key");
+      else if(seen.has(value))issues.push("duplicate");
+      else if(!issues.length)seen.add(value);
+    }
     return {index:index+1,issues,output};
   });
   records(JSON.stringify(results.map(r=>r.output)),true,",",bulk);

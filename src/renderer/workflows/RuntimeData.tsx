@@ -10,28 +10,37 @@ export function RuntimeData({bind}:{bind:(value:string)=>void}){
  const [busy,working]=useState(false),[excluded,exclude]=useState<number[]>([]);
  const [size,resize]=useState(20);
  const [offset,page]=useState(0);
+ const [sourceStart,viewSource]=useState(0);
+ const [processed,setProcessed]=useState<typeof rows>();
+ function unbind(){setProcessed(undefined);bind("");say("");}
  const epoch=useRef(0);
  const keys=Object.keys(rows[0]||{});
- function change(next:Rules){page(0);bind("");exclude([]);setRules(next);}
- function reset(){bind("");setRows([]);change({});say("");reveal(false);return ++epoch.current;}
+ function change(next:Rules){viewSource(0);page(0);unbind();exclude([]);setRules(next);}
+ function reset(){setRows([]);change({});say("");reveal(false);return ++epoch.current;}
  const {error,results}=useMemo(()=>{
   try{return {error:"",results:rows.length?prepare(rows,rules,true):[]};}
   catch(e){return {error:e instanceof Error?e.message:"Invalid data",results:[]};}
  },[rows,rules]);
- const valid=results.filter(r=>!r.issues.length&&!excluded.includes(r.index)).map(r=>r.output);
- const accepted=valid.slice(offset,offset+size);
+ const omitted=new Set(excluded);
+ const valid=results.filter(r=>!r.issues.length&&!omitted.has(r.index)).map(r=>r.output);
+ const batch=valid.slice(offset,offset+size);
+ const accepted=processed??batch;
  const data=JSON.stringify(accepted);
  const field=(key:"unique"|"required"|"email"|"sort"|"field"|"numeric",label:string)=>
-  <label>{label}<select value={rules[key]||""} onChange={e=>change({...rules,[key]:e.target.value})}>
+  <label>{label}<select value={rules[key]||""} onChange={e=>{
+   const next={...rules,[key]:e.target.value};
+   if(key==="field"){delete next.rename;delete next.change;delete next.maximum;delete next.find;delete next.replacement;}
+   change(next);
+  }}>
    <option value="">None</option>{keys.map(k=><option key={k}>{k}</option>)}</select></label>;
  async function processRows(){
   const id=epoch.current;
-  working(true);say("");bind("");
+  working(true);unbind();
   try{
-   const result=await window.zero.project({action:"process",path,rows:accepted});
+   const result=await window.zero.project({action:"process",path,rows:batch});
    if(id!==epoch.current)return;
    const next=records(JSON.stringify(result),true);
-   reset();setRows(next);say("Processed. Review the new records before binding.");
+   setProcessed(next);reveal(false);say("Processed this batch. Review the output before binding.");
   }catch{say("Processing failed or declined. Check the trusted project, saved script and JSON result.");}
   finally{working(false);}
  }
@@ -62,26 +71,31 @@ export function RuntimeData({bind}:{bind:(value:string)=>void}){
      <select aria-label="Transform" value={rules.change||"trim"} onChange={e=>change({...rules,change:e.target.value as Rules["change"]})}>
       {["trim","upper","lower","percentage","replace","date"].map(t=><option key={t}>{t}</option>)}
      </select>
-     {rules.change==="percentage"&&<input aria-label="Maximum marks" type="number" onChange={e=>change({...rules,maximum:e.target.value})}/>}
-     {rules.change==="replace"&&<><input aria-label="Find literal" maxLength={80} onChange={e=>change({...rules,find:e.target.value})}/><input aria-label="Replace with" maxLength={80} onChange={e=>change({...rules,replacement:e.target.value})}/></>}
+     {rules.change==="percentage"&&<input aria-label="Maximum marks" value={rules.maximum||""} type="number" onChange={e=>change({...rules,maximum:e.target.value})}/>}
+     {rules.change==="replace"&&<><input aria-label="Find literal" value={rules.find||""} maxLength={80} onChange={e=>change({...rules,find:e.target.value})}/><input aria-label="Replace with" value={rules.replacement||""} maxLength={80} onChange={e=>change({...rules,replacement:e.target.value})}/></>}
     </>}
     <input aria-label="Filter records" placeholder="Filter records" maxLength={100} value={rules.search||""} onChange={e=>change({...rules,search:e.target.value})}/>
     <button type="button" onClick={()=>reveal(!show)}>{show?"Mask preview":"Show values"}</button>
     <div style={{maxHeight:180,overflow:"auto"}}>
-     {results.slice(0,100).map(r=><label key={r.index}><input type="checkbox" disabled={!!r.issues.length} checked={!r.issues.length&&!excluded.includes(r.index)} onChange={e=>{page(0);bind("");exclude(e.target.checked?excluded.filter(n=>n!==r.index):[...excluded,r.index]);}}/>
+     {results.slice(sourceStart,sourceStart+100).map(r=><label key={r.index}><input type="checkbox" disabled={!!r.issues.length} checked={!r.issues.length&&!omitted.has(r.index)} onChange={e=>{page(0);unbind();exclude(e.target.checked?excluded.filter(n=>n!==r.index):[...excluded,r.index]);}}/>
       Row {r.index} · {r.issues.join(", ")||"Valid"} {show&&<code>{JSON.stringify(r.output)}</code>}</label>)}
     </div>
-    {results.length>100&&<p>First 100 source rows shown. Filter for other records.</p>}
-    <label>Batch size<input type="number" min={1} max={20} value={size} onChange={e=>{bind("");page(0);resize(Math.max(1,Math.min(20,Math.trunc(Number(e.target.value))||1)));}}/></label>
+    {results.length>100&&<div>
+     <button type="button" disabled={!sourceStart} onClick={()=>viewSource(sourceStart-100)}>Previous rows</button>
+     <span> Rows {sourceStart+1}–{Math.min(results.length,sourceStart+100)} of {results.length} </span>
+     <button type="button" disabled={sourceStart+100>=results.length} onClick={()=>viewSource(sourceStart+100)}>Next rows</button>
+    </div>}
+    <label>Batch size<input type="number" min={1} max={20} value={size} onChange={e=>{unbind();page(0);resize(Math.max(1,Math.min(20,Math.trunc(Number(e.target.value))||1)));}}/></label>
     {show&&<pre>{data}</pre>}
-    <p>{valid.length} valid · {valid.length?offset+1:0}–{offset+accepted.length} selected</p>
-    <button type="button" disabled={!offset} onClick={()=>{bind("");page(offset-size);}}>Previous batch</button>
-    <button type="button" disabled={offset+size>=valid.length} onClick={()=>{bind("");page(offset+size);}}>Next batch</button>
+    <p>{valid.length} valid · {valid.length?offset+1:0}–{offset+batch.length} selected</p>
+    {processed&&<p>Processed output · {processed.length} rows <button type="button" onClick={unbind}>Restore batch</button></p>}
+    <button type="button" disabled={!offset} onClick={()=>{unbind();page(offset-size);}}>Previous batch</button>
+    <button type="button" disabled={offset+size>=valid.length} onClick={()=>{unbind();page(offset+size);}}>Next batch</button>
     <p role="alert">{error}</p>
     <details><summary>Process with a local script</summary>
      <p>Open and trust a Project first. Sends selected rows as JSON to a saved script. Review each run.</p>
-     <input aria-label="Project script" placeholder="process.py or process.mjs" value={path} onChange={e=>script(e.target.value)}/>
-     <button type="button" disabled={!path||!accepted.length} onClick={()=>void processRows()}>Process selected rows</button>
+     <input aria-label="Project script" placeholder="process.py or process.mjs" value={path} onChange={e=>{unbind();script(e.target.value);}}/>
+     <button type="button" disabled={!path||!batch.length||!!processed} onClick={()=>void processRows()}>Process selected rows</button>
     </details>
     <button type="button" disabled={!accepted.length||data.length>512} onClick={()=>{bind(data);reveal(false);say("Bound to masked input");}}>Use {accepted.length} rows · {data.length} / 512 characters</button>
     <button type="button" onClick={reset}>Clear rows</button>

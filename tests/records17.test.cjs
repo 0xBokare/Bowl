@@ -39,3 +39,11 @@ test('optional input negotiation retains legacy saved IDs and rejects unsafe fie
   }
  }
 });
+test('only eligible rows reserve a key and percentages require decimal inputs',()=>{
+ const rules={unique:'roll',numeric:'marks',field:'marks',change:'percentage',maximum:'80',search:'keep'};
+ const result=prepare(['0xFF','0b11','1e3','8','32.4','16'].map((marks,i)=>({roll:'1',marks,name:i===3?'skip':'keep'})),rules);
+ assert.deepEqual(result.map(r=>r.issues),[['number'],['number'],['number'],['filtered'],[],['duplicate']]);
+ assert.equal(result[4].output.marks,'40.50');
+ assert.throws(()=>prepare(rows,{field:'marks',change:'percent'}),/Unknown field/);
+ assert.throws(()=>records('x'.repeat(4194305),false,',',true),/4 MiB/);
+});
