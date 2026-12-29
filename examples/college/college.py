@@ -76,22 +76,29 @@ def main():
         page = browser.authorized_tab()
         if page.origin() != cfg["origin"] or page.title() != cfg["title"]:
             raise ValueError("Wrong page. No submission started.")
+        if args.start > 1:
+            time.sleep(10)
         last = min(len(rows), args.start + size - 1)
         for i in range(args.start, last + 1):
             row = rows[i - 1]
             receipt = cfg["receipt"].replace("{roll}", row["roll"])
             if receipt in page.extract_text():
                 raise RuntimeError(f"Existing receipt for record {i}. Review before continuing.")
-            # Resolve every label before writing. Re-resolve at each interaction.
+            # Check the whole mapping in one scan, then resolve again before each action.
+            scan = page.scan(100)
+            if scan.possibly_truncated:
+                raise RuntimeError("Incomplete scan. Inspect the form before continuing.")
             for label in labels:
-                page.locator(label).one()
-                time.sleep(0.1)
+                hits = [e for e in scan.elements if e.name == label]
+                if len(hits) != 1 or not hits[0].visible or not hits[0].enabled:
+                    raise RuntimeError("A control is missing, ambiguous or unavailable.")
             fd = os.open(f"submission-{i}.csv", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w") as f:
                 f.write(f"record,status\n{i},started\n")
                 f.flush()
                 os.fsync(fd)
                 for key, label in fields.items():
+                    time.sleep(0.2)  # Pace discovery and writes within the session rate limit.
                     page.locator(label).one().fill(row[key])
                 page.locator(cfg["button"]).one().click()
                 page.wait_for_text(receipt)

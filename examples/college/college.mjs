@@ -46,15 +46,25 @@ if(!args.submit){
     const page=client.authorizedTab();
     if(await page.origin()!==cfg.origin||await page.title()!==cfg.title)
       throw Error("Wrong page. No submission started.");
+    if(start>1)await wait(10000);
     const last=Math.min(rows.length,start+size-1);
     for(let i=start;i<=last;i++){
       const row=rows[i-1], receipt=cfg.receipt.replace("{roll}",row.roll);
       if((await page.extractText()).includes(receipt))throw Error("Existing receipt for record "+i);
-      for(const label of labels){await page.locator(label).one();await wait(100);}
+      const scan=await page.scan(100);
+      if(scan.possiblyTruncated)throw Error("Incomplete scan. Inspect the form before continuing.");
+      for(const label of labels){
+        const hits=scan.elements.filter(e=>e.name===label);
+        if(hits.length!==1||!hits[0].visible||!hits[0].enabled)
+          throw Error("A control is missing, ambiguous or unavailable.");
+      }
       const fd=fs.openSync("submission-"+i+".csv","wx",0o600);
       try{
         fs.writeSync(fd,"record,status\n"+i+",started\n");fs.fsyncSync(fd);
-        for(const [key,label] of fields)await (await page.locator(label).one()).fill(row[key]);
+        for(const [key,label] of fields){
+          await wait(200); // Keep discovery and writes within the session rate limit.
+          await (await page.locator(label).one()).fill(row[key]);
+        }
         await (await page.locator(cfg.button).one()).click();
         await page.waitForText(receipt);
         fs.writeSync(fd,i+",confirmed\n");fs.fsyncSync(fd);
