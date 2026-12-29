@@ -1,18 +1,14 @@
-# Semantic automation
+# Choose an automation tool
 
-For simple form editing on the development build, follow [Run a field script](../field-scripts.md). For external Python and Node clients, see [SDK field approvals](../sdk-field-sessions.md).
+| Task | Where to start |
+|---|---|
+| Fill, clear, select or toggle named fields | [Scripts → Field script](../field-scripts.md) |
+| Run a saved Python or Node program | [Project → Run on active tab](../authorized-testing.md) |
+| Run the same file outside Bowl | [Linux launcher](../script-runner.md) |
+| Save and review a sequence of browser steps | [Workflows](workflows.md) |
 
-## Browser console
+**Find fields** lists supported actions for uniquely named controls. Repeat discovery after navigation or a page change. Ambiguous, stale and sensitive targets are restricted. Closed shadow roots and unauthorized frames stay outside the inspection boundary.
 
-Scan the current document, list references, then inspect one by its opaque ID. References bind tab, document, generation and frame; old references must never retarget. Exact role/name selectors use the supported form `"role=button;name=Submit"`, not caller-supplied CSS/JS. Ambiguity or incomplete discovery fails closed. Use supported same-origin frame catalog; cross-origin/closed shadow trees are restricted.
+A field script supports up to twelve calls after you press Run. It does not require a prompt for each line. Project trust, SDK pairing, workflow reviews and export dialogs are separate. Review results before repeating a write. Stop cannot reverse a committed operation.
 
-```text
-bowl > open http://127.0.0.1:8000/
-bowl > page scan
-bowl > element search "Submit"
-bowl > wait visible "role=button;name=Submit" 5000
-```
-
-Only on the controlled fixture, inspect and review the target before dispatch. Native confirmations cover interaction; eligible focus/hover/scroll can use bounded reviewed sessions (up to 12 actions/60 seconds); sensitive click/typing/key/select and exports retain independent reviews. Private reusable sessions are denied. Changes of tab, document, scope, abort or explicit revoke invalidate authority. Review does not prove business intent or prevent all hostile DOM races.
-
-[Targeting](../element-targeting.md) · [Frames](../frame-automation.md) · [Dynamic DOM](../dynamic-dom.md) · [Permissions](../automation-permissions.md) · [Registry](../reference/terminal-commands.md).
+Use [targeting](../element-targeting.md), [frames](../frame-automation.md) and [permissions](../automation-permissions.md) for more detail.

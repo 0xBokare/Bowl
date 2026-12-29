@@ -8,6 +8,8 @@ require('../src/main.cjs');
 async function check(){
  await app.whenReady();
  const w=await until(()=>BrowserWindow.getAllWindows()[0],'main window');
+ const record=process.env.BOWL_RECORD_PUBLIC==='1';
+ const capture=record?require('./record-public.cjs')(w,root):null;
  const ui=code=>w.webContents.executeJavaScript(code);
  const call=(name,arg)=>ui('window.zero.'+name+'('+JSON.stringify(arg)+')');
  function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
@@ -25,6 +27,7 @@ async function check(){
   await focus();
  }
  await visit();
+ if(capture)await capture.start();
  await call('layout',{action:'mode',kind:'workspace',mode:'docked'});
  await call('layout',{action:'tool',tool:'project'});
  await until(()=>ui('!!document.querySelector(".project-workspace")'),'editor');
@@ -41,6 +44,7 @@ async function check(){
   await until(()=>ui('!!'+button),label);
   await focus();await ui(button+'.click()');
  };
+ if(capture)await capture.note('Open a trusted project. This test handles the project and pairing reviews.',2300);
  await press('Open folder');
  const id=await until(async()=> (await call('project',{action:'state'})).root?.id,'folder open');
  const run={action:'run',active:true,profile:'node',path:'active.mjs',id};
@@ -57,17 +61,27 @@ async function check(){
   assert.equal(result.status,'Exit 0');assert.equal(result.output.trim(),expected);
   assert(!await ui('!!document.querySelector(".xterm,.native-terminal-host")'));
   await assert.rejects(call('localTerminal',{action:'create',profile:'bash'}));
+  if(capture)await capture.note('Verified the active site and the average of 75, 85 and 80.',3100);
   await call('localTerminal',{action:'clear'});
  }
  await until(()=>ui(`!!document.querySelector('[role="treeitem"][title="active.mjs"]')`),'script in explorer');
  await ui(`document.querySelector('[role="treeitem"][title="active.mjs"]').dispatchEvent(new MouseEvent("dblclick",{bubbles:true}))`);
+ if(capture){
+  await capture.note('The Node script checks the hostname, page title and links, then calculates an average.',4000);
+  await capture.note('Run on active tab connects the script to this Python.org document.',1800);
+ }
  await press('Run on active tab');
  await verify();console.log('GUI_RUN_PASS');
  for(const host of ['www.python.org','playwright.dev']){
   if(origin!=='https://'+host){origin='https://'+host;expected=host+' 80';await visit();}
+ if(capture)await capture.note('The external Linux terminal uses the same active tab.',1600);
  const launcher=path.join(root,'fixture-launcher');
  fs.writeFileSync(launcher,'#!/bin/sh\nexec "$TEST_ELECTRON" "$TEST_MAIN" "$@"\n',{mode:0o700});
  for(const file of ['active.py','active.mjs']){
+  if(capture){
+   await capture.terminal(file,launcher,verify,expected);
+   continue;
+  }
   const args=file.endsWith('py')?['-a','-s',file]:['run','--active','--script',file];
   const child=require('node:child_process').spawn(path.resolve(__dirname,'../bin/bowl'),[...args,'--json'],{
    cwd:root,env:{...process.env,BOWL_APPIMAGE:launcher,TEST_ELECTRON:process.execPath,TEST_MAIN:__filename},stdio:['ignore','pipe','inherit']});
@@ -81,6 +95,7 @@ async function check(){
  console.log('PUBLIC_CLI_PASS',host,'python node');
  }
  assert.equal(launches,5);
+ if(capture)await capture.finish();
  app.exit(0);
 }
 if(!process.argv.some(arg=>arg==='-a'||arg.startsWith('--bowl-request=')))check().catch(e=>{console.error(e);app.exit(1);});

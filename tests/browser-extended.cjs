@@ -23,12 +23,18 @@ async function main(){await app.whenReady();const w=await until(()=>BrowserWindo
   );
   for(const site of sites){const row={requestedOrigin:new URL(site.url).origin,status:'unverified'},started=performance.now();try{const p=view();let code=null;const onNav=(_e,_url,httpResponseCode)=>{if(Number.isInteger(httpResponseCode))code=httpResponseCode;};p?.on('did-navigate',onNav);try{const r=await command('open '+site.url);if(!r.ok){row.reason=r.code||'navigation failed';continue;}const current=view();const info=await current.executeJavaScript('({marker:document.body?.innerText.includes('+JSON.stringify(site.marker)+')||document.title.includes('+JSON.stringify(site.marker)+'),ready:document.readyState})');row.finalOrigin=new URL(current.getURL()).origin;row.httpStatus=code;row.marker=!!info.marker;row.sandbox=current.getLastWebPreferences().sandbox;row.status=info.marker&&info.ready==='complete'&&row.sandbox&&(!code||code<400)?'passed':'unverified';if(site.login){
     // Only booleans leave the disposable page. No QR contents, DOM dumps or screenshots.
-    await delay(5000);
-    const flags=await current.executeJavaScript(`(()=>{
+    // A completed document may still be rendering the signed-out client.
+    const opened=Date.now(),deadline=opened+20000;
+    let flags;
+    do {
+     await delay(500);
+     if(view()!==current||new URL(current.getURL()).origin!==row.requestedOrigin)throw Error('Changed target');
+     flags=await current.executeJavaScript(`(()=>{
      const text=document.body?.innerText||'';
      return {login:/scan (?:the |this )?QR code|log in with phone number|link with phone number/i.test(text),
       warning:/update (?:Google )?Chrome|Chrome .{0,45}or (?:newer|later)|browser .{0,20}(?:outdated|unsupported)|update your browser/i.test(text)};
     })()`);
+    } while(!flags.warning&&(!flags.login||Date.now()-opened<5000)&&Date.now()<deadline);
     row.login=flags.login;row.warning=flags.warning;
     if(!row.login||row.warning||row.finalOrigin!==row.requestedOrigin)row.status='unverified';
    }

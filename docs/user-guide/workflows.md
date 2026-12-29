@@ -1,11 +1,13 @@
-# Declarative workflows
+# Save a read-only workflow
 
-A workflow is strict bounded JSON, not executable code. In Workflows, create a definition with exact origin, semantic targets and allowed steps. Use actual local demo origin; the port is assigned at runtime.
+Open https://www.python.org/ and choose **Workflows** in a normal tab. A new draft uses the current web origin. Check that it matches the target before saving. A protected or blank tab has no eligible origin.
+
+Import this JSON as a workflow or use it in the definition editor.
 
 ```json
-{"version":1,"name":"Inspect demo table","origin":"http://127.0.0.1:8000","steps":[{"action":"extract","kind":"table"}]}
+{"version":1,"name":"Inspect public links","origin":"https://www.python.org","steps":[{"action":"extract","kind":"links"}]}
 ```
 
-Replace the example origin with the actual origin. Save and validate in the editor. `workflow list` provides ID; `workflow validate <id>` returns a plan summary. Prepare with optional quoted parameter JSON, review the exact plan, then use the returned one-use run command. Private/hidden/selected-frame contexts and unsupported operations are denied. Approval expiry and independent mutation review remain. No automatic retry or background scheduling. Recorder is opt-in metadata-only; typed values are omitted and unresolved placeholders must be edited before preparation.
+Save, validate, review the target and run. Check the result in Datasets before exporting. Import alone does not run a workflow. Refresh the plan after editing or navigating. Approval is specific to the reviewed plan and document.
 
-[Schema](../reference/workflow-schema.md) · [Engine](../workflow-engine.md) · [Recorder](../action-recorder.md).
+For typed inputs and reviewed project processors see [Studio](../automation-studio.md). A processor launches a saved local file with separate review. The [recorder](../action-recorder.md) omits typed values. Resolve placeholders before running.
