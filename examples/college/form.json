@@ -1,0 +1,15 @@
+{
+  "origin": "https://college.invalid",
+  "title": "Student registration",
+  "fields": {
+    "roll": "Roll number",
+    "name": "Student name",
+    "dob": "Date of birth",
+    "subject": "Subject",
+    "marks": "Exam marks",
+    "percentage": "Percentage",
+    "result": "Result"
+  },
+  "button": "Register student",
+  "receipt": "Registered [{roll}]"
+}

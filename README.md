@@ -2,6 +2,8 @@
 
 # Bowl
 
+[Calculate grades from CSV and fill a reviewed form](examples/college/README.md)
+
 [Try Bowl on public sites](docs/authorized-testing.md) · [Run a field script](docs/field-scripts.md)
 
 On the development branch, [run a saved script or prepare a spreadsheet in Studio](docs/script-runner.md). The guide covers reviewed batches, named profiles and recovery after an interruption.

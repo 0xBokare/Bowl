@@ -1,0 +1,67 @@
+// Local preview by default. --submit requires an approved Bowl active-tab launch.
+import fs from "node:fs";
+import {parseArgs} from "node:util";
+import {setTimeout as wait} from "node:timers/promises";
+import {records} from "@bowl/sdk/records";
+
+const {values:args} = parseArgs({options:{
+  data:{type:"string"}, start:{type:"string",default:"1"}, submit:{type:"boolean"}
+}});
+if (!args.data || fs.statSync(args.data).size > 1048576) throw Error("Choose a CSV up to 1 MiB");
+const rows = records(new TextDecoder("utf8",{fatal:true}).decode(fs.readFileSync(args.data)),false,",",true);
+const seen = new Set();
+for(const [i,row] of rows.entries()){
+  const {roll,dob,marks,maximum,email}=row;
+  const date=new Date(dob+"T00:00:00Z");
+  if(Object.keys(row).join()!=="roll,name,dob,subject,marks,maximum,email" ||
+     Object.values(row).some(v=>!v||v.trim()!==v||/\p{C}/u.test(v)) ||
+     !/^[A-Za-z0-9_-]{1,32}$/.test(roll)||seen.has(roll)||
+     !/^[^@\s]+@[^@.\s]+\.[^@\s]+$/.test(email)||
+     !/^\d{4}-\d{2}-\d{2}$/.test(dob)||!Number.isFinite(+date)||date.getUTCFullYear()<1||
+     date.toISOString().slice(0,10)!==dob||+date>Date.now()||
+     ![marks,maximum].every(n=>/^\d{1,6}$/.test(n))||!+maximum||+marks>+maximum)
+    throw Error("Check missing, invalid or duplicate data in record "+(i+1));
+  seen.add(roll);
+  row.percentage=String(Math.floor((+marks*10000+Math.floor(+maximum/2))/+maximum)/100);
+  row.result=+marks*100>=+maximum*40?"Pass":"Fail";
+}
+const cfg=JSON.parse(fs.readFileSync(new URL("./form.json",import.meta.url),"utf8"));
+const fields=Object.entries(cfg.fields), labels=[...Object.values(cfg.fields),cfg.button];
+if(!Object.hasOwn(cfg.fields,"roll")||fields.some(([key])=>!Object.hasOwn(rows[0],key))||
+   labels.some(s=>typeof s!=="string"||!s.trim())||new Set(labels).size!==labels.length||
+   cfg.receipt.split("{roll}").length!==2||cfg.receipt.endsWith("{roll}")||!cfg.title.trim())
+  throw Error("Review form.json and include a delimited receipt");
+const size=Math.floor(12/labels.length), start=Number(args.start);
+if(!Number.isInteger(start)||start<1||start>rows.length)throw Error("Check --start");
+console.log(rows.length,"records, up to",size,"per session");
+if(!args.submit){
+  const lines=rows.map((r,i)=>[i+1,r.percentage,r.result].join(","));
+  console.log(lines.slice(0,20).join("\n"));
+  fs.writeFileSync("grades.csv","record,percentage,result\n"+lines.join("\n")+"\n",{flag:"wx",mode:0o600});
+  console.log("Preview only. Saved grades.csv");
+}else{
+  const {Browser}=await import("@bowl/sdk");
+  const client=await Browser.current(["metadata","discover","interact","extract"]);
+  try{
+    const page=client.authorizedTab();
+    if(await page.origin()!==cfg.origin||await page.title()!==cfg.title)
+      throw Error("Wrong page. No submission started.");
+    const last=Math.min(rows.length,start+size-1);
+    for(let i=start;i<=last;i++){
+      const row=rows[i-1], receipt=cfg.receipt.replace("{roll}",row.roll);
+      if((await page.extractText()).includes(receipt))throw Error("Existing receipt for record "+i);
+      for(const label of labels){await page.locator(label).one();await wait(100);}
+      const fd=fs.openSync("submission-"+i+".csv","wx",0o600);
+      try{
+        fs.writeSync(fd,"record,status\n"+i+",started\n");fs.fsyncSync(fd);
+        for(const [key,label] of fields)await (await page.locator(label).one()).fill(row[key]);
+        await (await page.locator(cfg.button).one()).click();
+        await page.waitForText(receipt);
+        fs.writeSync(fd,i+",confirmed\n");fs.fsyncSync(fd);
+      }finally{fs.closeSync(fd);}
+      console.log("Confirmed record",i);
+      if(i<last)await wait(10000);
+    }
+    console.log(last===rows.length?"Finished":"Review receipts. Next --start "+(last+1));
+  }finally{await client.disconnect();}
+}

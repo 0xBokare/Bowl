@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
-          ref: e89371530a6d8f137e8461c9124bdf7e2ef34dde
+          ref: da6ab8c1ee377e419e9af8f00599898fb5dd7eca
           path: sdk
           persist-credentials: false
       - name: Exercise Python and JavaScript through active-tab launches
@@ -46,12 +46,15 @@ jobs:
           npm pack ./sdk/packages/javascript --pack-destination "$BOWL_FIXTURE_PROJECT"
           npm install --prefix "$BOWL_FIXTURE_PROJECT" --ignore-scripts "$BOWL_FIXTURE_PROJECT"/*.tgz
           cp sdk/examples/python/active.py sdk/examples/javascript/active.mjs "$BOWL_FIXTURE_PROJECT/"
-          xvfb-run -a bash -e -c 'openbox >/tmp/runner-wm.log 2>&1 & sleep 1; timeout 150s ./node_modules/.bin/electron tests/script-runner-native.cjs' | tee /tmp/runner.log
+          xvfb-run -a bash -e -c 'openbox >/tmp/runner-wm.log 2>&1 & sleep 1; timeout 230s ./node_modules/.bin/electron tests/script-runner-native.cjs' | tee /tmp/runner.log
           grep -qx 'STUDIO_REGISTRATION_PASS visual' /tmp/runner.log
           grep -qx 'STUDIO_REGISTRATION_PASS hybrid' /tmp/runner.log
           grep -qx WORKFLOW_CLI_PASS /tmp/runner.log
           grep -qx VERIFIED_BATCH_PASS /tmp/runner.log
           grep -qx MANAGEMENT_PASS /tmp/runner.log
+          grep -qx DISCOVERY_EXPORT_PASS /tmp/runner.log
+          grep -qx "COLLEGE_PASS python" /tmp/runner.log
+          grep -qx "COLLEGE_PASS node" /tmp/runner.log
           grep -qx RESUME_PASS /tmp/runner.log
           grep -qx GUI_RUN_PASS /tmp/runner.log
           grep -qx CLI_RUN_PASS /tmp/runner.log
@@ -62,7 +65,7 @@ jobs:
       - name: Bundle external launcher and synthetic exercises
         run: |
           mkdir -p automation-kit
-          git archive --format=tar HEAD bin/bowl examples/classroom examples/registration docs/script-runner.md docs/workflow-inputs.md docs/post-alpha-17.md LICENSE > automation-kit/bowl-automation.tar
+          git archive --format=tar HEAD bin/bowl examples/classroom examples/registration examples/college docs/script-runner.md docs/workflow-inputs.md docs/post-alpha-17.md LICENSE > automation-kit/bowl-automation.tar
           cd automation-kit
           git rev-parse HEAD > BROWSER_REVISION
           sha256sum BROWSER_REVISION bowl-automation.tar > SHA256SUMS

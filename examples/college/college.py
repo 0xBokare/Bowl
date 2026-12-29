@@ -1,0 +1,108 @@
+"""Review synthetic grades offline before a bounded, explicitly requested submission."""
+import argparse
+import csv
+import io
+import json
+import os
+import re
+import time
+from datetime import date
+from pathlib import Path
+
+COLUMNS = "roll name dob subject marks maximum email".split()
+
+
+def calculate(data):
+    if not 0 < len(data) <= 1048576:
+        raise ValueError("Choose a CSV up to 1 MiB")
+    reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
+    if reader.fieldnames != COLUMNS:
+        raise ValueError("Check the CSV headers and order against class.csv")
+    rows, seen = [], set()
+    for i, row in enumerate(reader, 1):
+        if (i > 10000 or None in row or any(not v or not v.isprintable() or v.strip() != v
+                                          or len(v) > 200 for v in row.values())
+                or not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", row["roll"])
+                or row["roll"] in seen
+                or not re.fullmatch(r"[^@\s]+@[^@.\s]+\.[^@\s]+", row["email"])
+                or not all(re.fullmatch("[0-9]{1,6}", row[k]) for k in ("marks", "maximum"))):
+            raise ValueError(f"Check missing, invalid or duplicate data in record {i}")
+        birth = date.fromisoformat(row["dob"])
+        earned, maximum = int(row["marks"]), int(row["maximum"])
+        if birth.isoformat() != row["dob"] or birth > date.today() or not 0 <= earned <= maximum or not maximum:
+            raise ValueError(f"Check DOB or marks in record {i}")
+        seen.add(row["roll"])
+        hundredths = (earned * 10000 + maximum // 2) // maximum
+        row["percentage"] = f"{hundredths // 100}.{hundredths % 100:02d}".rstrip("0").rstrip(".")
+        row["result"] = "Pass" if earned * 100 >= maximum * 40 else "Fail"
+        rows.append(row)
+    if not rows:
+        raise ValueError("Empty CSV")
+    return rows
+
+
+def main():
+    ap = argparse.ArgumentParser(allow_abbrev=False)
+    ap.add_argument("--data", required=True, type=Path)
+    ap.add_argument("--start", type=int, default=1)
+    ap.add_argument("--submit", action="store_true")
+    args = ap.parse_args()
+    with args.data.open("rb") as f:
+        rows = calculate(f.read(1048577))
+    cfg = json.loads(Path(__file__).with_name("form.json").read_text(encoding="utf8"))
+    fields = cfg["fields"]
+    labels = [*fields.values(), cfg["button"]]
+    if (not fields or not fields.keys() <= rows[0].keys() or "roll" not in fields
+            or any(not isinstance(s, str) or not s.strip() for s in labels)
+            or len(set(labels)) != len(labels) or cfg["receipt"].count("{roll}") != 1
+            or cfg["receipt"].endswith("{roll}") or not cfg["title"].strip()):
+        raise ValueError("Review form.json and include a delimited receipt")
+    size = 12 // len(labels)
+    if not 1 <= args.start <= len(rows):
+        raise ValueError("Check --start")
+    print(f"{len(rows)} records, up to {size} per session")
+    if not args.submit:
+        for i, row in enumerate(rows[:20], 1):
+            print(i, row["percentage"], row["result"])
+        with os.fdopen(os.open("grades.csv", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+            out = csv.writer(f)
+            out.writerow(["record", "percentage", "result"])
+            out.writerows((i, r["percentage"], r["result"]) for i, r in enumerate(rows, 1))
+        print("Preview only. Saved grades.csv")
+        return
+
+    from bowl_sdk import Browser
+    with Browser.current(capabilities=["metadata", "discover", "interact", "extract"]) as browser:
+        page = browser.authorized_tab()
+        if page.origin() != cfg["origin"] or page.title() != cfg["title"]:
+            raise ValueError("Wrong page. No submission started.")
+        last = min(len(rows), args.start + size - 1)
+        for i in range(args.start, last + 1):
+            row = rows[i - 1]
+            receipt = cfg["receipt"].replace("{roll}", row["roll"])
+            if receipt in page.extract_text():
+                raise RuntimeError(f"Existing receipt for record {i}. Review before continuing.")
+            # Resolve every label before writing. Re-resolve at each interaction.
+            for label in labels:
+                page.locator(label).one()
+                time.sleep(0.1)
+            fd = os.open(f"submission-{i}.csv", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(f"record,status\n{i},started\n")
+                f.flush()
+                os.fsync(fd)
+                for key, label in fields.items():
+                    page.locator(label).one().fill(row[key])
+                page.locator(cfg["button"]).one().click()
+                page.wait_for_text(receipt)
+                f.write(f"{i},confirmed\n")
+                f.flush()
+                os.fsync(fd)
+            print(f"Confirmed record {i}", flush=True)
+            if i < last:
+                time.sleep(10)
+        print("Finished" if last == len(rows) else f"Review receipts. Next --start {last + 1}")
+
+
+if __name__ == "__main__":
+    main()

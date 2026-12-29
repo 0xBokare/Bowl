@@ -318,6 +318,80 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
  await manage('tabs','close',String(created));
  assert.deepEqual((await manage('tabs','list','--all')).find(t=>t.active),before);
  console.log('MANAGEMENT_PASS');
+ await call('layout',{action:'mode',kind:'workspace',mode:'docked'});
+ await call('layout',{action:'tool',tool:'project'});
+ await focus();
+ const college=path.join(__dirname,'../examples/college');
+ for(const file of ['college.py','college.mjs','class.csv'])
+  fs.copyFileSync(path.join(college,file),path.join(root,file));
+ fs.writeFileSync(path.join(root,'form.json'),JSON.stringify({origin,title:'Practice registration',
+  fields:{name:'Student name',email:'Contact address',roll:'Roll number',subject:'Course code',percentage:'Exam marks'},
+  button:'Register student',receipt:'Registered [{roll}]'}));
+ const dataset=path.join(root,'class.csv');
+ dialog.showOpenDialog=async(_w,q)=>{assert.equal(q.title,'Choose project data');return {filePaths:[dataset],canceled:false};};
+ await focus();
+ const data=await call('project',{action:'choose-data',id});
+ assert.equal(data,'class.csv');
+ await assert.rejects(call('project',{action:'run',id,data:'../outside.csv',path:'college.py',profile:'python'}));
+ await assert.rejects(call('project',{action:'run',id,data,args:['--data','students.csv'],path:'college.py',profile:'python'}));
+ dialog.showMessageBox=async(_w,q)=>{
+  if(q.title==='Run saved script?'&&q.detail.includes(dataset)&&
+    (q.message==='Run local script?'||q.message.includes(origin)))return {response:1};
+  if(q.title==='Bowl external automation'&&q.detail.includes(origin))return {response:1};
+  throw Error('Unexpected college dialog '+q.title);
+ };
+ for(const [file,profile] of [['college.py','python'],['college.mjs','node']]){
+  const opts={action:'run',id,data,path:file,profile,...(profile==='python'?{interpreter:path.join(root,'.venv/bin/python')}:{})};
+  const completed=async()=>{
+   const state=await until(async()=>{const s=await call('localTerminal',{action:'state'});return !s.running&&s;},file);
+   assert.equal(state.status,'Exit 0',state.output);
+  };
+  await focus();await call('project',opts);await completed();
+  const grades=path.join(root,'grades.csv');
+  assert.equal(fs.readFileSync(grades,'utf8').replaceAll('\r',''),'record,percentage,result\n1,75,Pass\n2,82,Pass\n3,38,Fail\n');
+  fs.renameSync(grades,grades+'.'+profile);
+  const url=origin+'/registration/college-'+profile;
+  await focus();assert((await call('command','open '+url)).ok);
+  const page=await until(()=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL()===url&&v.webContents.getTitle()==='Practice registration')?.webContents,'college form');
+  await focus();await call('project',{...opts,active:true,args:['--submit']});
+  const request=await until(async()=> (await call('automationServer',{action:'status'})).pending[0],'college approval');
+  assert.equal(request.target.origin,origin);
+  await focus();const began=Date.now();
+  await call('automationServer',{action:'approve',id:request.id,allow:true});
+  await completed();assert(Date.now()-began>=10000);
+  assert.deepEqual(await page.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
+  for(const i of [1,2]){
+   const log=path.join(root,'submission-'+i+'.csv');
+   assert(fs.readFileSync(log,'utf8').endsWith(i+',confirmed\n'));
+   fs.renameSync(log,log+'.'+profile);
+  }
+  console.log('COLLEGE_PASS',profile);
+ }
+ for(const [query,dest] of [['inspect fields','fields.json'],['find input','inputs.json'],['inspect links','links.json']]){
+  await focus();
+ const ticket=await call('automationServer',{action:'pair'});
+ const cli=require('node:child_process').spawn('script',['-qefc','bowl '+query+' --output '+dest,'/dev/null'],{
+  cwd:root,env:{...process.env,BOWL_SOCKET:ticket.socketPath,BOWL_INSTANCE:ticket.instance,PATH:[path.resolve(__dirname,'../bin'),path.join(root,'node_modules/.bin'),process.env.PATH].join(':')},stdio:'pipe'});
+ let transcript='',finished=false;
+ const end=new Promise(resolve=>cli.once('close',code=>{finished=true;resolve(code);}));
+ cli.stdout.on('data',chunk=>transcript+=chunk);
+ try{
+  await until(()=>{assert(!finished,'CLI exited before pairing');return transcript.includes('code (hidden)');},'hidden pairing prompt');
+  cli.stdin.write(ticket.code+'\n');
+  const cliRequest=await until(async()=>{assert(!finished,'CLI exited before approval');return (await call('automationServer',{action:'status'})).pending[0];},'workflow CLI approval');
+  assert.equal(cliRequest.target.origin,origin);
+  await focus();await call('automationServer',{action:'approve',id:cliRequest.id,allow:true});
+  assert.equal(await end,0,transcript.replaceAll(ticket.code,'[redacted]'));
+  assert(!transcript.includes(ticket.code));
+  const out=path.join(root,dest);
+  const result=JSON.parse(fs.readFileSync(out,'utf8'));
+  assert.equal(fs.statSync(out).mode&0o777,0o600);
+  if(query==='inspect fields')assert(result.elements.some(e=>e.name==='Roll number'));
+  else if(query==='find input')assert(result.rows.length>=5);
+  else assert(Array.isArray(result.rows));
+ } finally {cli.kill();}
+ }
+ console.log('DISCOVERY_EXPORT_PASS');
  console.log('CLEANUP_PASS');
  server.close();w.close();
 }

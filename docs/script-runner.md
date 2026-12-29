@@ -1,5 +1,7 @@
 # Run a saved script in Bowl
 
+[Choose a data file and run the student example](../examples/college/README.md). Project accepts CSV, TSV, JSON, JSONL and TXT files within the project and 1 MiB. Your script decides how to parse them. For XLSX, use the separate Studio importer.
+
 Development branch only. Check out `phase-17/automation-first` in Bowl and `phase-17/automation-sdk` in Bowl-SDK. Released binaries and SDKs do not provide this interface. Older screenshots and terminal walkthroughs describe earlier builds.
 
 ## Internal packaged build
