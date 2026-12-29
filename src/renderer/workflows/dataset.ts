@@ -1,5 +1,5 @@
-export function records(text: string, json: boolean, delimiter: ","|"\t"|";" = ",") {
-  if (new TextEncoder().encode(text).length > 16384)
+export function records(text: string, json: boolean, delimiter: ","|"\t"|";" = ",", bulk=false) {
+  if (new TextEncoder().encode(text).length > (bulk?4194304:16384))
     throw Error("File exceeds 16 KiB");
   text = text.replace(/^\uFEFF/, "");
   let rows: unknown[], keys: string[];
@@ -28,6 +28,7 @@ export function records(text: string, json: boolean, delimiter: ","|"\t"|";" = "
           }
         } else field += c;
       } else if (c === delimiter || c === "\n" || c === "\r") {
+        if(row.length>=10||data.length>(bulk?10000:20))throw Error("Too many fields or rows");
         row.push(field);
         field = "";
         closed = false;
@@ -50,7 +51,7 @@ export function records(text: string, json: boolean, delimiter: ","|"\t"|";" = "
   }
   if (
     !rows.length ||
-    rows.length > 20 ||
+    rows.length > (bulk?10000:20) ||
     !keys.length ||
     keys.length > 10 ||
     new Set(keys).size !== keys.length ||
@@ -86,7 +87,7 @@ export type Rules = {
   change?:"trim"|"upper"|"lower"|"percentage"|"replace"|"date";
   find?:string; replacement?:string; maximum?:string;
 };
-export function prepare(rows: Row[], rules: Rules) {
+export function prepare(rows: Row[], rules: Rules, bulk=false) {
   const keys=Object.keys(rows[0]||{});
   const {field,rename,numeric,required,email,unique,sort}=rules;
   for(const key of [field,numeric,required,email,unique,sort])
@@ -126,13 +127,14 @@ export function prepare(rows: Row[], rules: Rules) {
         }
         case "replace":if(rules.find)value=value.replaceAll(rules.find,()=>rules.replacement||"");break;
       }
+      if(value.length>200)throw Error("Mapped value exceeds 200 characters");
       if(rename&&rename!==field)delete output[field];
       Object.defineProperty(output,rename||field,{value,enumerable:true,configurable:true});
     }
     if(rules.search&&!Object.values(output).some(x=>x.toLowerCase().includes(rules.search!.toLowerCase())))issues.push("filtered");
     return {index:index+1,issues,output};
   });
-  records(JSON.stringify(results.map(r=>r.output)),true);
-  if(sort)results.sort((a,b)=>rows[a.index-1][sort].localeCompare(rows[b.index-1][sort],undefined,{numeric:true}));
+  records(JSON.stringify(results.map(r=>r.output)),true,",",bulk);
+  if(sort){const collator=new Intl.Collator(undefined,{numeric:true});results.sort((a,b)=>collator.compare(rows[a.index-1][sort],rows[b.index-1][sort]));}
   return results;
 }

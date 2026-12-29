@@ -547,6 +547,7 @@ export function WorkflowPanel({
           ))}
         </details>
       )}
+      <RunHistory/>
       <details open={!editable}>
         <summary>Library and recorder</summary>
         <button onClick={() => sortBy(!sort)}>
@@ -964,4 +965,17 @@ function JsonReview({ text }: { text: string }) {
       </pre>
     </details>
   );
+}
+
+function RunHistory(){
+ const [items,setItems]=useState<string[]>([]);
+ async function refresh(){
+  try{
+   const rows=z.array(z.object({kind:z.string(),state:z.string(),started:z.number(),ms:z.number()})).max(200).parse(await window.zero.project({action:"runs"}));
+   setItems(rows.map(r=>new Date(r.started).toLocaleString()+" · "+r.kind+" · "+r.state+" · "+r.ms+" ms"));
+  }catch{setItems(["History unavailable here"]);}
+ }
+ return <details onToggle={e=>{if(e.currentTarget.open)void refresh();else setItems([]);}}><summary>Run history</summary>
+  <button type="button" onClick={()=>void refresh()}>Refresh history</button>
+  <ol style={{maxHeight:180,overflow:"auto"}}>{items.map((r,i)=><li key={i}>{r}</li>)}</ol></details>;
 }

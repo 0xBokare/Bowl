@@ -54,6 +54,7 @@ jobs:
           grep -qx CLI_RUN_PASS /tmp/runner.log
           grep -qx CLASSROOM_PASS /tmp/runner.log
           grep -qx CLEANUP_PASS /tmp/runner.log
+          grep -qx INTEGRATED_PROCESS_PASS /tmp/runner.log
           grep -qx HYBRID_PASS /tmp/runner.log
       - name: Bundle external launcher and synthetic exercises
         run: |

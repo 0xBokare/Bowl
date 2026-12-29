@@ -186,6 +186,15 @@ async function execute(p,tab,signal,host){
       state.status='running';publish();
       let control,skippedBranch;
       switch(s.action){
+       case 'delay':await pause(signal,s.ms);scoped();break;
+       case 'process':{
+        if(!host.processRows)throw new CommandError('DENIED','Local processing unavailable');
+        const source=read(s.value,vars),single=!Array.isArray(source);
+        const result=await host.processRows(s.path,single?[source]:source);
+        scoped();
+        if(single&&result.length!==1)throw new CommandError('INVALID_ARGUMENTS','Expected one result row');
+        set(s.as,single?result[0]:result);break;
+       }
        case 'extension':{
         if(!host.extension)throw new CommandError('DENIED','Extension review unavailable');
         const op=await host.extension(s);
@@ -212,12 +221,17 @@ async function execute(p,tab,signal,host){
         const items=s.action==='forEach'?read(s.value,vars):s.action==='forMatches'?
           (await invoke({name:'locator preview',args:[JSON.stringify(s.target)],cap:'page.read'})).map(({role,visible,enabled})=>({role,visible,enabled})):null;
         if(['forEach','forMatches'].includes(s.action)&&(!Array.isArray(items)||items.length>s.count))throw new CommandError('LIMIT','Expected bounded array');
-        for(let i=0;i<(items?items.length:s.count);i++){
+        if(s.checkpoint&&!host.batch)throw new CommandError('DENIED','Row checkpoints unavailable');
+        const batch=s.checkpoint?await host.batch():null;
+        for(let i=batch?.start||0;i<(items?items.length:s.count);i++){
          scoped();
          if(s.when&&!await condition(s.when))break;
          if(++state.iterations>p.workflow.limits.iterations)throw new CommandError('LIMIT','Iteration budget');
          if(items)set(s.as,items[i]);
+         batch?.before(i);
          const result=await run(s.steps,nodePath+".steps");
+         scoped();
+         batch?.after(i);
          if(result==='stop')control=result;
          if(control||result==='break')break;
         }

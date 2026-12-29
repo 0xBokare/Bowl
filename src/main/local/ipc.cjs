@@ -5,13 +5,13 @@ const {isTrustedSender,hasClipboardFocus}=require('../ipc/handlers.cjs');
 const id=z.string().uuid(),rel=z.string().max(4096),profile=z.enum(['default','bash','zsh','fish','python','node']),name=z.string().min(1).max(80).regex(/^[^\x00-\x1f\x7f]+$/),text=z.string().max(1048576),revision=z.string().regex(/^[0-9a-f]{64}$/);
 const terminalAction=z.strictObject({action:z.enum(['state','stop','clear'])});
 const rowProcess=require('./process-rows.cjs');
-const projectAction=z.discriminatedUnion('action',[rowProcess.request,
+const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
  z.strictObject({action:z.literal('state')}),z.strictObject({action:z.literal('open')}),z.strictObject({action:z.literal('profiles')}),z.strictObject({action:z.literal('recent'),index:z.number().int().min(0).max(9)}),z.strictObject({action:z.literal('close'),id}),
  z.strictObject({action:z.literal('trust'),id,value:z.boolean()}),z.strictObject({action:z.literal('dirty'),id,value:z.boolean()}),
  z.strictObject({action:z.literal('list'),id,path:rel,query:z.string().max(200).optional()}),z.strictObject({action:z.literal('search'),id,token:id,query:z.string().trim().min(1).max(200),includeDependencies:z.boolean()}),z.strictObject({action:z.literal('search-cancel'),id,token:id}),z.strictObject({action:z.literal('watch'),id,paths:z.array(rel).max(64)}),z.strictObject({action:z.literal('read'),id,path:rel}),z.strictObject({action:z.literal('create'),id,path:rel,kind:z.enum(['file','directory'])}),
  z.strictObject({action:z.literal('save'),id,path:rel,text,revision}),z.strictObject({action:z.literal('save-as'),id,path:rel,text}),z.strictObject({action:z.literal('move'),id,path:rel,to:rel}),z.strictObject({action:z.literal('delete'),id,path:rel}),
  z.strictObject({action:z.literal('reveal'),id,path:rel,kind:z.enum(['file','directory'])}),z.strictObject({action:z.literal('run'),id,path:rel,cwd:rel.optional(),interpreter:rel.optional(),active:z.boolean().optional(),timeout:z.number().int().min(100).max(300000).optional(),args:z.array(z.string().max(1024).regex(/^[^\p{C}]*$/u)).max(32).optional(),profile:z.enum(['python','node'])})]);
-function registerLocal({automation,current,ipcMain,win,layout,dialog,shell,html,profileDir,isClosing}){
+function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,html,profileDir,isClosing}){
  let busy=false,homeConsent=false;
  const windowForTerminal=()=>{const m=layout.snapshot().terminal;return m==='docked'?win:['floating','overlay'].includes(m)?layout.windows.get('terminal'):null;};
  const send=(w,channel)=>{if(w&&!w.isDestroyed()&&w.isVisible()&&!w.webContents.isDestroyed())try{w.webContents.send(channel);}catch{}};
@@ -49,13 +49,13 @@ function registerLocal({automation,current,ipcMain,win,layout,dialog,shell,html,
   const revision=data?project.read(a.id,opts.data).revision:null;
   if(terminal.count())throw Error('Stop the current script first');
   const studio=()=>layout.snapshot().workspace==='docked'&&layout.snapshot().tool==='workflows';
-  if(opts.payload&&!studio())throw Error('Dock Workflows to process records');
+  if(opts.payload&&!opts.inPlan&&!studio())throw Error('Dock Workflows to process records');
   if(!await confirm('Run saved script?',a.active?'Run on '+target+'?':'Run local script?',
    'File: '+JSON.stringify(script)+'\nDirectory: '+JSON.stringify(cwd)+'\nInterpreter: '+JSON.stringify(exe.resolved)+
    (opts.payload?'\nProcess '+opts.records+' records via stdin. No SDK ticket. Limit 30 seconds.':opts.send?'\nReturn stdout and stderr to the requesting local program.\nArguments: '+JSON.stringify(opts.args)+'\nDataset: '+JSON.stringify(data)+'\nTime limit: '+opts.timeout+' ms':'\nArguments: '+JSON.stringify(opts.args||[])+'\nTime limit: '+(opts.timeout??300000)+' ms')+
    '\nThis code has your account’s file and network access.'+(a.active?' A one-use SDK pairing code for this document will be sent to this process. Review access in Automation Server.':''),'Run'))return opts.send?.(4,'DECLINED');
   if(e)await afterDialog(e,win,!opts.payload);
-  if(opts.payload&&!studio())throw Error('Workflow workspace changed');
+  if(opts.payload&&!opts.inPlan&&!studio())throw Error('Workflow workspace changed');
   project.requireTrust(a.id);
   if(opts.signal?.aborted||data&&(project.absoluteFile(a.id,opts.data)!==data||project.read(a.id,opts.data).revision!==revision)||isClosing()||current()!==tab||tab.retiring||tab.refs.document!==doc||project.state().dirty||
      project.absoluteFile(a.id,a.path)!==script||project.read(a.id,a.path).revision!==before||
@@ -63,8 +63,11 @@ function registerLocal({automation,current,ipcMain,win,layout,dialog,shell,html,
      inspectInterpreter(exe.path).identity!==exe.identity)throw Error('Script, project or target changed');
   if(a.active&&new URL(tab.contents.getURL()).origin!==target)throw Error('Target changed');
   const ticket=a.active?automation.issue():null;
-  terminal.start(exe.path,script,cwd,ticket,{...opts,args:data?['--data',data,...opts.args]:opts.args});
-  showTerminal();
+  const finish=runs?.begin(opts.payload?'processor':a.profile);
+  const send=(code,...rest)=>{finish?.(code===0?'completed':code===124?'timeout':code===130?'cancelled':'failed');opts.send?.(code,...rest);};
+  try{terminal.start(exe.path,script,cwd,ticket,{...opts,send,args:data?['--data',data,...opts.args]:opts.args});}
+  catch(error){finish?.('failed');throw error;}
+  if(!opts.payload)showTerminal();
  }
  function external(script,opts={}){
   return exclusive(async()=>{
@@ -80,8 +83,8 @@ function registerLocal({automation,current,ipcMain,win,layout,dialog,shell,html,
    await run({id:root.id,path:relative,profile,active:true,cwd,interpreter:opts.interpreter||(profile==='python'&&fs.existsSync(venv)?venv:undefined)},null,{...opts,data});
   });
  }
- async function processRows(e,a){
-  checkMain(e,true);
+ async function processRows(e,a,signal){
+  if(e)checkMain(e,true);
   const root=project.state().root;
   if(!root?.trusted)throw Error('Open a trusted project');
   const profile=a.path.toLowerCase().endsWith('.py')?'python':'node';
@@ -90,19 +93,23 @@ function registerLocal({automation,current,ipcMain,win,layout,dialog,shell,html,
   let finish;
   const result=new Promise(resolve=>{finish=resolve;});
   await exclusive(()=>run({id:root.id,path:a.path,profile,interpreter:profile==='python'&&fs.existsSync(venv)?venv:undefined},e,{
-   payload:JSON.stringify({version:1,rows:a.rows}),records:a.rows.length,timeout:30000,
+   signal,inPlan:!!signal,payload:JSON.stringify({version:1,rows:a.rows}),records:a.rows.length,timeout:30000,
    send:(code,status,stdout,stderr,meta)=>finish({code,stdout,truncated:meta?.truncated})
   }));
   const completed=await result;
-  checkMain(e);
-  if(completed.code!==0||completed.truncated||current()!==tab||tab.refs.document!==doc||tab.private||
+  if(e)checkMain(e);
+  if(signal?.aborted||completed.code!==0||completed.truncated||current()!==tab||tab.refs.document!==doc||tab.private||
      project.state().root?.id!==root.id||!project.state().root.trusted)throw Error('Processing interrupted');
   try{return rowProcess.decode(completed.stdout);}catch{throw Error('Invalid structured result');}
  }
- ipcMain.handle('zero:project',async(e,input)=>{const a=projectAction.parse(input);if(a.action==='process')return processRows(e,a);const general=['state','trust','dirty','profiles'].includes(a.action);checkMain(e,!['state','list','read','dirty','search','search-cancel','profiles','watch'].includes(a.action),!general);if(a.action==='state')return project.state();if(a.action==='profiles'){return {available:process.platform==='linux',profiles:Object.keys(profiles()).filter(p=>['python','node'].includes(p))};}if(a.action==='dirty'){project.setDirty(a.id,a.value);return true;}if(busy)throw Error('Local workspace change pending');if(a.action==='open'||a.action==='recent'||a.action==='close')return exclusive(async()=>{if(a.action==='close'&&project.state().root?.id!==a.id)throw Error('Project changed');if(!await allowDiscard())return project.state();await afterDialog(e,win,true);let selected;if(a.action==='open'){const result=await dialog.showOpenDialog(win,{title:'Open or create a project folder',properties:['openDirectory','createDirectory']});if(result.canceled||result.filePaths.length!==1)return project.state();selected=result.filePaths[0];}else if(a.action==='recent'){selected=project.state().recents[a.index];if(!selected)throw Error('Recent project unavailable');}await afterDialog(e,win,true);await terminal.closeAll();terminal.clear();await afterDialog(e,win,true);if(a.action==='close'){project.close();return project.state();}return project.open(selected);});
+ ipcMain.handle('zero:project',async(e,input)=>{const a=projectAction.parse(input);if(a.action==='runs'){checkMain(e);if(current().private)throw Error('Unavailable in private tabs');return runs.list();}if(a.action==='workbook'){
+  checkMain(e);const tab=current(),doc=tab.refs.document;
+  const check=()=>{if(current()!==tab||tab.private||tab.refs.document!==doc||layout.snapshot().tool!=='workflows')throw Error('Select Workflows on a regular tab');};
+  check();const data=await require('./workbook.cjs').decode(a.bytes);check();return data;
+ }if(a.action==='process')return processRows(e,a);const general=['state','trust','dirty','profiles'].includes(a.action);checkMain(e,!['state','list','read','dirty','search','search-cancel','profiles','watch'].includes(a.action),!general);if(a.action==='state')return project.state();if(a.action==='profiles'){return {available:process.platform==='linux',profiles:Object.keys(profiles()).filter(p=>['python','node'].includes(p))};}if(a.action==='dirty'){project.setDirty(a.id,a.value);return true;}if(busy)throw Error('Local workspace change pending');if(a.action==='open'||a.action==='recent'||a.action==='close')return exclusive(async()=>{if(a.action==='close'&&project.state().root?.id!==a.id)throw Error('Project changed');if(!await allowDiscard())return project.state();await afterDialog(e,win,true);let selected;if(a.action==='open'){const result=await dialog.showOpenDialog(win,{title:'Open or create a project folder',properties:['openDirectory','createDirectory']});if(result.canceled||result.filePaths.length!==1)return project.state();selected=result.filePaths[0];}else if(a.action==='recent'){selected=project.state().recents[a.index];if(!selected)throw Error('Recent project unavailable');}await afterDialog(e,win,true);await terminal.closeAll();terminal.clear();await afterDialog(e,win,true);if(a.action==='close'){project.close();return project.state();}return project.open(selected);});
  if(a.action==='trust')return exclusive(async()=>{const r=project.assertRoot(a.id);if(a.value){if(!await confirm('Trust local project?','Allow local execution in this project?','Folder: '+r.path+'\nScripts can access the filesystem and network with your OS permissions. Workspace trust is consent, not sandboxing.','Trust project'))return project.state();await afterDialog(e,win);project.assertRoot(a.id);return project.trust(a.id,true);}project.trust(a.id,false);await terminal.closeAll();terminal.clear();return project.state();});
  switch(a.action){case 'list':return project.list(a.id,a.path,a.query);case 'search':return project.search(a.id,a.token,a.query,a.includeDependencies);case 'search-cancel':return project.cancelSearch(a.id,a.token);case 'watch':return project.watch(a.id,a.paths);case 'read':return project.read(a.id,a.path);case 'create':return project.create(a.id,a.path,a.kind);case 'save':return project.save(a.id,a.path,a.text,a.revision);case 'save-as':return project.saveAs(a.id,a.path,a.text);case 'move':return project.move(a.id,a.path,a.to);case 'delete':return exclusive(async()=>{const expected=project.inspect(a.id,a.path);if(!await confirm('Delete project item?','Permanently delete '+a.path+'?','Only empty directories can be deleted. This operation cannot be undone here.','Delete'))return false;await afterDialog(e,win,true);return project.remove(a.id,a.path,expected);});case 'reveal':{const absolute=a.kind==='directory'?project.absoluteDir(a.id,a.path):project.absoluteFile(a.id,a.path);shell.showItemInFolder(absolute);return true;}case 'run':return exclusive(()=>run(a,e,{args:a.args,timeout:a.timeout}));}
  });
- return {external,terminalCount:terminal.count,shutdown:async()=>{await terminal.closeAll();project.close();},hasDirty:()=>project.state().dirty,allowDiscard};
+ return {external,workflowStep:(file,rows,signal)=>processRows(null,rowProcess.request.parse({action:'process',path:file,rows}),signal),terminalCount:terminal.count,shutdown:async()=>{await terminal.closeAll();project.close();},hasDirty:()=>project.state().dirty,allowDiscard};
 }
 module.exports={registerLocal,terminalAction,projectAction};

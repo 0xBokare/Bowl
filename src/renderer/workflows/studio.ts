@@ -14,10 +14,11 @@ export const groups = {
   Control: "wait assert return stop log",
   Elements:
     "locate read scan click fill clear select check uncheck focus scroll open",
-  Data: "set extract",
+  Data: "set extract process delay",
   Logic: "if repeat forEach forMatches while break continue",
 };
 export const labels: Record<string, string> = {
+  process:"Local Python or JavaScript", delay:"Delay",
   extension:"Reviewed extension",
   wait: "Wait for condition",
   assert: "Assert condition",
@@ -77,6 +78,8 @@ export function create(action: string): NodeSpec {
     return: { value: { literal: true } },
     extract: { kind: "table" },
     repeat: { count: 2, steps: body },
+    process:{path:"prepare.py",value:{from:"sample"},as:"processed"},
+    delay:{ms:10000},
     while: { when, count: 2, steps: body },
     forEach: {
       as: "row",

@@ -193,6 +193,21 @@ async function check(){
  assert.deepEqual(processed,[{marks:'70'}]);
  assert.equal((await call('localTerminal',{action:'state'})).output,'');
  console.log('HYBRID_PASS');
+ const integrated=await call('workflowLibrary',{action:'save',id:null,workflow:{...workflow,name:'Reviewed local step',steps:[
+  {action:'process',path:'transform.py',value:{from:'records'},as:'eligible'},
+  {action:'forEach',value:{from:'eligible'},as:'item',count:1,steps:[{action:'assert',when:{left:{from:'item',field:'marks'},op:'eq',right:{literal:'70'}}}]}
+ ]}});
+ const args=JSON.stringify(JSON.stringify({records:JSON.stringify([{marks:'70'},{marks:'38'}])}));
+ const approved=await call('command','workflow prepare '+integrated.id+' '+args);
+ assert(approved.ok,JSON.stringify(approved));assert.match(JSON.stringify(approved.data.steps),/transform.py/);
+ await focus();
+ const completed=await call('command',approved.data.command);
+ assert(completed.ok,JSON.stringify(completed));
+ const log=await call('project',{action:'runs'});
+ assert(log.some(r=>r.kind==='workflow'&&r.state==='completed'));
+ assert(log.some(r=>r.kind==='processor'&&r.state==='completed'));
+ assert(!JSON.stringify(log).includes('marks'));
+ console.log('INTEGRATED_PROCESS_PASS');
  for(const mode of ['visual','hybrid']){
   const address=origin+'/registration/'+mode;
   await focus();

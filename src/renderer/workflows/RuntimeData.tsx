@@ -1,4 +1,4 @@
-import {useRef,useState} from "react";
+import {useMemo,useRef,useState} from "react";
 import {records,prepare} from "./dataset";
 import type {Rules} from "./dataset";
 
@@ -8,13 +8,18 @@ export function RuntimeData({bind}:{bind:(value:string)=>void}){
  const [delimiter,separator]=useState<","|"\t"|";">(",");
  const [message,say]=useState(""),[show,reveal]=useState(false),[path,script]=useState("");
  const [busy,working]=useState(false),[excluded,exclude]=useState<number[]>([]);
+ const [size,resize]=useState(20);
+ const [offset,page]=useState(0);
  const epoch=useRef(0);
  const keys=Object.keys(rows[0]||{});
- function change(next:Rules){bind("");exclude([]);setRules(next);}
+ function change(next:Rules){page(0);bind("");exclude([]);setRules(next);}
  function reset(){bind("");setRows([]);change({});say("");reveal(false);return ++epoch.current;}
- let error="",results:ReturnType<typeof prepare>=[];
- try{if(rows.length)results=prepare(rows,rules);}catch(e){error=e instanceof Error?e.message:"Invalid data";}
- const accepted=results.filter(r=>!r.issues.length&&!excluded.includes(r.index)).map(r=>r.output);
+ const {error,results}=useMemo(()=>{
+  try{return {error:"",results:rows.length?prepare(rows,rules,true):[]};}
+  catch(e){return {error:e instanceof Error?e.message:"Invalid data",results:[]};}
+ },[rows,rules]);
+ const valid=results.filter(r=>!r.issues.length&&!excluded.includes(r.index)).map(r=>r.output);
+ const accepted=valid.slice(offset,offset+size);
  const data=JSON.stringify(accepted);
  const field=(key:"unique"|"required"|"email"|"sort"|"field"|"numeric",label:string)=>
   <label>{label}<select value={rules[key]||""} onChange={e=>change({...rules,[key]:e.target.value})}>
@@ -32,18 +37,19 @@ export function RuntimeData({bind}:{bind:(value:string)=>void}){
  }
  return <details className="runtime-data">
   <summary>Data · import and prepare records</summary>
-  <p>Public test data only. Up to 20 records, 10 columns and 16 KiB. Runtime values are temporary.</p>
+  <p>Public test data only. Up to 10,000 records and 10 columns. One visible XLSX sheet, plain values only. Select at most 20 rows per batch. Runtime values are temporary.</p>
   <fieldset disabled={busy}>
    <label>CSV delimiter<select value={delimiter} onChange={e=>{separator(e.target.value as typeof delimiter);reset();}}>
     <option value=",">Comma</option><option value=";">Semicolon</option><option value={"\t"}>Tab</option>
    </select></label>
-   <input type="file" aria-label="Local CSV or JSON" accept=".csv,.tsv,.json" onChange={async e=>{
+   <input type="file" aria-label="Local CSV or JSON" accept=".csv,.tsv,.json,.xlsx" onChange={async e=>{
     const f=e.target.files?.[0];e.target.value="";const id=reset();if(!f)return;
     try{
-     if(f.size>16384||!/[.](csv|tsv|json)$/i.test(f.name))throw Error("Select CSV, TSV or JSON up to 16 KiB");
-     const next=records(new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()),/\.json$/i.test(f.name),/\.tsv$/i.test(f.name)?"\t":delimiter);
+     if(f.size>2097152||!/[.](csv|tsv|json|xlsx)$/i.test(f.name))throw Error("Select CSV, TSV, XLSX or JSON up to 2 MiB");
+     const bytes=new Uint8Array(await f.arrayBuffer());
+     const next=/\.xlsx$/i.test(f.name)?records(String(await window.zero.project({action:"workbook",bytes})),true,",",true):records(new TextDecoder("utf-8",{fatal:true}).decode(bytes),/\.json$/i.test(f.name),/\.tsv$/i.test(f.name)?"\t":delimiter,true);
      if(epoch.current===id)setRows(next);
-    }catch{if(epoch.current===id)say("Invalid UTF-8 file, shape, size or field name.");}
+    }catch{if(epoch.current===id)say("Check size, public headers and UTF-8 text. For XLSX use Python 3 and one visible sheet without formulas.");}
    }}/>
    {!!rows.length&&<>
     <p>{rows.length} records · {keys.join(", ")}</p>
@@ -62,16 +68,22 @@ export function RuntimeData({bind}:{bind:(value:string)=>void}){
     <input aria-label="Filter records" placeholder="Filter records" maxLength={100} value={rules.search||""} onChange={e=>change({...rules,search:e.target.value})}/>
     <button type="button" onClick={()=>reveal(!show)}>{show?"Mask preview":"Show values"}</button>
     <div style={{maxHeight:180,overflow:"auto"}}>
-     {results.map(r=><label key={r.index}><input type="checkbox" disabled={!!r.issues.length} checked={!r.issues.length&&!excluded.includes(r.index)} onChange={e=>{bind("");exclude(e.target.checked?excluded.filter(n=>n!==r.index):[...excluded,r.index]);}}/>
+     {results.slice(0,100).map(r=><label key={r.index}><input type="checkbox" disabled={!!r.issues.length} checked={!r.issues.length&&!excluded.includes(r.index)} onChange={e=>{page(0);bind("");exclude(e.target.checked?excluded.filter(n=>n!==r.index):[...excluded,r.index]);}}/>
       Row {r.index} · {r.issues.join(", ")||"Valid"} {show&&<code>{JSON.stringify(r.output)}</code>}</label>)}
     </div>
+    {results.length>100&&<p>First 100 source rows shown. Filter for other records.</p>}
+    <label>Batch size<input type="number" min={1} max={20} value={size} onChange={e=>{bind("");page(0);resize(Math.max(1,Math.min(20,Math.trunc(Number(e.target.value))||1)));}}/></label>
+    {show&&<pre>{data}</pre>}
+    <p>{valid.length} valid · {valid.length?offset+1:0}–{offset+accepted.length} selected</p>
+    <button type="button" disabled={!offset} onClick={()=>{bind("");page(offset-size);}}>Previous batch</button>
+    <button type="button" disabled={offset+size>=valid.length} onClick={()=>{bind("");page(offset+size);}}>Next batch</button>
     <p role="alert">{error}</p>
     <details><summary>Process with a local script</summary>
      <p>Open and trust a Project first. Sends selected rows as JSON to a saved script. Review each run.</p>
      <input aria-label="Project script" placeholder="process.py or process.mjs" value={path} onChange={e=>script(e.target.value)}/>
      <button type="button" disabled={!path||!accepted.length} onClick={()=>void processRows()}>Process selected rows</button>
     </details>
-    <button type="button" disabled={!accepted.length||data.length>512} onClick={()=>{reset();bind(data);say("Bound to masked input");}}>Use {accepted.length} rows · {data.length} / 512 characters</button>
+    <button type="button" disabled={!accepted.length||data.length>512} onClick={()=>{bind(data);reveal(false);say("Bound to masked input");}}>Use {accepted.length} rows · {data.length} / 512 characters</button>
     <button type="button" onClick={reset}>Clear rows</button>
    </>}
   </fieldset>

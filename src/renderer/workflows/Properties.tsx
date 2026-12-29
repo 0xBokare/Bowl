@@ -490,6 +490,9 @@ export function Properties({
         />{" "}
         Breakpoint
       </label>
+      {s.action==="process"&&<><Text title="Trusted project script" value={s.path} set={path=>patch({path})}/><p>Runs with your Linux account after separate approval. Pass a row or array of rows.</p></>}
+      {s.action==="delay"&&<NumberBox title="Delay (ms)" value={s.ms} min={100} max={30000} set={ms=>patch({ms})}/>}
+      {s.action==="forEach"&&<label><input type="checkbox" checked={!!s.checkpoint} onChange={e=>patch({checkpoint:e.target.checked})}/>Checkpoint verified rows (single top-level loop ending in Wait or Assert)</label>}
       {"as" in s && (
         <Text
           title={s.steps ? "Loop item" : "Output variable"}
@@ -506,7 +509,7 @@ export function Properties({
       )}
       {s.value && (
         <Binding
-          onlyRef={["fill", "select"].includes(s.action)}
+          onlyRef={["fill", "select", "process"].includes(s.action)}
           value={s.value}
           set={(value) => patch({ value })}
         />

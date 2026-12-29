@@ -10,7 +10,7 @@ function checkTarget(tab,origin,document,allowInitialNavigation,isActive){
  if(!allowInitialNavigation&&currentOrigin(tab)!==origin)throw new CommandError('DENIED','Workflow origin scope changed');
 }
 const integration=require('../../core/extensions/workflow.cjs');
-function createGateway({executor,store,isActive,state,extensionStore,confirmExtension=async()=>false}){
+function createGateway({runs,processRows,reviewResume,executor,store,isActive,state,extensionStore,confirmExtension=async()=>false}){
  function prepare(tab,id,params={}){const input=store.get(id);checkTarget(tab,input.origin,tab.refs.document,input.version===1&&input.steps[0].action==='open',isActive);integration.preflight(extensionStore,input);return workflow.prepare(tab,id,input,Date.now(),params);}
  async function run(tab,id,token,signal){
   const input=store.get(id),p=workflow.consume(tab,id,token,input);
@@ -67,8 +67,18 @@ function createGateway({executor,store,isActive,state,extensionStore,confirmExte
   if([...executor.jobs.values()].some(j=>j!==job&&j.name==='workflow run'))throw new CommandError('BUSY','Another workflow is running');
   const timer=setTimeout(()=>{job.timedOut=true;job.controller.abort();},p.workflow.limits?.ms||workflow.MAX_DURATION);
   tab.workflowScope={origin:p.workflow.origin};job.datasetOwner={producer:'workflow',producerId:id};
+  const finish=runs?.begin(calls?'field':'workflow');
+  let outcome='failed';
   try{const status=await workflow.execute(p,tab,signal,{operationId:job.operationId,timedOut:()=>job.timedOut,
    check:(t,origin,doc,allow)=>checkTarget(t,origin,doc,allow,isActive),
+   batch:async()=>{
+    if(!runs||!reviewResume||tab.protocolReview||tab.workflowClient)throw new CommandError('DENIED','Checkpoints require a local workflow');
+    return runs.checkpoint({id,workflow:p.workflow,inputs:p.inputs},(next,pending)=>reviewResume(next,pending,signal));
+   },
+   processRows:async(path,rows)=>{
+    if(!processRows||tab.protocolReview||tab.workflowClient)throw new CommandError('DENIED','Local workflow required');
+    return processRows(path,rows,signal);
+   },
    extension:async step=>{
     if(tab.protocolReview||tab.workflowClient)throw new CommandError('DENIED','Extension nodes are browser-only');
     return integration.authorize(extensionStore,step,confirmExtension,p.workflow.origin,signal);
@@ -98,7 +108,7 @@ function createGateway({executor,store,isActive,state,extensionStore,confirmExte
     try{return await executor.invoke(tab,op.name,op.args,s,caps);}
     finally{delete tab.fieldCall;job.allowNavigation=false;}
    }
-  });if(status.status!=='completed')throw new CommandError('DENIED','Workflow did not complete');return status;}finally{clearTimeout(timer);job.datasetStage=null;job.datasetOwner=null;tab.workflowScope=null;job.allowNavigation=false;state();}
+  });if(status.status!=='completed')throw new CommandError('DENIED','Workflow did not complete');outcome='completed';return status;}finally{finish?.(job.timedOut?'timeout':signal.aborted?'cancelled':outcome);clearTimeout(timer);job.datasetStage=null;job.datasetOwner=null;tab.workflowScope=null;job.allowNavigation=false;state();}
  }
  function navigationAllowed(tab,url,isMainFrame=true){
   if(!tab.workflowScope||!isMainFrame)return true;
