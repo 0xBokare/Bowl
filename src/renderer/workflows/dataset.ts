@@ -143,3 +143,229 @@ export function prepare(rows: Row[], rules: Rules, bulk=false) {
   if(sort){const collator=new Intl.Collator(undefined,{numeric:true});results.sort((a,b)=>collator.compare(rows[a.index-1][sort],rows[b.index-1][sort]));}
   return results;
 }
+
+export function namedInputs(paths:string[], aliases:string[]){
+  if(paths.length>16)throw Error("Choose up to 16 files");
+  const result:Record<string,string>=Object.create(null);
+  for(const pair of aliases){
+    const m=/^([A-Za-z][A-Za-z0-9_]{0,31})=([1-9][0-9]?)$/.exec(pair);
+    if(!m||Object.hasOwn(result,m[1])||+m[2]>paths.length)
+      throw Error("Use distinct aliases with valid one-based positions");
+    result[m[1]]=paths[+m[2]-1];
+  }
+  return result;
+}
+
+export function readTextRows(text:string,ext:string,delimiter:","|"\t"|";"=","){
+  const kind=ext.toLowerCase().replace(/^.*[.]/,"");
+  if(kind==="json")return records(text,true,",",true);
+  if(kind==="csv"||kind==="tsv")return records(text,false,kind==="tsv"?"\t":delimiter,true);
+  if(kind!=="jsonl"&&kind!=="txt")throw Error("Use CSV, TSV, JSON, JSONL, TXT or XLSX. For other files use a local script.");
+  const lines=text.replace(/^\uFEFF/,"").replace(/(\r\n|\r|\n)$/,"").split(/\r\n?|\n/,10001);
+  if(!text||lines.length>10000)throw Error("Supply 1–10,000 lines");
+  return records(JSON.stringify(lines.map((line,i)=>{
+    if(kind==="txt")return {text:line};
+    try{return JSON.parse(line);}catch{throw Error("Invalid JSON at line "+(i+1));}
+  })),true,",",true);
+}
+
+export function encodeRows(rows:Row[],format:string){
+  if(format==="json")return JSON.stringify(rows)+"\n";
+  if(format==="jsonl")return rows.map(row=>JSON.stringify(row)+"\n").join("");
+  if(format==="txt"){
+    if(rows.some(r=>Object.keys(r).length!==1))throw Error("Select one output column for TXT");
+    return rows.map(r=>Object.values(r)[0]+"\n").join("");
+  }
+  if(format!=="csv"&&format!=="tsv")throw Error("Choose CSV, TSV, JSON, JSONL or TXT");
+  if(!rows.length)return "";
+  const columns=Object.keys(rows[0]),sep=format==="csv"?",":"\t";
+  const quote=(s:string)=>'"'+(/^[\s\uFEFF]*[=+@\-＝＋－＠]/u.test(s)?"'":"")+s.replaceAll('"','""')+'"';
+  return [columns,...rows.map(r=>columns.map(k=>r[k]))].map(line=>line.map(quote).join(sep)+"\r\n").join("");
+}
+
+export const comparisons=["eq","ne","gt","ge","lt","le","contains","starts","ends","empty","present","in","between"];
+export const calculations=["sum","subtract","multiply","divide","percentage","average","min","max","count","round","if","days","combine","split","trim","upper","lower","replace","default"];
+export type Predicate={field:string;op:string;value?:string;high?:string};
+export type Calculation={as:string;op:string;fields:string[];constant?:string;digits?:number;when?:Predicate;yes?:string;no?:string;highIndex?:number};
+export type Recipe={version:1;key?:string;calculate?:Calculation[];filters?:Predicate[];match?:"all"|"any";columns?:string[];sort?:string;descending?:boolean;unique?:string;start?:number;limit?:number;stride?:number;group?:string};
+const scale=1000000n;
+function decimal(raw:string){
+  const s=raw.trim();
+  if(!/^[+-]?\d{1,24}(?:\.\d{1,6})?$/.test(s))throw Error("Expected decimal with up to six fractional digits");
+  const [whole,fraction=""]=s.replace(/^[+-]/,"").split(".");
+  return (s.startsWith("-")?-1n:1n)*(BigInt(whole)*scale+BigInt(fraction.padEnd(6,"0")));
+}
+function rounded(n:bigint,d:bigint,digits:number){
+  if(!d)throw Error("Division by zero");
+  const abs=(v:bigint)=>v<0n?-v:v;
+  const unit=10n**BigInt(digits),v=(abs(n)*unit+abs(d)/2n)/abs(d);
+  const s=(v/unit).toString();
+  if(s.length>24)throw Error("Result exceeds decimal precision");
+  return ((n<0n)!==(d<0n)&&v?"-":"")+s+(digits?"."+(v%unit).toString().padStart(digits,"0"):"");
+}
+function match(row:Row,p:Predicate){
+  const a=row[p.field],b=p.value??"";
+  switch(p.op){
+    case "eq":return a===b;
+    case "ne":return a!==b;
+    case "contains":return a.includes(b);
+    case "starts":return a.startsWith(b);
+    case "ends":return a.endsWith(b);
+    case "empty":return !a.trim();
+    case "present":return !!a.trim();
+    case "in":return b.split(",").includes(a);
+    case "between":return decimal(a)>=decimal(b)&&decimal(a)<=decimal(p.high!);
+    case "gt":return decimal(a)>decimal(b);
+    case "ge":return decimal(a)>=decimal(b);
+    case "lt":return decimal(a)<decimal(b);
+    case "le":return decimal(a)<=decimal(b);
+    default:throw Error("Unknown comparison");
+  }
+}
+function compute(row:Row,c:Calculation){
+  const values=c.fields.map(k=>row[k]),s=values[0],arg=c.constant??"",digits=c.digits??2;
+  switch(c.op){
+    case "if":return match(row,c.when!)?c.yes!:c.no!;
+    case "combine":return values.join(arg);
+    case "split":return s.split(arg)[Number(c.highIndex??0)]??"";
+    case "replace":return s.replaceAll(arg,()=>c.yes??"");
+    case "default":return s.trim()?s:arg;
+    case "trim":return s.trim();
+    case "upper":return s.toUpperCase();
+    case "lower":return s.toLowerCase();
+    case "count":return String(values.filter(v=>v.trim()).length);
+    case "days":{
+      const date=(v:string)=>{
+        if(!/^\d{4}-\d\d-\d\d$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw Error("Expected ISO date");
+        return Date.parse(v);
+      };
+      return String((date(s)-date(values[1]??arg))/86400000);
+    }
+  }
+  if(arg)values.push(arg);
+  const nums=values.map(decimal),[a,b]=nums;
+  switch(c.op){
+    case "subtract":return rounded(a-b,scale,digits);
+    case "multiply":return rounded(a*b,scale*scale,digits);
+    case "divide":return rounded(a,b,digits);
+    case "percentage":return rounded(a*100n,b,digits);
+    case "min":return rounded(nums.reduce((x,y)=>x<y?x:y),scale,digits);
+    case "max":return rounded(nums.reduce((x,y)=>x>y?x:y),scale,digits);
+    case "round":return rounded(a,scale,digits);
+    case "sum":case "average":return rounded(nums.reduce((x,y)=>x+y),scale*BigInt(c.op==="sum"?1:nums.length),digits);
+    default:throw Error("Unknown calculation");
+  }
+}
+
+export function transform(tables:Row[][],plan:Recipe){
+  function check(ok:unknown,reason="Invalid preparation plan"){
+    if(!ok)throw Error(reason);
+  }
+  function shape(x:object,keys:string){
+    check(x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).every(k=>keys.split(" ").includes(k)));
+  }
+  const string=(v:unknown)=>typeof v==="string"&&v.length<=200&&!/[\x00-\x1f]/.test(v);
+  const integer=(n:number,max=10000)=>Number.isInteger(n)&&n>=1&&n<=max;
+  shape(plan,"version key calculate filters match columns sort descending unique start limit stride group");
+  check(plan.version===1&&tables.length>=1&&tables.length<=4&&JSON.stringify(plan).length<=16384);
+  check([plan.start,plan.limit,plan.stride].every(v=>v===undefined||integer(v)));
+  check(plan.descending===undefined||typeof plan.descending==="boolean");
+  check(plan.match===undefined||["all","any"].includes(plan.match));
+  const {key,calculate=[],filters=[]}=plan;
+  check(Array.isArray(calculate)&&calculate.length<=12&&Array.isArray(filters)&&filters.length<=16);
+  const rejected:{source:number;row:number;reason:string}[]=[];
+  const reject=(source:number,row:number,reason:string)=>rejected.push({source:source+1,row:row+1,reason});
+  const names:string[]=[];
+  const indexes=tables.map((table,i)=>{
+    check(table.length&&table.length<=10000,"Supply 1–10,000 rows per source");
+    const headers=Object.keys(table[0]);
+    check(tables.length===1&&!key||key&&headers.includes(key),"Select a shared join key");
+    for(const name of headers){
+      if(i&&name===key)continue;
+      check(!names.includes(name),"Rename overlapping columns before joining");
+      names.push(name);
+    }
+    const map=new Map<string,number>();
+    if(key)for(const [j,row] of table.entries()){
+      const id=row[key].trim();
+      if(id)map.set(id,map.has(id)?-1:j);
+    }
+    return map;
+  });
+  const column=(k:string)=>check(names.includes(k),"Choose an existing column");
+  function predicate(p:Predicate){
+    shape(p,"field op value high");column(p.field);
+    check(comparisons.includes(p.op)&&string(p.value??"")&&string(p.high??""));
+    if(!["empty","present"].includes(p.op))check(string(p.value));
+    if(["gt","ge","lt","le","between"].includes(p.op)){
+      const n=decimal(p.value!);
+      if(p.op==="between")check(string(p.high)&&decimal(p.high!)>=n,"Check range bounds");
+    }
+  }
+  for(const c of calculate){
+    shape(c,"as op fields constant digits when yes no highIndex");
+    check(calculations.includes(c.op)&&Array.isArray(c.fields)&&c.fields.length<=10&&c.fields.length>0);
+    c.fields.forEach(column);
+    check(string(c.as)&&!names.includes(c.as),"Choose a new calculated column name");
+    records(JSON.stringify([{[c.as]:""}]),true);
+    check([c.constant,c.yes,c.no].every(v=>v===undefined||string(v)));
+    check(c.digits===undefined||integer(c.digits+1,7),"Choose 0–6 decimal places");
+    if(["divide","percentage","subtract","multiply","days"].includes(c.op))
+      check(c.fields.length+Number(!!c.constant)===2,"Choose two operands");
+    if(c.op==="if"){check(c.when&&string(c.yes)&&string(c.no));predicate(c.when!);}
+    if(c.op==="split"||c.op==="replace")check(c.constant&&integer((c.highIndex??0)+1,201));
+    names.push(c.as);
+  }
+  filters.forEach(predicate);
+  for(const k of [plan.unique,plan.sort,plan.group])if(k!==undefined)column(k);
+  const columns=plan.columns??names;
+  check(Array.isArray(columns)&&integer(columns.length,10)&&new Set(columns).size===columns.length,"Select 1–10 distinct output columns");
+  columns.forEach(column);
+  const seen=new Set<string>(),accepted:{row:Row;index:number}[]=[];
+  for(const [source,table] of tables.entries())for(const [index,original] of table.entries()){
+    const row={...original};
+    if(key){
+      const id=row[key].trim();
+      if(!id){reject(source,index,"Missing key");continue;}
+      const hits=indexes.map(map=>map.get(id));
+      if(hits.includes(-1)){reject(source,index,"Duplicate join key");continue;}
+      if(hits.includes(undefined)){reject(source,index,"Unmatched key");continue;}
+      if(source)continue;
+      tables.forEach((t,i)=>{if(i)for(const [k,v] of Object.entries(t[hits[i]!]))if(k!==key)row[k]=v;});
+    }
+    if(source)continue;
+    let stage="Filter";
+    try{
+      for(const c of calculate){
+        stage=c.as;
+        row[c.as]=compute(row,c);
+        if(!string(row[c.as]))throw Error("Check output length");
+      }
+      stage="Filter";
+      const tests=filters.map(p=>match(row,p));
+      if(tests.length&&!(plan.match==="any"?tests.some(Boolean):tests.every(Boolean)))throw Error("Filtered");
+      if(plan.unique){
+        const id=row[plan.unique].trim();
+        if(!id||seen.has(id))throw Error(id?"Duplicate":"Missing key");
+        seen.add(id);
+      }
+      accepted.push({row,index});
+    }catch(e){reject(source,index,stage+" · "+(e as Error).message);}
+  }
+  if(plan.sort){
+    const k=plan.sort,compare=new Intl.Collator("en",{numeric:true});
+    accepted.sort((a,b)=>compare.compare(a.row[k],b.row[k])*(plan.descending?-1:1));
+  }
+  const groups=new Map<string,number>();
+  const rows:Row[]=[];
+  const start=(plan.start??1)-1;
+  accepted.forEach(({row,index},i)=>{
+    if(i<start||(i-start)%(plan.stride??1)||rows.length>=(plan.limit??10000)){
+      reject(0,index,"Outside selection");return;
+    }
+    if(plan.group)groups.set(row[plan.group],(groups.get(row[plan.group])??0)+1);
+    rows.push(Object.fromEntries(columns.map(k=>[k,row[k]])));
+  });
+  if(rows.length)records(JSON.stringify(rows),true,",",true);
+  return {rows,rejected,groups:[...groups],columns};
+}

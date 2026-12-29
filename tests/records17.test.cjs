@@ -47,3 +47,37 @@ test('only eligible rows reserve a key and percentages require decimal inputs',(
  assert.throws(()=>prepare(rows,{field:'marks',change:'percent'}),/Unknown field/);
  assert.throws(()=>records('x'.repeat(4194305),false,',',true),/4 MiB/);
 });
+const {namedInputs,readTextRows,transform,encodeRows}=require('../src/renderer/workflows/dataset.ts');
+test('ordered aliases, Unicode lines, explicit formats and protected spreadsheet output',()=>{
+ const files=['marks 1.xlsx','विद्यार्थी.csv'];
+ assert.equal(namedInputs(files,['names=2']).names,files[1]);
+ for(const aliases of [['bad=0'],['same=1','same=2'],['other=3']])assert.throws(()=>namedInputs(files,aliases));
+ assert.deepEqual(readTextRows('नाव\r\nstudent\n','sample.txt'),[{text:'नाव'},{text:'student'}]);
+ const data=readTextRows('{"id":"001"}\n{"id":"=1+2"}\n','test.jsonl');
+ assert.deepEqual(readTextRows(encodeRows(data,'jsonl'),'jsonl'),data);
+ assert.match(encodeRows(data,'tsv'),/'=1/);
+ assert.throws(()=>readTextRows('{}\nBAD','jsonl'),/line 2/);
+ assert.throws(()=>readTextRows('raw','pdf'));
+ assert.throws(()=>readTextRows('a,a\n1,2','csv'));
+});
+test('one-to-one joins preserve exact IDs and reject every ambiguous source row',()=>{
+ const a=readTextRows('id,name\n001,X\n002,Y\n003,Z\n,Missing','csv');
+ const b=readTextRows('id,price\n001,0.10\n002,3\n002,5\n004,9','csv');
+ const r=transform([a,b],{version:1,key:'id',calculate:[{as:'cost',op:'sum',fields:['price'],constant:'0.20'}]});
+ assert.deepEqual(r.rows,[{id:'001',name:'X',price:'0.10',cost:'0.30'}]);
+ assert.equal(r.rejected.length,6);
+ assert.equal(a[0].price,undefined);
+ assert.throws(()=>transform([a,a],{version:1,key:'id'}),/overlapping/);
+});
+test('calculation precision, invalid operands, ranges, groups and unsupported operations',()=>{
+ const a=readTextRows('id,n,d\n0001,2.675,1\n0002,-2.675,1\n0003,2,0\n0004,NaN,2','csv');
+ const recipe={version:1,calculate:[{op:'divide',fields:['n','d'],as:'v'}],columns:['v'],group:'d'};
+ const r=transform([a],recipe);
+ assert.deepEqual(r.rows,[{v:'2.68'},{v:'-2.68'}]);
+ assert.deepEqual(r.groups,[['1',2]]);
+ assert.match(r.rejected[0].reason,/zero/);
+ assert.equal(r.rejected.length,2);
+ assert.equal(transform([a],{...recipe,filters:[{field:'v',op:'between',value:'2',high:'3'}]}).rows.length,1);
+ for(const bad of [{version:2},{columns:['__proto__']},{sort:'missing'},{calculate:[{as:'x',op:'eval',fields:['n']}]},{filters:[{field:'n',op:'regex'}]},{stride:0},{limit:-1}])
+  assert.throws(()=>transform([a],{version:1,...bad}));
+});

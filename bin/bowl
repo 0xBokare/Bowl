@@ -21,6 +21,7 @@ const help=`Bowl · Browse. Script. Automate.
   bowl runs list | runs show UUID | runs cancel UUID | stop
   bowl doctor | --version | --help
   bowl status | tabs list | inspect [fields|links] | find SELECTOR
+  bowl data inspect|validate|preview|filter|transform|export FILE ... [--plan FILE] (offline)
   bowl extract text|tables|links|images [--output FILE.json]
   bowl workflow validate|run SAVED_ID [--data FILE]
   bowl workflow run DESCRIPTOR.json -d FILE
@@ -51,7 +52,7 @@ async function main(){
     withTab&&!/^[1-9]\d{0,8}$/.test(words[2])||withRun&&!/^[a-f0-9-]{36}$/.test(words[2]))throw Error('Check command arguments');
   return render({command,...withTab?{id:Number(words[2])}:withRun?{id:words[2]}:{}},false);
  }
- if(['tabs','inspect','find','extract','workflow','status'].includes(args[0])){
+ if(['data','tabs','inspect','find','extract','workflow','status'].includes(args[0])){
   if(selected)throw Error('Paired commands use the selected socket and instance. Omit --profile.');
   const session=spawn('bowl-session',args,{stdio:'inherit',shell:false});
   session.once('error',()=>{console.error('Install the matching @bowl/sdk CLI');process.exitCode=3;});
