@@ -50,7 +50,7 @@ async function check(){
  await call('automationServer',{action:'enable'});
  async function verify(){
   const pending=await until(async()=> (await call('automationServer',{action:'status'})).pending[0],'pair request');
-  assert.deepEqual(pending.capabilities,['metadata']);assert.equal(pending.target.origin,origin);
+  assert.deepEqual([...pending.capabilities].sort(),['dom','metadata']);assert.equal(pending.target.origin,origin);
   await focus();await call('automationServer',{action:'approve',id:pending.id,allow:true});
   await until(()=>ui('document.querySelector("[aria-label=\\"Script output\\"] pre")?.textContent.includes('+JSON.stringify(expected)+')'),'page title output');
   const result=await until(async()=>{const s=await call('localTerminal',{action:'state'});return !s.running&&s;},'exit');

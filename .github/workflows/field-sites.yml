@@ -65,6 +65,17 @@ jobs:
           export ZERO_EXTENDED_PROFILE=$(mktemp -d /tmp/owl-extended-fixture-XXXXXX)
           trap 'rm -rf "$ZERO_EXTENDED_PROFILE"' EXIT
           xvfb-run -a bash -e -c 'openbox >/tmp/owl-public-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; timeout 380s ./node_modules/.bin/electron tests/browser-extended.cjs --public --compatibility'
+          node - <<'NODE'
+          const assert = require('node:assert/strict');
+          const {results} = require('./test-diagnostics/public-browser-compatibility.json');
+          assert.equal(results.length, 10);
+          assert.equal(new Set(results.map(row => row.requestedOrigin)).size, 10);
+          for (const row of results) {
+            assert.equal(row.status, 'passed', row.requestedOrigin + ' ' + row.reason);
+            assert.equal(row.sandbox, true);
+            assert.equal(row.marker, true);
+          }
+          NODE
   public-cli:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
