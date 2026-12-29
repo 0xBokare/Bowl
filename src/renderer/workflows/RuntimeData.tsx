@@ -1,9 +1,12 @@
+import {ColumnMapping} from "./ColumnMapping";
+import type {ExpectedContext} from "../../shared/contracts";
+import type {Plan} from "./studio";
 import {DataTable} from "./DataTable";
 import {useMemo,useRef,useState} from "react";
 import {records,prepare,readTextRows} from "./dataset";
 import type {Rules} from "./dataset";
 
-export function RuntimeData({bind}:{bind:(value:string)=>void}){
+export function RuntimeData({bind,context,origin,create}:{context:ExpectedContext;origin:string;create:(plan:Plan)=>void;bind:(value:string)=>void}){
  const [rows,setRows]=useState<Record<string,string>[]>([]);
  const [rules,setRules]=useState<Rules>({});
  const [delimiter,separator]=useState<","|"\t"|";">(",");
@@ -99,6 +102,7 @@ export function RuntimeData({bind}:{bind:(value:string)=>void}){
      <input aria-label="Project script" placeholder="process.py or process.mjs" value={path} onChange={e=>{unbind();script(e.target.value);}}/>
      <button type="button" disabled={!path||!batch.length||!!processed} onClick={()=>void processRows()}>Process selected rows</button>
     </details>
+    <ColumnMapping key={context.documentId+offset} rows={accepted} context={context} origin={origin} create={create}/>
     <button type="button" disabled={!accepted.length||data.length>512} onClick={()=>{bind(data);reveal(false);say("Bound to masked input");}}>Use {accepted.length} rows · {data.length} / 512 characters</button>
     <button type="button" onClick={reset}>Clear rows</button>
    </>}

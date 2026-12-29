@@ -30,13 +30,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
-          ref: d3a266281506f407becb58a01102c63246f4d15e
+          ref: d0f5883959880a3f20e37dc71d057c8174888669
           path: sdk
           persist-credentials: false
       - name: Exercise Python and JavaScript through active-tab launches
         run: |
           set -o pipefail
           node --test tests/script-runner.test.cjs
+          node --expose-gc tests/data-performance.cjs
           export BOWL_FIXTURE_PROJECT=$(mktemp -d /tmp/bowl-script-XXXXXXXX)
           export BOWL_TEST_PROFILE=$(mktemp -d)
           python3 -m venv "$BOWL_FIXTURE_PROJECT/.venv"
@@ -53,6 +54,7 @@ jobs:
             ln -s ../node_modules node_modules
             ../.venv/bin/python process.py
             node process.mjs
+            ../.venv/bin/python invoice.py
             node --input-type=module <<'JS'
           import assert from "node:assert/strict";
           import fs from "node:fs";
@@ -66,10 +68,13 @@ jobs:
           )
           node tests/college-history.cjs
           cp sdk/examples/python/active.py sdk/examples/javascript/active.mjs "$BOWL_FIXTURE_PROJECT/"
-          xvfb-run -a bash -e -c 'openbox >/tmp/runner-wm.log 2>&1 & sleep 1; timeout 230s ./node_modules/.bin/electron tests/script-runner-native.cjs' | tee /tmp/runner.log
+          xvfb-run -a bash -e -c 'openbox >/tmp/runner-wm.log 2>&1 & sleep 1; timeout 310s ./node_modules/.bin/electron tests/script-runner-native.cjs' | tee /tmp/runner.log
           grep -qx 'STUDIO_REGISTRATION_PASS visual' /tmp/runner.log
           grep -qx 'STUDIO_REGISTRATION_PASS hybrid' /tmp/runner.log
           grep -qx MIXED_STUDIO_PASS /tmp/runner.log
+          grep -qx INVENTORY_PASS /tmp/runner.log
+          grep -qx "MIXED_REGISTRATION_PASS python" /tmp/runner.log
+          grep -qx "MIXED_REGISTRATION_PASS node" /tmp/runner.log
           grep -qx WORKFLOW_CLI_PASS /tmp/runner.log
           grep -qx VERIFIED_BATCH_PASS /tmp/runner.log
           grep -qx MANAGEMENT_PASS /tmp/runner.log

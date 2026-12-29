@@ -381,7 +381,7 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
  await assert.rejects(call('project',{action:'run',id,data:'../outside.csv',path:'college.py',profile:'python'}));
  await assert.rejects(call('project',{action:'run',id,data,args:['--data','students.csv'],path:'college.py',profile:'python'}));
  dialog.showMessageBox=async(_w,q)=>{
-  if(q.title==='Run saved script?'&&q.detail.includes(dataset)&&
+  if(q.title==='Run saved script?'&&(q.detail.includes(dataset)||q.detail.includes('prepared-')&&q.detail.includes('class.csv'))&&
     (q.message==='Run local script?'||q.message.includes(origin)))return {response:1};
   if(q.title==='Bowl external automation'&&q.detail.includes(origin))return {response:1};
   throw Error('Unexpected college dialog '+q.title);
@@ -396,10 +396,14 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   const grades=path.join(root,'grades.csv');
   assert.equal(fs.readFileSync(grades,'utf8').replaceAll('\r',''),'record,percentage,result\n1,75,Pass\n2,82,Pass\n3,38,Fail\n');
   fs.renameSync(grades,grades+'.'+profile);
-  const url=origin+'/registration/college-'+profile;
+  for(const mixed of [false,true]){
+  const url=origin+'/registration/college-'+profile+'-'+mixed;
   await focus();assert((await call('command','open '+url)).ok);
   const page=await until(()=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL()===url&&v.webContents.getTitle()==='Practice registration')?.webContents,'college form');
-  await focus();await call('project',{...opts,active:true,args:['--submit']});
+  await focus();const prepared=fs.readdirSync(path.join(root,'mixed')).filter(x=>x.startsWith('prepared-')).sort();
+  assert.equal(prepared.length,2);
+  const input=mixed?'mixed/'+prepared[profile==='python'?0:1]+'/class.csv':data;
+  await call('project',{...opts,active:true,data:input,args:['--submit']});
   const request=await until(async()=> (await call('automationServer',{action:'status'})).pending[0],'college approval');
   assert.equal(request.target.origin,origin);
   await focus();const began=Date.now();
@@ -408,11 +412,12 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   assert.deepEqual(await page.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
   for(const i of [1,2]){
    const log=path.join(root,'submission-'+i+'.csv');
-   const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(dataset)).update('\0').update(fs.readFileSync(path.join(root,'form.json'))).digest('hex');
+   const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,input))).update('\0').update(fs.readFileSync(path.join(root,'form.json'))).digest('hex');
    assert.equal(fs.readFileSync(log,'utf8'),'record,status,batch\n'+i+',started,'+hash+'\n'+i+',confirmed,'+hash+'\n');
-   fs.renameSync(log,log+'.'+profile);
+   fs.renameSync(log,log+'.'+profile+(mixed?'.mixed':''));
   }
-  console.log('COLLEGE_PASS',profile);
+  console.log(mixed?'MIXED_REGISTRATION_PASS':'COLLEGE_PASS',profile);
+  }
  }
  const previousDialog=dialog.showMessageBox;
  const inputs=['terms.json','minimum.txt.gz'];
@@ -490,6 +495,32 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
  }
  await focus();await call('automationServer',{action:'disable'});
  console.log('DISCOVERY_EXPORT_PASS');
+ const inventory=http.createServer((_,res)=>{
+  res.setHeader('Content-Type','text/html');
+  res.end(fs.readFileSync(path.join(root,'mixed','table.html')));
+ });
+ await new Promise((resolve,reject)=>inventory.once('error',reject).listen(8767,'127.0.0.1',resolve));
+ try{
+  const target='http://127.0.0.1:8767';
+  await focus();assert((await call('command','open '+target+'/table.html')).ok);
+  await until(()=>w.contentView.children.some(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getTitle()==='Bowl inventory practice'),'inventory page');
+  dialog.showMessageBox=async(_w,q)=>{
+   if(q.title==='Run saved script?'&&q.detail.includes('website.py')&&q.message.includes(target))return {response:1};
+   if(q.title==='Bowl external automation'&&q.detail.includes(target))return {response:1};
+   throw Error('Unexpected inventory dialog '+q.title);
+  };
+  await focus();
+  await call('project',{action:'run',active:true,id,path:'mixed/website.py',profile:'python',interpreter:path.join(root,'.venv/bin/python')});
+  const pairing=await until(async()=>(await call('automationServer',{action:'status'})).pending[0],'inventory pairing');
+  assert.equal(pairing.target.origin,target);
+  await focus();await call('automationServer',{action:'approve',id:pairing.id,allow:true});
+  const state=await until(async()=>{const s=await call('localTerminal',{action:'state'});return !s.running&&s;},'inventory export');
+  assert.equal(state.status,'Exit 0',state.output);
+  const directory=fs.readdirSync(root).find(x=>x.startsWith('inventory-'));
+  assert(directory);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,directory,'restock.json'),'utf8')),{Pen:12});
+  console.log('INVENTORY_PASS');
+ }finally{inventory.close();}
  console.log('CLEANUP_PASS');
  server.close();w.close();
 }

@@ -749,7 +749,13 @@ export function WorkflowPanel({
               {name}
               {types[name] === "array" && (
                 <RuntimeData
-                  key={selected ?? "draft"}
+                  key={JSON.stringify([context.tabId,context.documentId,selected])}
+                  context={context}
+                  origin={origin}
+                  create={mapped=>{
+                    remember();setSelected(null);change(JSON.stringify(mapped,null,2));
+                    setNotice("Review the mapped draft, save and bind a single record before execution.");
+                  }}
                   bind={(v) => setParams((old) => ({ ...old, [name]: v }))}
                 />
               )}

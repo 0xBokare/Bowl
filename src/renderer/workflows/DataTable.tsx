@@ -33,7 +33,7 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
  async function save(data:string,kind:string){
   working(true);
   try{const ok=await window.zero.project({action:"export-data",format:kind,data});say(ok?"Saved a new file":"Export cancelled");}
-  catch{say("Choose a new writable filename with the selected extension. Check free space and the 8 MiB limit.");}
+  catch{say("Choose a new writable filename with the selected extension. Check free space and the 4 MiB limit.");}
   finally{working(false);}
  }
  return <details ref={mounted} className="dataset-grid">
