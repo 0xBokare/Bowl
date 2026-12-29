@@ -61,6 +61,8 @@ function createRunner(changed){
    clearTimeout(deadline);clearTimeout(killTimer);
    opts.signal?.removeEventListener('abort',cancel);
    status=timedOut?'Timed out':failed?'Launch failed':status==='Stopping'?'Stopped':signal?'Interrupted':'Exit '+code;
+   if(!opts.payload&&code&&/ModuleNotFoundError|ERR_MODULE_NOT_FOUND|Cannot find module/.test(stderr))
+    append('\nCheck the selected interpreter and install missing dependencies in your project environment.\n');
    child=null;notify();
    opts.send?.(timedOut?124:status==='Stopped'?130:failed?126:code??1,status,stdout,stderr,{id,elapsedMs:Date.now()-began,truncated});
   });

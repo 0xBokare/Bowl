@@ -123,7 +123,7 @@ function createProject({profileDir,changed=()=>{},invalidated=()=>{}}={}){
     const revision=st.size<=MAX_FILE?readFd(file,true).revision:
      [st.dev,st.ino,st.size,st.mtimeNs,st.ctimeNs].join(':');
     validateDir(fd,r);
-    return {path:path.join(fs.realpathSync(fdPath(fd)),name),revision};
+    return {path:path.join(fs.realpathSync(fdPath(fd)),name),revision,size:Number(st.size)};
    }finally{fs.closeSync(file);}
   });
  }
