@@ -318,6 +318,9 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
  await manage('tabs','close',String(created));
  assert.deepEqual((await manage('tabs','list','--all')).find(t=>t.active),before);
  console.log('MANAGEMENT_PASS');
+ await focus();
+ assert.equal((await call('automationServer',{action:'status'})).enabled,false);
+ await call('automationServer',{action:'enable'});
  await call('layout',{action:'mode',kind:'workspace',mode:'docked'});
  await call('layout',{action:'tool',tool:'project'});
  await focus();
@@ -391,6 +394,7 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   else assert(Array.isArray(result.rows));
  } finally {cli.kill();}
  }
+ await focus();await call('automationServer',{action:'disable'});
  console.log('DISCOVERY_EXPORT_PASS');
  console.log('CLEANUP_PASS');
  server.close();w.close();
