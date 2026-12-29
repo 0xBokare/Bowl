@@ -1,13 +1,14 @@
-# Authorized local testing
-Run the bundled loopback-only fixture, never deploy it publicly:
- 
-    node demo/security-server.cjs
- 
-Open http://127.0.0.1:8000/zero-security-lab.html in Browser. Start network capture first if needed. Use the controlled fixture only (no account, real credentials or payment data). The demo provides absent/present headers, dummy cookies, form attributes, text reflection, required/maxlength, redirect, delay, large response, failed request and duplicate fetch controls. The server rejects non-GET/HEAD methods.
- 
-In Bowl Console:
- 
-    security scope
-    security test <one-use token returned in preview>
- 
-Review exact origin, target and fixed marker values; executing the returned command is explicit confirmation. Normal native interaction approval remains in force (CI's trusted fixture registration is only available to its main-process harness). Scope restricted to http://127.0.0.1:<port>/zero-security-lab.html with no query/fragment, visible normal main-frame tab, watch and recorder stopped. One-use 60-second token bound to document/tab/origin, revoked on navigation/switch/hide/stop. No arbitrary user payloads. Two fixed harmless markers (one Unicode at 64 characters) and a clear operation: three native actions, three scans and three observations, 15-second executor deadline, 150 ms spacing after each observation. No form submit, over-limit test, exploit execution, automatic retries, HTTP replay or external active testing. The lab ends with the field empty. Check observed output text and child count, validity, required/maxLength and valueMissing. No server-side validation tested. Cancel with stop/Ctrl+C; prior effects cannot be undone. Page handlers can cause effects on other sites, so only run this on the bundled controlled fixture; the scope gate is not a network firewall.
+# Browser testing on public sites
+
+Use a disposable profile without accounts or personal information. Run the public checks in the Field scripts across sites workflow. Browser navigation, the Project panel and external Python and Node processes run in sandboxed Electron on Linux. The practice form checks edit public demonstration controls without submitting. Public availability, redirects and changing content can affect results. Inspect each PUBLIC_BROWSER_RESULT status before counting passes.
+
+For a manual check, install the matching SDK wheel and npm tarball in a trusted project, copy tests/public/active.py and active.mjs there and open https://www.python.org/ in Bowl. Enable the local automation service and review each request for metadata. From your Linux terminal in that project run
+
+```sh
+bowl -a -s active.py --interpreter "$PWD/.venv/bin/python"
+bowl -a -s active.mjs
+```
+
+Both should print www.python.org and 80. Repeat on https://playwright.dev/ and verify the changed hostname. The scripts refuse other hosts. They never submit or print page content.
+
+The standalone lab server has been removed. The desktop regression suite keeps its own isolated test inputs to reproduce denial, cancellation, stale references and cleanup. Its lab commands and test permissions are unavailable in ordinary sessions. The public run uses no local HTTP fixture. Browser communication with the SDK still uses a local socket.

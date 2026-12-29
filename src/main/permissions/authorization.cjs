@@ -2,7 +2,7 @@
 const {guard,CommandError}=require('../../core/commands.cjs');
 const classes=['focus','hover','scroll'];
 const sessionClass=verb=>verb.startsWith('scroll ')?'scroll':verb;
-function createAuthorization({dialog,getWindow,isActive,now=Date.now,onChanged=()=>{}}){
+function createAuthorization({dialog,getWindow,isActive,fixtureScopes,now=Date.now,onChanged=()=>{}}){
  // A tab owns at most one short-lived grant. Never retain field values.
  const fields=new WeakMap();
  function fieldGroup(row){
@@ -13,8 +13,7 @@ function createAuthorization({dialog,getWindow,isActive,now=Date.now,onChanged=(
   if(row.tag==='select'&&row.supportedActions?.includes('select'))return 'select';
   return null;
  }
- const fixtureScopes=new Set(),sessions=new WeakMap(),epochs=new WeakMap();
- function authorizeFixture(origin){const u=new URL(origin);if(u.protocol!=='http:'||u.hostname!=='127.0.0.1'||u.origin!==origin)throw Error('Invalid test scope');fixtureScopes.add(origin);}
+ const sessions=new WeakMap(),epochs=new WeakMap();
  const revoke=tab=>{fields.delete(tab);const r=sessions.get(tab);if(r?.timer)clearTimeout(r.timer);sessions.delete(tab);epochs.set(tab,(epochs.get(tab)||0)+1);};
  function scope(tab,frameOrigin,frameId,frameDocument){const origin=new URL(tab.view.webContents.getURL()).origin;return {epoch:epochs.get(tab)||0,tabId:tab.id,document:tab.refs.document,origin,frameOrigin:frameOrigin||origin,frameId:frameId||null,frameDocument:frameDocument||null};}
  const same=(a,b)=>['epoch','tabId','document','origin','frameOrigin','frameId','frameDocument'].every(k=>a[k]===b[k]);
@@ -67,7 +66,7 @@ function createAuthorization({dialog,getWindow,isActive,now=Date.now,onChanged=(
   }
   if(verb==='highlight')return;
   if(current.frameOrigin!==current.origin)throw new CommandError('UNSUPPORTED_FRAME','Cross-origin interaction is unavailable');
-  if(fixtureScopes.has(current.origin))return;
+  if(fixtureScopes?.has(current.origin))return;
   const cls=sessionClass(verb),eligible=!tab.private&&classes.includes(cls)&&!!frameId&&!!frameDocument;
   const record=sessions.get(tab);if(eligible&&valid(tab,record)&&same(record,current)){record.remaining--;return;}
   if(record){revoke(tab);current=scope(tab,frameOrigin,frameId,frameDocument);}
@@ -87,6 +86,6 @@ function createAuthorization({dialog,getWindow,isActive,now=Date.now,onChanged=(
   if(answer.response!==1||!valid())throw new CommandError('DENIED','Batch declined or stale');
   return valid;
  }
- return {authorizeFixture,approve,revoke,status,authorizeBatch};
+ return {approve,revoke,status,authorizeBatch};
 }
 module.exports={createAuthorization};

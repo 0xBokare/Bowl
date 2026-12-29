@@ -5,11 +5,12 @@ import type {ScriptLibraryRequest,ExpectedContext} from '../../shared/contracts'
 const scriptSchema=z.object({version:z.literal(1),name:z.string(),origin:z.string(),source:z.string()});
 const rowSchema=z.object({id:z.string().uuid(),script:scriptSchema});
 type Draft=z.infer<typeof scriptSchema>;type Row=z.infer<typeof rowSchema>;
-const starter:Draft={version:1,name:'Local registration draft',origin:'http://127.0.0.1:8000',source:'await zero.browser.open("http://127.0.0.1:8000/");\nawait zero.page.fill({role:"textbox",name:"Name"}, "Example User");\nawait zero.page.click({role:"button",name:"Submit"});\nawait zero.page.waitForText("Submitted");\n'};
-const suggestions=['zero.browser.open("http://127.0.0.1:8000/")','zero.page.scan()','zero.page.waitVisible({role:"textbox",name:"Name"})','zero.page.fill({role:"textbox",name:"Name"}, "Example User")','zero.page.click({role:"button",name:"Submit"})','zero.page.waitForText("Submitted")','zero.data.extract("table")'];
+import {pageOrigin} from '../workflows/studio';
+const suggestions=['zero.page.scan()','zero.page.waitVisible({role:"textbox",name:"Name"})','zero.page.fill({role:"textbox",name:"Name"}, "Example User")','zero.page.click({role:"button",name:"Submit"})','zero.page.waitForText("Submitted")','zero.data.extract("table")'];
 function highlight(source:string){return source.split(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/[^\n]*|\b(?:await|async|const|let|function|return|if|else|throw|new|true|false|null|zero)\b)/g).map((token,i)=><span key={i} className={token.startsWith('"')||token.startsWith("'")?'script-string':token.startsWith('//')?'muted':/^(await|async|const|let|function|return|if|else|throw|new|true|false|null|zero)$/.test(token)?'script-keyword':''}>{token}</span>);}
 import {FieldEditor} from './FieldEditor';
 export function ScriptPanel({privateTab,context,url}:{privateTab:boolean;context:ExpectedContext;url:string}){
+ const starter:Draft={version:1,name:'Page scan',origin:privateTab?'':pageOrigin(url),source:'await zero.page.scan();'};
  const [fields,toggle]=useState(false);
  const [rows,setRows]=useState<Row[]>([]),[id,setId]=useState<string|null>(null),[draft,setDraft]=useState<Draft>(starter),[query,setQuery]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[deleteConfirm,setDeleteConfirm]=useState(false);
  const editor=useRef<HTMLTextAreaElement>(null);

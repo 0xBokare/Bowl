@@ -1,7 +1,7 @@
 'use strict';
 const {app,BrowserWindow,webContents,nativeImage,clipboard}=require('electron');const assert=require('node:assert/strict');const http=require('node:http');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'zero-test-'));app.setPath('userData',profile);
-const fixture=fs.readFileSync(path.join(__dirname,'../demo/index.html'));const advanced=fs.readFileSync(path.join(__dirname,'../demo/advanced.html'));const frameFixture=fs.readFileSync(path.join(__dirname,'../demo/advanced-frame.html'));const securityLab=fs.readFileSync(path.join(__dirname,'../demo/zero-security-lab.html'));const server=http.createServer((req,res)=>{
+const fixture=fs.readFileSync(path.join(__dirname,'../demo/index.html'));const advanced=fs.readFileSync(path.join(__dirname,'../demo/advanced.html'));const frameFixture=fs.readFileSync(path.join(__dirname,'../demo/advanced-frame.html'));const securityLab=fs.readFileSync(path.join(__dirname,'./lab/zero-security-lab.html'));const server=http.createServer((req,res)=>{
  if(req.url==='/network-redirect'){res.writeHead(302,{Location:'/network-data?secret=fixture-secret-592'});res.end();return;}
  if(req.url?.startsWith('/network-data')){res.writeHead(200,{'Content-Type':'application/json','X-API-Key':'fixture-secret-592','Set-Cookie':'dummy=fixture-secret-592; HttpOnly; SameSite=Lax; Path=/'});res.end('{"fixture":"fixture-secret-592"}');return;}
  if(req.url==='/network-error'){req.socket.destroy();return;}

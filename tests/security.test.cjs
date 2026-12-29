@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const s=require('../src/core/security/analysis.cjs'),local=require('../src/core/security/local-test.cjs');
+const s=require('../src/core/security/analysis.cjs'),local=require('./lab/local-test.cjs');
 const origin='http://127.0.0.1:8000';
 test('header observations distinguish missing evidence, HTTP HSTS and weak configurations',()=>{
  assert.equal(s.analyzeHeaders(origin,null).findings[0].verification,'insufficient-evidence');

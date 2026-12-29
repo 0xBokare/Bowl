@@ -88,7 +88,7 @@
 |---|---|---|---|
 | [src/core/network/capture.cjs](../../src/core/network/capture.cjs) | Bounded redacted CDP capture | network events → records/export | main/security; tests |
 | [src/core/security/analysis.cjs](../../src/core/security/analysis.cjs) | Passive observations and reports | bounded metadata → findings | capture/elements; tests |
-| [src/core/security/local-test.cjs](../../src/core/security/local-test.cjs) | Approved inert local lab checks | one-use scope → fixed markers | executor; desktop |
+| [tests/lab/local-test.cjs](../../tests/lab/local-test.cjs) | Approved inert local lab checks | one-use scope → fixed markers | executor; desktop |
 | [src/core/extensions/manifest.cjs](../../src/core/extensions/manifest.cjs) | Strict declarative package schema | JSON → validated manifest/plan/digest | manager/store; units |
 | [src/core/extensions/catalog.cjs](../../src/core/extensions/catalog.cjs) | Bundled package lookup | reserved ID → package | manager; units |
 | [src/core/extensions/execution.cjs](../../src/core/extensions/execution.cjs) | Scoped passive interpretation | reviewed token/capabilities → owned result | executor/dataset; tests |

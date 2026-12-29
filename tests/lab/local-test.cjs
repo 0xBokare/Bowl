@@ -1,7 +1,7 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
-const {CommandError,guard}=require('../commands.cjs');
-const net=require('../network/capture.cjs'),security=require('./analysis.cjs'),elements=require('../elements.cjs');
+const {CommandError,guard}=require('../../src/core/commands.cjs');
+const net=require('../../src/core/network/capture.cjs'),security=require('../../src/core/security/analysis.cjs'),elements=require('../../src/core/elements.cjs');
 const markers=['ZERO <marker> & "quote"','ZERO Unicode मराठी'.padEnd(64,'x'),''];
 function localScope(tab){
  net.check(tab);

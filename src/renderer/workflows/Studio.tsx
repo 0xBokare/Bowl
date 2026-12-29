@@ -354,7 +354,7 @@ function Canvas({
               value={filter}
               onChange={(e) => search(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && items[0]) add([create(items[0])]);
+                if (e.key === "Enter" && items[0]) add([create(items[0], plan.origin)]);
               }}
             />
             <button onClick={browse}>Browse extensions</button>
@@ -375,7 +375,7 @@ function Canvas({
                         e.dataTransfer.setData("text/plain", a);
                       }}
                       onDragEnd={() => (drag.current = "")}
-                      onClick={() => add([create(a)])}
+                      onClick={() => add([create(a, plan.origin)])}
                     >
                       ＋ {labels[a]}
                     </button>
@@ -455,7 +455,7 @@ function Canvas({
           onDrop={(e) => {
             e.preventDefault();
             if (drag.current.startsWith("+"))
-              add([create(drag.current.slice(1))]);
+              add([create(drag.current.slice(1), plan.origin)]);
             drag.current = "";
           }}
         >
@@ -515,7 +515,7 @@ function Canvas({
                         row.list.splice(
                           row.index + 1,
                           0,
-                          create(from.slice(1)),
+                          create(from.slice(1), plan.origin),
                         );
                         commit(plan);
                       } else if (from) connect(from, id, "after");

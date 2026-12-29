@@ -58,7 +58,10 @@ const workflows=require('./core/workflows.cjs');
 const diagnostics=require('./core/diagnostics/index.cjs');
 const network=require('./core/network/capture.cjs');
 const security=require('./core/security/analysis.cjs');
-const localTest=require('./core/security/local-test.cjs');
+// Only the desktop regression entry point has a lab. None of its files ship.
+const desktopTest=!app.isPackaged&&path.resolve(process.argv[1]||'')===path.resolve(__dirname,'../tests/desktop.cjs');
+const localTest=desktopTest?require('../tests/lab/local-test.cjs'):null;
+const fixtureScopes=desktopTest?require('../tests/lab/permissions.cjs'):undefined;
 const {createExtensionStore}=require('./main/extensions/store.cjs');
 const {registerExtensions}=require('./main/extensions/manager.cjs');
 const {syntaxCheck}=require('./core/script-drafts.cjs');
@@ -164,9 +167,9 @@ async function recoverTarget(t,signal,confirmation){
   return result;
 }
 function tabId(value){if(!/^[1-9]\d*$/.test(value)||!Number.isSafeInteger(Number(value)))throw new CommandError('INVALID_ARGUMENTS','Invalid tab ID');return Number(value);}
-const authorization=createAuthorization({dialog,getWindow:dialogWindow,isActive:id=>id===active,onChanged:state});
-const {authorizeFixture,approve}=authorization;
-module.exports={authorizeFixture};
+const authorization=createAuthorization({fixtureScopes,dialog,getWindow:dialogWindow,isActive:id=>id===active,onChanged:state});
+const {approve}=authorization;
+if(desktopTest)module.exports={authorizeFixture:fixtureScopes.authorizeFixture};
 const registry=new Registry();
 const readOnly=new Set(['help','version','page title','page url','page info','page scan','dom tree','element list','element info','element highlight','wait','tab list']);
 const commandDescriptions={"help":["List commands or inspect a quoted command name","help \"page scan\""],"open":["Navigate to an HTTP(S) URL","open https://example.com"],"page scan":["Create a scoped element snapshot","page scan 100"],"fill":["Fill a supported text field","fill <reference> \"value\""],"click":["Dispatch a trusted native click","click <reference>"],"double-click":["Dispatch a native double click","double-click <reference>"],"clear":["Clear an editable field","clear <reference>"],"check":["Check and verify a checkbox","check <reference>"],"uncheck":["Uncheck and verify a checkbox","uncheck <reference>"],"hover":["Dispatch native pointer movement","hover <reference>"],"focus":["Focus a supported element","focus <reference>"],"wait":["Wait until a scanned element is ready","wait <reference>"],"stop":["Request cancellation; dispatched effects cannot be undone","stop"],"tab new":["Create a persistent tab","tab new"],"tab private":["Create an isolated private session","tab private"],"element highlight":["Highlight a scanned element","element highlight <reference>"],"extract text":["Extract visible page text","extract text"]};
@@ -361,8 +364,8 @@ for(const kind of ['headers','cookies','forms','storage','transport'])cmd('secur
 cmd('security overview',0,0,t=>{network.check(t);const origin=security.origin(t);return {origin,capture:t.network.status(),findings:(t.findings||[]).filter(f=>f.origin===origin).length,warning:'Observations only; begin capture before navigation for document headers.'};},secOpts);
 cmd('security findings',0,0,t=>{network.check(t);return (t.findings||[]).filter(f=>f.origin===security.origin(t));},secOpts);
 cmd('security delete',1,1,(t,[id])=>{network.check(t);const before=t.findings.length;t.findings=t.findings.filter(f=>f.id!==id);return {deleted:before!==t.findings.length};},secOpts);
-cmd('security scope',0,0,t=>localTest.prepare(t),{capabilities:['security.test'],sensitive:true,description:'Review and prepare one-use local lab scope'});
-cmd('security test',1,1,(t,[token],s)=>localTest.execute(t,token,s,executor),{capabilities:['security.test'],sensitive:true,timeout:15000,description:'Execute approved inert local marker checks, never submit'});
+if(localTest)cmd('security scope',0,0,t=>localTest.prepare(t),{capabilities:['security.test'],sensitive:true,description:'Review and prepare one-use local lab scope'});
+if(localTest)cmd('security test',1,1,(t,[token],s)=>localTest.execute(t,token,s,executor),{capabilities:['security.test'],sensitive:true,timeout:15000,description:'Execute approved inert local marker checks, never submit'});
 cmd('security report',1,1,async(t,[format],signal)=>{
  const payload=security.report(t,format,process.versions.chrome||'unknown'),scope=security.origin(t),doc=t.refs.document;
  const selected=await dialog.showSaveDialog(dialogWindow(),{title:'Export reviewed security observations (sanitized, not a certification)',defaultPath:'bowl-security.'+format,buttonLabel:'Export',filters:[{name:format.toUpperCase(),extensions:[format]}]});

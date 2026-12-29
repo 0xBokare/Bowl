@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef } from "react";
-import { blank, decode, problems, templates, type Plan } from "./studio";
+import { pageOrigin, blank, decode, problems, templates, type Plan } from "./studio";
 import { RuntimeData } from "./RuntimeData";
 import { OperationsPanel } from "./OperationsPanel";
 import type { WorkflowStatus } from "../../shared/contracts";
@@ -25,23 +25,8 @@ const rowSchema = z.object({
   }),
 });
 type Row = z.infer<typeof rowSchema>;
-const starter = blank();
-const legacy = {
-  version: 1,
-  name: "Local form test",
-  origin: "http://127.0.0.1:8000",
-  steps: [
-    { action: "open", url: "http://127.0.0.1:8000/" },
-    {
-      action: "fill",
-      target: { role: "textbox", name: "Name" },
-      value: "Example User",
-    },
-    { action: "click", target: { role: "button", name: "Submit" } },
-    { action: "waitText", value: "Submitted" },
-  ],
-};
 export function WorkflowPanel({
+  url,
   privateTab,
   context,
   onPrepare,
@@ -50,6 +35,7 @@ export function WorkflowPanel({
   command,
   onPick,
 }: {
+  url: string;
   status?: WorkflowStatus | null;
   command: (s: string) => void;
   onPick: () => void;
@@ -58,6 +44,9 @@ export function WorkflowPanel({
   onPrepare: (id: string, params: Record<string, string>) => void;
   onRecord: () => void;
 }) {
+  const origin = privateTab ? "" : pageOrigin(url);
+  const starter = {...blank(), origin};
+  const legacy = {version:1,name:"Page links",origin,steps:[{action:"extract",kind:"links"}]};
   const [rows, setRows] = useState<Row[]>([]),
     [selected, setSelected] = useState<string | null>(null),
     [draft, setDraft] = useState(JSON.stringify(starter, null, 2)),
@@ -403,7 +392,7 @@ export function WorkflowPanel({
         and unencrypted. Never include credentials or secret values.
       </p>
       <div className="workflow-actions">
-        <button className="primary" onClick={() => replace(blank())}>
+        <button className="primary" onClick={() => replace(starter)}>
           Blank workflow
         </button>
         <button
@@ -461,7 +450,7 @@ export function WorkflowPanel({
           aria-label="Workflow templates"
           value=""
           onChange={(e) => {
-            if (e.target.value) replace(templates()[Number(e.target.value)]);
+            if (e.target.value) replace({...templates()[Number(e.target.value)],origin});
           }}
         >
           <option value="">Templates…</option>
@@ -589,7 +578,7 @@ export function WorkflowPanel({
                   {
                     version: 2,
                     name: "Reviewed example",
-                    origin: "http://127.0.0.1:8765",
+                    origin,
                     limits: { steps: 30, iterations: 10, ms: 30000 },
                     steps: [
                       {
