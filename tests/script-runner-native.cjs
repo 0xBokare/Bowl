@@ -234,11 +234,24 @@ async function check(){
   await until(()=>ui('!!'+row),mode+' saved roster');
   await ui(row+'.click()');
   await until(()=>ui('!!document.querySelector(".runtime-data")'),mode+' data');
+  const excel=mode==='visual';
   const csv=fs.readFileSync(path.join(root,'students.csv'),'utf8');
+  const data=excel?require('node:child_process').execFileSync('/usr/bin/python3',['-I','-c',`import csv,io,sys,zipfile
+from xml.sax.saxutils import escape
+b=io.BytesIO()
+with zipfile.ZipFile(b,"w",8) as z:
+ z.writestr('xl/workbook.xml','<book xmlns:r="urn:r"><sheets><sheet r:id="a"/></sheets></book>')
+ z.writestr('xl/_rels/workbook.xml.rels','<Relations><Rel Id="a" Target="worksheets/sheet1.xml"/></Relations>')
+ rows=[]
+ for n,row in enumerate(csv.reader(sys.stdin),1):
+  cells=''.join(f'<c r="{col}{n}" t="inlineStr"><is><t>{escape(value)}</t></is></c>' for col,value in zip('ABCDEFGHIJ',row))
+  rows.append(f'<row r="{n}">{cells}</row>')
+ z.writestr('xl/worksheets/sheet1.xml','<worksheet><sheetData>'+''.join(rows)+'</sheetData></worksheet>')
+sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   await ui(`(()=>{
     const d=document.querySelector('.runtime-data');d.open=true;
     const input=d.querySelector('input[type=file]'),files=new DataTransfer();
-    files.items.add(new File([${JSON.stringify(csv)}],'students.csv',{type:'text/csv'}));
+    files.items.add(new File([new Uint8Array(${JSON.stringify([...data])})],'students.${excel?'xlsx':'csv'}'));
     input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));
   })()`);
   await until(()=>ui('document.querySelector(".runtime-data")?.textContent.includes("5 records")'),mode+' import');

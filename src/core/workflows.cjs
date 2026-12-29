@@ -169,7 +169,7 @@ async function execute(p,tab,signal,host){
       scoped();if(e.code==='TIMEOUT')return false;throw e;
      });
     };
-    const run=async (list,path='steps')=>{
+    const run=async (list,path='steps',receipt=null)=>{
      for(const [position,s] of list.entries()){
       const nodePath=path+'.'+position,began=Date.now();state.nodePath=nodePath;
       scoped();
@@ -229,7 +229,7 @@ async function execute(p,tab,signal,host){
          if(++state.iterations>p.workflow.limits.iterations)throw new CommandError('LIMIT','Iteration budget');
          if(items)set(s.as,items[i]);
          batch?.before(i);
-         const result=await run(s.steps,nodePath+".steps");
+         const result=await run(s.steps,nodePath+".steps",s.reviewBatch?s.steps.at(-1).when:null);
          scoped();
          batch?.after(i);
          if(result==='stop')control=result;
@@ -245,6 +245,8 @@ async function execute(p,tab,signal,host){
        case 'locate':set(s.as,await invoke({name:'locator count',args:[JSON.stringify(s.target)],cap:'page.read'}));break;
        default:
         if(s.target){
+         if(receipt&&s.action==='click'&&await condition(receipt))
+          throw new CommandError('ASSERTION_FAILED','Confirmation already visible before submission. Check the last receipt.');
          const [hit]=await invoke({name:'locator find',args:[JSON.stringify(s.target)],cap:'page.read'});
          const args=[hit.id];
          if(s.value){

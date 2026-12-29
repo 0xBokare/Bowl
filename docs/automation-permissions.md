@@ -13,3 +13,9 @@ Grant the requested set or deny. Metadata is the default reference-client capabi
 ## Phase 13.1 semantics
 
 Each issued reference is validated against the live node and semantic identity before action review and again after approval before scrolling/dispatch. Hidden referenced accessible labels and sensitive fields are not issued. Cached find/list can be stale; empty results are not proof of absence. A detached reference errors; exists does not return false. No automatic reference replacement. See [method matrix](../protocol/method-matrix.md).
+
+## Optional local batch review
+
+Individual action review remains the default. A checkpointed local loop with reviewBatch enabled can request one review for up to 12 ordered writes to named top-level fields and ordinary buttons. The dialog displays the actual values. Use public synthetic records. Changed targets, expiry, cancellation, navigation or revocation end the grant. A confirmation already visible before clicking stops the batch. A fresh message is still only a page signal. Reconcile receipts before continuing.
+
+The grant lasts at most 60 seconds. Private tabs and SDK callers cannot use it. Local project processors need separate approval for each invocation. They run as your OS user. Neither imported workflows nor data files confer permission to run them.

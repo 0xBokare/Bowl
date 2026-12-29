@@ -39,10 +39,10 @@ A local Node 24.24.0 comparison used the same five-row students.csv fixture in o
 
 | Area | Remaining qualification or limitation |
 |---|---|
-| Studio and hybrid | Use explicit processing before binding. There is no executable code stored inside a workflow. No general script nodes, XLSX importer or large streaming dataset editor. |
-| CLI | Scoped sessions only. No general tab or profile administration, program imports from a client, headless launch, persistent run catalog or remote control. |
+| Studio and hybrid | Explicit saved project script steps. Plain single-sheet XLSX and delimited or JSON records. Up to 10,000 source rows, with small runtime batches. |
+| CLI | Named profiles and local tab, recording and run commands. Local approval required. No headless or remote administration. |
 | Execution | One local program at a time. A stopped process cannot undo a site submission. Do not assume a process that detached itself is terminated. No automatic restart or safe resubmission guarantee. |
-| Workspace | Existing editor, Inspector, recorder and Operations panels remain. Output is temporary. The example JSONL journals are separate local files. No unified cross-mode run history. |
+| Workspace | Output is temporary. The profile retains the last 200 run summaries. Example JSONL journals are separate files. |
 | Security | Local scripts have host access. Use synthetic data. Existing site and pairing reviews remain. Independent security and accessibility reviews remain open. |
 
 ## Physical acceptance on Kali x64

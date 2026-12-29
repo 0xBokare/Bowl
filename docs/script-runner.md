@@ -105,7 +105,7 @@ Review the target and pairing request. Use a fresh fixture page for each compari
 1. On a fresh fixture, import roster.json in Workflows and review the two-iteration loop. Save it locally. The page looks up known students by roll number. It rejects duplicates and unknown students. The workflow checks the confirmation after each click.
 2. In the records input, expand **Data · import and prepare records**, select students.csv and set Required to name, Check email to email, Duplicate key to roll_number, Minimum field to marks and Minimum value to 40. Confirm that only rows 1 and 2 remain. Bind with **Use 2 rows**.
 3. For the hybrid alternative, leave those rules empty after loading the CSV. In the docked workspace choose **Process with a local script**, enter prepare.py and review **Process selected rows**. Check and bind the two returned rows. The processor reads and writes one JSON object with version 1 and a rows array. It receives no Bowl session ticket. The 30-second limit and JSON validation do not sandbox host code.
-4. Validate, review and run. Compare receipts with the script run. This path uses the fixture roster and has no script delay or persistent row journal. Imported workflows cannot start local scripts.
+4. Validate, review and run. Compare receipts with the script run. The basic roster has no journal. Import alone never starts code.
 
 For external workflow use, replace the placeholder workflowId in registration.json with the UUID of your saved workflow. Set BOWL_SOCKET and BOWL_INSTANCE from Automation settings. Use the hidden prompt for each one-use code. The descriptor specifies input rules and points to an existing plan. It cannot import or execute arbitrary workflow files.
 
@@ -118,4 +118,37 @@ bowl workflow run registration.json -d students.csv
 
 Use bowl doctor to check the executable and display environment. Launch with bowl or bowl open URL. For a packaged development build set BOWL_APPIMAGE to its absolute executable path and keep bin/bowl on PATH. Node 22 is required. Script commands accept --cwd, --interpreter, --timeout (100–300000 ms), --json and arguments after --. The dataset path is passed as --data PATH to your program. Keep paths inside the project. Avoid secrets in arguments. A rejected launch can return 4, a missing browser 3, invalid arguments 2, timeout 124 and interruption 130. Programs can independently return those codes.
 
-The npm companion bowl-session handles status, tabs list, inspect, extract text|links|images|tables and workflow validate|run. Only the approved tab is visible. Redirect sensitive output only to a protected location. Studio accepts UTF-8 CSV, TSV and JSON records with string fields. Maximums are 20 rows, 10 fields, 200 characters per field, 16 KiB per file and 512 serialized characters per bound input. Use Python or Node to process larger local files before binding a small batch. See [workflow inputs](workflow-inputs.md).
+The npm companion bowl-session handles status, scoped tabs list, inspect, extraction and saved workflows. Protect any redirected output. See [workflow inputs](workflow-inputs.md).
+
+## Import a spreadsheet
+
+Choose UTF-8 CSV, TSV, JSON string records or XLSX. Use one visible worksheet with a contiguous header starting at A1. Give each column a unique, public identifier like roll_number. Save dates and leading zeros as text. Bowl reads raw values without Excel formatting. Remove formulas, merged cells, hidden rows and columns and macros. Legacy XLS is unsupported. XLSX needs /usr/bin/python3.
+
+A source can contain 10,000 records within 2 MiB, ten columns and 200 characters per field. XLSX expansion is capped at 16 MiB and the converted JSON at 4 MiB. Filter first, then choose 1–20 rows per batch. Reduce batch size if a serialized runtime input exceeds 512 characters. A local processor exchanges up to 20 records within 16 KiB.
+
+## Run a processor inside a workflow
+
+Open examples/registration as the Project. Import process-roster.json and bind all five sample rows without filtering. Review prepare.py and run on a fresh fixture. The process step passes the records as JSON over stdin and stores the two eligible results as eligible for the following loop. Scripts run with your OS account privileges and receive no automatic SDK ticket. Deny unexpected paths. A delay step accepts 100 to 30,000 milliseconds within the run deadline.
+
+## Review a batch and recover
+
+Import verified-batch.json on a fresh fixture. Bind only the two eligible records from step 2 above. Check both roster numbers, the destination and the named controls before approving the plan and the ordered writes. Expect a ten-second delay after each click. Inspect the receipts. Rerun the same saved ID with identical inputs and confirm continuation. Completed rows should be skipped.
+
+Only a single top-level checkpointed forEach with a final wait or assertion supports this recovery. Bowl stores up to 100 keyed progress records per profile. A changed definition, ID or input starts separate progress. Check the site first. For an interrupted row, confirm a skip only after independently finding its receipt. If uncertain, decline and reconcile manually. A page message cannot prove a database commit.
+
+For the standalone examples, leave the report file in place and run the same command with --resume on the same live page. Check the journal and receipts first. Missing receipts or a changed batch stop recovery. Do not reload the synthetic page during recovery.
+
+## Local Linux commands
+
+Put --profile first on every invocation to keep the practice session separate. Use a lowercase letter followed by up to 31 lowercase letters, digits, underscores or hyphens. Open a normal page before requesting management actions. Review each request in Bowl.
+
+```sh
+bowl --profile practice open http://127.0.0.1:8766/
+bowl profiles list
+bowl --profile practice tabs list --all
+bowl --profile practice workflow list
+bowl --profile practice runs list
+bowl --profile practice -a -s registration.py
+```
+
+Use tabs new, tabs select ID or tabs close ID with a listed tab. Use record start, pause, resume, stop or discard with the record prefix. Use runs show UUID for a run summary. Use runs cancel UUID or stop for a running local script. Workflows retains the latest 200 profile summaries with ID, run type, state, start and duration. Inputs and console output stay out of these summaries. Stopping cannot undo a submission.

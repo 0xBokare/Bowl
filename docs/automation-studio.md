@@ -4,7 +4,7 @@ Open Workflows on a normal tab. Hide the workspace to browse. Use a panel group 
 
 ## Process local records
 
-Use a declared array input and open Data under Runtime parameters. Review duplicates, missing fields and eligibility before binding. Processing with a local script is an explicit, separate action. A saved program cannot start a host interpreter. [Try the registration example](script-runner.md) or [record a draft](action-recorder.md).
+Use a declared array input and open Data under Runtime parameters. Check the filtered rows and batch size. Process records before binding or add a process step with a saved Python or Node file. Both routes require separate host-code review. [Try registration and recovery](script-runner.md) or [record a draft](action-recorder.md).
 
 ## Build a local form routine without code
 
