@@ -36,7 +36,7 @@ jobs:
       - name: Exercise Python and JavaScript through active-tab launches
         run: |
           set -o pipefail
-          node --test tests/script-runner.test.cjs
+          node --test tests/script-runner.test.cjs tests/project-fields.test.cjs
           node --expose-gc tests/data-performance.cjs
           node tests/core-cycles.cjs
           export BOWL_CORE_CAPTURE=1
@@ -76,6 +76,8 @@ jobs:
           grep -qx MIXED_STUDIO_PASS /tmp/runner.log
           grep -qx MAPPED_ROSTER_PASS /tmp/runner.log
           grep -qx OUTCOME_EXPORT_PASS /tmp/runner.log
+          grep -qx PROJECT_INSERT_PASS /tmp/runner.log
+          grep -qx PETS_PROJECT_PASS /tmp/runner.log
           grep -qx INVENTORY_PASS /tmp/runner.log
           grep -qx CATALOG_EXPORT_PASS /tmp/runner.log
           grep -qx "MIXED_REGISTRATION_PASS python" /tmp/runner.log
@@ -95,7 +97,7 @@ jobs:
           grep -qx INTEGRATED_PROCESS_PASS /tmp/runner.log
           grep -qx HYBRID_PASS /tmp/runner.log
           mkdir -p core-video
-          cp /tmp/core-{map,receipts}.png /tmp/core-{visual,python,catalog}.mp4 core-video/
+          cp /tmp/core-{map,receipts}.png /tmp/core-{visual,python,catalog,pets}.mp4 core-video/
           for file in core-video/*.mp4; do ffmpeg -v error -xerror -i "$file" -f null -; done
           test -s core-video/core-visual.mp4
           test -s core-video/core-python.mp4
@@ -103,7 +105,7 @@ jobs:
       - name: Bundle external launcher and synthetic exercises
         run: |
           mkdir -p automation-kit
-          git archive --format=tar HEAD bin/bowl examples/classroom examples/registration examples/college examples/file-reports examples/data-automation docs/data-automation.md docs/data-transformation.md docs/script-runner.md docs/workflow-inputs.md docs/post-alpha-17.md LICENSE > automation-kit/bowl-automation.tar
+          git archive --format=tar HEAD bin/bowl examples/project examples/classroom examples/registration examples/college examples/file-reports examples/data-automation docs/data-automation.md docs/data-transformation.md docs/script-runner.md docs/workflow-inputs.md docs/post-alpha-17.md LICENSE > automation-kit/bowl-automation.tar
           cd automation-kit
           git rev-parse HEAD > BROWSER_REVISION
           sha256sum BROWSER_REVISION bowl-automation.tar > SHA256SUMS

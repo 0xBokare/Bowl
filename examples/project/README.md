@@ -1,0 +1,48 @@
+# Reusable Bowl projects
+
+Open one example directory as the project root. Inspect its files before trusting it. Scripts have your operating system account's file and network permissions. Save all modified tabs before running. Use Output to watch progress or stop a running script. A stop cannot undo a request already sent.
+
+## Build a script from the page
+
+1. On a normal page, dock Toolbox and open Project. Open a folder, review it and trust it. Create main.py or main.mjs. Add helpers and input files using Create or your file manager. Double-click text files to edit them.
+2. Open **Insert page fields** and choose **Find fields**. Filter by name. Click just the action you want. On an empty editor this inserts the SDK connection, origin check and one action. On existing code, put the cursor on an indented blank line with page in scope. In JavaScript use an async function. Undo with Ctrl+Z.
+3. Edit EDIT_ME before running. Inside a loop with a row variable, put name in **Record column** before selecting fill to generate a lookup using row["name"]. Use a different column for each action. Choose a button separately when supported. Inspect generated code, especially before adding a click. Nothing runs when you insert it.
+4. Use **Choose data** to attach up to 16 files as repeated --data arguments. Use imports and normal file APIs for folders and larger collections. Switching editor tabs retains the attachments and arguments per file while Project stays mounted. Choosing new inputs clears arguments. Recheck all settings after changing tools. Binary files need a parser or external editor.
+5. Run File starts a local program. Run on active tab needs the automation server, SDK installation, a valid target and review. Quick Field script remains limited. The Project picker shows supported, unique, visible, enabled, non-sensitive main-document controls. SDK interactions still resolve each locator and may reject it.
+
+## Pets • Python
+
+From pets, create a virtual environment and install the Bowl wheel there. Serve only the practice HTML in a separate terminal.
+
+```sh
+python3 -m http.server 8768 --bind 127.0.0.1 --directory site
+```
+
+Open http://127.0.0.1:8768/ in Bowl. In Project open pets, inspect helpers.py and pets.txt, then open main.py. Choose the .venv interpreter and attach pets.txt. Run File previews ages. Turn on Automation Server in Toolbox preferences. Enter --submit on its own line in Run options. Choose Run on active tab. Watch the page and Output. The equivalent external command from pets is below.
+
+```sh
+bowl -a -s main.py --interpreter "$PWD/.venv/bin/python" -d pets.txt -- --submit
+```
+
+The example is restricted to the two synthetic IDs and the loopback practice page. It calculates completed years as of today and uses March 1 for a leap-day birthday in non-leap years. The script reads each new receipt before writing a confirmed record. Inspect receipt-P01.jsonl and receipt-P02.jsonl. A started-only journal means reconcile manually. Never remove a journal to force a retry. Rehearse again in a fresh copy on a fresh practice page. Different websites require their own fields, rules and receipts.
+
+## Articles • JavaScript
+
+Open articles as the root with Node 22 or later. Edit main.mjs, prepare.mjs and the Markdown files under articles/. Run File with no arguments to preview. The external equivalent is node main.mjs. Choose 1–100 regular UTF-8 .md files with simple, unique, zero-padded filenames, up to 256 KiB each. Put the title on line one and the article below it.
+
+Publication requires an API you control or have permission to use. Adapt authentication, the request and confirmation checks to its documentation. This example sends JSON containing title and body, with the content hash as Idempotency-Key. Only HTTP 200 or 201 with an X-Article-Id header matching the allowed ID format counts as confirmed. No redirects or automatic retries. Confirm the API supports idempotency. A duplicate article can have the same hash. Do not put credentials in arguments or URLs.
+
+For a compatible endpoint, set the **Run File** timeout to 7800 seconds for a two-hour window. Put each of these arguments on a separate line after reviewing the target.
+
+```text
+--publish
+https://your-site.example/articles
+--run
+edition01
+--minutes
+120
+```
+
+Replace the example address. The first post starts immediately. With 100 files there are 72 seconds between planned starts. Requests are sequential, catch-up is bounded to 90% of the interval and the script stops starting requests at the deadline. The local machine and Bowl must stay running. Check edition01.jsonl. A new run name creates a new journal and does not deduplicate across runs.
+
+The three-hour local limit does not extend browser grants. Active-tab runs remain bounded to five minutes with existing operation limits. A website with only a web form needs smaller reviewed batches. No generic response interception, full-page source or screenshot export is provided by these examples.

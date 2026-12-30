@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>Bowl pet practice</title>
+<style>body{font:17px system-ui;margin:4vh auto;color:#192836;max-width:28em;padding:1em}label{display:grid;grid-template-columns:6em 1fr;margin:12px 0}input,button{font:inherit;padding:6px;min-width:0}button{background:#205e58;color:white;border:0;border-radius:4px}li{padding:.2em}</style>
+<h1>Pet registration</h1><p>Practice only · stored in this tab</p>
+<form autocomplete="off">
+<label>Pet ID<input required name="id"></label>
+<label>Pet name<input required name="pet"></label>
+<label>Age<input required name="age" pattern="[0-9]+"></label>
+<label>Animal<input required name="kind"></label>
+<button>Save pet</button>
+</form><ol aria-live="polite"></ol>
+<script>
+const seen=new Set();
+document.forms[0].onsubmit=e=>{
+ e.preventDefault();
+ const form=e.target, id=new FormData(form).get("id");
+ if(!["P01","P02"].includes(id)||seen.has(id))return;
+ seen.add(id);
+ const li=document.createElement("li");
+ li.textContent="Saved ["+id+"]";document.querySelector("ol").append(li);
+ form.reset();
+};
+</script>

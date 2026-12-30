@@ -61,3 +61,7 @@ Maintained by [0xBokare](https://github.com/0xBokare) under the [MIT license](LI
 ### Two-way data automation
 
 See the [product requirements](docs/core-product-requirements.md), [Excel and website walkthroughs](docs/data-automation.md), [file formats and calculations](docs/data-transformation.md) and [Toolbox](docs/toolbox.md). Browser Settings opens in its own tab. For pairing, use Toolbox preferences on a visible site. Internal builds use synthetic examples. Trusted local scripts run with your OS account permissions.
+
+### Reusable automation projects
+
+[Pick individual fields, edit helpers and process files](examples/project/README.md) in the docked Project editor. Try the two-record Python pet form or preview a folder of Markdown articles with Node. Both examples start without submitting anything.

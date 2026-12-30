@@ -17,7 +17,7 @@ async function check(){
  }
  const focus=async()=>{w.focus();w.webContents.focus();await until(()=>w.isFocused()&&w.webContents.isFocused(),'focused main renderer');};
  await until(()=>ui('!!window.zero&&!!document.querySelector("#tabs button")'),'renderer');
- const server=http.createServer((_,res)=>{res.setHeader('Content-Type','text/html');res.end(fs.readFileSync(path.join(__dirname,_.url.startsWith('/registration/')?'../examples/registration/site/index.html':'../examples/classroom/site/index.html')));});
+ const server=http.createServer((_,res)=>{res.setHeader('Content-Type','text/html');res.end(fs.readFileSync(path.join(__dirname,_.url==='/pets'?'../examples/project/pets/site/index.html':_.url.startsWith('/registration/')?'../examples/registration/site/index.html':'../examples/classroom/site/index.html')));});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  await focus();
  const origin='http://127.0.0.1:'+server.address().port;
@@ -28,6 +28,8 @@ async function check(){
  await until(()=>ui('!!document.querySelector(".project-workspace")'),'editor');
  // Only synthetic test files. Keep production IPC, document checks and pairing.
  dialog.showOpenDialog=async(_w,q)=>{assert.match(q.title,/project folder/);return {filePaths:[root],canceled:false};};
+ for(const name of ['pets.txt','main.py','helpers.py'])fs.copyFileSync(path.join(__dirname,'../examples/project/pets',name),path.join(root,name));
+ for(const name of ['field.py','field.mjs'])fs.writeFileSync(path.join(root,name),'');
  const classroom=path.join(__dirname,'../examples/classroom');
  fs.copyFileSync(path.join(classroom,'students.csv'),path.join(root,'students.csv'));
  fs.writeFileSync(path.join(root,'register.py'),fs.readFileSync(path.join(classroom,'register.py'),'utf8').replace('http://127.0.0.1:8765',origin));
@@ -629,6 +631,59 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   await endCatalog();console.log('CATALOG_EXPORT_PASS');
   console.log('INVENTORY_PASS');
  }finally{inventory.close();}
+ await focus();
+ const petsURL=origin+'/pets';
+ assert((await call('command','open '+petsURL)).ok);
+ const petsPage=await until(()=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL()===petsURL&&v.webContents.getTitle()==='Bowl pet practice')?.webContents,'practice form');
+ await call('layout',{action:'mode',kind:'workspace',mode:'docked'});
+ await call('layout',{action:'tool',tool:'project'});
+ const openSource=async name=>{
+  const item='[...document.querySelectorAll(".project-tree [role=treeitem]")].find(b=>b.title==='+JSON.stringify(name)+')';
+  await until(()=>ui('!!'+item),'entry '+name);
+  await ui(item+'.dispatchEvent(new MouseEvent("dblclick",{bubbles:true}))');
+  await until(()=>ui('document.querySelector(".project-editors .cm-content")?.getAttribute("aria-label")==='+JSON.stringify("Code editor "+name)),'editor '+name);
+ };
+ const video=await require('./core-record.cjs')(w,'/tmp','core-pets','Bowl   /   Project   /   Selected fields and a separate Python helper   /   Synthetic data');
+ for(const name of ['field.py','field.mjs']){
+  await openSource(name);
+  await ui('document.querySelector(".project-fields").open=true');
+  await press('Find fields');
+  await until(()=>ui('document.querySelector(".project-fields").textContent.includes("fill · Pet name")'),'project discovery');
+  await sleep(1200);
+  await press('fill · Pet name');
+  await until(()=>ui('document.querySelector(".cm-content").textContent.includes("EDIT_ME")'),'inserted editable code');
+  await sleep(1400);
+  await press('clear · Age');
+  await press('Save');
+  const file=path.join(root,name);
+  await until(()=>fs.readFileSync(file,'utf8').includes('.clear()'),'saved generated code');
+  const code=fs.readFileSync(file,'utf8');
+  assert(code.includes('locator("Pet name")')&&code.includes('locator("Age")')&&!code.includes('locator("Animal")'));
+  assert.equal(await petsPage.executeJavaScript('document.querySelector("[name=pet]").value'),'');
+ }
+ console.log('PROJECT_INSERT_PASS');
+ await openSource('pets.txt');await sleep(1300);
+ await openSource('helpers.py');await sleep(1500);
+ await openSource('main.py');await sleep(1800);
+ dialog.showMessageBox=async(_w,q)=>{
+  if(q.title==='Run saved script?'&&q.detail.includes('main.py')&&q.message.includes(origin))return {response:1};
+  if(q.title==='Bowl external automation'&&q.detail.includes(origin))return {response:1};
+  throw Error('Unexpected practice dialog '+q.title);
+ };
+ await focus();
+ await call('project',{action:'run',active:true,id,path:'main.py',profile:'python',interpreter:path.join(root,'.venv/bin/python'),data:'pets.txt',args:['--port',String(server.address().port),'--submit']});
+ const pairing=await until(async()=>(await call('automationServer',{action:'status'})).pending[0],'pets permission');
+ assert.equal(pairing.target.origin,origin);
+ await focus();await call('automationServer',{action:'approve',id:pairing.id,allow:true});
+ const final=await until(async()=>{const state=await call('localTerminal',{action:'state'});return !state.running&&state;},'pets runner');
+ assert.equal(final.status,'Exit 0',final.output);
+ assert.deepEqual(await petsPage.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Saved [P01]','Saved [P02]']);
+ for(const key of ['P01','P02']){
+  const entries=fs.readFileSync(path.join(root,'receipt-'+key+'.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(entries.map(e=>e.status),['started','confirmed']);assert.equal(entries[1].message,'Saved ['+key+']');
+ }
+ await video();console.log('PETS_PROJECT_PASS');
+
  await focus();await call('automationServer',{action:'disable'});
  assert.equal((await call('automationServer',{action:'status'})).enabled,false);
  console.log('CLEANUP_PASS');

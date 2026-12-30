@@ -26,9 +26,13 @@ function compileFields(source,origin){
  const plan=compile({version:2,name:'Field script',origin,steps,limits:{steps:24,iterations:1,ms:60000}});
  return {plan,calls};
 }
-function control(row){
+function control(row,project=false){
  if(!row||row.frameDepth!==0||row.nameTruncated||!validString(row.name)||!row.visible||!row.enabled||row.sensitive||
     row.protocolRestrictedName||row.readOnly||!Number.isSafeInteger(row.backendNodeId))return [];
+ if(project&&Array.isArray(row.supportedActions)){
+  if(row.tag==="button"&&row.supportedActions.includes("click"))return ["click"];
+  if(row.tag==="textarea"&&row.supportedActions.includes("fill"))return ["fill"];
+ }
  if(row.tag==='input'&&['','text','search'].includes(row.inputType))return ['fill','clear'];
  if(row.tag==='input'&&row.inputType==='checkbox')return ['check','uncheck'];
  return row.tag==='select'&&row.supportedActions?.includes('select')?['select']:[];

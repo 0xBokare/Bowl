@@ -1,0 +1,3 @@
+id|name|dob|kind
+P01|Mango|2021-08-03|Dog
+P02|Pepper|2024-11-12|Cat

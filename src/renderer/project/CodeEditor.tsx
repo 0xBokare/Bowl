@@ -14,7 +14,7 @@ import {shell} from '@codemirror/legacy-modes/mode/shell';
 import type {Extension} from '@codemirror/state';
 function language(file:string):Extension{const ext=file.split('.').pop()?.toLowerCase();switch(ext){case 'py':return python();case 'ts':return javascript({typescript:true});case 'tsx':return javascript({typescript:true,jsx:true});case 'js':case 'mjs':case 'cjs':return javascript();case 'jsx':return javascript({jsx:true});case 'json':return json();case 'html':case 'htm':return html();case 'css':return css();case 'md':return markdown();case 'yaml':case 'yml':return yaml();case 'sh':case 'bash':case 'zsh':case 'fish':return StreamLanguage.define(shell);default:return [];}}
 // Each open buffer owns its snapshot; closing a buffer releases it.
-export type EditorSnapshot={state?:EditorState;scrollTop?:number;scrollLeft?:number};
+export type EditorSnapshot={insert?:(code:string)=>boolean;state?:EditorState;scrollTop?:number;scrollLeft?:number};
 const options=new Compartment(),actions=new Compartment();
 export function CodeEditor({file,value,snapshot,onChange,onSave,fontSize,wrap,theme}:{file:string;value:string;snapshot:EditorSnapshot;onChange:(value:string)=>void;onSave:()=>void;fontSize:number;wrap:boolean;theme:'dark'|'light'}){
  const host=useRef<HTMLDivElement>(null),view=useRef<EditorView|null>(null),callbacks=useRef({onChange,onSave});callbacks.current={onChange,onSave};
@@ -27,8 +27,21 @@ export function CodeEditor({file,value,snapshot,onChange,onSave,fontSize,wrap,th
    ?previous.update({effects:[options.reconfigure(config()),actions.reconfigure(bindings())]}).state
    :EditorState.create({doc:value,extensions:[basicSetup,language(file),syntaxHighlighting(defaultHighlightStyle,{fallback:true}),options.of(config()),EditorView.contentAttributes.of({'aria-label':'Code editor '+file}),actions.of(bindings())]});
   const v=new EditorView({state,parent:host.current});view.current=v;
+  snapshot.insert=code=>{
+   const {doc,selection}=v.state;
+   const line=doc.lineAt(selection.main.head);
+   if(selection.ranges.length!==1||!selection.main.empty||line.text.trim())return false;
+   const from=doc.toString().trim()?line.to:0;
+   const to=doc.toString().trim()?from:doc.length;
+   const starter=code.includes("\n");
+   const split=starter?code.indexOf("\n",code.indexOf("page.locator(")):code.length;
+   const prefix=code.slice(0,split)+"\n"+(starter?"    ":line.text);
+   const insert=prefix+code.slice(split);
+   v.dispatch({changes:{from,to,insert},selection:{anchor:from+prefix.length},scrollIntoView:true,userEvent:"input.insert"});
+   v.focus();return true;
+  };
   const frame=requestAnimationFrame(()=>{if(snapshot.scrollTop!==undefined)v.scrollDOM.scrollTop=snapshot.scrollTop;if(snapshot.scrollLeft!==undefined)v.scrollDOM.scrollLeft=snapshot.scrollLeft;});
-  return()=>{cancelAnimationFrame(frame);snapshot.state=v.state;snapshot.scrollTop=v.scrollDOM.scrollTop;snapshot.scrollLeft=v.scrollDOM.scrollLeft;v.destroy();view.current=null;};
+  return()=>{cancelAnimationFrame(frame);delete snapshot.insert;snapshot.state=v.state;snapshot.scrollTop=v.scrollDOM.scrollTop;snapshot.scrollLeft=v.scrollDOM.scrollLeft;v.destroy();view.current=null;};
  },[file,snapshot]);
  useEffect(()=>{view.current?.dispatch({effects:options.reconfigure(config())});},[fontSize,wrap,theme]);
  useEffect(()=>{const v=view.current;if(v&&v.state.doc.toString()!==value)v.dispatch({changes:{from:0,to:v.state.doc.length,insert:value},annotations:Transaction.addToHistory.of(false)});},[value]);

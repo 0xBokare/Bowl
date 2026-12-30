@@ -160,3 +160,7 @@ Use tabs new, tabs select ID or tabs close ID with a listed tab. Use record star
 ## Multi-file preparation
 
 See [the Excel and website tutorials](data-automation.md) and [the recipe and command reference](data-transformation.md). Project supports adding, replacing, reordering and removing attachments. A named input adds --alias name=1 after the ordered --data arguments. Positions start at one. Only set aliases for programs that accept them. From a terminal use `bowl -a -s process_inputs.py -d marks.csv -- --alias marks=1`. Changes clear manually entered arguments. Check file paths and interpreter again before running.
+
+## Reusable projects
+
+Use [the multi-file walkthrough](../examples/project/README.md) to insert individual fields into Python and JavaScript at the editor cursor. Run File can request up to 10,800 seconds for a reviewed local program. The default and active-tab maximum remain 300 seconds. Local file APIs may read a project folder without putting every file on the attachment list. Save all modified tabs before running.
