@@ -1,0 +1,103 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+const {world,send,call}=require('../../core/elements.cjs');
+const {error}=require('../../core/protocol/schemas.cjs');
+const {safeExport,MAX_EXPORT}=require('../safe-export.cjs');
+
+function files(paths){
+ if(!paths.length||paths.length>8||new Set(paths).size!==paths.length)throw error('INVALID_REQUEST');
+ let bytes=0;
+ return paths.map(p=>{
+  if(!path.isAbsolute(p)||/[\p{C}]/u.test(p))throw error('INVALID_REQUEST');
+  const st=fs.lstatSync(p);
+  if(!st.isFile()||(bytes+=st.size)>32*1024*1024)throw error('PAYLOAD_TOO_LARGE');
+  return [st.dev,st.ino,st.size,st.mtimeMs,st.ctimeMs];
+ });
+}
+function clip(rect){
+ const {x,y,width,height}=rect;
+ if(![x,y,width,height].every(Number.isFinite)||x<0||y<0||width<1||height<1||width>8192||height>16000||width*height>12000000)throw error('PAYLOAD_TOO_LARGE');
+ return {x,y,width,height,scale:1};
+}
+async function perform({method,p,t,scope,row,signal,check,dialog,owner,label,requestDownload}){
+ const doc=scope.documentId;
+ const request=(name,params)=>send(t,doc,signal,name,params);
+ async function allow(message,detail){
+  check();
+  const result=await dialog.showMessageBox(owner,{signal,type:'warning',title:'Bowl document operation',message,
+   detail:['Unverified client: '+label,'Tab '+t.id+' · '+scope.origin,detail].join('\n'),buttons:['Deny','Allow once'],cancelId:0,defaultId:0});
+  check();if(result.response!==1)throw error('USER_DENIED');
+ }
+ if(method==='page.download'){
+  let u;try{u=new URL(p.url);}catch{throw error('INVALID_REQUEST');}
+  if(u.origin!==scope.origin||u.username||u.password||!['http:','https:'].includes(u.protocol)||u.search||u.hash)throw error('TARGET_NOT_AUTHORIZED');
+  await allow('Request this download?',u.href+'\nChoose the destination in Downloads. This request does not verify completion.');
+  check();requestDownload(t,u.href);return {requested:true};
+ }
+ const frame=await world(t,doc,signal);
+ if(method==='page.attach'){
+  const resolve=async()=>{
+   const result=await request('Runtime.callFunctionOn',{executionContextId:frame.contextId,arguments:[{value:p.fieldId}],
+    functionDeclaration:function(id){
+     const nodes=Array.from(document.querySelectorAll('input[type=file]')).filter(e=>e.id===id);
+     const e=nodes[0];
+     if(nodes.length!==1||document.getElementById(id)!==e||e.matches(':disabled')||e.webkitdirectory||e.files.length||
+        !e.checkVisibility({opacityProperty:true,visibilityProperty:true})||e.closest('[inert],[hidden],[aria-hidden=true]'))return null;
+     const r=e.getBoundingClientRect();
+     return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e?e:null;
+    }.toString()});
+   const objectId=result.result?.objectId;
+   if(!objectId)throw error('ELEMENT_NOT_INTERACTABLE');
+   try{
+    const {node}=await request('DOM.describeNode',{objectId});
+    return {backendNodeId:node.backendNodeId,multiple:await call(t,doc,signal,objectId,function(){return this.multiple;})};
+   }finally{await t.contents.debugger.sendCommand('Runtime.releaseObject',{objectId}).catch(()=>{});}
+  };
+  const field=await resolve();
+  const choice=await dialog.showOpenDialog(owner,{title:'Choose files for '+scope.origin+' · #'+p.fieldId,properties:field.multiple?['openFile','multiSelections']:['openFile']});
+  check();if(choice.canceled)throw error('USER_DENIED');
+  const paths=choice.filePaths,identity=files(paths);
+  if(!field.multiple&&paths.length>1)throw error('INVALID_REQUEST');
+  await allow('Share files with this page immediately?', 'Field #'+p.fieldId+'\n'+paths.join('\n')+'\nThe website may upload them as soon as you allow.');
+  if(JSON.stringify(await resolve())!==JSON.stringify(field)||JSON.stringify(files(paths))!==JSON.stringify(identity))throw error('STALE_ELEMENT');
+  await request('DOM.setFileInputFiles',{backendNodeId:field.backendNodeId,files:paths});check();
+  return {count:paths.length};
+ }
+ if((p.format==='element')!==!!row||p.format!=='element'&&p.ref)throw error('INVALID_REQUEST');
+ const ext=p.format==='pdf'?'pdf':'png';
+ const blocked=async()=>{
+  const r=await request('Runtime.callFunctionOn',{executionContextId:frame.contextId,returnByValue:true,
+   functionDeclaration:function(){return !!document.querySelector('iframe,frame,object,embed,webview,input[type=password],input[type=file],input[autocomplete*="cc-" i],input[autocomplete*="password" i],input[autocomplete*="one-time-code" i]');}.toString()});
+  if(r.result?.value!==false)throw error('TARGET_NOT_AUTHORIZED');
+ };
+ await blocked();
+ await allow('Save '+p.format+' evidence?', 'The file may include private information outside the viewport. Review the whole page before saving.');
+ const choice=await dialog.showSaveDialog(owner,{title:'Save reviewed evidence',defaultPath:'bowl-'+(ext==='pdf'?'evidence':p.format)+'.'+ext,filters:[{name:ext,extensions:[ext]}]});
+ check();if(choice.canceled||!choice.filePath)throw error('USER_DENIED');
+ if(path.extname(choice.filePath).toLowerCase()!=='.'+ext)throw error('INVALID_REQUEST');
+ await blocked();
+ const {cssContentSize}=await request('Page.getLayoutMetrics');
+ const bounds=clip(cssContentSize);
+ let data;
+ if(ext==='pdf')data=await t.contents.printToPDF({printBackground:true});
+ else{
+  let area=bounds;
+  if(row){
+   const {object}=await request('DOM.resolveNode',{backendNodeId:row.backendNodeId,executionContextId:frame.contextId});
+   if(!object.objectId)throw error('STALE_ELEMENT');
+   try{
+    const rect=await call(t,doc,signal,object.objectId,function(){
+     if(!this.isConnected||!this.checkVisibility({opacityProperty:true,visibilityProperty:true}))return null;
+     const r=this.getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height};
+    });
+    if(!rect)throw error('STALE_ELEMENT');area=clip(rect);
+   }finally{await t.contents.debugger.sendCommand('Runtime.releaseObject',{objectId:object.objectId}).catch(()=>{});}
+  }
+  const result=await request('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:area});
+  data=Buffer.from(result.data,'base64');
+ }
+ check();await blocked();
+ if(!data.length||data.length>MAX_EXPORT)throw error('PAYLOAD_TOO_LARGE');
+ await safeExport(choice.filePath,data,check);return {saved:true};
+}
+module.exports={perform,clip,files};

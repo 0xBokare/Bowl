@@ -89,10 +89,16 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
      project.absoluteDir(a.id,relative)!==cwd||(relative&&project.inspect(a.id,relative).identity!==identity)||
      inspectInterpreter(exe.path).identity!==exe.identity)throw Error('Script, project or target changed');
   if(a.active&&new URL(tab.contents.getURL()).origin!==target)throw Error('Target changed');
-  const ticket=a.active?automation.issue(opts.timeout??300000):null;
+  let ticket=a.active?automation.issue(opts.timeout??300000):null;
+  const nextStage=async()=>{
+   if(!ticket||current()!==tab||opts.signal?.aborted||isClosing())throw Error('Launch ended');
+   const next=await automation.nextStage(ticket,scope=>confirm('Bowl next document','Pair this script with a new document?',JSON.stringify(script)+'\nTab '+scope.tabId+' · '+scope.origin+' · '+scope.documentId+'\nReview the next client separately.','Continue'));
+   ticket=next;
+   return next;
+  };
   const finish=runs?.begin(opts.payload?'processor':a.profile);
   const send=(code,...rest)=>{if(ticket)automation.finishLaunch?.(ticket);finish?.(code===0?'completed':code===124?'timeout':code===130?'cancelled':'failed');opts.send?.(code,...rest);};
-  try{terminal.start(exe.path,script,cwd,ticket,{...opts,send,args:[...data.flatMap(p=>['--data',p]),...(opts.args||[])]});}
+  try{terminal.start(exe.path,script,cwd,ticket,{...opts,nextStage,send,args:[...data.flatMap(p=>['--data',p]),...(opts.args||[])]});}
   catch(error){if(ticket)automation.finishLaunch?.(ticket);finish?.('failed');throw error;}
   if(!opts.payload)showTerminal();
  }

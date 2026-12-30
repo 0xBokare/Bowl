@@ -6,7 +6,7 @@ const elements=require('../../core/elements.cjs'),extraction=require('../../core
 const {safeURL}=require('../../core.cjs');
 const originOf=t=>{try{const u=new URL(t.contents.getURL());return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password?u.origin:null;}catch{return null;}};
 function safeRow(row){if(!row||row.sensitive||row.protocolRestrictedName||!row.visible)return null;return {ref:row.id,tag:String(row.tag||'').slice(0,32),role:String(row.type||'').slice(0,64),name:String(row.name||'').slice(0,200),visible:!!row.visible,enabled:!!row.enabled,frame:'main',generation:row.scanGeneration};}
-function createAdapter({workflowStore,gateway,tabs,current,isActive,isClosing,executor,dialog,window,state,version}){
+function createAdapter({requestDownload,workflowStore,gateway,tabs,current,isActive,isClosing,executor,dialog,window,state,version}){
  function validate(scope,visible=true){const t=tabs.get(scope.tabId);
   if(!t||t!==scope.tab||isClosing()||t.retiring||t.contents.isDestroyed()||t.contents.isCrashed()||executor.recoveries.has(t.id))throw error('BROWSER_UNAVAILABLE');
   if(t.private)throw error('PRIVATE_TAB_DENIED');
@@ -27,7 +27,7 @@ function createAdapter({workflowStore,gateway,tabs,current,isActive,isClosing,ex
   const check=()=>{guard(signal);scope.authority?.();validate(scope,true);};
   const previousGuard=t.protocolGuard,previousReview=t.protocolReview;
   executor.jobs.set(t.id,job);t.protocolGuard={signal,check};external.addEventListener('abort',cancel,{once:true});if(external.aborted)cancel();
-  const timer=setTimeout(()=>{deadline=true;cancel();},method==='workflow.run'?120000:spec.kind==='navigation'?30000:method==='page.scan'?30000:method.startsWith('wait.')?p.timeoutMs+2000:20000);timer.unref();
+  const timer=setTimeout(()=>{deadline=true;cancel();},method==='workflow.batch'?1800000:method==='workflow.run'?120000:spec.kind==='navigation'?30000:method==='page.scan'?30000:method.startsWith('wait.')?p.timeoutMs+2000:20000);timer.unref();
   try{
    check();state();
    if(method==="dom.support")return {version:1,pageSize:20};
@@ -35,6 +35,37 @@ function createAdapter({workflowStore,gateway,tabs,current,isActive,isClosing,ex
     const {op=method.slice(4),...input}=p;
     try{return await require("../../core/inspection.cjs").inspect(t,op,input,signal,scope);}
     catch(e){check();throw error(e.code==="STALE"?"STALE_ELEMENT":"INVALID_REQUEST");}
+   }
+   if(method==='workflow.batchSupport')return {version:1,maxRows:100};
+   if(method==='workflow.batch'){
+    if(!gateway||!workflowStore)throw error('UNSUPPORTED_METHOD');
+    const plan=require('../../core/workflows.cjs').plan(workflowStore.get(p.workflowId));
+    const step=plan.workflow.steps[0];
+    if(plan.workflow.version!==2||plan.workflow.origin!==scope.origin||!step.receiptKey||
+       !step.reviewBatch||!step.checkpoint||plan.workflow.steps.length!==1)throw error('TARGET_NOT_AUTHORIZED');
+    const params={records:p.records};
+    const approval=gateway.prepare(t,p.workflowId,params);
+    const challenge=t.workflowChallenge;
+    try{
+     const rows=challenge.bound.inputs.records;
+     if(!Array.isArray(rows)||rows.length!==step.count)throw error('INVALID_REQUEST');
+     const answer=await dialog.showMessageBox(window(),{signal,type:'warning',title:'Bowl reviewed records',
+      message:'Run '+approval.workflowName+' for '+label+'?',
+      detail:['Unverified client · '+scope.origin,'Tab '+scope.tabId+' · document '+scope.documentId,
+       rows.length+' records · '+approval.operationCount+' operations maximum · '+approval.deadlineMs+' ms',
+       'Review every page before writing. This consumes the session write quota.',...approval.steps].join('\n'),
+      buttons:['Deny','Review records'],defaultId:0,cancelId:0});
+     check();
+     if(answer.response!==1||t.workflowChallenge!==challenge)throw error('USER_DENIED');
+     job.name='workflow run';t.workflowClient=scope;scope.batchSignal=signal;
+     const result=await gateway.run(t,p.workflowId,approval.command.split(' ').at(-1),signal);
+     check();
+     return {confirmed:result.batch.confirmed,total:result.batch.total,operations:result.operations};
+    }finally{delete scope.batchSignal;delete t.workflowClient;if(t.workflowChallenge===challenge)t.workflowChallenge=null;}
+   }
+   if(['page.attach','page.save','page.download'].includes(method)){
+    const row=method==='page.save'&&p.format==='element'?ref(t,scope,p.ref):null;
+    return await require('./documents.cjs').perform({method,p,t,scope,row,signal,check,dialog,owner:window(),label,requestDownload});
    }
    if(method==='workflow.support')return {version:2,maxOperations:12};
    if(method==='workflow.validate'||method==='workflow.run'){

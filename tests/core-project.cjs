@@ -1,0 +1,73 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,until}){
+ const examples=path.join(__dirname,'../examples/registration');
+ const rows=fs.readFileSync(path.join(examples,'hundred.csv'),'utf8');
+ fs.writeFileSync(path.join(root,'hundred.csv'),rows);
+ const open=async name=>{
+  const url=origin+'/registration/'+name;
+  await focus();assert((await call('command','open '+url)).ok);
+  return until(()=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL()===url&&v.webContents.getTitle()==='Practice registration')?.webContents,'batch target');
+ };
+ let reviews=0;
+ dialog.showMessageBox=async(_,q)=>{
+  if(q.title==='Review receipt batch'&&q.detail.includes(origin)){reviews++;return {response:1};}
+  if(['Run saved script?','Bowl reviewed records','Bowl document operation','Bowl automation navigation','Bowl next document'].includes(q.title)&&
+     (q.detail.includes(origin)||q.message.includes(origin)))return {response:1};
+  throw Error('Unexpected dialog '+q.title);
+ };
+ async function launch(file,args,stages=1){
+  await focus();
+  const child=require('node:child_process').spawn(path.resolve(__dirname,'../bin/bowl'),['-a','-s',file,'--json',...args],{
+   cwd:root,env:{...process.env,BOWL_APPIMAGE:launcher,TEST_ELECTRON:process.execPath,TEST_MAIN:main},stdio:['ignore','pipe','inherit']});
+  let output='',closed=false;child.stdout.on('data',chunk=>output+=chunk);
+  const exited=new Promise(resolve=>child.once('close',code=>{closed=true;resolve(code);}));
+  for(let i=0;i<stages;i++){
+   const approval=await until(async()=>{assert(!closed,output);return (await call('automationServer',{action:'status'})).pending[0];},'project approval '+file);
+   assert.equal(approval.target.origin,origin);await focus();await call('automationServer',{action:'approve',id:approval.id,allow:true});
+  }
+  assert.equal(await exited,0,output);
+ }
+ for(const ext of ['py','mjs']){
+  const file='submit.'+ext,guest=await open(file);
+  const workflow={...require('../examples/registration/hundred.json'),origin,name:'Practice batch '+ext};
+  const saved=await call('workflowLibrary',{action:'save',id:null,workflow});
+  fs.writeFileSync(path.join(root,file),fs.readFileSync(path.join(examples,file),'utf8').replace('http://127.0.0.1:8766',origin));
+  reviews=0;await launch(file,['-d','hundred.csv','--',saved.id]);
+  assert.equal(reviews,10);
+  const receipts=await guest.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent).slice(1)');
+  assert.deepEqual(receipts,rows.trim().split('\n').slice(1).map(line=>'Registered ['+line.split(',')[0]+']'));
+  const log=fs.readFileSync(path.join(root,ext==='py'?'python-batch.jsonl':'node-batch.jsonl'),'utf8');
+  assert.equal(JSON.parse(log.trim().split('\n').at(-1)).confirmed,100);
+  console.log('SDK_HUNDRED_PASS',ext);
+ }
+ const doc=await open('evidence');
+ dialog.showSaveDialog=async(_,q)=>{
+  if(q.title.startsWith('Save download from '))return {filePath:path.join(root,'receipt-download.txt'),canceled:false};
+  assert.equal(q.title,'Save reviewed evidence');return {filePath:path.join(root,q.defaultPath),canceled:false};
+ };
+ dialog.showOpenDialog=async(_,q)=>{
+  assert(q.title.includes(origin)&&q.title.includes('#practice'));return {filePaths:[path.join(root,'hundred.csv')],canceled:false};
+ };
+ fs.writeFileSync(path.join(root,'proof.py'),`
+from bowl_sdk import Browser
+with Browser.current(capabilities=["metadata","discover","extract","interact","navigate"]) as b:
+    p=b.authorized_tab()
+    assert p.save_evidence("pdf")["saved"]
+    assert p.save_evidence("full")["saved"]
+    assert p.save_evidence("element", ref=p.locator("Roster number").one().ref)["saved"]
+    p.navigate("${origin}/registration/stage-two")
+with Browser.next_stage(capabilities=["metadata","discover","interact","navigate"]) as b:
+    p=b.authorized_tab()
+    assert p.title()=="Practice registration"
+    assert p.attach("practice")["count"]==1
+    assert p.download("${origin}/receipt.txt")["requested"]
+`);
+ await launch('proof.py',[],2);
+ assert.equal(fs.readFileSync(path.join(root,'bowl-evidence.pdf')).subarray(0,4).toString(),'%PDF');
+ for(const name of ['full','element'])assert.equal(fs.readFileSync(path.join(root,'bowl-'+name+'.png')).subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+ assert.equal(await doc.executeJavaScript('document.querySelector("#practice").files[0].name'),'hundred.csv');
+ await until(()=>fs.existsSync(path.join(root,'receipt-download.txt')),'reviewed download');
+ assert.equal(fs.readFileSync(path.join(root,'receipt-download.txt'),'utf8'),'sample receipt');
+ console.log('PROJECT_DOCUMENTS_PASS');
+};

@@ -76,7 +76,7 @@ function createAuthorization({dialog,getWindow,isActive,fixtureScopes,now=Date.n
  }
  async function authorizeBatch(tab,calls,signal,width=0){
   const original=scope(tab),expires=now()+(width?1800000:60000);
-  const valid=()=>!signal.aborted&&now()<expires&&!tab.private&&!tab.protocolReview&&!tab.workflowClient&&
+  const valid=()=>!signal.aborted&&now()<expires&&!tab.private&&!tab.protocolReview&&(!tab.workflowClient||width&&tab.workflowClient.batchSignal===signal)&&
    isActive(tab.id)&&tab.isInteractive()&&same(original,scope(tab));
   if(width){
    if(!Number.isInteger(width)||width<2||width>6||!calls.length||calls.length%width||calls.length>width*100||!valid())throw new CommandError('DENIED','Invalid record plan');

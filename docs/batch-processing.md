@@ -19,3 +19,14 @@ Receipt batches accept the exact configured number of records, up to 100 and 32,
 ## Recovery
 
 Keep the same saved workflow, origin, browser profile and exact input. A repeat run requests confirmation before skipping completed rows. A pending row might have been submitted. Reconcile its exact receipt before confirming a skip. Cancel if unsure. There is no automatic retry. Changing the workflow ID, plan, ordering or inputs creates a separate checkpoint and can duplicate submissions. The local practice page forgets receipts on reload. A browser checkpoint cannot restore website data.
+
+## Run the same plan from a project or CLI
+
+Open examples/registration as a trusted Project after reviewing it. Install the kit wheel in its .venv or install the JS tarball into the project. Turn on Automation Server. Open the practice page, save hundred.json in Workflows and copy its ID. For GUI use submit.py or submit.mjs, attach hundred.csv, put the saved workflow ID alone in Arguments, choose a 600 second timeout and Run on active tab. Check the data and approve the exact action pages. From the same trusted project directory the CLI equivalents are below. Choose one for a fresh practice run.
+
+```sh
+bowl -a -s submit.py --timeout 600000 -d hundred.csv -- "$WORKFLOW_ID"
+bowl -a -s submit.mjs --timeout 600000 -d hundred.csv -- "$WORKFLOW_ID"
+```
+
+Use the matching development SDK. The scripts validate synthetic scores, then save summary lines in python-batch.jsonl or node-batch.jsonl. A started line without completion requires reconciliation. Use the same saved plan and unchanged input for recovery. Changing JSON order, workflow ID or field values may create a new checkpoint. A new ID does not prevent a duplicate at the destination. Only use a fresh practice page for independent demonstrations.

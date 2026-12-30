@@ -70,9 +70,9 @@ function createGateway({authorizeBatch,runs,processRows,reviewResume,executor,st
   const finish=runs?.begin(calls?'field':'workflow');
   let outcome='failed',batchWrite;
   try{const status=await workflow.execute(p,tab,signal,{operationId:job.operationId,timedOut:()=>job.timedOut,
-   check:(t,origin,doc,allow)=>checkTarget(t,origin,doc,allow,isActive),
+   check:(t,origin,doc,allow)=>{t.workflowClient?.authority?.();checkTarget(t,origin,doc,allow,isActive);},
    batch:async(step,items)=>{
-    if(!runs||!reviewResume||tab.protocolReview||tab.workflowClient)throw new CommandError('DENIED','Checkpoints require a local workflow');
+    if(!runs||!reviewResume||tab.protocolReview||tab.workflowClient&&(!step.receiptKey||tab.workflowClient.batchSignal!==signal))throw new CommandError('DENIED','Checkpoints require a local workflow');
     const saved=await runs.checkpoint({id,workflow:p.workflow,inputs:p.inputs},(next,pending)=>reviewResume(next,pending,signal));
     if(step.reviewBatch)batchWrite=await require('./batch.cjs').review(tab,step,items,saved.start,signal,authorizeBatch);
     return saved;

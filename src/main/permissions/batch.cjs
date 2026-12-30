@@ -11,7 +11,7 @@ function permitted(row,verb){
 }
 async function review(tab,step,items,start,signal,authorize,lookup=resolve){
  const writes=step.steps.filter(s=>s.action==='fill'||s.action==='click');
- if(tab.private||tab.protocolReview||tab.workflowClient||!authorize||!writes.length||
+ if(tab.private||tab.protocolReview||tab.workflowClient&&(!step.receiptKey||tab.workflowClient.batchSignal!==signal)||!authorize||!writes.length||
     (items.length-start)*writes.length>(step.receiptKey?600:12)||start>items.length)deny();
  if(step.receiptKey){
   if(writes.length<2||writes.length>6||items.length>100||!step.reviewBatch||!step.checkpoint)deny();

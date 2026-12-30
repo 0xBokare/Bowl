@@ -37,9 +37,11 @@ function createRunner(changed){
   if(child)throw Error('Stop the running script first');
   const env=hostEnvironment();
   delete env.BOWL_RUN;
+  delete env.BOWL_STAGES;
+  if(ticket&&opts.nextStage)env.BOWL_STAGES='1';
   if(ticket)env.BOWL_RUN='1';
   env.PYTHONUNBUFFERED='1';
-  const proc=spawn(exe,[script,...(opts.args||[])],{cwd,env,shell:false,detached:true,stdio:[opts.payload?'pipe':'ignore','pipe','pipe',ticket?'pipe':'ignore']});
+  const proc=spawn(exe,[script,...(opts.args||[])],{cwd,env,shell:false,detached:true,stdio:[opts.payload?'pipe':'ignore','pipe','pipe',ticket?'pipe':'ignore',ticket&&opts.nextStage?'pipe':'ignore']});
   if(opts.payload){
    proc.stdin.on('error',()=>{});
    proc.stdin.end(opts.payload);
@@ -66,6 +68,21 @@ function createRunner(changed){
    child=null;notify();
    opts.send?.(timedOut?124:status==='Stopped'?130:failed?126:code??1,status,stdout,stderr,{id,elapsedMs:Date.now()-began,truncated});
   });
+  if(ticket&&opts.nextStage){
+   const pipe=proc.stdio[4];let waiting=false,remaining=9;
+   pipe.on('error',()=>{});
+   proc.once('exit',()=>pipe.destroy());
+   pipe.on('data',async chunk=>{
+    if(waiting||chunk.toString()!=='next\n'||remaining--<=0||child!==proc||status!=='Running'){pipe.destroy();return;}
+    waiting=true;
+    try{
+     const next=await opts.nextStage();
+     if(child!==proc||status!=='Running')throw Error();
+     pipe.write(JSON.stringify(next)+'\n');
+    }catch{pipe.end('{}\n');}
+    finally{waiting=false;}
+   });
+  }
   if(ticket){
    proc.stdio[3].on('error',()=>{});
    proc.stdio[3].end(JSON.stringify(ticket));

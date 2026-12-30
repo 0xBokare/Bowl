@@ -17,7 +17,10 @@ async function check(){
  }
  const focus=async()=>{w.focus();w.webContents.focus();await until(()=>w.isFocused()&&w.webContents.isFocused(),'focused main renderer');};
  await until(()=>ui('!!window.zero&&!!document.querySelector("#tabs button")'),'renderer');
- const server=http.createServer((_,res)=>{res.setHeader('Content-Type','text/html');res.end(fs.readFileSync(path.join(__dirname,_.url==='/pets'?'../examples/project/pets/site/index.html':_.url.startsWith('/registration/')?'../examples/registration/site/index.html':'../examples/classroom/site/index.html')));});
+ const server=http.createServer((_,res)=>{
+  if(_.url==='/receipt.txt'){res.setHeader('Content-Type','text/plain');res.setHeader('Content-Disposition','attachment; filename="receipt.txt"');return res.end('sample receipt');}
+  if(_.url==='/registration/stage-two'){res.setHeader('Content-Type','text/html');return res.end('<title>Practice registration</title><input type="file" id="practice">');}
+  res.setHeader('Content-Type','text/html');res.end(fs.readFileSync(path.join(__dirname,_.url==='/pets'?'../examples/project/pets/site/index.html':_.url.startsWith('/registration/')?'../examples/registration/site/index.html':'../examples/classroom/site/index.html')));});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  await focus();
  const origin='http://127.0.0.1:'+server.address().port;
@@ -772,6 +775,7 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
  assert.equal(statuses.filter(r=>r.type==='Fetch'&&r.status===200).length,2);
  assert(!JSON.stringify(statuses).includes('private'));
  assert((await call('command','network stop')).ok);console.log('PROJECT_EVIDENCE_PASS');
+ await require('./core-project.cjs')({root,origin,launcher,main:__filename,call,dialog,w,focus,until});
 
  await focus();await call('automationServer',{action:'disable'});
  assert.equal((await call('automationServer',{action:'status'})).enabled,false);
