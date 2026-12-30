@@ -29,13 +29,14 @@ if(!args.publish){
     for(let i=offset;i<articles.length;i++){
       const item=articles[i];
       const due=Math.max(start+(i-offset)*period,previous+0.9*period);
-      console.log("Remaining",articles.length-i,"• next slot in",Math.ceil(Math.max(0,due-performance.now())/1000),"s • estimated last slot",new Date(Date.now()+Math.max(0,due-performance.now())+(articles.length-i-1)*period).toISOString());
+      if((i-offset)%10===0)console.log("Remaining",articles.length-i,"• next slot in",Math.ceil(Math.max(0,due-performance.now())/1000),"s • estimated last slot",new Date(Date.now()+Math.max(0,due-performance.now())+(articles.length-i-1)*period).toISOString());
       while(performance.now()<due)await wait(Math.ceil(due-performance.now()));
       if(performance.now()-start>=duration*60000)throw Error("Window expired. Check the journal.");
       const key={file:item.file,hash:item.hash};
       record({...key,state:"started"});
       console.log(i+1,"/",articles.length,item.file,"sending");
       previous=performance.now();
+      if(previous-start>=duration*60000)throw Error("Window expired during journal sync. Reconcile before resuming.");
       const response=await fetch(target,{
         method:"POST",redirect:"error",signal:AbortSignal.timeout(15000),
         headers:{"Content-Type":"application/json","Idempotency-Key":item.hash},

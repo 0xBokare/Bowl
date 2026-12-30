@@ -69,5 +69,28 @@ with Browser.next_stage(capabilities=["metadata","discover","interact","navigate
  assert.equal(await doc.executeJavaScript('document.querySelector("#practice").files[0].name'),'hundred.csv');
  await until(()=>fs.existsSync(path.join(root,'receipt-download.txt')),'reviewed download');
  assert.equal(fs.readFileSync(path.join(root,'receipt-download.txt'),'utf8'),'sample receipt');
+ console.log('PROJECT_DOCUMENTS_PASS py');
+ const js=await open('js-evidence');
+ fs.writeFileSync(path.join(root,'proof.mjs'),`
+import {Browser} from '@bowl/sdk';
+import assert from 'node:assert/strict';
+const b=await Browser.current(['metadata','discover','extract','navigate']);
+try {
+ const p=b.authorizedTab();
+ const row=await p.locator('Roster number').one();
+ assert.equal((await p.saveEvidence('element',row.ref)).saved,true);
+ await p.navigate('${origin}/registration/stage-two');
+} finally {await b.disconnect();}
+const next=await Browser.nextStage(['metadata','discover','interact']);
+try {
+ const page=next.authorizedTab();
+ assert.equal(await page.title(),'Practice registration');
+ assert.equal((await page.attach('practice')).count,1);
+} finally {await next.disconnect();}
+`);
+ fs.unlinkSync(path.join(root,'bowl-element.png'));
+ await launch('proof.mjs',[],2);
+ assert.equal(fs.readFileSync(path.join(root,'bowl-element.png')).subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+ assert.equal(await js.executeJavaScript('document.querySelector("#practice").files[0].name'),'hundred.csv');
  console.log('PROJECT_DOCUMENTS_PASS');
 };

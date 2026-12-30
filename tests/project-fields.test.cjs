@@ -51,11 +51,20 @@ test('100 Markdown files preview offline, send to a synthetic API and stop on un
  await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>server.close());
  const url='http://127.0.0.1:'+server.address().port;
  assert.match((await run()).stdout,/72 seconds per slot/);assert.equal(got.size,0);
- const args=['--publish',url+'/ok','--run','batch','--minutes','0.25'];
+ // Budget for filesystem sync and scheduler contention across parallel suites.
+ const args=['--publish',url+'/ok','--run','batch','--minutes','0.5'];
  await run(...args);assert.equal(got.size,100);
  const read=file=>fs.readFileSync(path.join(folder,file+'.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
+ const journal=read('batch');
+ assert.equal(journal.length,200);
+ const starts=journal.filter(x=>x.state==='started').map(x=>Date.parse(x.at));
+ assert.equal(starts.length,100);
+ assert.ok(starts[99]-starts[0]>=99*300*0.9,'must space posts');
  assert.equal(read('batch').filter(x=>x.state==='confirmed'&&x.status===201).length,100);
  await assert.rejects(run(...args));
+ assert.match((await run(...args,'--resume')).stdout,/Skipping 100 confirmed articles/);
+ assert.deepEqual(read('batch'),journal);
+ await assert.rejects(run('--publish',url+'/ok','--run','expired','--minutes','0.000000001'),/Window expired/);
  await assert.rejects(run('--publish',url+'/missing','--run','uncertain','--minutes','0.25'));
  assert.deepEqual(read('uncertain').map(x=>x.state),['started','unresolved']);
 });
