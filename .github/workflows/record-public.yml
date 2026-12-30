@@ -3,6 +3,7 @@ on:
   push:
     branches: [phase-17/automation-first]
     paths:
+      - 'tests/core-terminal.sh'
       - 'tests/workspace-demo.cjs'
       - 'tests/record-public.cjs'
       - '.github/workflows/record-public.yml'
@@ -38,7 +39,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
-          ref: af789c84abdfd193ca910d3bb3641208f9346b19
+          ref: 741972daca60c174e5a180238936a21abffb5b4d
           path: sdk
           persist-credentials: false
       - name: Capture a disposable Linux session
@@ -65,6 +66,11 @@ jobs:
             xvfb-run -a -s '-screen 0 1700x1100x24' bash -e -c 'openbox >/tmp/wm.log 2>&1 & sleep 1; timeout 160s ./node_modules/.bin/electron tests/public-cli.cjs' | tee /tmp/steps.log
             test "$(grep -c ^PUBLIC_CLI_PASS /tmp/steps.log)" = 2
             mv /tmp/scripts.mp4 /tmp/video/scripts.mp4
+            cp -r examples/data-automation "$BOWL_FIXTURE_PROJECT/mixed"
+            ln -s ../node_modules "$BOWL_FIXTURE_PROJECT/mixed/node_modules"
+            "$BOWL_FIXTURE_PROJECT/.venv/bin/pip" install -r examples/data-automation/requirements.txt
+            (cd "$BOWL_FIXTURE_PROJECT/mixed" && ../.venv/bin/python fixtures.py)
+            xvfb-run -a -s '-screen 0 1440x800x24' timeout 60s bash tests/core-terminal.sh "$PWD/tests/core-terminal.sh"
           fi
           ffmpeg -v error -xerror -i "/tmp/video/$SCENE.mp4" -f null -
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

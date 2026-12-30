@@ -257,6 +257,18 @@ async function check(){
      const b='[...document.querySelectorAll(".workflow-workspace button")].find(b=>!b.disabled&&b.textContent.trim().startsWith('+JSON.stringify(label)+'))';
      await until(()=>ui('!!'+b),'map '+label);await focus();await ui(b+'.click()');
     };
+    if(process.env.BOWL_CORE_CAPTURE==='1'){
+     await ui('document.querySelector(".dataset-grid input[type=file]")?.scrollIntoView({block:"center"})');
+     await sleep(1800);
+     for(const heading of ['Calculated columns','Filters and conditions']){
+      await ui(`(()=>{const el=[...document.querySelectorAll('.dataset-grid summary')].find(s=>s.textContent===${JSON.stringify(heading)});el.parentElement.open=true;el.scrollIntoView({block:'start'});})()`);
+      await sleep(2200);
+      await ui(`[...document.querySelectorAll('.dataset-grid summary')].find(s=>s.textContent===${JSON.stringify(heading)}).parentElement.open=false`);
+     }
+     await gridButton('Preview values');
+     await ui('document.querySelector(".dataset-grid table")?.scrollIntoView({block:"center"})');
+     await sleep(2000);
+    }
     await gridButton('Use prepared output');
     await until(()=>ui('!!document.querySelector(".column-mapping")'),'mapper');
     await ui('document.querySelector(".column-mapping").open=true');
@@ -290,6 +302,8 @@ async function check(){
     await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active)?.workflowStatus?.status==="completed")'),'mapped completion');
     assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
     assert.equal(batchReviews,1);
+    await guest.executeJavaScript('document.getElementById("receipts").scrollIntoView({block:"center"})');
+    await sleep(1800);
     fs.writeFileSync('/tmp/core-receipts.png',(await guest.capturePage()).toPNG());
     await focus();await call('layout',{action:'mode',kind:'workspace',mode:'docked'});
     await call('layout',{action:'tool',tool:'datasets'});
@@ -315,6 +329,7 @@ async function check(){
       assert.deepEqual(JSON.parse(fs.readFileSync(dest,'utf8')).map(r=>r.roll_number),count?['101','102']:[]);
      }
     }finally{dialog.showSaveDialog=original;}
+    await sleep(1600);
     await selectOutcome('Unique receipt identifier','student_id');
     await until(()=>ui('document.querySelector(".outcome-review").textContent.includes("Export unresolved (2)")'),'reset classification');
     console.log('OUTCOME_EXPORT_PASS');
