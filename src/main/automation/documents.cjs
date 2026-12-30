@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
-const {world,send,call}=require('../../core/elements.cjs');
+const {world,send,call,inspect,assertSemanticIdentity}=require('../../core/elements.cjs');
 const {error}=require('../../core/protocol/schemas.cjs');
 const {safeExport,MAX_EXPORT}=require('../safe-export.cjs');
 
@@ -50,7 +50,7 @@ async function perform({method,p,t,scope,row,signal,check,dialog,owner,label,req
    if(!objectId)throw error('ELEMENT_NOT_INTERACTABLE');
    try{
     const {node}=await request('DOM.describeNode',{objectId});
-    return {backendNodeId:node.backendNodeId,multiple:await call(t,doc,signal,objectId,function(){return this.multiple;})};
+    return {backendNodeId:node.backendNodeId,multiple:await call(t,doc,signal,objectId,function(){return this.multiple;}.toString())};
    }finally{await t.contents.debugger.sendCommand('Runtime.releaseObject',{objectId}).catch(()=>{});}
   };
   const field=await resolve();
@@ -67,7 +67,18 @@ async function perform({method,p,t,scope,row,signal,check,dialog,owner,label,req
  const ext=p.format==='pdf'?'pdf':'png';
  const blocked=async()=>{
   const r=await request('Runtime.callFunctionOn',{executionContextId:frame.contextId,returnByValue:true,
-   functionDeclaration:function(){return !!document.querySelector('iframe,frame,object,embed,webview,input[type=password],input[type=file],input[autocomplete*="cc-" i],input[autocomplete*="password" i],input[autocomplete*="one-time-code" i]');}.toString()});
+   functionDeclaration:function(){
+    const roots=[document];let budget=50000;
+    while(roots.length){
+     const root=roots.pop();
+     const walker=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT);
+     for(let e=walker.nextNode();e;e=walker.nextNode()){
+      if(--budget<0||e.matches('iframe,frame,object,embed,webview,input[type=password],input[type=file],input[autocomplete*="cc-" i],input[autocomplete*="password" i],input[autocomplete*="one-time-code" i]'))return true;
+      if(e.shadowRoot)roots.push(e.shadowRoot);
+     }
+    }
+    return false;
+   }.toString()});
   if(r.result?.value!==false)throw error('TARGET_NOT_AUTHORIZED');
  };
  await blocked();
@@ -86,10 +97,14 @@ async function perform({method,p,t,scope,row,signal,check,dialog,owner,label,req
    const {object}=await request('DOM.resolveNode',{backendNodeId:row.backendNodeId,executionContextId:frame.contextId});
    if(!object.objectId)throw error('STALE_ELEMENT');
    try{
+    const meta=await call(t,doc,signal,object.objectId,inspect,[false]);
+    if(!meta.connected||!meta.visible||meta.sensitive||meta.protocolRestrictedName)throw error('STALE_ELEMENT');
+    const ax=await request('Accessibility.getPartialAXTree',{backendNodeId:row.backendNodeId,fetchRelatives:false});
+    assertSemanticIdentity(row,ax.nodes[0],meta.tag);
     const rect=await call(t,doc,signal,object.objectId,function(){
      if(!this.isConnected||!this.checkVisibility({opacityProperty:true,visibilityProperty:true}))return null;
      const r=this.getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height};
-    });
+    }.toString());
     if(!rect)throw error('STALE_ELEMENT');area=clip(rect);
    }finally{await t.contents.debugger.sendCommand('Runtime.releaseObject',{objectId:object.objectId}).catch(()=>{});}
   }
