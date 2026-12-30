@@ -233,10 +233,10 @@ export function encodeRows(rows:Row[],format:string){
 }
 
 export const comparisons=["eq","ne","gt","ge","lt","le","contains","starts","ends","empty","present","in","between"];
-export const calculations=["sum","subtract","multiply","divide","percentage","average","min","max","count","round","if","days","combine","split","trim","upper","lower","replace","default"];
+export const calculations=["sum","abs","subtract","multiply","divide","percentage","average","min","max","count","round","if","days","combine","split","trim","upper","lower","replace","default"];
 export type Predicate={field:string;op:string;value?:string;high?:string};
 export type Calculation={as:string;op:string;fields:string[];constant?:string;digits?:number;when?:Predicate;yes?:string;no?:string;highIndex?:number};
-export type Recipe={version:1;key?:string;calculate?:Calculation[];filters?:Predicate[];match?:"all"|"any";columns?:string[];sort?:string;descending?:boolean;unique?:string;start?:number;limit?:number;stride?:number;group?:string};
+export type Recipe={version:1;key?:string;join?:"inner"|"left";groups?:{match:"any"|"all";filters:Predicate[]}[];calculate?:Calculation[];filters?:Predicate[];match?:"all"|"any";columns?:string[];sort?:string;descending?:boolean;unique?:string;start?:number;limit?:number;stride?:number;group?:string};
 const scale=1000000n;
 function decimal(raw:string){
   const s=raw.trim();
@@ -294,6 +294,7 @@ function compute(row:Row,c:Calculation){
     case "percentage":return rounded(a*100n,b,digits);
     case "min":return rounded(nums.reduce((x,y)=>x<y?x:y),scale,digits);
     case "max":return rounded(nums.reduce((x,y)=>x>y?x:y),scale,digits);
+    case "abs":return rounded(a<0n?-a:a,scale,digits);
     case "round":return rounded(a,scale,digits);
     case "sum":case "average":return rounded(nums.reduce((x,y)=>x+y),scale*BigInt(c.op==="sum"?1:nums.length),digits);
     default:throw Error("Unknown calculation");
@@ -309,7 +310,7 @@ export function transform(tables:Row[][],plan:Recipe){
   }
   const string=(v:unknown)=>typeof v==="string"&&v.length<=200&&!/[\x00-\x1f]/.test(v);
   const integer=(n:number,max=10000)=>Number.isInteger(n)&&n>=1&&n<=max;
-  shape(plan,"version key calculate filters match columns sort descending unique start limit stride group");
+  shape(plan,"version key join groups calculate filters match columns sort descending unique start limit stride group");
   check(plan.version===1&&tables.length>=1&&tables.length<=4&&JSON.stringify(plan).length<=16384);
   check([plan.start,plan.limit,plan.stride].every(v=>v===undefined||integer(v)));
   check(plan.descending===undefined||typeof plan.descending==="boolean");
@@ -318,6 +319,7 @@ export function transform(tables:Row[][],plan:Recipe){
   if(key!==undefined)check(string(key)&&key.length>0,"Select a shared join key");
   check(plan.columns!==null);
   check(Array.isArray(calculate)&&calculate.length<=12&&Array.isArray(filters)&&filters.length<=16);
+  check(plan.join===undefined||!!key&&tables.length>1&&["inner","left"].includes(plan.join));
   const rejected:{source:number;row:number;reason:string}[]=[];
   const reject=(source:number,row:number,reason:string)=>rejected.push({source:source+1,row:row+1,reason});
   const names:string[]=[];
@@ -358,9 +360,9 @@ export function transform(tables:Row[][],plan:Recipe){
     check(c.digits===undefined||(Number.isInteger(c.digits)&&integer(c.digits+1,7)),"Choose 0–6 decimal places");
     if(["divide","percentage","subtract","multiply","days"].includes(c.op))
       check(c.fields.length+Number(!!c.constant)===2,"Choose two operands");
-    if(["round","trim","upper","lower","replace","split","default","if"].includes(c.op))
+    if(["round","abs","trim","upper","lower","replace","split","default","if"].includes(c.op))
       check(c.fields.length===1,"Choose one column for this operation");
-    if(["round","trim","upper","lower","count","if"].includes(c.op))
+    if(["round","abs","trim","upper","lower","count","if"].includes(c.op))
       check(!c.constant,"Remove the unused constant");
     if(c.constant&&c.op==="days")isoDay(c.constant);
     if(c.constant&&["sum","average","min","max","divide","percentage","multiply","subtract"].includes(c.op))decimal(c.constant);
@@ -373,6 +375,14 @@ export function transform(tables:Row[][],plan:Recipe){
     names.push(c.as);
   }
   filters.forEach(predicate);
+  const groupsOfFilters=plan.groups===undefined?[]:plan.groups;
+  check(Array.isArray(groupsOfFilters)&&groupsOfFilters.length<=8);
+  let total=filters.length;
+  for(const g of groupsOfFilters){
+    shape(g,"match filters");
+    check(["all","any"].includes(g.match)&&Array.isArray(g.filters)&&g.filters.length&&(total+=g.filters.length)<=32);
+    g.filters.forEach(predicate);
+  }
   for(const k of [plan.unique,plan.sort,plan.group])if(k!==undefined)column(k);
   const columns=plan.columns??names;
   check(Array.isArray(columns)&&integer(columns.length,10)&&new Set(columns).size===columns.length,"Select 1–10 distinct output columns");
@@ -385,9 +395,9 @@ export function transform(tables:Row[][],plan:Recipe){
       if(!id){reject(source,index,"Missing key");continue;}
       const hits=indexes.map(map=>map.get(id));
       if(hits.includes(-1)){reject(source,index,"Duplicate join key");continue;}
-      if(hits.includes(undefined)){reject(source,index,"Unmatched key");continue;}
+      if(hits.includes(undefined)&&(plan.join!=="left"||hits[0]===undefined)){reject(source,index,"Unmatched key");continue;}
       if(source)continue;
-      tables.forEach((t,i)=>{if(i)for(const [k,v] of Object.entries(t[hits[i]!]))if(k!==key)row[k]=v;});
+      tables.forEach((t,i)=>{if(i)for(const [k,v] of Object.entries(hits[i]===undefined?Object.fromEntries(Object.keys(t[0]).map(k=>[k,""])):t[hits[i]!]))if(k!==key)row[k]=v;});
     }
     if(source)continue;
     let stage="Filter";
@@ -399,6 +409,10 @@ export function transform(tables:Row[][],plan:Recipe){
       }
       stage="Filter";
       const tests=filters.map(p=>match(row,p));
+      for(const group of groupsOfFilters){
+        const matches=group.filters.map(p=>match(row,p));
+        tests.push(group.match==="all"?matches.every(Boolean):matches.some(Boolean));
+      }
       if(tests.length&&!(plan.match==="any"?tests.some(Boolean):tests.every(Boolean)))throw Error("Filtered");
       if(plan.unique){
         const id=row[plan.unique].trim();

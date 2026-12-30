@@ -79,8 +79,48 @@ def parse(data):
         return result
 
 
+def write_book(raw):
+    from xml.sax.saxutils import escape
+    require(len(raw) <= 4194304)
+    rows = json.loads(raw)
+    require(isinstance(rows, list) and 1 <= len(rows) <= 10000)
+    keys = list(rows[0])
+    require(1 <= len(keys) <= 10)
+    ns = "http://schemas.openxmlformats.org/"
+    doc = ns + "officeDocument/2006/relationships"
+    main = ns + "spreadsheetml/2006/main"
+    def relation(kind, target):
+        return f'<Relationships xmlns="{ns}package/2006/relationships"><Relationship Id="rId1" Type="{doc}/{kind}" Target="{target}"/></Relationships>'
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", f'<Types xmlns="{ns}package/2006/content-types">'
+                   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                   '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+                   '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>')
+        z.writestr("_rels/.rels", relation("officeDocument", "xl/workbook.xml"))
+        z.writestr("xl/workbook.xml", f'<workbook xmlns="{main}" xmlns:r="{doc}"><sheets><sheet name="Results" sheetId="1" r:id="rId1"/></sheets></workbook>')
+        z.writestr("xl/_rels/workbook.xml.rels", relation("worksheet", "worksheets/sheet1.xml"))
+        with z.open("xl/worksheets/sheet1.xml", "w") as sheet:
+            sheet.write(f'<worksheet xmlns="{main}"><sheetData>'.encode())
+            for n, row in enumerate([dict(zip(keys, keys)), *rows], 1):
+                require(isinstance(row, dict) and row.keys() == rows[0].keys())
+                cells = []
+                for j, key in enumerate(keys):
+                    v = row[key]
+                    require(isinstance(v, str) and len(v) <= 200 and not re.search(r"[\x00-\x1f]", v))
+                    cells.append(f'<c r="{chr(65+j)}{n}" t="inlineStr"><is><t xml:space="preserve">{escape(v)}</t></is></c>')
+                sheet.write((f'<row r="{n}">' + ''.join(cells) + '</row>').encode())
+            sheet.write(b'</sheetData></worksheet>')
+    result = buf.getvalue()
+    require(json.loads(parse(result)) == rows)
+    return result
+
+
 if __name__ == "__main__":
     try:
-        sys.stdout.buffer.write(parse(sys.stdin.buffer.read((2 << 20) + 1)))
+        if sys.argv[1:] == ["write"]:
+            sys.stdout.buffer.write(write_book(sys.stdin.buffer.read(4194305)))
+        else:
+            sys.stdout.buffer.write(parse(sys.stdin.buffer.read((2 << 20) + 1)))
     except Exception:
         sys.exit("Use a single visible worksheet with plain values and unique public headers")

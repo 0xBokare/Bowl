@@ -110,3 +110,19 @@ test('direct SDK tables cannot skip parser checks through projection',()=>{
   assert.throws(()=>transform([table],{version:1,columns:['id']}));
  }
 });
+test('left joins preserve unmatched IDs and reject duplicate secondary keys with grouped filters',()=>{
+ const a=[{id:'001',x:'-2.675'},{id:'1',x:'5'},{id:'2',x:'4'}],b=[{id:'001',name:'सई'},{id:'2',name:'a'},{id:'2',name:'b'}];
+ const plan={version:1,key:'id',join:'left',calculate:[{as:'y',op:'abs',fields:['x']}],groups:[{match:'any',filters:[{field:'name',op:'empty'},{field:'y',op:'lt',value:'3'}]}]};
+ const result=transform([a,b],plan);
+ assert.deepEqual(result.rows.map(r=>[r.id,r.name,r.y]),[['001','सई','2.68'],['1','','5.00']]);
+ assert.equal(result.rejected.length,3);
+ assert.throws(()=>transform([a,b],{...plan,groups:[{match:'any',filters:[]}]}));
+ assert.throws(()=>transform([a,b],{...plan,calculate:[{as:'z',op:'abs',fields:['z']}]}));
+});
+test('plain XLSX output preserves Unicode and literal formulas and rejects malformed records',async()=>{
+ const io=require('../src/main/local/workbook.cjs');
+ const values=[{id:'000123',name:'सई & <a>',value:'=1+1'},{id:'90071992547409931234',name:' परीक्षण ',value:'-3.2'}];
+ const file=await io.decode(Buffer.from(JSON.stringify(values)),true);
+ assert.deepEqual(JSON.parse(await io.decode(file)),values);
+ await assert.rejects(io.decode(Buffer.from('[{"token":"x"}]'),true));
+});

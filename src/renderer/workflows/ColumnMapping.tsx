@@ -11,6 +11,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
  const [targets,list]=useState<Target[]>([]),[links,map]=useState<string[]>([]);
  const [message,say]=useState(""),[busy,wait]=useState(false),[preview,show]=useState(false);
  const columns=Object.keys(rows[0]??{});
+ const fits=rows.length>0&&rows.length<=20&&JSON.stringify(rows).length<=512;
  const valid=targets.some((_,i)=>links[i])&&targets.every((_,i)=>!links[i]||
   columns.includes(links[i])&&rows.every(row=>row[links[i]]?.trim()));
  async function scan(){
@@ -30,7 +31,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
  }
  async function stage(){
   const draft={...blank(),name:"Mapped record",origin,inputs:["records"],inputTypes:{records:"array"},
-   steps:[{action:"forEach",value:{from:"records"},as:"row",count:1,
+   steps:[{action:"forEach",value:{from:"records"},as:"row",count:rows.length,
    steps:targets.flatMap((target,i)=>links[i]?[{action:target.action,target:{name:target.name},value:{from:"row",field:links[i]}}]:[])}]};
   wait(true);
   try{
@@ -40,8 +41,8 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
   }catch{say("Check the field names, operation budget and document. Draft unchanged.");}
   finally{wait(false);}
  }
- return <details className="column-mapping" ref={mounted}><summary>Map one record to form fields</summary>
-  <p>Creates a new unsaved workflow. Save the current draft first. Rebind the record after creating the mapping. No submit step is added.</p>
+ return <details className="column-mapping" ref={mounted}><summary>Map records to form fields</summary>
+  <p>Creates a new unsaved workflow. Save the current draft first. Rebind the reviewed records after creating the mapping. No submit step is added.</p>
   <button type="button" disabled={busy} onClick={()=>void scan()}>Refresh form fields</button>
   {columns.map(k=><span key={k} draggable onDragStart={e=>e.dataTransfer.setData("text/plain",k)}> {k} </span>)}
   {targets.map(({name,action},i)=><label key={name} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();assign(i,e.dataTransfer.getData("text/plain"));}}>
@@ -52,7 +53,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
    {preview&&links[i]&&<code>{rows[0]?.[links[i]]||"Missing value"}</code>}
   </label>)}
   <button type="button" onClick={()=>show(!preview)}>{preview?"Hide record":"Preview first record"}</button>
-  <button type="button" disabled={!valid||busy||rows.length!==1} onClick={()=>void stage()}>Create mapped draft</button>
-  <p role="status">{message} {rows.length!==1?"Select a batch of one.":!valid?"Choose at least one populated column.":""}</p>
+  <button type="button" disabled={!valid||busy||!fits} onClick={()=>void stage()}>Create mapped draft</button>
+  <p role="status">{message} {!fits?"Select 1–20 records within 512 characters.":!valid?"Choose at least one populated column.":""}</p>
  </details>;
 }

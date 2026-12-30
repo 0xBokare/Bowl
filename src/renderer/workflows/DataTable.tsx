@@ -58,8 +58,12 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
     }}/>
    </label>
    {!!sources.length&&<>
-    <label>Join key<select value={plan.key??""} onChange={e=>edit({key:e.target.value||undefined})}><option value="">None</option>
+    <label>Join key<select value={plan.key??""} onChange={e=>edit({key:e.target.value||undefined,join:undefined})}><option value="">None</option>
      {all.filter(k=>sources.every(s=>Object.hasOwn(s.rows[0],k))).map(k=><option key={k}>{k}</option>)}</select></label>
+    {sources.length>1&&plan.key&&<label>Join<select value={plan.join??"inner"} onChange={e=>edit({join:e.target.value as "inner"|"left"})}><option value="inner">Matched only</option><option value="left">Keep primary rows · blank missing fields</option></select></label>}
+    {sources.map((s,i)=><div key={i}>{i+1}. {s.name} · {s.rows.length} rows
+      <button type="button" disabled={!i} onClick={()=>{const next=sources.slice();[next[i-1],next[i]]=[next[i],next[i-1]];load(next);update(plan);}}>Move up</button>
+      <button type="button" onClick={()=>{load(sources.filter((_,n)=>n!==i));update(empty);back([]);forward([]);column("");pick([]);}}>Remove and reset plan</button></div>)}
     <label>Load plan<input type="file" accept=".json" aria-label="Load data plan" onChange={async e=>{
      const file=e.target.files?.[0];e.target.value="";if(!file)return;
      working(true);apply([]);
@@ -78,12 +82,14 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
      {predicate==="between"&&<input aria-label="Upper bound" value={high} onChange={e=>upper(e.target.value)}/>}
      <select aria-label="Combine filters" value={plan.match??"all"} onChange={e=>edit({match:e.target.value as "all"|"any"})}><option value="all">AND</option><option value="any">OR</option></select>
      <button type="button" disabled={!field} onClick={()=>edit({filters:[...plan.filters??[],condition]})}>Add filter</button>
+     <button type="button" disabled={!plan.filters?.length} onClick={()=>edit({groups:[...plan.groups??[],{match:plan.match??"all",filters:plan.filters!}],filters:[]})}>Group current filters</button>
+     {plan.groups?.map((g,i)=><button type="button" key={i} onClick={()=>edit({groups:plan.groups?.filter((_,j)=>i!==j)})}>Remove ({g.filters.map(f=>f.field+" "+f.op+" "+(f.value??"")).join(g.match==="all"?" AND ":" OR ")})</button>)}
      {plan.filters?.map((p,i)=><button key={i} type="button" onClick={()=>edit({filters:plan.filters?.filter((_,j)=>i!==j)})}>Remove {p.field} {p.op} {p.value} {p.high}</button>)}
     </details>
     <details><summary>Calculated columns</summary>
      <select aria-label="Calculation" value={op} onChange={e=>{operation(e.target.value);arg("");pick([]);}}>{calculations.map(k=><option key={k}>{k}</option>)}</select>
      {op==="if"?<p>Uses the condition above · {field} {predicate} {value}</p>:names.map(k=><label key={k}><input type="checkbox" checked={fields.includes(k)} onChange={()=>pick(fields.includes(k)?fields.filter(f=>f!==k):[...fields,k])}/>{k}</label>)}
-     {!["round","trim","upper","lower","count","if"].includes(op)&&<input aria-label="Constant or separator" placeholder="Constant or separator" maxLength={200} value={constant} onChange={e=>arg(e.target.value)}/>}
+     {!["round","abs","trim","upper","lower","count","if"].includes(op)&&<input aria-label="Constant or separator" placeholder="Constant or separator" maxLength={200} value={constant} onChange={e=>arg(e.target.value)}/>}
      {["replace","if"].includes(op)&&<input aria-label="True or replacement" value={yes} onChange={e=>y(e.target.value)}/>}
      {op==="if"&&<input aria-label="False value" value={no} onChange={e=>n(e.target.value)}/>}
      <label>Decimals<input type="number" min={0} max={6} value={digits} onChange={e=>round(+e.target.value)}/></label>
@@ -97,6 +103,7 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
     </details>
     <details><summary>Columns, sort and grouping</summary>
      {names.map(k=><label key={k}><input type="checkbox" checked={selected.includes(k)} onChange={()=>edit({columns:selected.includes(k)?selected.filter(f=>f!==k):[...selected,k]})}/>{k}</label>)}
+     {(["start","limit","stride"] as const).map(k=><label key={k}>{k}<input type="number" min={1} max={10000} value={plan[k]??""} onChange={e=>edit({[k]:e.target.value?Number(e.target.value):undefined})}/></label>)}
      <p>Output order · {selected.join(", ")}</p>
      {(["sort","unique","group"] as const).map(k=><label key={k}>{k}<select value={plan[k]??""} onChange={e=>edit({[k]:e.target.value||undefined})}><option value="">None</option>{options}</select></label>)}
      <label><input type="checkbox" checked={!!plan.descending} onChange={()=>edit({descending:!plan.descending})}/>Descending</label>
@@ -109,8 +116,8 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
      <tbody>{rows.slice(offset,offset+50).map((r,i)=><tr key={i}><th>{offset+i+1}</th>{keys.map(k=><td key={k} style={{padding:"3px 8px",whiteSpace:"nowrap"}}>{r[k]||"∅"}</td>)}</tr>)}</tbody></table></div>}
     <button type="button" disabled={!offset} onClick={()=>page(offset-50)}>Previous 50</button>
     <button type="button" disabled={offset+50>=rows.length} onClick={()=>page(offset+50)}>Next 50</button>
-    <select aria-label="Export format" value={format} onChange={e=>choose(e.target.value)}>{["csv","tsv","json","jsonl","txt"].map(k=><option key={k}>{k}</option>)}</select>
-    <button type="button" disabled={!rows.length} onClick={()=>{try{void save(encodeRows(rows,format),format);}catch{say("TXT requires one column");}}}>Export view</button>
+    <select aria-label="Export format" value={format} onChange={e=>choose(e.target.value)}>{["csv","tsv","json","jsonl","txt","xlsx"].map(k=><option key={k}>{k}</option>)}</select>
+    <button type="button" disabled={!rows.length} onClick={()=>{try{void save(encodeRows(rows,format==="xlsx"?"json":format),format);}catch{say("TXT requires one column");}}}>Export view</button>
     <button type="button" disabled={!result} onClick={()=>void save(JSON.stringify(plan),"json")}>Save plan</button>
     <button type="button" disabled={!result?.rows.length} onClick={()=>{apply(result!.rows);say("Output copied to batch selection. Review before binding.");}}>Use prepared output</button>
    </>}

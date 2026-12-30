@@ -757,7 +757,7 @@ export function WorkflowPanel({
                   create={mapped=>{
                     if(latestDraft.current!==draft){setNotice("Draft changed during validation. Review your edits before mapping again.");return;}
                     remember();setSelected(null);change(JSON.stringify(mapped,null,2));
-                    setNotice("Review the mapped draft, save and bind a single record before execution.");
+                    setNotice("Review the mapped draft, save and bind the reviewed batch before execution.");
                   }}
                   bind={(v) => setParams((old) => ({ ...old, [name]: v }))}
                 />
