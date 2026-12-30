@@ -223,7 +223,7 @@ async function check(){
  assert(log.some(r=>r.kind==='processor'&&r.state==='completed'));
  assert(!JSON.stringify(log).includes('marks'));
  console.log('INTEGRATED_PROCESS_PASS');
- for(const mode of ['visual','hybrid']){
+ for(const mode of ['visual','hybrid','mapped']){
   const address=origin+'/registration/'+mode;
   await focus();
   assert((await call('command','open '+address)).ok);
@@ -234,7 +234,7 @@ async function check(){
   await until(()=>ui('!!'+row),mode+' saved roster');
   await ui(row+'.click()');
   await until(()=>ui('!!document.querySelector(".runtime-data")'),mode+' data');
-  if(mode==='visual'){
+  if(mode==='visual'||mode==='mapped'){
    const inputs=async(label,files)=>{
     const uploads=files.map(file=>[file,[...fs.readFileSync(path.join(root,'mixed',file))]]);
     await ui(`(()=>{
@@ -251,6 +251,48 @@ async function check(){
    await inputs('Load data plan',['rules.json']);
    await until(()=>ui('document.querySelector(".dataset-grid").textContent.includes("2 accepted · 10 rejected")'),'eligible preview');
    const gridButton=label=>ui(`Array.from(document.querySelectorAll('.dataset-grid button')).find(b=>b.textContent===${JSON.stringify(label)}).click()`);
+   if(mode==='mapped'){
+    const press=async label=>{
+     const b='[...document.querySelectorAll(".workflow-workspace button")].find(b=>!b.disabled&&b.textContent.trim().startsWith('+JSON.stringify(label)+'))';
+     await until(()=>ui('!!'+b),'map '+label);await focus();await ui(b+'.click()');
+    };
+    await gridButton('Use prepared output');
+    await until(()=>ui('!!document.querySelector(".column-mapping")'),'mapper');
+    await ui('document.querySelector(".column-mapping").open=true');
+    await press('Refresh form fields');
+    const marker='[...document.querySelectorAll(".column-mapping label")].find(l=>l.textContent.includes("Roster number"))';
+    await until(()=>ui('!!'+marker),'discover roster');
+    await ui(`(()=>{const el=${marker}.querySelector("select");el.value="roll_number";el.dispatchEvent(new Event("change",{bubbles:true}));})()`);
+    const entry=async(label,value)=>ui(`(()=>{
+     const el=document.querySelector('.column-mapping [aria-label="'+${JSON.stringify(label)}+'"]');
+     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,${JSON.stringify(value)});
+     el.dispatchEvent(new Event('input',{bubbles:true}));
+    })()`);
+    await entry('Submit button name','Register from roster');
+    await entry('New confirmation text','Registration confirmed');
+    await press('Preview first record');
+    await until(()=>ui('document.querySelector(".column-mapping code")?.textContent==="101"'),'sample mapping');
+    await ui('document.querySelector(".column-mapping").scrollIntoView({block:"center"})');
+    await sleep(350);
+    fs.writeFileSync('/tmp/core-map.png',(await w.webContents.capturePage()).toPNG());
+    await press('Create mapped draft');
+    await until(()=>ui('document.querySelector(".workflow-workspace").textContent.includes("Review the mapped draft")'),'mapped validation');
+    await press('Save workflow');
+    await until(()=>ui('document.querySelector(".workflow-workspace").textContent.includes("Saved locally.")'),'mapped save');
+    await inputs('Join sources',['preview.csv']);
+    await until(()=>ui('document.querySelector(".dataset-grid").textContent.includes("2 accepted")'),'reload selected');
+    await gridButton('Use prepared output');
+    await press('Use 2 rows');
+    await press('Review and run');
+    await until(()=>ui('[...document.querySelectorAll("button")].some(b=>b.textContent==="Run approved workflow")'),'mapped approval');
+    await focus();await ui('[...document.querySelectorAll("button")].find(b=>b.textContent==="Run approved workflow").click()');
+    await until(()=>ui('window.zero.getState().then(s=>s.tabs.find(t=>t.id===s.active)?.workflowStatus?.status==="completed")'),'mapped completion');
+    assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
+    assert.equal(batchReviews,1);
+    fs.writeFileSync('/tmp/core-receipts.png',(await guest.capturePage()).toPNG());
+    console.log('MAPPED_ROSTER_PASS');
+    continue;
+   }
    await gridButton('Preview values');
    await until(()=>ui('document.querySelector(".dataset-grid table")?.textContent.includes("82.00")'),'grade preview');
    await ui("document.querySelector('.dataset-grid table').scrollIntoView({block:'center'})");
@@ -357,7 +399,7 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   assert(result.ok,JSON.stringify(result));
   assert.deepEqual(await verifiedPage.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
  }
- assert.equal(batchReviews,1);assert.equal(resumes,1);
+ assert.equal(batchReviews,2);assert.equal(resumes,1);
  console.log('VERIFIED_BATCH_PASS');
  async function manage(...args){
   await focus();
@@ -531,6 +573,10 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   const directory=fs.readdirSync(root).find(x=>x.startsWith('inventory-'));
   assert(directory);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,directory,'restock.json'),'utf8')),{Pen:12});
+  const exported=name=>JSON.parse(fs.readFileSync(path.join(root,directory,name),'utf8'));
+  assert.deepEqual(exported('summary.json'),{selected:2,total:'1798.50'});
+  assert.deepEqual(exported('products.json').map(row=>row.id),['0001','0005']);
+  console.log('CATALOG_EXPORT_PASS');
   console.log('INVENTORY_PASS');
  }finally{inventory.close();}
  await focus();await call('automationServer',{action:'disable'});

@@ -4,7 +4,7 @@ These exercises are for the Linux x64 data automation development build. Use syn
 
 ## Install the internal kit
 
-Extract the Actions artifact and then Bowl-data-linux-x64.zip into a new private folder. Start in the directory containing REVISIONS. Use Linux x64, Node 22 or later, npm, Python 3.10 or later, venv and the normal desktop sandbox. Package installation needs a network connection or a local dependency cache. The kit includes students.xlsx. When using source, generate it once with fixtures.py after installing the example requirements.
+Extract the Actions artifact and then Bowl-Core-Automation-Kali-x64.zip into a new private folder. Start in the directory containing REVISIONS. Use Linux x64, Node 22 or later, npm, Python 3.10 or later, venv and the normal desktop sandbox. Package installation needs a network connection or a local dependency cache. The kit includes students.xlsx. When using source, generate it once with fixtures.py after installing the example requirements.
 
 ```sh
 umask 077

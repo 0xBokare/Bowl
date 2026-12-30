@@ -10,8 +10,13 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
  const mounted=useRef<HTMLDetailsElement>(null);
  const [targets,list]=useState<Target[]>([]),[links,map]=useState<string[]>([]);
  const [message,say]=useState(""),[busy,wait]=useState(false),[preview,show]=useState(false);
+ const [submit,button]=useState(""),[receipt,confirm]=useState(""),[pace,delay]=useState(0);
  const columns=Object.keys(rows[0]??{});
  const fits=rows.length>0&&rows.length<=20&&JSON.stringify(rows).length<=512;
+ const writes=links.filter(Boolean).length;
+ const sending=!!submit.trim();
+ const batchOK=sending?!!receipt.trim()&&targets.every((t,i)=>!links[i]||t.action==="fill")&&
+    rows.length*(writes+1)<=12&&rows.length*pace<50000&&new Set(rows.map(row=>JSON.stringify(links.map(k=>row[k]?.trim())))).size===rows.length:rows.length===1;
  const valid=targets.some((_,i)=>links[i])&&targets.every((_,i)=>!links[i]||
   columns.includes(links[i])&&rows.every(row=>row[links[i]]?.trim()));
  async function scan(){
@@ -30,9 +35,14 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
   const next=links.slice();next[index]=key;map(next);
  }
  async function stage(){
+  if(!batchOK||!fits||!valid)return;
+  const steps=targets.flatMap((target,i)=>links[i]?[{action:target.action,target:{name:target.name},value:{from:"row",field:links[i]}}]:[]);
   const draft={...blank(),name:"Mapped record",origin,inputs:["records"],inputTypes:{records:"array"},
    steps:[{action:"forEach",value:{from:"records"},as:"row",count:rows.length,
-   steps:targets.flatMap((target,i)=>links[i]?[{action:target.action,target:{name:target.name},value:{from:"row",field:links[i]}}]:[])}]};
+   ...(sending?{checkpoint:true,reviewBatch:true}:{}),
+   steps:sending?[...steps,{action:"click",target:{name:submit.trim()}},
+     {action:"wait",when:{is:"text",value:receipt.trim()},timeoutMs:3000},
+     ...(pace?[{action:"delay",ms:pace},{action:"wait",when:{is:"text",value:receipt.trim()},timeoutMs:1000}]:[])]:steps}]};
   wait(true);
   try{
    const checked=z.object({ok:z.boolean()}).parse(await window.zero.workflowLibrary({action:"validate",workflow:draft},context));
@@ -42,7 +52,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
   finally{wait(false);}
  }
  return <details className="column-mapping" ref={mounted}><summary>Map records to form fields</summary>
-  <p>Creates a new unsaved workflow. Save the current draft first. Rebind the reviewed records after creating the mapping. No submit step is added.</p>
+  <p>Creates a new unsaved workflow. Save the current draft first. Rebind the reviewed records after creating the mapping. Leave the button blank for a single fill-only draft. For a reviewed batch use unique text fields and a confirmation that clears when the next record is entered.</p>
   <button type="button" disabled={busy} onClick={()=>void scan()}>Refresh form fields</button>
   {columns.map(k=><span key={k} draggable onDragStart={e=>e.dataTransfer.setData("text/plain",k)}> {k} </span>)}
   {targets.map(({name,action},i)=><label key={name} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();assign(i,e.dataTransfer.getData("text/plain"));}}>
@@ -53,7 +63,13 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
    {preview&&links[i]&&<code>{rows[0]?.[links[i]]||"Missing value"}</code>}
   </label>)}
   <button type="button" onClick={()=>show(!preview)}>{preview?"Hide record":"Preview first record"}</button>
-  <button type="button" disabled={!valid||busy||!fits} onClick={()=>void stage()}>Create mapped draft</button>
-  <p role="status">{message} {!fits?"Select 1–20 records within 512 characters.":!valid?"Choose at least one populated column.":""}</p>
+  <label>Submit button name<input aria-label="Submit button name" disabled={busy} maxLength={120} value={submit} onChange={e=>button(e.target.value)}/></label>
+  {sending&&<>
+    <label>New confirmation text<input aria-label="New confirmation text" disabled={busy} maxLength={120} value={receipt} onChange={e=>confirm(e.target.value)}/></label>
+    <label><input type="checkbox" disabled={busy} checked={!!pace} onChange={e=>delay(e.target.checked?10000:0)}/>Wait 10 seconds and recheck confirmation</label>
+    <p>{rows.length} records · {rows.length*(writes+1)} of 12 writes. Each submission needs a new visible confirmation. Review receipts before resuming.</p>
+  </>}
+  <button type="button" disabled={!valid||busy||!fits||!batchOK} onClick={()=>void stage()}>Create mapped draft</button>
+  <p role="status">{message} {!fits?"Select 1–20 records within 512 characters.":!valid?"Choose at least one populated column.":!batchOK?"Check the button, confirmation, unique mapped values, fill-only fields and batch limits.":""}</p>
  </details>;
 }

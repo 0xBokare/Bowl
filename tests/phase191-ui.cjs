@@ -175,7 +175,7 @@ async function main() {
       w.setFullScreen(false);await until(()=>!w.isFullScreen(),"restore");w.unmaximize();await wait(450);
       await ui('document.querySelector(".pref-layout>main").scrollTop=0');
     }
-    await shot(title.replaceAll(" ", "-"));
+    await shot(title==="Downloads"?"settings-downloads":title.replaceAll(" ", "-"));
   }
   const preferences=await call("getState");
   assert.equal(preferences.tabs.length,beforeSettings.tabs.length+1);
@@ -405,10 +405,11 @@ async function main() {
   await ok("tab private");
   await visible(".tab-strip[data-private]");
   await shot("private");
+  const privateId=(await call("getState")).active;
   stats.switches = [];
   for (let i = 0; i < 10; i++) {
     const t = performance.now();
-    await ok("tab switch " + ((i % 2) + 1));
+    await ok("tab switch " + (i%2?privateId:initial.active));
     stats.switches.push(performance.now() - t);
   }
   await wait(1200);

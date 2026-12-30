@@ -7,7 +7,7 @@ permissions:
 jobs:
   runner:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -72,7 +72,9 @@ jobs:
           grep -qx 'STUDIO_REGISTRATION_PASS visual' /tmp/runner.log
           grep -qx 'STUDIO_REGISTRATION_PASS hybrid' /tmp/runner.log
           grep -qx MIXED_STUDIO_PASS /tmp/runner.log
+          grep -qx MAPPED_ROSTER_PASS /tmp/runner.log
           grep -qx INVENTORY_PASS /tmp/runner.log
+          grep -qx CATALOG_EXPORT_PASS /tmp/runner.log
           grep -qx "MIXED_REGISTRATION_PASS python" /tmp/runner.log
           grep -qx "MIXED_REGISTRATION_PASS node" /tmp/runner.log
           grep -qx WORKFLOW_CLI_PASS /tmp/runner.log
@@ -110,6 +112,8 @@ jobs:
           path: |
             automation-kit/bowl-automation.tar
             automation-kit/bowl-data-preview.png
+            /tmp/core-map.png
+            /tmp/core-receipts.png
             automation-kit/preview.sha256
             automation-kit/BROWSER_REVISION
             automation-kit/SHA256SUMS
