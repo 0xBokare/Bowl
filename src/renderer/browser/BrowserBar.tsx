@@ -402,7 +402,7 @@ export function BrowserBar({
                 title={tab.title}
               >
                 <span className={tab.loading ? "tab-loading" : "tab-favicon"}>
-                  {tab.favicon && !tab.private ? (
+                  {tab.url.startsWith("bowl://settings/") ? <img width="14" height="14" src={logo} alt="" /> : tab.favicon && !tab.private ? (
                     <img width="14" height="14" src={tab.favicon} alt="" />
                   ) : (
                     <Icon name={tab.private ? "private" : "globe"} size={14} />

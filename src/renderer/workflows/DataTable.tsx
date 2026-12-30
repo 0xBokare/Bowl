@@ -4,7 +4,8 @@ import {parseDataJSON,calculations,comparisons,encodeRows,readTextRows,records,t
 type Row=Record<string,string>;
 type Source={name:string;rows:Row[]};
 const empty:Recipe={version:1};
-export function DataTable({apply}:{apply:(rows:Row[])=>void}){
+export function DataTable({apply}:{apply?:(rows:Row[])=>void}){
+ const [append,adding]=useState(false);
  const [sources,load]=useState<Source[]>([]),[plan,set]=useState<Recipe>(empty);
  const [past,back]=useState<Recipe[]>([]),[future,forward]=useState<Recipe[]>([]);
  const [error,say]=useState(""),[view,tab]=useState("output"),[offset,page]=useState(0);
@@ -16,7 +17,7 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
  const all=Array.from(new Set(sources.flatMap(s=>Object.keys(s.rows[0]))));
  const names=[...all,...(plan.calculate??[]).map(c=>c.as)];
  const selected=plan.columns??names;
- function update(next:Recipe){apply([]);say("");set(next);page(0);tab("output");}
+ function update(next:Recipe){apply?.([]);say("");set(next);page(0);tab("output");}
  function edit(next:Partial<Recipe>){back([...past.slice(-24),plan]);forward([]);update({...plan,...next});}
  const preview=useMemo(()=>{
   if(!sources.length)return {};
@@ -39,12 +40,13 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
  return <details ref={mounted} className="dataset-grid">
   <summary>Join, calculate and export</summary>
   <fieldset disabled={busy}>
+   {!!sources.length&&<label><input type="checkbox" checked={append} onChange={e=>adding(e.target.checked)}/>Append files instead of replacing sources</label>}
    <label>Sources in join order (1–4)
     <input aria-label="Join sources" type="file" multiple accept=".csv,.tsv,.json,.jsonl,.txt,.xlsx" onChange={async e=>{
      const files=Array.from(e.target.files??[]);e.target.value="";if(!files.length)return;
-     working(true);update(empty);back([]);forward([]);load([]);reveal(false);column("");pick([]);
+     working(true);apply?.([]);reveal(false);
      try{
-      if(files.length>4)throw Error("Choose up to four sources");
+      if(files.length+(append?sources.length:0)>4)throw Error("Choose up to four sources");
       const next:Source[]=[];
       for(const f of files){
        if(f.size>2097152)throw Error("Each source must be at most 2 MiB");
@@ -52,8 +54,8 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
        const rows=/\.xlsx$/i.test(f.name)?records(String(await window.zero.project({action:"workbook",bytes})),true,",",true):readTextRows(new TextDecoder("utf8",{fatal:true}).decode(bytes),f.name);
        next.push({name:f.name,rows});
       }
-      if(mounted.current)load(next);
-     }catch{say("Check 1–4 sources, supported formats, file sizes, headers and plain string records.");}
+      if(mounted.current){update(empty);back([]);forward([]);load(append?[...sources,...next]:next);column("");pick([]);adding(false);}
+     }catch{say("Selection unchanged. Check 1–4 sources, supported formats, file sizes, headers and plain string records.");}
      finally{working(false);}
     }}/>
    </label>
@@ -66,7 +68,7 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
       <button type="button" onClick={()=>{load(sources.filter((_,n)=>n!==i));update(empty);back([]);forward([]);column("");pick([]);}}>Remove and reset plan</button></div>)}
     <label>Load plan<input type="file" accept=".json" aria-label="Load data plan" onChange={async e=>{
      const file=e.target.files?.[0];e.target.value="";if(!file)return;
-     working(true);apply([]);
+     working(true);apply?.([]);
      try{if(file.size>16384)throw Error();const next=parseDataJSON(await file.text());if(!mounted.current)return;transform(sources.map(s=>s.rows),next);
       back([...past.slice(-24),plan]);forward([]);update(next);pick([]);column("");
      }catch{say("Invalid plan. Previous plan retained. Check for duplicate keys, columns and operations.");}finally{working(false);}
@@ -108,6 +110,7 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
      {(["sort","unique","group"] as const).map(k=><label key={k}>{k}<select value={plan[k]??""} onChange={e=>edit({[k]:e.target.value||undefined})}><option value="">None</option>{options}</select></label>)}
      <label><input type="checkbox" checked={!!plan.descending} onChange={()=>edit({descending:!plan.descending})}/>Descending</label>
     </details>
+    {result&&<p>Primary · {sources[0].rows.length} in · {result.rows.length} selected · {result.rejected.filter(r=>r.source===1).length} rejected</p>}
     <p role="alert">{preview.message}</p>
     <div>{["output","rejected","groups",...sources.map((_,i)=>String(i))].map(k=><button type="button" aria-pressed={view===k} key={k} onClick={()=>{tab(k);page(0);}}>{sources[Number(k)]?.name??k}</button>)}</div>
     <p>{result?.rows.length??0} accepted · {result?.rejected.length??0} rejected · {rows.length} in view</p>
@@ -119,7 +122,7 @@ export function DataTable({apply}:{apply:(rows:Row[])=>void}){
     <select aria-label="Export format" value={format} onChange={e=>choose(e.target.value)}>{["csv","tsv","json","jsonl","txt","xlsx"].map(k=><option key={k}>{k}</option>)}</select>
     <button type="button" disabled={!rows.length} onClick={()=>{try{void save(encodeRows(rows,format==="xlsx"?"json":format),format);}catch{say("TXT requires one column");}}}>Export view</button>
     <button type="button" disabled={!result} onClick={()=>void save(JSON.stringify(plan),"json")}>Save plan</button>
-    <button type="button" disabled={!result?.rows.length} onClick={()=>{apply(result!.rows);say("Output copied to batch selection. Review before binding.");}}>Use prepared output</button>
+    {apply&&<button type="button" disabled={!result?.rows.length} onClick={()=>{apply(result!.rows);say("Output copied to batch selection. Review before binding.");}}>Use prepared output</button>}
    </>}
   </fieldset><p role="status">{busy?"Working…":error}</p>
  </details>;

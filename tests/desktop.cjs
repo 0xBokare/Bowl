@@ -405,14 +405,15 @@ await ui(`document.querySelector('[aria-label="Resize output"]').dispatchEvent(n
 await until(()=>w.contentView.children.find(v=>v.webContents===page).getBounds().height<oldHeight);
 await until(viewMatches);
 await screenshot('zero-dark');
-await ui(`document.querySelector('[title="Settings"]').click()`);
+await ui('window.zero.getState().then(s=>window.zero.settingsPage("profile",{tabId:s.active,documentId:s.tabs.find(t=>t.id===s.active).document}))');
 await until(()=>ui('Boolean(document.querySelector("[aria-label=Theme]"))'));
-await until(()=>w.contentView.children.find(v=>v.webContents===page).getBounds().width===0);
+await until(()=>!w.contentView.children.some(v=>v.webContents===page));
 await ui(`(()=>{const s=document.querySelector('[aria-label=Theme]');s.value='light';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
 await ui('document.querySelector("[aria-label=Theme]").closest("form").requestSubmit()');
 await until(()=>ui('document.documentElement.dataset.theme==="light"'));
 assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'zero-settings.json'),'utf8')).theme,'light');
 await screenshot('zero-settings-light');
+await ok('tab close '+(await ui('window.zero.getState()')).active);
 await ui('window.zero.layout({action:"tool",tool:"workflows"})');
 await shot17('light');
 await ui('window.zero.layout({action:"tool",tool:"extensions"})');
@@ -440,11 +441,12 @@ await until(async()=>{
   return white>=3;
 });
 console.log('Restored browser surface visually verified in light theme');
-await ui(`document.querySelector('[title="Settings"]').click()`);
+await ui('window.zero.getState().then(s=>window.zero.settingsPage("profile",{tabId:s.active,documentId:s.tabs.find(t=>t.id===s.active).document}))');
 await until(()=>ui('Boolean(document.querySelector("[aria-label=Theme]"))'));
 await ui(`(()=>{const s=document.querySelector('[aria-label=Theme]');s.value='dark';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
 await ui('document.querySelector("[aria-label=Theme]").closest("form").requestSubmit()');
 await until(()=>ui('document.documentElement.dataset.theme==="dark"'));
+await ok('tab close '+(await ui('window.zero.getState()')).active);
 await ui(`document.querySelector('[title="Browser"]').click()`);await until(viewMatches);
 assert.equal(await ui('window.zero.saveSettings({theme:"bad"}).then(()=>false,()=>true)'),true);
 console.log('React, output isolation/cancellation, inspector filters, resizing and persisted theme verified');
@@ -544,7 +546,7 @@ async function nativeExport(format){
 }
 const json=JSON.parse(await nativeExport('json'));assert.equal(json.rows[1].column2,'=1+1');assert.equal(json.origin,url);
 const csv=await nativeExport('csv');assert(csv.includes('"Unicode café","\'=1+1"'));assert(csv.includes('"Comma, ""quote"""'));console.log('Native JSON and CSV save dialogs and on-disk bytes verified');
-await ok('page scan');await ui('document.querySelector("[title=Settings]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===page).getBounds().width===0);assert.equal((await run('click "Changed keyboard"')).code,'DENIED');await ui('document.querySelector("[title=Browser]").click()');await until(viewMatches);
+await ok('page scan');await ui(`document.querySelector('[title="Toolbox preferences"]').click()`);await until(()=>w.contentView.children.find(v=>v.webContents===page).getBounds().width===0);assert.equal((await run('click "Changed keyboard"')).code,'DENIED');await ui('document.querySelector("[title=Browser]").click()');await until(viewMatches);
 await ui('document.querySelector("#inspector button[data-command]").click()');await until(()=>ui('document.querySelectorAll("#elements code").length>0'));
 await ui('Array.from(document.querySelectorAll("#inspector button")).find(b=>b.textContent==="Watch DOM").click()');
 await until(()=>ui('document.querySelector("#inspector").textContent.includes("Live · monitoring")'));
@@ -636,7 +638,7 @@ const waitPrepared=await ok('workflow prepare '+waitSaved.id);const pendingWorkf
 await until(async()=> (await ok('workflow status')).status==='running');
 await ok('workflow stop');assert.equal((await pendingWorkflow).code,'CANCELLED');
 assert.equal((await ok('workflow status')).status,'cancelled');
-await ui('document.querySelector("[title=Settings]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width===0);
+await ui(`document.querySelector('[title="Toolbox preferences"]').click()`);await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width===0);
 assert.equal((await run('workflow prepare '+savedFlow.id)).code,'DENIED');
 await ui('document.querySelector("[title=Browser]").click()');await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
 console.log('Phase 4 workflow real form replay, cancellation, private and hidden scope verified');
@@ -695,7 +697,7 @@ const dataPrepared=await ok('workflow prepare '+dataSaved.id),dataResult=await r
 assert.equal(dataResult.ok,true,JSON.stringify(dataResult));assert.equal(dataResult.data.completedSteps,4);assert(dataResult.data.events.some(e=>e.status==='then'));
 console.log('Native workflow conditional branch and bounded dataset assertion verified');
 const revokedApproval=await ok('workflow prepare '+dataSaved.id);
-await ui('document.querySelector("[title=Settings]").click()');
+await ui(`document.querySelector('[title="Toolbox preferences"]').click()`);
 await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width===0);
 await ui('document.querySelector("[title=Browser]").click()');
 await until(()=>w.contentView.children.find(v=>v.webContents===workflowPage)?.getBounds().width>0);
@@ -1016,7 +1018,7 @@ for(const [width,height] of [[1024,768],[1280,720],[1366,768],[1920,1080]]){
 }
 w.setSize(1000,700);
 const accessibility=[];
-for(const title of ['Browser','Workflows','Scripts','Operations','Network','Security','Extensions','Datasets','History and bookmarks','Settings','Help']){
+for(const title of ['Browser','Workflows','Scripts','Operations','Network','Security','Extensions','Datasets','History and bookmarks','Toolbox preferences','Help']){
  await ui('document.querySelector('+JSON.stringify('[title="'+title+'"]')+').click()');
  await until(()=>ui('document.querySelector('+JSON.stringify('[title="'+title+'"]')+').getAttribute("aria-pressed")==="true"'));
  await delay(100);w.webContents.focus();

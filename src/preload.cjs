@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('zero',{
   edit:method=>ipcRenderer.invoke('zero:edit',method),
   onReviewSearch:fn=>{const listen=(_e,id,doc,text)=>fn(id,doc,text);ipcRenderer.on('zero:review-search',listen);return ()=>ipcRenderer.removeListener('zero:review-search',listen);},
   onChromeShortcut:fn=>{const listener=(_e,action)=>fn(action);ipcRenderer.on('zero:chrome-shortcut',listener);return ()=>ipcRenderer.removeListener('zero:chrome-shortcut',listener);},
+  settingsPage:(page,expected)=>ipcRenderer.invoke('zero:settings-page',page,expected),
   layout:action=>ipcRenderer.invoke('zero:layout',action),
   exit:()=>ipcRenderer.invoke('zero:exit'),
   command:(line,expected)=>ipcRenderer.invoke('zero:command',line,expected),

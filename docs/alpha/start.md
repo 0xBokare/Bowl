@@ -8,7 +8,7 @@ Follow [Install on Linux](install.md). The tab strip switches pages. The address
 
 ![Dark new tab with address bar and local shortcuts, Phase 20](home.png)
 
-The released Alpha 1 starts with Yandex. New development builds default to DuckDuckGo. Open the menu → Settings → Search engine and select Yandex, Google, DuckDuckGo or Bing. Supported saved choices survive upgrades. Local matches can include browsing records. Search submission sends the query to the chosen provider. Private tabs limit local suggestions.
+The released Alpha 1 starts with Yandex. New development builds default to Yandex. Open the menu → Settings → Search engine and select Yandex, Google, DuckDuckGo or Bing. Supported saved choices survive upgrades. Local matches can include browsing records. Search submission sends the query to the chosen provider. Private tabs limit local suggestions.
 
 ## Move around
 

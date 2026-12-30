@@ -19,6 +19,13 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
  const project=createProject({profileDir,changed:()=>{send(win,'zero:project-changed');send(windowForTerminal(),'zero:local-terminal-changed');},invalidated:()=>{void terminal.closeAll().catch(()=>console.error('Terminal cleanup after project root replacement was not confirmed'));}});
  function validLocal(e){try{return e.senderFrame===e.sender.mainFrame&&path.resolve(fileURLToPath(e.senderFrame.url))===path.resolve(html);}catch{return false;}}
  function checkTerminal(e,focus=false){const owner=windowForTerminal();if(isClosing()||!owner||owner.isDestroyed()||!owner.isVisible()||owner.isMinimized()||!isTrustedSender(owner.webContents,e)||!validLocal(e))throw Error('Visible local terminal owner required');if(focus&&!hasClipboardFocus(owner,e.sender))throw Error('Focused local terminal required');return owner;}
+ function checkData(e){
+  const role=layout.role(e),placement=layout.snapshot();
+  if(isClosing()||!validLocal(e)||current().settingsPage||current().private||!['workflows','datasets'].includes(placement.tool))throw Error('Select Workflows or Data on a regular tab');
+  if(role==='workspace'&&layout.visible(role)&&['overlay','floating'].includes(placement.workspace))return;
+  checkMain(e);
+  if(placement.workspace!=='docked')throw Error('Open Data or Workflows');
+ }
  function checkMain(e,focus=false,workspace=false){if(isClosing()||!isTrustedSender(win.webContents,e)||!validLocal(e))throw Error('Trusted main project renderer required');if(workspace&&(layout.snapshot().workspace!=='docked'||layout.snapshot().tool!=='project'))throw Error('Open Project workspace first');if(focus&&!hasClipboardFocus(win,e.sender))throw Error('Focused project workspace required');}
  async function afterDialog(e,owner,workspace=false,terminalOwner=false){const parent=owner.embedded?win:owner;for(let i=0;i<20;i++){if(terminalOwner){if(checkTerminal(e,false)!==owner)throw Error('Terminal owner changed');}else checkMain(e,false,workspace);if(parent.isFocused())return;await new Promise(r=>setTimeout(r,50));}throw Error('Original native window did not regain focus');}
  async function exclusive(fn){if(busy)throw Error('Local workspace change pending');busy=true;try{return await fn();}finally{busy=false;}}
@@ -109,8 +116,8 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   try{return rowProcess.decode(completed.stdout);}catch{throw Error('Invalid structured result');}
  }
  ipcMain.handle('zero:project',async(e,input)=>{const a=projectAction.parse(input);if(a.action==='runs'){checkMain(e);if(current().private)throw Error('Unavailable in private tabs');return runs.list();}if(a.action==='export-data')return exclusive(async()=>{
-  checkMain(e);const tab=current(),doc=tab.refs.document;
-  const verify=()=>{checkMain(e);if(tab.private||current()!==tab||tab.refs.document!==doc||layout.snapshot().tool!=='workflows'||Buffer.byteLength(a.data)>4194304)throw Error('Export unavailable');};
+  checkData(e);const tab=current(),doc=tab.refs.document;
+  const verify=()=>{checkData(e);if(tab.private||current()!==tab||tab.refs.document!==doc||Buffer.byteLength(a.data)>4194304)throw Error('Export unavailable');};
   verify();
   const choice=await dialog.showSaveDialog(win,{title:'Save prepared data to a new file',defaultPath:'prepared.'+a.format});
   if(choice.canceled)return false;
@@ -121,8 +128,8 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   return true;
  });
  if(a.action==='workbook'){
-  checkMain(e);const tab=current(),doc=tab.refs.document;
-  const check=()=>{if(current()!==tab||tab.private||tab.refs.document!==doc||layout.snapshot().tool!=='workflows')throw Error('Select Workflows on a regular tab');};
+  checkData(e);const tab=current(),doc=tab.refs.document;
+  const check=()=>{checkData(e);if(current()!==tab||tab.private||tab.refs.document!==doc)throw Error('Select Workflows on a regular tab');};
   check();const data=await require('./workbook.cjs').decode(a.bytes);check();return data;
  }if(a.action==='process')return processRows(e,a);const general=['state','trust','dirty','profiles'].includes(a.action);checkMain(e,!['state','list','read','dirty','search','search-cancel','profiles','watch'].includes(a.action),!general);if(a.action==='state')return project.state();if(a.action==='profiles'){return {available:process.platform==='linux',profiles:Object.keys(profiles()).filter(p=>['python','node'].includes(p))};}if(a.action==='dirty'){project.setDirty(a.id,a.value);return true;}if(busy)throw Error('Local workspace change pending');if(a.action==='open'||a.action==='recent'||a.action==='close')return exclusive(async()=>{if(a.action==='close'&&project.state().root?.id!==a.id)throw Error('Project changed');if(!await allowDiscard())return project.state();await afterDialog(e,win,true);let selected;if(a.action==='open'){const result=await dialog.showOpenDialog(win,{title:'Open or create a project folder',properties:['openDirectory','createDirectory']});if(result.canceled||result.filePaths.length!==1)return project.state();selected=result.filePaths[0];}else if(a.action==='recent'){selected=project.state().recents[a.index];if(!selected)throw Error('Recent project unavailable');}await afterDialog(e,win,true);await terminal.closeAll();terminal.clear();await afterDialog(e,win,true);if(a.action==='close'){project.close();return project.state();}return project.open(selected);});
  if(a.action==='trust')return exclusive(async()=>{const r=project.assertRoot(a.id);if(a.value){if(!await confirm('Trust local project?','Allow local execution in this project?','Folder: '+r.path+'\nScripts can access the filesystem and network with your OS permissions. Workspace trust is consent, not sandboxing.','Trust project'))return project.state();await afterDialog(e,win);project.assertRoot(a.id);return project.trust(a.id,true);}project.trust(a.id,false);await terminal.closeAll();terminal.clear();return project.state();});
