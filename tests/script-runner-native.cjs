@@ -643,17 +643,29 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   await ui(item+'.dispatchEvent(new MouseEvent("dblclick",{bubbles:true}))');
   await until(()=>ui('document.querySelector(".project-editors .cm-content")?.getAttribute("aria-label")==='+JSON.stringify("Code editor "+name)),'editor '+name);
  };
- const video=await require('./core-record.cjs')(w,'/tmp','core-pets','Bowl   /   Project   /   Selected fields and a separate Python helper   /   Synthetic data');
+ await openSource('field.py');
+ await press('Focus editor');
+ await until(()=>ui('document.querySelector(".local-code-editor").clientHeight>=150'),"usable editor height");
+ w.setBounds({x:8,y:30,width:1664,height:990});
+ await call('layout',{action:'mode',kind:'terminal',mode:'hidden'});
+ await call('saveSettings',{...await ui('window.zero.getSettings()'),inspectorWidth:600,terminalHeight:216});
+ await sleep(600);
+ const video=await require('./core-record.cjs')(w,'/tmp','core-pets' ,'Bowl   /   Project   /   Selected fields and a separate Python helper   /   Synthetic data');
  for(const name of ['field.py','field.mjs']){
-  await openSource(name);
+  if(name!=='field.py'){
+   await press('Show files');await openSource(name);await press('Focus editor');
+  }
   await ui('document.querySelector(".project-fields").open=true');
   await press('Find fields');
   await until(()=>ui('document.querySelector(".project-fields").textContent.includes("fill · Pet name")'),'project discovery');
   await sleep(1200);
-  await press('fill · Pet name');
+  await ui('Array.from(document.querySelectorAll(".field-choices button")).find(b=>b.textContent==="fill · Pet name").scrollIntoView({block:"nearest"})');
+  await sleep(1100);await press('fill · Pet name');
   await until(()=>ui('document.querySelector(".cm-content").textContent.includes("EDIT_ME")'),'inserted editable code');
   await sleep(1400);
   await press('clear · Age');
+  await ui('document.querySelector(".project-fields").open=false');
+  await sleep(1800);
   await press('Save');
   const file=path.join(root,name);
   await until(()=>fs.readFileSync(file,'utf8').includes('.clear()'),'saved generated code');
@@ -662,16 +674,37 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   assert.equal(await petsPage.executeJavaScript('document.querySelector("[name=pet]").value'),'');
  }
  console.log('PROJECT_INSERT_PASS');
- await openSource('pets.txt');await sleep(1300);
+ await press('Show files');await openSource('pets.txt');await sleep(2300);
  await openSource('helpers.py');await sleep(1500);
- await openSource('main.py');await sleep(1800);
+ await openSource('main.py');await press('Focus editor');await sleep(1800);
  dialog.showMessageBox=async(_w,q)=>{
   if(q.title==='Run saved script?'&&q.detail.includes('main.py')&&q.message.includes(origin))return {response:1};
   if(q.title==='Bowl external automation'&&q.detail.includes(origin))return {response:1};
   throw Error('Unexpected practice dialog '+q.title);
  };
  await focus();
- await call('project',{action:'run',active:true,id,path:'main.py',profile:'python',interpreter:path.join(root,'.venv/bin/python'),data:'pets.txt',args:['--port',String(server.address().port),'--submit']});
+ dialog.showOpenDialog=async(_w,q)=>{
+  assert.equal(q.title,'Choose project data');
+  return {filePaths:[path.join(root,'pets.txt')],canceled:false};
+ };
+ await press('Choose data');
+ await until(()=>ui(`!!document.querySelector('[aria-label="Alias for pets.txt"]')`),"pet attachment");
+ await press("Edit file");
+ await until(()=>ui('document.querySelector(".project-editors .cm-content")?.getAttribute("aria-label")==="Code editor pets.txt"'),"attached text");
+ await sleep(1200);await ui('document.querySelector(`.editor-tab button[title="main.py"]`).click()');
+ await until(()=>ui(`!!document.querySelector('[aria-label="Alias for pets.txt"]')`),"retained attachment");
+ await ui(`(()=>{
+  const controls=document.querySelector(".editor-controls");
+  const el=controls.querySelector("textarea");el.closest("details").open=true;
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(el,${JSON.stringify('--port\n'+server.address().port+'\n--submit')});
+  el.dispatchEvent(new Event("input",{bubbles:true}));
+  el.scrollIntoView({block:"center"});
+  [...controls.querySelectorAll("label")].find(l=>l.textContent.trim()==="Custom interpreter").querySelector("input").click();
+ })()`);
+ await sleep(1700);await press('Use .venv path');
+ await ui('document.querySelector(".editor-controls").scrollTop=0');
+ await until(()=>ui('document.querySelector(".editor-controls textarea").value.includes("--submit")'),'arguments');
+ await sleep(1800);await press('Run on active tab');
  const pairing=await until(async()=>(await call('automationServer',{action:'status'})).pending[0],'pets permission');
  assert.equal(pairing.target.origin,origin);
  await focus();await call('automationServer',{action:'approve',id:pairing.id,allow:true});

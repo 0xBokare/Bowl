@@ -114,3 +114,18 @@ input:not([type=checkbox]):not([type=range]),select{border:1px solid var(--borde
 .project-fields>div{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:4px 0}
 .project-fields input{min-width:90px;flex:1}
 .project-fields button{font-size:12px;white-space:normal;text-align:left}
+
+.project-workspace[data-focus=true]>.project-header,
+.project-workspace[data-focus=true]>.project-actions,
+.project-workspace[data-focus=true] .project-explorer{display:none}
+.project-workspace .focus-editor{position:sticky;left:0;z-index:1;background:var(--surface);white-space:nowrap;flex-shrink:0;font-size:12px}
+.project-workspace .project-editors{overflow:auto}
+.project-workspace .local-code-editor{min-height:150px}
+.project-workspace .editor-controls{min-height:38px}
+.project-fields[open]{min-height:114px}
+.project-fields summary{position:sticky;top:0;background:var(--bg);z-index:1}
+@container(max-width:550px){
+ .project-workspace .project-body{overflow:auto}
+ .project-workspace .project-editors{min-height:270px}
+ .project-workspace:has(.editor-tab) .project-explorer{max-height:100px;min-height:64px}
+}
