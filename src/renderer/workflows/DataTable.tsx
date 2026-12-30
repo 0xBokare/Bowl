@@ -1,3 +1,4 @@
+import {OutcomeReview} from "./OutcomeReview";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {parseDataJSON,calculations,comparisons,encodeRows,readTextRows,records,transform,type Recipe} from "./dataset";
 
@@ -145,6 +146,7 @@ export function DataTable({apply,scope}:{scope?:{tabId:number;documentId:string}
     <select aria-label="Export format" value={format} onChange={e=>choose(e.target.value)}>{["csv","tsv","json","jsonl","txt","xlsx"].map(k=><option key={k}>{k}</option>)}</select>
     <button type="button" disabled={!rows.length} onClick={()=>{try{void save(encodeRows(rows,format==="xlsx"?"json":format),format);}catch{say("TXT requires one column");}}}>Export view</button>
     <button type="button" disabled={!result} onClick={()=>void save(JSON.stringify(plan),"json")}>Save plan</button>
+    {result&&<OutcomeReview rows={result.rows} save={save}/>}
     {apply&&<button type="button" disabled={!result?.rows.length} onClick={()=>{apply(result!.rows);say("Output copied to batch selection. Review before binding.");}}>Use prepared output</button>}
    </>}
   </fieldset><p role="status">{busy?"Working…":error}</p>

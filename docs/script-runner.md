@@ -57,7 +57,7 @@ bowl &
 ```
 
 1. Open a regular web page you control. In **Project**, open and trust only your practice directory. Review every file and dependency. Local programs have your Linux account's access. Keep confidential data out of stdout and stderr.
-2. Enable **Automation Server** in Settings. Keep the intended page active. Save any edits before launching.
+2. Enable **Automation Server** in Toolbox preferences. Keep the intended page active. Save any edits before launching.
 3. In Project, open a file and choose **Run on active tab**. For Python select the project interpreter at `.venv/bin/python` using its absolute path. **Run File** runs ordinary calculations without providing a browser connection.
 4. Alternatively, run one command below in the same Linux terminal. The CLI chooses the project virtual environment for Python if present. The working directory inside the program defaults to the project root.
 

@@ -24,13 +24,13 @@ jobs:
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       - name: Install window manager
         run: |
-          opts=(-o "Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
+          opts=(-o "Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3" -o "Acquire::http::Timeout=30" -o "Acquire::https::Timeout=30")
           sudo apt-get "${opts[@]}" update
           sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool ffmpeg fonts-dejavu-core
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
-          ref: a0afb9ebe9a91dfb7cb0b31e466c895b0422f8fe
+          ref: 01f7988cc1265aaa80f35ddbb616f22213d669fb
           path: sdk
           persist-credentials: false
       - name: Exercise Python and JavaScript through active-tab launches
@@ -70,11 +70,12 @@ jobs:
           )
           node tests/college-history.cjs
           cp sdk/examples/python/active.py sdk/examples/javascript/active.mjs "$BOWL_FIXTURE_PROJECT/"
-          xvfb-run -a bash -e -c 'openbox >/tmp/runner-wm.log 2>&1 & sleep 1; timeout 310s ./node_modules/.bin/electron tests/script-runner-native.cjs' | tee /tmp/runner.log
+          xvfb-run -a -s '-screen 0 1700x1100x24' bash -e -c 'openbox >/tmp/runner-wm.log 2>&1 & sleep 1; timeout 310s ./node_modules/.bin/electron tests/script-runner-native.cjs' | tee /tmp/runner.log
           grep -qx 'STUDIO_REGISTRATION_PASS visual' /tmp/runner.log
           grep -qx 'STUDIO_REGISTRATION_PASS hybrid' /tmp/runner.log
           grep -qx MIXED_STUDIO_PASS /tmp/runner.log
           grep -qx MAPPED_ROSTER_PASS /tmp/runner.log
+          grep -qx OUTCOME_EXPORT_PASS /tmp/runner.log
           grep -qx INVENTORY_PASS /tmp/runner.log
           grep -qx CATALOG_EXPORT_PASS /tmp/runner.log
           grep -qx "MIXED_REGISTRATION_PASS python" /tmp/runner.log
@@ -94,7 +95,7 @@ jobs:
           grep -qx INTEGRATED_PROCESS_PASS /tmp/runner.log
           grep -qx HYBRID_PASS /tmp/runner.log
           mkdir -p core-video
-          cp /tmp/core-*.* core-video/
+          cp /tmp/core-{map,receipts}.png /tmp/core-{visual,python,catalog}.mp4 core-video/
           for file in core-video/*.mp4; do ffmpeg -v error -xerror -i "$file" -f null -; done
           test -s core-video/core-visual.mp4
           test -s core-video/core-python.mp4

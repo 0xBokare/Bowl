@@ -1,0 +1,33 @@
+import {useState} from "react";
+import {encodeRows} from "./dataset";
+
+type Row=Record<string,string>;
+const states=["unresolved","confirmed","failed"] as const;
+type State=typeof states[number];
+
+// This is a human reconciliation aid. Never infer a receipt from a completed
+// workflow or use an exported decision to authorize another submission.
+export function OutcomeReview({rows,save}:{rows:Row[];save:(data:string,kind:string)=>Promise<void>}){
+ const [review,change]=useState<{source:Row[];field:string;marks:State[]}>();
+ const active=review?.source===rows?review:undefined;
+ const field=active?.field??"";
+ const keys=Object.keys(rows[0]??{}).filter(k=>rows.every(r=>r[k]?.trim())&&new Set(rows.map(r=>r[k].trim())).size===rows.length);
+ if(!rows.length||rows.length>20)return null;
+ const groups=states.map(state=>({state,items:rows.filter((_,i)=>(active?.marks[i]??"unresolved")===state)}));
+ return <details className="outcome-review">
+  <summary>Reconcile website receipts</summary>
+  <p>Compare this exact batch with the destination. Mark failures only for explicit rejections. Leave uncertain rows unresolved and never retry them automatically. Your manual decisions clear when you change data, identifiers or leave this tool.</p>
+  <label>Unique receipt identifier<select aria-label="Unique receipt identifier" value={field} onChange={e=>change({source:rows,field:e.target.value,marks:[]})}>
+   <option value="">Choose column</option>{keys.map(k=><option key={k}>{k}</option>)}
+  </select></label>
+  {field&&active&&<>
+   {rows.map((row,i)=><label key={i}><bdi>{row[field]}</bdi>
+    <select aria-label={"Outcome for row "+(i+1)} value={active.marks[i]??"unresolved"} onChange={e=>{
+     const marks=active.marks.slice();marks[i]=e.target.value as State;change({...active,marks});
+    }}>{states.map(s=><option key={s}>{s}</option>)}</select>
+   </label>)}
+   <p>Each JSON file contains the original prepared rows for one outcome. An empty group saves as []. Save before leaving.</p>
+   {groups.map(({state,items})=><button key={state} type="button" onClick={()=>void save(encodeRows(items,"json"),"json")}>Export {state} ({items.length})</button>)}
+  </>}
+ </details>;
+}

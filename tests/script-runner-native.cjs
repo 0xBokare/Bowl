@@ -239,7 +239,7 @@ async function check(){
    const inputs=async(label,files)=>{
     const uploads=files.map(file=>[file,[...fs.readFileSync(path.join(root,'mixed',file))]]);
     await ui(`(()=>{
-     document.querySelector('.runtime-data').open=true;
+     const runtime=document.querySelector('.runtime-data');if(runtime)runtime.open=true;
      const panel=document.querySelector('.dataset-grid');panel.open=true;
      const picker=panel.querySelector('[aria-label="'+${JSON.stringify(label)}+'"]');
      const transfer=new DataTransfer();
@@ -291,6 +291,33 @@ async function check(){
     assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
     assert.equal(batchReviews,1);
     fs.writeFileSync('/tmp/core-receipts.png',(await guest.capturePage()).toPNG());
+    await focus();await call('layout',{action:'mode',kind:'workspace',mode:'docked'});
+    await call('layout',{action:'tool',tool:'datasets'});
+    await until(()=>ui('!!document.querySelector(".dataset-grid")&&!document.querySelector(".dataset-grid fieldset").disabled&&!document.querySelector(".runtime-data")'),'data tool');
+    await inputs('Join sources',['preview.csv']);
+    await until(()=>ui('!!document.querySelector(".outcome-review")'),'receipt classification');
+    const selectOutcome=(label,value)=>ui(`(()=>{
+     const box=document.querySelector(".outcome-review");box.open=true;
+     const control=box.querySelector('[aria-label="'+${JSON.stringify(label)}+'"]');
+     control.value=${JSON.stringify(value)};control.dispatchEvent(new Event("change",{bubbles:true}));
+     box.scrollIntoView({block:"center"});
+    })()`);
+    await selectOutcome('Unique receipt identifier','roll_number');
+    await until(()=>ui('document.querySelector(".outcome-review").textContent.includes("Export unresolved (2)")'),'default unresolved');
+    for(const n of [1,2])await selectOutcome('Outcome for row '+n,'confirmed');
+    const original=dialog.showSaveDialog;
+    try{
+     for(const [status,count] of [['confirmed',2],['failed',0]]){
+      const dest=path.join(root,'mixed',status+'.json');
+      dialog.showSaveDialog=async()=>({canceled:false,filePath:dest});
+      await focus();await gridButton('Export '+status+' ('+count+')');
+      await until(()=>fs.existsSync(dest)&&ui('!document.querySelector(".dataset-grid fieldset").disabled'),status+' export');
+      assert.deepEqual(JSON.parse(fs.readFileSync(dest,'utf8')).map(r=>r.roll_number),count?['101','102']:[]);
+     }
+    }finally{dialog.showSaveDialog=original;}
+    await selectOutcome('Unique receipt identifier','student_id');
+    await until(()=>ui('document.querySelector(".outcome-review").textContent.includes("Export unresolved (2)")'),'reset classification');
+    console.log('OUTCOME_EXPORT_PASS');
     await done();console.log('MAPPED_ROSTER_PASS');
     continue;
    }

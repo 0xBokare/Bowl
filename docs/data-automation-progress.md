@@ -27,3 +27,5 @@ Read core-product-requirements.md for the original matrix. Browser f9c9b689 adde
 - [ ] Check exact-head native placement, captured media, SDK package retrieval and final branch checks. Use REVISIONS inside the kit to match code and packages.
 - [ ] Extend beyond the verified subset. Larger native streamed batches, arbitrary cross-renderer editing continuity, generalized receipt matching and separate automatic outcome exports remain open. Preserve the 512-character limit and manual reconciliation.
 - [ ] Physical Kali checks and long-duration combined workload. Use physical-core.md.
+
+Receipt reconciliation now provides three separate manual reports for up to 20 prepared records. Each identifier starts unresolved. Use the native OUTCOME_EXPORT_PASS check for the two confirmed and zero failed fixture. Automatic per-site receipt interpretation remains outside this control. Check the PR qualification record for the last exact revisions.

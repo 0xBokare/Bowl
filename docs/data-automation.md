@@ -48,9 +48,13 @@ Both scripts create private prepared- folders. Python invokes the project-local 
 
 1. Open the practice form, then Workflows. Import workflow.json and inspect the bounded roster lookup steps. Use the records runtime input. This example uses roll_number for the existing student lookup.
 2. Expand Data and then Join, calculate and export. Select students.xlsx, marks.csv and attendance.json together. Load rules.json using Load plan. Inspect each source tab, rejected rows and groups. Preview values only when safe.
-3. Check the percentage, IDs and row counts. Export the output to a new file if needed. Use prepared output. The original files are unchanged. Select one or two records in the batch controls and bind them using Use rows. The serialized input must fit 512 characters.
+3. Check the percentage, IDs and row counts. Export the output to a fresh preview.csv before mapping. Use prepared output. The original files are unchanged. Select one or two records in the batch controls and bind them using Use rows. The serialized input must fit 512 characters.
 4. For the practice form open Map records to form fields and refresh. Map roll_number to Roster number. Enter Register from roster as the button name and Registration confirmed as the new confirmation text. Preview the first record, create and save the draft. Re-import the exported prepared CSV and bind the two records. Review the exact writes. A single record may instead be mapped without a submission step.
 5. For the included lookup workflow, review the exact origin, fields, action count and delay before approving. Check the receipt for each number. The generic success label in this practice workflow is specific to the form clearing it on input. Use the per-record script checks below for stronger verification.
+
+6. Open Data and load that exact preview.csv. Under Reconcile website receipts choose roll_number. Compare each row to the destination. Mark 101 and 102 confirmed only after seeing both matching receipts. Export confirmed to confirmed.json and failed to failed.json. Expect two confirmed and an empty list of failures for the clean practice run. Export unresolved separately if any result is uncertain. Save before leaving the tool.
+
+These JSON reports contain the original prepared values. Use a private destination. Decisions are manual, never trigger retries and reset on data or identifier changes. Reconcile at most 20 rows at once. A failed submission requires an explicit rejection. The rejected view contains preparation issues only.
 
 ## Submit with Python or JavaScript
 
