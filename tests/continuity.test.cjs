@@ -94,3 +94,38 @@ test('reviewed batches bind the exact value and node and expire on revocation',a
  fields[0].sensitive=true;await assert.rejects(start());
  assert.throws(()=>compile({...flow,steps:[{...loop,count:20}]}));
 });
+
+test('large runs require strict mapped receipts and save a restart-safe cursor',async t=>{
+ const flow=structuredClone(require('../examples/registration/hundred.json'));
+ const spec=compile(flow),loop=spec.workflow.steps[0];
+ assert.equal(spec.operationCount,801);
+ for(const change of [{count:101},{reviewBatch:false},{receiptKey:'unknown'},{checkpoint:false},{receiptKey:undefined}]){
+  assert.throws(()=>compile({...flow,steps:[{...loop,...change}]}));
+ }
+ const dirPath=dir(t),store=create(dirPath),identity={workflow:flow,record:'hidden-example'};
+ const journal=await store.checkpoint(identity);
+ for(let i=0;i<99;i++){journal.before(i);journal.after(i);}
+ journal.before(99);
+ const restarted=create(dirPath);
+ await assert.rejects(restarted.checkpoint(identity,()=>false));
+ const end=await restarted.checkpoint(identity,(n,pending)=>n===99&&pending);
+ assert.equal(end.start,100);
+ assert.throws(()=>end.before(99));
+ assert(!fs.readFileSync(path.join(dirPath,'automation-runs-v1.json'),'utf8').includes('hidden-example'));
+});
+test('large reviews reject duplicate IDs and stop before writes if any page is denied',async()=>{
+ const {review}=require('../src/main/permissions/batch.cjs');
+ const {createAuthorization}=require('../src/main/permissions/authorization.cjs');
+ const loop=compile(require('../examples/registration/hundred.json')).workflow.steps[0];
+ const rows=Array.from({length:100},(_,i)=>({roll_number:'R'+(i+1),score:'75'}));
+ const tab={id:1,isInteractive:()=>true,view:{webContents:{getURL:()=>'http://127.0.0.1:8766/'}},refs:{document:'doc'}};
+ let prompts=0;
+ const auth=createAuthorization({isActive:()=>true,getWindow:()=>null,dialog:{async showMessageBox(){return {response:++prompts===3?0:1};}}});
+ const start=()=>review(tab,loop,rows,0,new AbortController().signal,auth.authorizeBatch,async(_,q)=>{
+  const button=q.name.startsWith('Register');
+  return [{name:q.name,tag:button?'button':'input',inputType:'text',type:button?'button':'textbox',visible:true,enabled:true,frameDepth:0,frameId:'top',frameDocument:'doc',backendNodeId:1}];
+ });
+ await assert.rejects(start());assert.equal(prompts,3);
+ rows[1].roll_number=rows[0].roll_number;
+ await assert.rejects(start());assert.equal(prompts,3);
+});

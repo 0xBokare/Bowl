@@ -70,7 +70,7 @@ jobs:
           )
           node tests/college-history.cjs
           cp sdk/examples/python/active.py sdk/examples/javascript/active.mjs "$BOWL_FIXTURE_PROJECT/"
-          xvfb-run -a -s '-screen 0 1700x1100x24' bash -e -c 'openbox >/tmp/runner-wm.log 2>&1 & sleep 1; timeout 310s ./node_modules/.bin/electron tests/script-runner-native.cjs' | tee /tmp/runner.log
+          xvfb-run -a -s '-screen 0 1700x1100x24' bash -e -c 'openbox >/tmp/runner-wm.log 2>&1 & sleep 1; timeout 540s ./node_modules/.bin/electron tests/script-runner-native.cjs' | tee /tmp/runner.log
           grep -qx 'STUDIO_REGISTRATION_PASS visual' /tmp/runner.log
           grep -qx 'STUDIO_REGISTRATION_PASS hybrid' /tmp/runner.log
           grep -qx MIXED_STUDIO_PASS /tmp/runner.log
@@ -78,6 +78,7 @@ jobs:
           grep -qx OUTCOME_EXPORT_PASS /tmp/runner.log
           grep -qx PROJECT_INSERT_PASS /tmp/runner.log
           grep -qx PETS_PROJECT_PASS /tmp/runner.log
+          grep -q '^HUNDRED_RECEIPTS_PASS ' /tmp/runner.log
           grep -qx INVENTORY_PASS /tmp/runner.log
           grep -qx CATALOG_EXPORT_PASS /tmp/runner.log
           grep -qx "MIXED_REGISTRATION_PASS python" /tmp/runner.log

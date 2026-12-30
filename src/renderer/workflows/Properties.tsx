@@ -526,6 +526,7 @@ export function Properties({
       {"count" in s && (
         <NumberBox
           title="Iteration limit"
+          max={s.receiptKey?100:20}
           value={s.count}
           set={(count) => patch({ count })}
         />

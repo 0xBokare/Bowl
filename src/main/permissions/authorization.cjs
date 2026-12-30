@@ -74,10 +74,29 @@ function createAuthorization({dialog,getWindow,isActive,fixtureScopes,now=Date.n
   guard(signal);if(![1,2].includes(result.response)||result.response===2&&!eligible||!same(current,scope(tab,frameOrigin,frameId,frameDocument))||!isActive(tab.id)||tab.isInteractive&&!tab.isInteractive())throw new CommandError('DENIED','Action not approved or page changed');
   if(result.response===2){const record={...current,expires:now()+60000,remaining:11};record.timer=setTimeout(()=>{if(sessions.get(tab)===record){revoke(tab);onChanged();}},60000);record.timer.unref?.();sessions.set(tab,record);}
  }
- async function authorizeBatch(tab,calls,signal){
-  const original=scope(tab),expires=now()+60000;
+ async function authorizeBatch(tab,calls,signal,width=0){
+  const original=scope(tab),expires=now()+(width?1800000:60000);
   const valid=()=>!signal.aborted&&now()<expires&&!tab.private&&!tab.protocolReview&&!tab.workflowClient&&
    isActive(tab.id)&&tab.isInteractive()&&same(original,scope(tab));
+  if(width){
+   if(!Number.isInteger(width)||width<2||width>6||!calls.length||calls.length%width||calls.length>width*100||!valid())throw new CommandError('DENIED','Invalid record plan');
+   const names=calls.slice(0,width).map(c=>JSON.stringify(c.name));
+   const total=calls.length/width;
+   for(let row=0;row<total;){
+    const first=row,lines=[];
+    while(row<total&&lines.length<10){
+     const part=calls.slice(row*width,(row+1)*width);
+     if(part.some((c,i)=>JSON.stringify(c.name)!==names[i]||c.verb!==(i===width-1?'click':'fill')))throw new CommandError('DENIED','Record layout changed');
+     const line=(row+1)+'. '+JSON.stringify(part.slice(0,-1).map(c=>c.value));
+     if(lines.length&&lines.join('\n').length+line.length>1200)break;
+     lines.push(line);row++;
+    }
+    const detail=['Tab '+tab.id+' · '+original.origin,'Fill in order: '+names.slice(0,-1).join(', '),'Then click '+names.at(-1)+' once per row. '+calls.length+' writes total. Current document only. Expires within 30 minutes. Stop to revoke.',...lines].join('\n');
+    const answer=await dialog.showMessageBox(getWindow(),{signal,type:'warning',title:'Review receipt batch',message:'Review records '+(first+1)+'–'+row+' of '+total,detail,buttons:['Cancel',row===total?'Run reviewed records':'Review next records'],defaultId:0,cancelId:0});
+    if(answer.response!==1||!valid())throw new CommandError('DENIED','Review declined or document changed');
+   }
+   return valid;
+  }
   if(!valid()||!calls.length||calls.length>12)throw new CommandError('DENIED','Batch unavailable');
   const detail=['Tab '+tab.id+' · '+original.origin,
     'These exact actions can submit data. Each runs at most once, in order, on the current document. Expires in 60 seconds. Stop to revoke.',

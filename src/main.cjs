@@ -267,7 +267,7 @@ cmd('studio',0,0,t=>{if(t.private)throw new CommandError('DENIED','Studio requir
 cmd('workflow list',0,0,t=>{if(t.private)throw new CommandError('DENIED','Workflow library unavailable in private tabs');return workflowStore.summary();},{capabilities:['page.read']});
 cmd('workflow validate',1,1,(t,[id])=>{if(t.private)throw new CommandError('DENIED','Workflow library unavailable in private tabs');const p=workflows.plan(workflowStore.get(id));return {name:p.workflow.name,origin:p.workflow.origin,steps:p.workflow.steps.length,operationCount:p.operationCount,capabilities:p.capabilities,parameters:p.parameters};},{capabilities:['page.read']});
 cmd('workflow prepare',1,2,(t,[id,raw='{}'])=>{let params;try{params=JSON.parse(raw);}catch{throw new CommandError('INVALID_ARGUMENTS','Invalid runtime parameter JSON');}return gateway.prepare(t,id,params);},{capabilities:['page.read'],sensitive:true,description:'Review and request a one-use execution approval'});
-cmd('workflow run',2,2,(t,[id,token],s)=>gateway.run(t,id,token,s),{capabilities:['page.read'],timeout:90000,sensitive:true,description:'Execute an approved saved workflow on the active visible tab'});
+cmd('workflow run',2,2,(t,[id,token],s)=>gateway.run(t,id,token,s),{capabilities:['page.read'],timeout:1800000,sensitive:true,description:'Execute an approved saved workflow on the active visible tab'});
 cmd('workflow stop',0,0,()=>null,{capabilities:['page.read'],interrupt:true});
 
 cmd('workflow logs',0,0,t=>t.workflowStatus?.events||[],{capabilities:['page.read'],observation:true});

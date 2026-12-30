@@ -18,7 +18,7 @@ const step=z.discriminatedUnion('action',[
  op('extension',{extensionId:z.string().max(131).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*){1,3}$/),version:z.string().max(20).regex(/^\d+\.\d+\.\d+$/),digest:z.string().regex(/^[0-9a-f]{64}$/),as:key}),
  op('set',{as:key,value}),op('return',{value}),op('log'),op('stop'),op('break'),op('continue'),
  op('if',{when,then:steps,otherwise:steps.optional()}),op('assert',{when}),
- op('forMatches',{target:locator,as:key,count,steps}),op('repeat',{count,steps}),op('while',{when,count,steps}),op('forEach',{checkpoint:z.boolean().optional(),reviewBatch:z.boolean().optional(),as:key,value,count,steps}),
+ op('forMatches',{target:locator,as:key,count,steps}),op('repeat',{count,steps}),op('while',{when,count,steps}),op('forEach',{checkpoint:z.boolean().optional(),reviewBatch:z.boolean().optional(),receiptKey:key.optional(),as:key,value,count:z.int().min(1).max(100),steps}),
  op('wait',{when:condition,timeoutMs:z.int().min(100).max(15000)}),
  op('locate',{target:locator,as:key}),
  op('read',{target:locator,as:key,property:z.enum(['name','role','visible','enabled','text','title','alt','placeholder','data-testid','aria-checked','aria-expanded'])}),op('scan'),op('extract',{kind:z.enum(['table','text','links','images'])}),
@@ -28,7 +28,7 @@ const step=z.discriminatedUnion('action',[
 ]);
 const schema=z.strictObject({version:z.literal(2),name:z.string().min(1).max(100).regex(/^[^\p{C}]+$/u),
  description:string.optional(),origin:z.string().max(512).refine(s=>{try{return /^https?:/.test(s)&&new URL(s).origin===s;}catch{return false;}}),
- inputTypes:z.record(key,z.enum(["string","number","boolean","array","object","null"])).optional(),inputs:z.array(key).max(8).optional(),steps,limits:z.strictObject({steps:z.int().min(1).max(100),iterations:z.int().min(1).max(100),ms:z.int().min(100).max(90000)}),
+ inputTypes:z.record(key,z.enum(["string","number","boolean","array","object","null"])).optional(),inputs:z.array(key).max(8).optional(),steps,limits:z.strictObject({steps:z.int().min(1).max(1001),iterations:z.int().min(1).max(100),ms:z.int().min(100).max(1800000)}),
  onError:z.literal('stop').optional()});
 function safe(root){
  const stack=[[root,0]];
@@ -52,6 +52,8 @@ function compile(input){
  const workflow=parsed.data,parameters=workflow.inputs||[],cap=new Set(['page.read']),review=[];
  if(Object.keys(workflow.inputTypes||{}).some(k=>!parameters.includes(k)))invalid();
  if(new Set(parameters).size!==parameters.length)invalid();
+ const bulk=workflow.steps.length===1&&workflow.steps[0]?.action==='forEach'&&!!workflow.steps[0]?.receiptKey;
+ if(!bulk&&(workflow.limits.steps>100||workflow.limits.ms>90000))invalid();
  let operations=0,expanded=0,iterations=0,n=0;
  function visit(list,depth,mult,loop){
   if(depth>4)invalid();
@@ -67,12 +69,25 @@ function compile(input){
     if(depth!==1||raw!==list.at(-1)||u.origin!==workflow.origin||u.username||u.password||u.search||u.hash||u.href!==s.url)invalid();
     cap.add('browser.navigate');
    }
+   if(s.action==='forEach'&&!s.receiptKey&&s.count>20)invalid();
+   if(s.receiptKey&&(!bulk||!s.reviewBatch||s.as==='records'||s.value.from!=='records'||s.value.field||
+      parameters.length!==1||workflow.inputTypes?.records!=='array'))invalid();
    if(s.reviewBatch){
     const writes=s.steps.filter(x=>x?.action==='fill'||x?.action==='click');
     if(!s.checkpoint||s.steps.some(x=>!['fill','click','wait','delay'].includes(x?.action))||
-       s.steps.at(-1)?.when?.is!=='text'||writes.length<2||writes.length*s.count>12||
+       s.steps.at(-1)?.when?.is!=='text'||writes.length<2||writes.length*s.count>(s.receiptKey?600:12)||
        writes.some((x,i)=>!x.target?.name||Object.keys(x.target).length!==1||
         (i===writes.length-1?x.action!=='click':x.action!=='fill'||x.value?.from!==s.as||!x.value?.field)))invalid();
+   }
+   if(s.receiptKey){
+    const click=s.steps.findIndex(x=>x.action==='click');
+    if(click<1||click>5||s.steps.slice(0,click).some(x=>x.action!=='fill')||
+       !s.steps.slice(0,click).some(x=>x.value.field===s.receiptKey)||
+       new Set(s.steps.slice(0,click+1).map(x=>x.target.name)).size!==click+1||
+       !['wait','wait,delay,wait'].includes(s.steps.slice(click+1).map(x=>x.action).join(','))||
+       s.steps.slice(click+1).some(x=>x.action==='wait'&&(x.when?.is!=='text'||x.when.value!==s.steps.at(-1).when.value||x.when.value.length>120)))invalid();
+    operations+=s.count;
+    review.push('Receipt required per record: '+JSON.stringify(s.steps.at(-1).when.value)+' ['+s.receiptKey+']. Review every page of exact writes before execution.');
    }
    if(s.checkpoint&&(depth!==1||workflow.steps.length!==1||!s.value.from||s.steps.some(x=>!['fill','click','wait','assert','delay','check','select','clear','focus','uncheck'].includes(x?.action))||!['wait','assert'].includes(s.steps.at(-1)?.action)))invalid();
    if(a==='extension'&&depth!==1)invalid();
@@ -87,7 +102,7 @@ function compile(input){
  }
  workflow.steps=visit(workflow.steps,1,1,false);
  if(Buffer.byteLength(JSON.stringify(workflow))>65536)invalid();
- if(expanded>workflow.limits.steps||iterations>workflow.limits.iterations||operations>100)invalid();
+ if(expanded>workflow.limits.steps||iterations>workflow.limits.iterations||operations>(bulk?1601:100))invalid();
  return {workflow,parameters,capabilities:[...cap].sort(),operationCount:operations,expanded,iterations,review};
 }
 function read(v,vars){

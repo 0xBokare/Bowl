@@ -100,7 +100,7 @@ function registerWorkflowLibrary({isStudio=()=>false,ipcMain,win,getDialogWindow
    const file=await dialog.showSaveDialog(getDialogWindow(),{title:'Export masked diagnostics',defaultPath:'bowl-diagnostics.json',filters:[{name:'JSON',extensions:['json']}]});
    if(file.canceled||!file.filePath)return null;
    const same=()=>{check();if(tab.workflowStatus!==status)throw Error('Operation changed');};
-   same();await safeExport(file.filePath,JSON.stringify({elapsedMs,operations,completedSteps,errorCode,events},null,2)+'\n',same);
+   same();await safeExport(file.filePath,JSON.stringify({elapsedMs,operations,completedSteps,errorCode,events,...(status.batch?{batch:status.batch,records:Array.from({length:status.batch.total},(_,i)=>({row:i+1,outcome:i<status.batch.confirmed?'confirmed':i+1===status.batch.current?'check-receipt':'not-started'}))}:{})},null,2)+'\n',same);
    return true;
   }
   const workflow=store.get(req.id);

@@ -51,7 +51,7 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
  }
  return <details className="runtime-data">
   <summary>Data · import and prepare records</summary>
-  <p>Public test data only. Up to 10,000 records and 10 columns. One visible XLSX sheet, plain values only. Select at most 20 rows per batch. Runtime values are temporary.</p>
+  <p>Public test data only. Up to 10,000 records and 10 columns. One visible XLSX sheet, plain values only. Select up to 100 rows with a receipt key. Local row processing accepts 20 at once. Runtime values are temporary.</p>
   <fieldset disabled={busy}>
    <label>CSV delimiter<select value={delimiter} onChange={e=>{separator(e.target.value as typeof delimiter);reset();}}>
     <option value=",">Comma</option><option value=";">Semicolon</option><option value={"\t"}>Tab</option>
@@ -91,7 +91,7 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
      <span> Rows {sourceStart+1}–{Math.min(results.length,sourceStart+100)} of {results.length} </span>
      <button type="button" disabled={sourceStart+100>=results.length} onClick={()=>viewSource(sourceStart+100)}>Next rows</button>
     </div>}
-    <label>Batch size<input type="number" aria-label="Batch size" min={1} max={20} value={size} onChange={e=>{unbind();page(0);resize(Math.max(1,Math.min(20,Math.trunc(Number(e.target.value))||1)));}}/></label>
+    <label>Batch size<input type="number" aria-label="Batch size" min={1} max={100} value={size} onChange={e=>{unbind();page(0);resize(Math.max(1,Math.min(100,Math.trunc(Number(e.target.value))||1)));}}/></label>
     {show&&<pre>{data}</pre>}
     <p>{valid.length} valid · {valid.length?offset+1:0}–{offset+batch.length} selected</p>
     {processed&&<p>Processed output · {processed.length} rows <button type="button" onClick={unbind}>Restore batch</button></p>}
@@ -101,10 +101,10 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
     <details><summary>Process with a local script</summary>
      <p>Open and trust a Project first. Sends selected rows as JSON to a saved script. Review each run.</p>
      <input aria-label="Project script" placeholder="process.py or process.mjs" value={path} onChange={e=>{unbind();script(e.target.value);}}/>
-     <button type="button" disabled={!path||!batch.length||!!processed} onClick={()=>void processRows()}>Process selected rows</button>
+     <button type="button" disabled={!path||batch.length>20||!batch.length||!!processed} onClick={()=>void processRows()}>Process selected rows</button>
     </details>
     <ColumnMapping key={mappingEpoch} rows={accepted} context={context} origin={origin} create={create}/>
-    <button type="button" disabled={!accepted.length||data.length>512} onClick={()=>{bind(data);reveal(false);say("Bound to masked input");}}>Use {accepted.length} rows · {data.length} / 512 characters</button>
+    <button type="button" disabled={!accepted.length||data.length>32768} onClick={()=>{bind(data);reveal(false);say("Bound to masked input");}}>Use {accepted.length} rows · {data.length} / 32768 characters</button>
     <button type="button" onClick={reset}>Clear rows</button>
    </>}
   </fieldset>

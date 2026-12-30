@@ -12,7 +12,13 @@ function permitted(row,verb){
 async function review(tab,step,items,start,signal,authorize,lookup=resolve){
  const writes=step.steps.filter(s=>s.action==='fill'||s.action==='click');
  if(tab.private||tab.protocolReview||tab.workflowClient||!authorize||!writes.length||
-    (items.length-start)*writes.length>12||start>items.length)deny();
+    (items.length-start)*writes.length>(step.receiptKey?600:12)||start>items.length)deny();
+ if(step.receiptKey){
+  if(writes.length<2||writes.length>6||items.length>100||!step.reviewBatch||!step.checkpoint)deny();
+  const ids=items.map(item=>item?.[step.receiptKey]);
+  if(items.length!==step.count||new Set(ids).size!==items.length||
+   ids.some(v=>typeof v!=='string'||!/^[a-zA-Z0-9_-]{1,48}$/.test(v)))deny();
+ }
  if(items.length===start)return ()=>deny();
  const expected=[];
  const fields=[];
@@ -31,7 +37,7 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
   }
   expected.push({name:row.name,verb:s.action,node:row.backendNodeId,frame:row.frameDocument,frameId:row.frameId,value});
  }
- const check=await authorize(tab,expected,signal);
+ const check=await authorize(tab,expected,signal,step.receiptKey?writes.length:0);
  return op=>{
   guard(signal);
   const next=expected.shift(),row=tab.refs.resolve(op.args[0]);

@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),{randomUUID,randomBytes,createHmac}=require('node:crypto'),{z}=require('zod');
 const kinds=['workflow','field','python','node','processor'];
 const states=['running','completed','failed','cancelled','interrupted','timeout'];
-const count=z.int().nonnegative().max(20);
+const count=z.int().nonnegative().max(100);
 const schema=z.strictObject({
  key:z.string().regex(/^[a-f0-9]{64}$/),
  runs:z.array(z.strictObject({id:z.uuid(),kind:z.enum(kinds),state:z.enum(states),started:z.int().positive(),ms:z.int().nonnegative()})).max(200),

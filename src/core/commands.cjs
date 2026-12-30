@@ -24,7 +24,7 @@ class Registry {
     return this;
   }
   match(line) {
-    if(typeof line!=='string'||line.length>4096)throw new CommandError('INVALID_INPUT','Invalid command');
+    if(typeof line!=='string'||line.length>4096&&!(line.length<=131072&&/^workflow prepare [a-f0-9-]{36} "/.test(line)))throw new CommandError('INVALID_INPUT','Invalid command');
     let words;
     try{words=parse(line);}catch{throw new CommandError('INVALID_INPUT','Invalid quoting');}
     for(let n=Math.min(words.length,3);n>0;n--){
@@ -66,7 +66,7 @@ class Executor {
   async invoke(tab,name,args,signal,allowed){
     guard(signal);
     const entry=this.registry.commands.get(name);
-    if(!entry||entry.name!==name||entry.recovery||entry.interrupt||entry.observation||!Array.isArray(args)||args.length<entry.min||args.length>entry.max||args.some(a=>typeof a!=='string'||a.length>4096))
+    if(!entry||entry.name!==name||entry.recovery||entry.interrupt||entry.observation||!Array.isArray(args)||args.length<entry.min||args.length>entry.max||args.some(a=>typeof a!=='string'||a.length>(name==='workflow prepare'?65536:4096)))
       throw new CommandError('INVALID_ARGUMENTS','Unsupported registered operation');
     if(!this.authorize(entry.capabilities,tab)||allowed&&!entry.capabilities.every(c=>allowed.includes(c)))
       throw new CommandError('DENIED','Capability denied');

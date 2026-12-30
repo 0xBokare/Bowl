@@ -67,3 +67,5 @@ See the [product requirements](docs/core-product-requirements.md), [Excel and we
 [Pick individual fields, edit helpers and process files](examples/project/README.md) in the docked Project editor. Try the two-record Python pet form or preview a folder of Markdown articles with Node. Both examples start without submitting anything.
 
 [Project evidence and extended runs](examples/project/README.md#optional-verification-files) cover reviewed viewport, simplified HTML and network status exports with the matching development SDK.
+
+[Reviewed batches](docs/batch-processing.md) support up to 100 rows with distinct website receipts, live counts and masked outcome reports. Project includes Save all and a full-path open-file switcher.

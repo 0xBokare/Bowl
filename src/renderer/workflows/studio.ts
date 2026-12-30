@@ -234,9 +234,9 @@ export function problems(plan: Plan) {
         out.push(prefix + "requires a loop");
       if (
         s.count !== undefined &&
-        (!Number.isInteger(s.count) || s.count < 1 || s.count > 20)
+        (!Number.isInteger(s.count) || s.count < 1 || s.count > (s.receiptKey ? 100 : 20))
       )
-        out.push(prefix + "use 1–20 iterations");
+        out.push(prefix + (s.receiptKey ? "use 1–100 records" : "use 1–20 iterations"));
       function refs(x: any) {
         if (!x || typeof x !== "object") return;
         if (Object.hasOwn(x, "literal")) return;

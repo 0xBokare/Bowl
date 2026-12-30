@@ -47,9 +47,10 @@ function parameterNames(workflow){
 }
 function bindParameters(definition,input={}){
  const names=parameterNames(definition);
- const parsed=z.record(paramName,bounded(512)).safeParse(input);
- if(!parsed.success||Object.keys(parsed.data).length!==names.length||names.some(n=>!Object.hasOwn(parsed.data,n))||Buffer.byteLength(JSON.stringify(parsed.data))>2048)
-   throw new CommandError('INVALID_ARGUMENTS','Supply exactly the required runtime parameters (maximum 2048 bytes total)');
+ const bulk=definition.version===2&&definition.steps?.[0]?.receiptKey;
+ const parsed=z.record(paramName,bounded(bulk?32768:512)).safeParse(input);
+ if(!parsed.success||Object.keys(parsed.data).length!==names.length||names.some(n=>!Object.hasOwn(parsed.data,n))||Buffer.byteLength(JSON.stringify(parsed.data))>(bulk?65536:2048))
+   throw new CommandError('INVALID_ARGUMENTS','Supply exactly the required runtime parameters (within the input budget)');
  if(definition.version===2){
   const inputs=parsed.data;
   for(const [name,type] of Object.entries(definition.inputTypes||{})){
@@ -131,6 +132,7 @@ function pause(signal,ms){guard(signal);return new Promise((resolve,reject)=>{co
 async function execute(p,tab,signal,host){
  if(allSteps(p.workflow.steps).some(s=>s.valueFrom))throw new CommandError('INVALID_ARGUMENTS','Runtime parameters not bound');
  const resolveOperations=host.operations||operations,deadline=p.workflow.limits?.ms||host.deadline||MAX_DURATION;
+ const bulk=p.workflow.version===2&&p.workflow.steps[0]?.receiptKey;
  const start=Date.now(),state={operationId:host.operationId||randomUUID(),workflowName:p.workflow.name,origin:p.workflow.origin,tabId:tab.id,executionType:host.executionType||'workflow',capabilities:p.capabilities,status:'running',currentStep:0,completedSteps:0,totalSteps:p.workflow.steps.length,operations:0,elapsedMs:0,events:[]};
  if(p.workflow.version===2)Object.assign(state,{totalSteps:p.expanded,iterations:0,deadlineMs:deadline,variables:[]});
  let document=tab.refs.document;
@@ -139,7 +141,7 @@ async function execute(p,tab,signal,host){
  publish();
  try{
    const invoke=async(op,allowInitialNavigation=false)=>{
-    checkpoint();if(state.operations>=MAX_OPERATIONS)throw new CommandError('LIMIT','Workflow operation limit exceeded');
+    checkpoint();if(state.operations>=(bulk?Math.min(p.operationCount,1601):MAX_OPERATIONS))throw new CommandError('LIMIT','Workflow operation limit exceeded');
     if(state.operations)await pause(signal,host.pace||100);
     checkpoint();host.check(tab,p.workflow.origin,document,Boolean(op.navigation)&&allowInitialNavigation);
     state.operations++;
@@ -159,7 +161,7 @@ async function execute(p,tab,signal,host){
     const scoped=()=>{checkpoint();host.check(tab,p.workflow.origin,document,false);};
     const set=(key,value)=>{
      vars.set(key,value);
-     if(vars.size>40||Buffer.byteLength(JSON.stringify([...vars]))>16384)throw new CommandError('LIMIT','Variable budget exceeded');
+     if(vars.size>40||Buffer.byteLength(JSON.stringify([...vars]))>(bulk?65536:16384))throw new CommandError('LIMIT','Variable budget exceeded');
      state.variables=[...vars].map(([name,v])=>({name,type:v===null?'null':Array.isArray(v)?'array':typeof v}));
     };
     const condition=async c=>{
@@ -223,15 +225,23 @@ async function execute(p,tab,signal,host){
         if(['forEach','forMatches'].includes(s.action)&&(!Array.isArray(items)||items.length>s.count))throw new CommandError('LIMIT','Expected bounded array');
         if(s.checkpoint&&!host.batch)throw new CommandError('DENIED','Row checkpoints unavailable');
         const batch=s.checkpoint?await host.batch(s,items):null;
+        if(s.receiptKey){
+         state.batch={total:items.length,confirmed:batch.start,current:0,remaining:items.length-batch.start};
+         publish();
+        }
         for(let i=batch?.start||0;i<(items?items.length:s.count);i++){
          scoped();
          if(s.when&&!await condition(s.when))break;
          if(++state.iterations>p.workflow.limits.iterations)throw new CommandError('LIMIT','Iteration budget');
          if(items)set(s.as,items[i]);
+         if(s.receiptKey)state.batch.current=i+1;
          batch?.before(i);
-         const result=await run(s.steps,nodePath+".steps",s.reviewBatch?s.steps.at(-1).when:null);
+         const receipt=s.receiptKey?{is:'text',value:s.steps.at(-1).when.value+' ['+items[i][s.receiptKey]+']'}:null;
+         const steps=receipt?s.steps.map(x=>x.action==='wait'?{...x,when:receipt}:x):s.steps;
+         const result=await run(steps,nodePath+".steps",s.reviewBatch?steps.at(-1).when:null);
          scoped();
          batch?.after(i);
+         if(s.receiptKey){state.batch.confirmed=i+1;state.batch.remaining=items.length-i-1;publish();}
          if(result==='stop')control=result;
          if(control||result==='break')break;
         }
@@ -245,9 +255,15 @@ async function execute(p,tab,signal,host){
        case 'locate':set(s.as,await invoke({name:'locator count',args:[JSON.stringify(s.target)],cap:'page.read'}));break;
        default:
         if(s.target){
-         if(receipt&&s.action==='click'&&await condition(receipt))
+         if(receipt&&s.action==='click'&&!bulk&&await condition(receipt))
           throw new CommandError('ASSERTION_FAILED','Confirmation already visible before submission. Check the last receipt.');
          const [hit]=await invoke({name:'locator find',args:[JSON.stringify(s.target)],cap:'page.read'});
+         if(bulk&&receipt&&s.action==='click'){
+          scoped();state.operations++;
+          if(await require('./locators.cjs').test(tab,receipt,signal,document))
+           throw new CommandError('ASSERTION_FAILED','Receipt already present. Reconcile before resuming.');
+          scoped();
+         }
          const args=[hit.id];
          if(s.value){
           const value=read(s.value,vars);

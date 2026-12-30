@@ -766,7 +766,7 @@ export function WorkflowPanel({
                 type="password"
                 autoComplete="off"
                 aria-label={name}
-                maxLength={512}
+                maxLength={name==="records"?32768:512}
                 value={params[name] || ""}
                 onChange={(e) =>
                   setParams((old) => ({ ...old, [name]: e.target.value }))

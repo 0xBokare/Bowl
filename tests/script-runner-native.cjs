@@ -447,6 +447,40 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
  }
  assert.equal(batchReviews,2);assert.equal(resumes,1);
  console.log('VERIFIED_BATCH_PASS');
+ {
+  const original=dialog.showMessageBox;
+  const rows=fs.readFileSync(path.join(__dirname,'../examples/registration/hundred.csv'),'utf8').trim().split('\n').slice(1).map((line,index)=>{
+   const [roll_number,score]=line.split(',');
+   const calculated=String((index+1)%51+50);assert.equal(score,calculated);
+   return {roll_number,score:calculated};
+  });
+  const large=await call('workflowLibrary',{action:'save',id:null,workflow:{...require('../examples/registration/hundred.json'),origin}});
+  const prepare='workflow prepare '+large.id+' '+JSON.stringify(JSON.stringify({records:JSON.stringify(rows)}));
+  assert(prepare.length>4096);
+  let reviewed=0;
+  dialog.showMessageBox=async(win,q)=>{
+   if(q.title!=='Review receipt batch')return original(win,q);
+   assert(q.detail.includes(origin)&&q.detail.includes('Roster number')&&q.detail.includes('Register from roster'));
+   for(const row of rows.slice(reviewed,reviewed+10))assert(q.detail.includes(JSON.stringify(row.roll_number)));
+   reviewed+=10;return {response:1};
+  };
+  await focus();const plan=await call('command',prepare);
+  assert(plan.ok,JSON.stringify(plan));
+  const executing=call('command',plan.data.command);
+  await until(async()=>((await call('command','workflow status')).data?.batch?.confirmed||0)>=2,'first receipts');
+  assert((await call('command','workflow pause')).ok);
+  await until(async()=>(await call('command','workflow status')).data?.status==='paused','batch pause');
+  const paused=await verifiedPage.executeJavaScript('document.querySelectorAll("li").length');
+  await sleep(500);assert.equal(await verifiedPage.executeJavaScript('document.querySelectorAll("li").length'),paused);
+  assert((await call('command','workflow resume')).ok);
+  const result=await executing;assert(result.ok,JSON.stringify(result));
+  assert.equal(reviewed,100);
+  assert.equal(result.data.batch.confirmed,100);assert.equal(result.data.batch.remaining,0);
+  assert.deepEqual(await verifiedPage.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent).slice(3)'),rows.map(r=>'Registered ['+r.roll_number+']'));
+  dialog.showMessageBox=original;
+  console.log('HUNDRED_RECEIPTS_PASS',result.data.operations,result.data.elapsedMs);
+ }
+
  async function manage(...args){
   await focus();
   const {stdout}=await require('node:util').promisify(require('node:child_process').execFile)(path.resolve(__dirname,'../bin/bowl'),args,{

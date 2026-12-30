@@ -9,10 +9,11 @@
 <label>Exam marks<input name="marks"></label>
 <button>Register student</button></form>
 <h2>Roster lookup</h2>
-<form id="lookup"><label>Roster number<input name="key" required></label><button>Register from roster</button></form>
+<form id="lookup"><label>Roster number<input name="key" required></label><label>Roster score<input name="score"></label><button>Register from roster</button></form>
 <p role="status" id="result"></p><ol id="receipts"><li>Registered [106]</li></ol>
 <script>
 const roster=new Map([['101',['Aarav','aarav@example.com','101','BCA','75']],['102',['Diya','diya@example.com','102','BCA','82']]]);
+for(let i=1;i<=100;i++)roster.set('R'+String(i).padStart(3,'0'),['Practice','synthetic','R'+String(i).padStart(3,'0'),'BCA','75']);
 const used=new Set(['106']);
 const statusLine=document.querySelector('#result');
 for(const form of document.forms){
@@ -21,6 +22,7 @@ for(const form of document.forms){
   e.preventDefault();
   const values=Array.from(new FormData(form).values());
   const id=form.id==='entry'?values[2]:values[0];
+  if(form.id==='lookup'&&/^R[0-9]{3}$/.test(id)&&values[1]!==String(Number(id.slice(1))%51+50)){statusLine.textContent='Wrong score';return;}
   if(used.has(id)){statusLine.textContent='Already registered';return;}
   if(!roster.has(id)||form.id==='entry'&&roster.get(id).some((v,i)=>v!==values[i])){
    statusLine.textContent='Record rejected';return;
