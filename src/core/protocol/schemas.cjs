@@ -11,6 +11,7 @@ function add(name,capability,params=empty,command=null,args=()=>[],kind='read'){
 for(const name of ['protocol.info','session.info','session.capabilities','session.disconnect'])add(name,null);
 add('request.cancel',null,z.strictObject({id}));
 for(const name of ['browser.version','tab.listAuthorized','tab.info','page.title','page.url','page.info'])add(name,'metadata');
+add('page.evidence','extract',z.strictObject({format:z.enum(['html','png','responses']).default('html')}));
 add('page.scan','discover',z.strictObject({limit:z.number().int().min(1).max(100).default(50)}),'page scan',p=>[String(p.limit)]);
 add('element.list','discover',z.strictObject({offset:z.number().int().min(0).max(100).default(0),limit:z.number().int().min(1).max(100).default(50)}));
 add('element.find','discover',z.strictObject({name:z.string().min(1).max(200),role:z.string().max(64).optional()}));

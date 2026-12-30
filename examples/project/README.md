@@ -45,4 +45,10 @@ edition01
 
 Replace the example address. The first post starts immediately. With 100 files there are 72 seconds between planned starts. Requests are sequential, catch-up is bounded to 90% of the interval and the script stops starting requests at the deadline. The local machine and Bowl must stay running. Check edition01.jsonl. A new run name creates a new journal and does not deduplicate across runs.
 
-The three-hour local limit does not extend browser grants. Active-tab runs remain bounded to five minutes with existing operation limits. A website with only a web form needs smaller reviewed batches. No generic response interception, full-page source or screenshot export is provided by these examples.
+The three-hour local limit does not extend browser grants. Active-tab projects default to five minutes and can request up to 7,800 seconds with the matching SDK. The same document must stay active. All 128 requests and 12 mutations count across the session. A website with only a web form needs smaller reviewed batches.
+
+## Optional verification files
+
+Start Network capture in Toolbox on the practice tab before pairing. Use a fresh pets project and add --evidence on another line below --submit. After confirming both records the script requests three separate exports. Review each within 20 seconds. Inspect practice.html.txt, practice.png and practice.json. The static practice page makes no API calls by itself, so an empty status list is expected. Stop capture in Network. If an export fails after submission, keep the receipts and do not repeat the submissions.
+
+Use page.evidence("png") in Python or await page.evidence("png") in JavaScript with extract access. Decode data as base64 for PNG. Treat html as untrusted text. Parse responses as JSON. Check incomplete. Snapshots may contain private visible content. Store them only where appropriate. No request bodies, response bodies, headers or raw executable page source are exported.

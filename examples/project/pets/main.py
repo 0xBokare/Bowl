@@ -1,5 +1,6 @@
 """Preview locally. Use --submit only on the supplied practice form."""
 import argparse
+import base64
 import json
 import os
 import time
@@ -11,6 +12,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--data", default="pets.txt")
 parser.add_argument("--submit", action="store_true")
 parser.add_argument("--port", type=int, default=8768)
+parser.add_argument("--evidence", action="store_true")
 args = parser.parse_args()
 pets = read_pets(args.data)
 for pet in pets:
@@ -52,3 +54,13 @@ with Browser.current(capabilities=["metadata", "discover", "interact", "extract"
             print(receipt, flush=True)
         if index < len(pets):
             time.sleep(2)
+
+    if args.evidence:
+        for fmt in ("html", "png", "responses"):
+            result = page.evidence(fmt)
+            data = result["data"]
+            content = base64.b64decode(data, validate=True) if fmt == "png" else data.encode()
+            suffix = {"html": "html.txt", "png": "png", "responses": "json"}[fmt]
+            with Path("practice." + suffix).open("xb") as output:
+                output.write(content)
+            print(fmt, "saved", "with omissions" if result["incomplete"] else "")

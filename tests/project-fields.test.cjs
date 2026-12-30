@@ -24,6 +24,8 @@ test('long local execution never extends active-tab authority',()=>{
  assert(projectAction.safeParse(req).success);
  assert(!projectAction.safeParse({...req,timeout:req.timeout+1}).success);
  assert(!projectAction.safeParse({...req,active:true}).success);
+ assert(projectAction.safeParse({...req,active:true,timeout:7800000}).success);
+ assert(!projectAction.safeParse({...req,active:true,timeout:7800001}).success);
 });
 test('calendar age observes birthdays and rejects future dates',()=>{
  const result=spawnSync('python3',['-B','-c',`from helpers import age

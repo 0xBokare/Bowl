@@ -128,3 +128,30 @@ test('transport metadata reads leave shell notifications to the adapter',{skip},
   assert(count>before);
  }finally{await s.disable();}
 });
+
+test('reviewed launch lasts past five minutes but expires at the requested deadline',{skip},async()=>{
+ const f=fixture(),s=f.server;await s.enable();
+ try{
+  assert.throws(()=>s.issue(7800001));
+  const pair=s.issue(7800000),client=new Client(pair.socketPath,pair.instance);
+  try{
+   const opened=client.connect(pair.code,'Scheduled',['metadata']);
+   const req=await until(()=>s.status().pending[0]);
+   assert.equal(req.sessionMs,7800000);
+   s.approve(req.id,true);await opened;
+   f.advance(300001);s.sweep();assert.equal((await client.request('page.title')).title,'Fixture');
+   f.advance(7499999);s.sweep();assert.equal(s.status().clients.length,0);
+  }finally{client.closePending();}
+ }finally{await s.disable();}
+});
+test('response evidence filters earlier grants, unrelated frames and confidential fields',()=>{
+ const {responses}=require('../src/main/automation/evidence.cjs');
+ const frame={loaderId:'doc',frameId:'main'},origin='https://example.org';
+ const row={...frame,id:3,origin,documentOrigin:origin,method:'GET',type:'Fetch',state:'finished',status:200,url:'secret',headers:{token:'secret'}};
+ const network={mode:'capturing',rows:[row,{...row,id:1},{...row,frameId:'nested'},{...row,loaderId:'old'},{...row,origin:'https://other.example'}]};
+ const r=responses(network,2,frame,origin);
+ assert.deepEqual(JSON.parse(r.data),[{id:3,method:'GET',status:200,state:'finished',type:'Fetch'}]);
+ assert.equal(r.incomplete,false);
+ assert.throws(()=>responses({...network,mode:'paused'},2,frame,origin));
+ assert(!methods['page.evidence'].params.safeParse({format:'body'}).success);
+});

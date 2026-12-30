@@ -82,7 +82,7 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory site
 
 Only the fixture page is served. Open http://127.0.0.1:8765/ in Bowl. In the first terminal, run `bowl -a -s register.py`. Approve the requested operations in Bowl. The example validates both synthetic rows before any edits, calculates the percentage with a sample 40% pass threshold, and checks the complete receipt before waiting ten seconds for the next student. The page keeps receipts in memory. If interrupted, inspect the page before doing anything else. Refresh to reset this demonstration only.
 
-The existing five-minute session and twelve-mutation limit allow two records with five fields and one submit each. This is a practice form. Do not put real student information in this sample.
+The default five-minute session and twelve-mutation limit allow two records with five fields and one submit each. This is a practice form. Do not put real student information in this sample.
 
 ## Student registration
 
@@ -120,7 +120,7 @@ bowl workflow run registration.json -d students.csv
 
 ### CLI reference
 
-Use bowl doctor to check the executable and display environment. Launch with bowl or bowl open URL. For a packaged development build set BOWL_APPIMAGE to its absolute executable path and keep bin/bowl on PATH. Node 22 is required. Script commands accept --cwd, --interpreter, --timeout (100–300000 ms), --json and arguments after --. The dataset path is passed as --data PATH to your program. Keep paths inside the project. Avoid secrets in arguments. A rejected launch can return 4, a missing browser 3, invalid arguments 2, timeout 124 and interruption 130. Programs can independently return those codes.
+Use bowl doctor to check the executable and display environment. Launch with bowl or bowl open URL. For a packaged development build set BOWL_APPIMAGE to its absolute executable path and keep bin/bowl on PATH. Node 22 is required. Script commands accept --cwd, --interpreter, --timeout (100–7800000 ms), --json and arguments after --. The dataset path is passed as --data PATH to your program. Keep paths inside the project. Avoid secrets in arguments. A rejected launch can return 4, a missing browser 3, invalid arguments 2, timeout 124 and interruption 130. Programs can independently return those codes.
 
 The npm companion bowl-session handles status, scoped tabs list, inspect, extraction and saved workflows. Protect any redirected output. See [workflow inputs](workflow-inputs.md).
 
@@ -163,4 +163,4 @@ See [the Excel and website tutorials](data-automation.md) and [the recipe and co
 
 ## Reusable projects
 
-Use [the multi-file walkthrough](../examples/project/README.md) to insert individual fields into Python and JavaScript at the editor cursor. Run File can request up to 10,800 seconds for a reviewed local program. The default and active-tab maximum remain 300 seconds. Local file APIs may read a project folder without putting every file on the attachment list. Save all modified tabs before running.
+Use [the multi-file walkthrough](../examples/project/README.md) to insert individual fields into Python and JavaScript at the editor cursor. Run File can request up to 10,800 seconds for a reviewed local program. The default is 300 seconds. Reviewed active-tab projects can request 7,800 seconds with the matching SDK. The 128-request and 12-mutation limits remain in force. See the walkthrough for optional evidence exports. Local file APIs may read a project folder without putting every file on the attachment list. Save all modified tabs before running.

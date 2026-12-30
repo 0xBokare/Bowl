@@ -651,6 +651,8 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
  await call('layout',{action:'mode',kind:'terminal',mode:'hidden'});
  await call('saveSettings',{...await ui('window.zero.getSettings()'),inspectorWidth:600,terminalHeight:216});
  await sleep(600);
+ assert((await call('command','network start')).ok);
+ await petsPage.executeJavaScript(`document.forms[0].addEventListener('submit',()=>fetch('/receipt?private=omitted'));`);
  const video=await require('./core-record.cjs')(w,'/tmp','core-pets' ,'Bowl   /   Project   /   Selected fields and a separate Python helper   /   Synthetic data');
  for(const name of ['field.py','field.mjs']){
   if(name!=='field.py'){
@@ -679,6 +681,7 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
  await openSource('helpers.py');await sleep(1500);
  await openSource('main.py');await press('Focus editor');await sleep(1800);
  dialog.showMessageBox=async(_w,q)=>{
+  if(q.title==='Bowl evidence export'&&q.detail.includes(origin))return {response:1};
   if(q.title==='Run saved script?'&&q.detail.includes('main.py')&&q.message.includes(origin))return {response:1};
   if(q.title==='Bowl external automation'&&q.detail.includes(origin))return {response:1};
   throw Error('Unexpected practice dialog '+q.title);
@@ -697,7 +700,7 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
  await ui(`(()=>{
   const controls=document.querySelector(".editor-controls");
   const el=controls.querySelector("textarea");el.closest("details").open=true;
-  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(el,${JSON.stringify('--port\n'+server.address().port+'\n--submit')});
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(el,${JSON.stringify('--port\n'+server.address().port+'\n--submit\n--evidence')});
   el.dispatchEvent(new Event("input",{bubbles:true}));
   el.scrollIntoView({block:"center"});
   [...controls.querySelectorAll("label")].find(l=>l.textContent.trim()==="Custom interpreter").querySelector("input").click();
@@ -718,6 +721,13 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   assert.deepEqual(entries.map(e=>e.status),['started','confirmed']);assert.equal(entries[1].message,'Saved ['+key+']');
  }
  await video();console.log('PETS_PROJECT_PASS');
+ const html=fs.readFileSync(path.join(root,'practice.html.txt'),'utf8');
+ assert(html.includes('Saved [P02]')&&!/<script|<input|private=omitted/i.test(html));
+ assert.equal(fs.readFileSync(path.join(root,'practice.png')).subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+ const statuses=JSON.parse(fs.readFileSync(path.join(root,'practice.json'),'utf8'));
+ assert.equal(statuses.filter(r=>r.type==='Fetch'&&r.status===200).length,2);
+ assert(!JSON.stringify(statuses).includes('private'));
+ assert((await call('command','network stop')).ok);console.log('PROJECT_EVIDENCE_PASS');
 
  await focus();await call('automationServer',{action:'disable'});
  assert.equal((await call('automationServer',{action:'status'})).enabled,false);

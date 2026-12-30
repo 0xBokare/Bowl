@@ -10,7 +10,7 @@ const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictOb
  z.strictObject({action:z.literal('trust'),id,value:z.boolean()}),z.strictObject({action:z.literal('dirty'),id,value:z.boolean()}),
  z.strictObject({action:z.literal('list'),id,path:rel,query:z.string().max(200).optional()}),z.strictObject({action:z.literal('search'),id,token:id,query:z.string().trim().min(1).max(200),includeDependencies:z.boolean()}),z.strictObject({action:z.literal('search-cancel'),id,token:id}),z.strictObject({action:z.literal('watch'),id,paths:z.array(rel).max(64)}),z.strictObject({action:z.literal('read'),id,path:rel}),z.strictObject({action:z.literal('create'),id,path:rel,kind:z.enum(['file','directory'])}),
  z.strictObject({action:z.literal('save'),id,path:rel,text,revision}),z.strictObject({action:z.literal('save-as'),id,path:rel,text}),z.strictObject({action:z.literal('move'),id,path:rel,to:rel}),z.strictObject({action:z.literal('delete'),id,path:rel}),
- z.strictObject({action:z.literal('reveal'),id,path:rel,kind:z.enum(['file','directory'])}),z.strictObject({action:z.literal('run'),id,path:rel,data:z.union([rel.min(1),z.array(rel.min(1)).min(1).max(16)]).optional(),cwd:rel.optional(),interpreter:rel.optional(),active:z.boolean().optional(),timeout:z.number().int().min(100).max(10800000).optional(),args:z.array(z.string().max(1024).regex(/^[^\p{C}]*$/u)).max(32).optional(),profile:z.enum(['python','node'])})]).refine(a=>a.action!=='run'||!a.active||(a.timeout??0)<=300000);
+ z.strictObject({action:z.literal('reveal'),id,path:rel,kind:z.enum(['file','directory'])}),z.strictObject({action:z.literal('run'),id,path:rel,data:z.union([rel.min(1),z.array(rel.min(1)).min(1).max(16)]).optional(),cwd:rel.optional(),interpreter:rel.optional(),active:z.boolean().optional(),timeout:z.number().int().min(100).max(10800000).optional(),args:z.array(z.string().max(1024).regex(/^[^\p{C}]*$/u)).max(32).optional(),profile:z.enum(['python','node'])})]).refine(a=>a.action!=='run'||!a.active||(a.timeout??0)<=7800000);
 function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,html,profileDir,isClosing}){
  let busy=false,homeConsent=false;
  const windowForTerminal=()=>{const m=layout.snapshot().terminal;return m==='docked'?win:['floating','overlay'].includes(m)?layout.windows.get('terminal'):null;};
@@ -80,7 +80,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   if(!await confirm('Run saved script?',a.active?'Run on '+target+'?':'Run local script?',
    'File: '+JSON.stringify(script)+'\nDirectory: '+JSON.stringify(cwd)+'\nInterpreter: '+JSON.stringify(exe.resolved)+
    (opts.payload?'\nProcess '+opts.records+' records via stdin. No SDK ticket. Limit 30 seconds.':opts.send?'\nReturn stdout and stderr to the requesting local program.\nArguments: '+JSON.stringify(opts.args)+'\nDataset: '+JSON.stringify(data)+'\nTime limit: '+opts.timeout+' ms':'\nDataset: '+JSON.stringify(data)+'\nArguments: '+JSON.stringify(opts.args||[])+'\nTime limit: '+(opts.timeout??300000)+' ms')+
-   '\nThis code has your account’s file and network access.'+(a.active?' A one-use SDK pairing code for this document will be sent to this process. Review access in Automation Server.':''),'Run'))return opts.send?.(4,'DECLINED');
+   '\nThis code has your account’s file and network access.'+(a.active?' A one-use SDK pairing code for this document will be sent to this process. Review access in Automation Server. The session may last up to the displayed time limit.':''),'Run'))return opts.send?.(4,'DECLINED');
   if(e)await afterDialog(e,win,!opts.payload);
   if(opts.payload&&!opts.inPlan&&!studio())throw Error('Workflow workspace changed');
   project.requireTrust(a.id);
@@ -89,11 +89,11 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
      project.absoluteDir(a.id,relative)!==cwd||(relative&&project.inspect(a.id,relative).identity!==identity)||
      inspectInterpreter(exe.path).identity!==exe.identity)throw Error('Script, project or target changed');
   if(a.active&&new URL(tab.contents.getURL()).origin!==target)throw Error('Target changed');
-  const ticket=a.active?automation.issue():null;
+  const ticket=a.active?automation.issue(opts.timeout??300000):null;
   const finish=runs?.begin(opts.payload?'processor':a.profile);
-  const send=(code,...rest)=>{finish?.(code===0?'completed':code===124?'timeout':code===130?'cancelled':'failed');opts.send?.(code,...rest);};
+  const send=(code,...rest)=>{if(ticket)automation.finishLaunch?.(ticket);finish?.(code===0?'completed':code===124?'timeout':code===130?'cancelled':'failed');opts.send?.(code,...rest);};
   try{terminal.start(exe.path,script,cwd,ticket,{...opts,send,args:[...data.flatMap(p=>['--data',p]),...(opts.args||[])]});}
-  catch(error){finish?.('failed');throw error;}
+  catch(error){if(ticket)automation.finishLaunch?.(ticket);finish?.('failed');throw error;}
   if(!opts.payload)showTerminal();
  }
  function external(script,opts={}){

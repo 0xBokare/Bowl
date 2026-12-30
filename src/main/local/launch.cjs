@@ -4,7 +4,7 @@ const safe=z.string().max(4096).regex(/^[^\p{C}]*$/u);
 const file=safe.refine(path.isAbsolute);
 const scriptJob=z.strictObject({
  script:file.refine(s=>/\.(py|m?js|cjs)$/i.test(s)),cwd:file.optional(),data:z.union([file,z.array(file).min(1).max(16)]).optional(),
- interpreter:file.optional(),timeout:z.number().int().min(100).max(300000),
+ interpreter:file.optional(),timeout:z.number().int().min(100).max(7800000),
  args:z.array(safe).max(32),reply:z.string().regex(/^\/tmp\/bowl-result-[A-Za-z0-9]{6}\/reply$/)
 });
 const reply=scriptJob.shape.reply;

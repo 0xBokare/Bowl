@@ -73,8 +73,8 @@ async function main(){
   resume:{type:'boolean'},timeout:{type:'string'},json:{type:'boolean'},cwd:{type:'string'},interpreter:{type:'string'}
  }});
  const timeout=Number(values.timeout??300000);
- if(!values.active||!values.script||!/[.](py|m?js|cjs)$/i.test(values.script)||!Number.isSafeInteger(timeout)||timeout<100||timeout>300000||
-    (positionals.length&&!args.includes('--')))throw Error('Use bowl -a -s FILE with a timeout of 100–300000 ms');
+ if(!values.active||!values.script||!/[.](py|m?js|cjs)$/i.test(values.script)||!Number.isSafeInteger(timeout)||timeout<100||timeout>7800000||
+    (positionals.length&&!args.includes('--')))throw Error('Use bowl -a -s FILE with a timeout of 100–7800000 ms');
  const spec={script:path.resolve(values.script),timeout,args:values.resume?["--resume",...positionals]:positionals};
  if(values.data){
   if(values.data.length>16||values.data.some(p=>!p))throw Error('Choose up to 16 project files');

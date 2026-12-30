@@ -70,6 +70,16 @@ function createAdapter({workflowStore,gateway,tabs,current,isActive,isClosing,ex
     }finally{delete t.workflowClient;if(t.workflowChallenge===challenge)t.workflowChallenge=null;}
    }
    if(method==='browser.version')return {version};
+   if(method==='page.evidence'){
+    const snapshot=await require('./evidence.cjs').capture(t,scope,p.format,signal,check);
+    check();
+    const choice=await dialog.showMessageBox(window(),{signal,type:'warning',title:'Bowl evidence export',
+     message:'Share this '+p.format+' snapshot with '+label+'?',
+     detail:'Tab '+scope.tabId+' · '+scope.origin+'\n'+(p.format==='png'?'Viewport pixels may contain personal information.':p.format==='html'?'Visible page text and structure may contain personal information.':'Same-origin network status codes since authorization.')+' Only allow a trusted recipient.',
+     buttons:['Deny','Share once'],defaultId:0,cancelId:0});
+    check();if(choice.response!==1)throw error('USER_DENIED');
+    return snapshot;
+   }
    if(method==='tab.listAuthorized')return [meta(t)];
    if(method==='tab.info'||method==='page.info')return meta(t);
    if(method==='page.title')return {title:meta(t).title};
