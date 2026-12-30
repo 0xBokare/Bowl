@@ -22,3 +22,14 @@ test('runner keeps stderr separate, returns status and cancels by deadline',asyn
  assert.equal(code,7);assert.equal(out,'42\n');assert.equal(err,'notice\n');
  assert.equal((await go('setInterval(()=>{},1000)',200))[0],124);assert.equal(runner.count(),0);
 });
+
+test('project breakpoints pause Python and Node with masked variable metadata',async()=>{
+ for(const [exe,file] of [['/usr/bin/python3','checkpoint.py'],[process.execPath,'checkpoint.mjs']]){
+  const r=require('../src/main/local/script-runner.cjs').createRunner(()=>{});
+  const exit=new Promise(resolve=>r.start(exe,require('node:path').resolve('examples/project/debug',file),process.cwd(),null,{timeout:8000,send:resolve}));
+  for(let i=0;i<150&&r.state().status==='Running';i++)await new Promise(resolve=>setTimeout(resolve,25));
+  assert.equal(r.state().status,'Paused',r.state().output);assert.match(r.state().output,/scores:array/);
+  assert.doesNotMatch(r.state().output,/75|81|Average/);r.resume();
+  assert.equal(await exit,0);assert.match(r.state().output,/Average 78/);assert.throws(()=>r.resume());
+ }
+});

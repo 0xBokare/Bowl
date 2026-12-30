@@ -54,3 +54,7 @@ Start Network capture in Toolbox on the practice tab before pairing. Use a fresh
 Use page.evidence("png") in Python or await page.evidence("png") in JavaScript with extract access. Decode data as base64 for PNG. Treat html as untrusted text. Parse responses as JSON. Check incomplete. Snapshots may contain private visible content. Store them only where appropriate. No request bodies, response bodies, headers or raw executable page source are exported.
 
 Use **Save all** to save edited project tabs in sequence. A conflict stops the operation. Previously saved files stay saved. The open-file selector displays complete project-relative paths and marks unsaved files. For larger visible form runs, prepare a CSV with your project and follow docs/batch-processing.md in the testing kit.
+
+## Resume a publication
+
+Verify the journal against the target first. To continue a clean confirmed prefix, supply the same arguments plus --resume. Bowl compares the destination, filenames, order and content hashes. It skips completed pairs and stops on an uncertain outcome. The remaining articles start a fresh time window at the chosen pace. A crash can leave edition01.lock. Only after confirming the process has ended and reconciling the receipts, remove the empty lock directory with rmdir edition01.lock. Keep the journal intact. Never use a new run name to bypass a pending receipt. This example trusts local files. Protect the project directory.

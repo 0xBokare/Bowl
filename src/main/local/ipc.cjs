@@ -3,7 +3,7 @@ const fs=require('node:fs'),{randomUUID}=require('node:crypto'),path=require('no
 const {profiles,inspectInterpreter}=require('./interpreters.cjs'),{createProject}=require('./project.cjs');
 const {isTrustedSender,hasClipboardFocus}=require('../ipc/handlers.cjs');
 const id=z.string().uuid(),rel=z.string().max(4096),profile=z.enum(['default','bash','zsh','fish','python','node']),name=z.string().min(1).max(80).regex(/^[^\x00-\x1f\x7f]+$/),text=z.string().max(1048576),revision=z.string().regex(/^[0-9a-f]{64}$/);
-const terminalAction=z.strictObject({action:z.enum(['state','stop','clear'])});
+const terminalAction=z.strictObject({action:z.enum(['state','stop','clear','resume'])});
 const rowProcess=require('./process-rows.cjs');
 const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictObject({action:z.literal('data-draft'),tabId:z.int().positive(),documentId:z.string().max(128),data:z.string().max(12582912).optional()}),z.strictObject({action:z.literal('export-data'),format:z.enum(['csv','tsv','json','jsonl','txt','xlsx']),data:z.string().max(4194304)}),z.strictObject({action:z.literal('choose-data'),id,details:z.boolean().optional()}),z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
  z.strictObject({action:z.literal('state')}),z.strictObject({action:z.literal('open')}),z.strictObject({action:z.literal('profiles')}),z.strictObject({action:z.literal('recent'),index:z.number().int().min(0).max(9)}),z.strictObject({action:z.literal('close'),id}),
@@ -50,6 +50,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   checkTerminal(e,a.action!=='state');
   if(a.action==='stop')await terminal.closeAll();
   if(a.action==='clear')terminal.clear();
+  if(a.action==='resume')terminal.resume();
   return terminal.state();
  });
  async function run(a,e,opts={}){

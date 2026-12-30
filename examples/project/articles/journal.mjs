@@ -1,0 +1,40 @@
+import {createHash} from "node:crypto";
+import {openSync,closeSync,readFileSync,fstatSync,constants,mkdirSync,rmdirSync,fsyncSync,writeFileSync} from "node:fs";
+
+export function journal(run,target,items,resume) {
+  if(!/^[a-zA-Z0-9_-]{1,50}$/.test(run||""))throw Error("Supply a simple --run name");
+  if(new Set(items.map(a=>a.hash)).size!==items.length)throw Error("Duplicate content. Review the articles.");
+  const plan=createHash("sha256").update(JSON.stringify([target.href,items.map(a=>[a.file,a.hash])])).digest("hex");
+  const lock=run+".lock";
+  mkdirSync(lock,{mode:0o700});
+  let fd;
+  function close(){
+    try {if(fd!==undefined)closeSync(fd);}finally{rmdirSync(lock);}
+  }
+  try {
+    fd=openSync(run+".jsonl", constants.O_NOFOLLOW|constants.O_APPEND|constants.O_NONBLOCK|
+      (resume?constants.O_RDWR:constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL),0o600);
+    const st=fstatSync(fd);
+    if(!st.isFile()||st.nlink!==1||st.size>262144)throw Error("Invalid journal");
+    let offset=0;
+    if(resume){
+      const text=readFileSync(fd,"utf8");
+      const rows=text.trimEnd().split("\n").map(JSON.parse);
+      if(!text.endsWith("\n")||rows.length%2||rows.length>items.length*2)throw Error("Incomplete journal");
+      const seen=new Set();
+      for(const [i,row] of rows.entries()){
+        const item=items[Math.floor(i/2)];
+        if(row.plan!==plan||row.file!==item.file||row.hash!==item.hash||
+           (i%2===0?row.state!=="started":row.state!=="confirmed"||![200,201].includes(row.status)||
+            typeof row.receipt!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(row.receipt)||seen.has(row.receipt)))
+          throw Error("Changed plan or uncertain outcome. Check the server.");
+        if(i%2)seen.add(row.receipt);
+      }
+      offset=rows.length/2;
+    }
+    return {offset,close,record(entry){
+      writeFileSync(fd,JSON.stringify({...entry,plan,at:new Date().toISOString()})+"\n");
+      fsyncSync(fd);
+    }};
+  } catch(e){close();throw e;}
+}

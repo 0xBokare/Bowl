@@ -1,12 +1,12 @@
 import {prepare} from "./prepare.mjs";
 import {parseArgs} from "node:util";
-import {openSync,writeSync,fsyncSync,closeSync} from "node:fs";
+import {journal} from "./journal.mjs";
 import {setTimeout as wait} from "node:timers/promises";
 
 const {values:args}=parseArgs({options:{
   folder:{type:"string",default:"articles"},
   minutes:{type:"string",default:"120"},
-  publish:{type:"string"}, run:{type:"string"}
+  publish:{type:"string"}, run:{type:"string"}, resume:{type:"boolean"}
 }});
 const articles=prepare(args.folder);
 const duration=Number(args.minutes);
@@ -21,18 +21,15 @@ if(!args.publish){
   if(target.username||target.password||target.search||target.hash||
      !(target.protocol==="https:"||(target.hostname==="127.0.0.1"&&target.protocol==="http:")))
     throw Error("Use your authorized HTTPS endpoint or local practice server");
-  if(!args.run||!/^[a-zA-Z0-9_-]{1,50}$/.test(args.run))throw Error("Supply a new --run name");
-  // Never resume uncertain requests by replaying them.
-  const fd=openSync(args.run+".jsonl","wx",0o600);
-  function record(entry){
-    writeSync(fd,JSON.stringify({...entry,at:new Date().toISOString()})+"\n");
-    fsyncSync(fd);
-  }
+  const {offset,close,record}=journal(args.run,target,articles,args.resume);
   try {
+    if(offset)console.log("Skipping",offset,"confirmed articles");
     const start=performance.now();
     let previous=-Infinity;
-    for(const [i,item] of articles.entries()){
-      const due=Math.max(start+i*period,previous+0.9*period);
+    for(let i=offset;i<articles.length;i++){
+      const item=articles[i];
+      const due=Math.max(start+(i-offset)*period,previous+0.9*period);
+      console.log("Remaining",articles.length-i,"• next slot in",Math.ceil(Math.max(0,due-performance.now())/1000),"s • estimated last slot",new Date(Date.now()+Math.max(0,due-performance.now())+(articles.length-i-1)*period).toISOString());
       while(performance.now()<due)await wait(Math.ceil(due-performance.now()));
       if(performance.now()-start>=duration*60000)throw Error("Window expired. Check the journal.");
       const key={file:item.file,hash:item.hash};
@@ -52,5 +49,5 @@ if(!args.publish){
       if(!ok)throw Error("Unverified publication. Check the server before continuing.");
       console.log(item.file,"confirmed",response.status,receipt);
     }
-  }finally{closeSync(fd);}
+  }finally{close();}
 }

@@ -164,3 +164,19 @@ See [the Excel and website tutorials](data-automation.md) and [the recipe and co
 ## Reusable projects
 
 Use [the multi-file walkthrough](../examples/project/README.md) to insert individual fields into Python and JavaScript at the editor cursor. Run File can request up to 10,800 seconds for a reviewed local program. The default is 300 seconds. Reviewed active-tab projects can request 7,800 seconds with the matching SDK. The 128-request and 12-mutation limits remain in force. See the walkthrough for optional evidence exports. Local file APIs may read a project folder without putting every file on the attachment list. Save all modified tabs before running.
+
+## Editing and checkpoints
+
+In Project, open the main file, helpers and UTF-8 inputs. Search open files uses exact case-sensitive text including unsaved edits. Choose a result to select it, then type to replace it. Common declarations only recognizes simple Python and JavaScript declaration patterns. It can match comments and does not resolve imports. The first 50 matches are shown. Ctrl+Space offers SDK method names in Python, JS and TS files. Syntax warnings cover the current viewport and are parser hints. Run the relevant tests before using a real destination.
+
+Try Run File on examples/project/debug/checkpoint.py or checkpoint.mjs. Check Output and choose Continue script or Stop. To use this in another project, put the helper beside your entry point. Python can use `from checkpoint import checkpoint` then `checkpoint(rows=rows)`. ES modules can use `import { checkpoint } from "./checkpoint.mjs"` then `await checkpoint(12, { rows })`, supplying the line number. Each explicit checkpoint reports up to 16 names and types. Use simple identifiers and keep sensitive data out of variable names and ordinary logs. Scripts can write arbitrary output. A checkpoint waits only where called. Timers, the script deadline and requests already dispatched can continue. Use up to 1,000 checkpoints. CLI launches also need Bowl's Output panel to continue.
+
+For scheduled publishing see examples/project/articles/main.mjs. Start in preview mode. For a live run use an authorized endpoint with the documented receipt contract. Keep Bowl and the computer awake and allow time for review and the final response. Progress includes an estimated last slot. An interrupted journal needs manual reconciliation before another run. Never restart a publication under a new name without checking the website.
+
+## Document operations
+
+Use the [reviewed batch walkthrough](batch-processing.md) for Python and JavaScript. Use a fresh active-tab launch for independent tasks. Add only the required capabilities. On a trusted regular page, request extract to save a reviewed PDF or full PNG with Python page.save_evidence or Node page.saveEvidence. For an element PNG pass "element" and a current element reference. Review all content, including off-screen data. A screenshot is a crop, so overlapping content can appear. Frames, file fields and common credential controls block capture. The checks cannot identify all private information. Limits include 12 million pixels and 4 MiB per file.
+
+Use page.attach with a unique visible file input ID, discover and interact. Choose up to eight regular files totaling at most 32 MiB. The page may upload immediately. With interact and navigate, use page.download with a direct same-origin URL without credentials, query or fragment. Confirm the saved file in Downloads. A requested download does not prove completion.
+
+After an approved same-origin navigation or reload, close the previous client and request Browser.next_stage in Python or Browser.nextStage in Node. Review the new document and pair again. Use fresh references and verify the destination before continuing. Up to nine new stages share the launch deadline. Cross-origin navigation and automatic retries of uncertain writes are excluded.

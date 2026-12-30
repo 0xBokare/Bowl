@@ -27,7 +27,7 @@ export function TerminalWorkspace(props:Props){
   void refresh();return()=>{alive=false;off();};
  },[props.privateTab]);
  const [error,setError]=useState('');
- async function control(action:'clear'|'stop'){
+ async function control(action:'clear'|'stop'|'resume'){
   try{setError('');await window.zero.localTerminal({action});}catch{setError('Focus this panel and try again.');}
  }
  function stop(){
@@ -38,6 +38,7 @@ export function TerminalWorkspace(props:Props){
  return <section className="terminal-panel" aria-label="Script output">
   <div className="tool-title terminal-title"><strong>{props.titleContent??'Output'}</strong>
    {!props.privateTab&&<><span role="status">{error||state.status}</span>
+   {state.status==='Paused'&&<button onClick={()=>void control('resume')}>Continue script</button>}
    <button disabled={props.privateTab||(!state.running&&!props.busy)} onClick={stop}>Stop</button>
    <button onClick={()=>void control('clear')}>Clear</button></>}{props.headerActions}</div>
   <pre id="terminal" key={props.context?.tabId} ref={view} onKeyDown={e=>{

@@ -1,3 +1,4 @@
+import {searchOpen,type Hit} from './open-search';
 import {ProjectFields,type ProjectPage} from "./ProjectFields";
 import {useEffect,useRef,useState} from 'react';
 import {CodeEditor} from './CodeEditor';
@@ -15,6 +16,14 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
  const [state,setState]=useState<ProjectState>(empty),[ready,setReady]=useState(false),[hydrated,setHydrated]=useState<string|null>(null),[treeEpoch,setTreeEpoch]=useState(0),[folder,setFolder]=useState(''),[listing,setListing]=useState<ProjectListing|null>(null),[query,setQuery]=useState(''),[files,setFiles]=useState<BufferFile[]>([]),[active,setActive]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[name,setName]=useState(''),[kind,setKind]=useState<'file'|'directory'>('file'),[selected,setSelected]=useState<ProjectEntry|null>(null),[destination,setDestination]=useState('');
  type Input={file:string;size:number;alias?:string};
  const [attached,attach]=useState<Map<EditorSnapshot,Input[]>>(new Map());
+ const [needle,setNeedle]=useState(''),[defs,setDefs]=useState(false),[hits,setHits]=useState<Hit[]>([]);
+ const [jump,setJump]=useState<Hit|null>(null);
+ useEffect(()=>{setHits([]);},[needle,defs,files]);
+ useEffect(()=>{
+  if(!jump||jump.path!==active)return;
+  files.find(f=>f.path===active)?.editor.jump?.(jump.from,needle);
+  setJump(null);
+ },[jump,active,files,needle]);
  const bufferId=files.find(f=>f.path===active)?.editor;
  const inputs=bufferId?attached.get(bufferId)??[]:[];
  function setDataFile(value:Input[]){if(bufferId)attach(prev=>new Map(prev).set(bufferId,value));}
@@ -108,5 +117,12 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
 </div>)}
 {invalidNames&&<span role="alert">Use unique aliases starting with a letter and containing letters, digits or underscores.</span>}
 {!!inputs.length&&<button disabled={busy} onClick={()=>updateInputs([])}>Remove data</button>}
+<details><summary>Search open files</summary>
+ <input aria-label="Literal text or symbol" maxLength={128} value={needle} onChange={e=>setNeedle(e.target.value)}/>
+ <label><input type="checkbox" checked={defs} onChange={e=>setDefs(e.target.checked)}/>Common declarations only</label>
+ <button disabled={!needle} onClick={()=>setHits(searchOpen(files,needle,defs))}>Find</button>
+ <small role="status">{hits.length>50?'First 50 matches':hits.length+' matches'}</small>
+ {hits.slice(0,50).map(h=><button key={h.path+':'+h.from} onClick={()=>{setActive(h.path);setJump(h);}}>{h.path}:{h.line}</button>)}
+</details>
 <details><summary>Run options{argv?" · arguments set":""}</summary><small>Changing the data file clears arguments.</small><label>Arguments, one per line<textarea rows={3} maxLength={4096} value={argv} onChange={e=>setArgv(e.target.value)}/></label><label>Timeout in seconds<input type="number" min={1} max={10800} value={seconds} onChange={e=>setSeconds(Number(e.target.value))}/></label><small>Run File up to 3 hours. Active tab up to 7800 seconds. Default 300. Action limits still apply.</small></details><label><input type="checkbox" checked={customRun} onChange={e=>setCustomRun(e.target.checked)}/> Custom interpreter</label>{customRun&&<><input aria-label="Absolute interpreter path" placeholder="/absolute/path/to/executable" maxLength={4096} value={customInterpreter} onChange={e=>setCustomInterpreter(e.target.value)}/>{interpreter==='python'&&<button onClick={()=>setCustomInterpreter(root.path+'/.venv/bin/python')}>Use .venv path</button>}</>}</>}<label>Size <input type="number" aria-label="Editor font size" min={10} max={24} value={selectedFile.fontSize} onChange={e=>{const fontSize=Math.max(10,Math.min(24,Number(e.target.value)||13));setFiles(old=>old.map(f=>f.path===active?{...f,fontSize}:f));}}/></label><label><input type="checkbox" checked={selectedFile.wrap} onChange={e=>{const wrap=e.target.checked;setFiles(old=>old.map(f=>f.path===active?{...f,wrap}:f));}}/> Wrap</label></div>{page&&root.trusted&&interpreter&&<ProjectFields key={JSON.stringify([root.id,active,page.tabId,page.documentId,page.origin])} page={page} python={interpreter==="python"} empty={!selectedFile.text.trim()} insert={code=>selectedFile.editor.insert?.(code)??false}/>}<CodeEditor key={root.id+':'+active} file={active} value={selectedFile.text} snapshot={selectedFile.editor} onChange={edit} onSave={()=>void save()} fontSize={selectedFile.fontSize} wrap={selectedFile.wrap} theme={theme}/></>:<div className="local-empty">Open a text file to edit it.</div>}</div></div><div className="project-actions"><input aria-label="Destination project-relative path" placeholder="Destination path (relative)" value={destination} onChange={e=>setDestination(e.target.value)}/><button disabled={!selected||!destination||busy} onClick={moveSelected}>Move / rename</button><button disabled={!selectedFile||!destination||busy} onClick={()=>void saveAs()}>Save As</button></div></>}</section>;
 }
