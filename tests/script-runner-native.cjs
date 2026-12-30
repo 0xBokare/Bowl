@@ -76,6 +76,7 @@ async function check(){
  }
  await until(()=>ui(`!!document.querySelector('[role="treeitem"][title="active.mjs"]')`),'script in explorer');
  await ui(`document.querySelector('[role="treeitem"][title="active.mjs"]').dispatchEvent(new MouseEvent("dblclick",{bubbles:true}))`);
+ await until(()=>ui('!!document.querySelector(`.editor-controls button[title^="Run with"]`)'),'run controls on the editor toolbar');
  await press('Run on active tab');
  await verify();console.log('GUI_RUN_PASS');
  fs.copyFileSync(path.join(classroom,'automation.js'),path.join(root,'automation.js'));
@@ -704,6 +705,7 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
  await sleep(1700);await press('Use .venv path');
  await ui('document.querySelector(".editor-controls").scrollTop=0');
  await until(()=>ui('document.querySelector(".editor-controls textarea").value.includes("--submit")'),'arguments');
+ await until(()=>ui('!!document.querySelector(`.editor-controls button[title^="Run with"]`)'),'run controls on the editor toolbar');
  await sleep(1800);await press('Run on active tab');
  const pairing=await until(async()=>(await call('automationServer',{action:'status'})).pending[0],'pets permission');
  assert.equal(pairing.target.origin,origin);
