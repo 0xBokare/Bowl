@@ -26,7 +26,7 @@ jobs:
         run: |
           opts=(-o "Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
           sudo apt-get "${opts[@]}" update
-          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool
+          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool ffmpeg fonts-dejavu-core
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
@@ -38,6 +38,8 @@ jobs:
           set -o pipefail
           node --test tests/script-runner.test.cjs
           node --expose-gc tests/data-performance.cjs
+          node tests/core-cycles.cjs
+          export BOWL_CORE_CAPTURE=1
           export BOWL_FIXTURE_PROJECT=$(mktemp -d /tmp/bowl-script-XXXXXXXX)
           export BOWL_TEST_PROFILE=$(mktemp -d)
           python3 -m venv "$BOWL_FIXTURE_PROJECT/.venv"
@@ -91,6 +93,12 @@ jobs:
           grep -qx CLEANUP_PASS /tmp/runner.log
           grep -qx INTEGRATED_PROCESS_PASS /tmp/runner.log
           grep -qx HYBRID_PASS /tmp/runner.log
+          mkdir -p core-video
+          cp /tmp/core-*.* core-video/
+          for file in core-video/*.mp4; do ffmpeg -v error -xerror -i "$file" -f null -; done
+          test -s core-video/core-visual.mp4
+          test -s core-video/core-python.mp4
+          test -s core-video/core-catalog.mp4
       - name: Bundle external launcher and synthetic exercises
         run: |
           mkdir -p automation-kit
@@ -112,9 +120,28 @@ jobs:
           path: |
             automation-kit/bowl-automation.tar
             automation-kit/bowl-data-preview.png
-            /tmp/core-map.png
-            /tmp/core-receipts.png
+            core-video/
             automation-kit/preview.sha256
             automation-kit/BROWSER_REVISION
             automation-kit/SHA256SUMS
           if-no-files-found: error
+  placement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: |
+          set -euo pipefail
+          node scripts/verify-lock.cjs
+          npm ci
+          npm run renderer:build
+          node node_modules/electron/install.js
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+          xvfb-run -a timeout 600s ./node_modules/.bin/electron tests/core-placement.cjs | tee /tmp/placement.log
+          grep -q ^CORE_PLACEMENT_PASS /tmp/placement.log

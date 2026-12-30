@@ -1,0 +1,47 @@
+'use strict';
+// Measure native creation, overlay paint and teardown, not just layout serialization.
+const {app,BrowserWindow}=require('electron');
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'core-placement-')));
+require('../src/main.cjs');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(f){
+ for(let i=0;i<200;i++){try{if(await f())return;}catch{}await wait(50);}
+ throw Error('Native surface not ready');
+}
+async function measure(){
+ await app.whenReady();
+ const w=BrowserWindow.getAllWindows()[0],ui=s=>w.webContents.executeJavaScript(s);
+ const call=(key,...args)=>ui('window.zero.'+key+'(...'+JSON.stringify(args)+')');
+ const mode=mode=>call('layout',{action:'mode',kind:'workspace',mode});
+ const overlay=()=>w.contentView.children.find(v=>v.webContents?.getURL().includes('toolWindow=workspace'));
+ await until(()=>ui('!!document.querySelector("#tabs button")'));
+ const base=await call('getState'),tab=base.tabs.find(t=>t.id===base.active);
+ const memory=()=>app.getAppMetrics().map(m=>[m.type,m.memory.workingSetSize,m.cpu.percentCPUUsage]);
+ const before=memory(),start=performance.now();
+ await call('layout',{action:'tool',tool:'datasets'});
+ for(let n=0;n<100;n++){
+  await mode('docked');
+  await until(()=>ui('!!document.querySelector(".dataset-grid")'));
+  await mode('overlay');
+  await until(()=>overlay()?.getVisible()&&overlay().webContents.executeJavaScript('!!document.querySelector(".dataset-grid")'));
+  await call('settingsPage','privacy',{tabId:tab.id,documentId:tab.document});
+  await until(()=>ui('!!document.querySelector("#viewport .preferences")'));
+  const current=await call('getState');
+  assert.notEqual(current.active,base.active);
+  assert.equal(current.layout.workspace,'overlay');
+  assert((await call('command','tab close '+current.active)).ok);
+  assert.equal((await call('getState')).active,base.active);
+  await mode('docked');
+  await until(()=>!overlay()&&ui('!!document.querySelector(".dataset-grid")'));
+  await mode('hidden');
+  await until(()=>ui('!document.querySelector(".dataset-grid")'));
+  if(n%20===19)console.log('CORE_PROGRESS',n+1);
+ }
+ const elapsedMs=Math.round(performance.now()-start);
+ await wait(3000);
+ assert.equal((await call('getState')).tabs.length,base.tabs.length);
+ console.log('CORE_PLACEMENT_PASS',JSON.stringify({cycles:100,elapsedMs,before,after:memory()}));
+ app.exit(0);
+}
+measure().catch(e=>{console.error(e);app.exit(1);});

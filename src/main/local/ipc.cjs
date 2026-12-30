@@ -5,7 +5,7 @@ const {isTrustedSender,hasClipboardFocus}=require('../ipc/handlers.cjs');
 const id=z.string().uuid(),rel=z.string().max(4096),profile=z.enum(['default','bash','zsh','fish','python','node']),name=z.string().min(1).max(80).regex(/^[^\x00-\x1f\x7f]+$/),text=z.string().max(1048576),revision=z.string().regex(/^[0-9a-f]{64}$/);
 const terminalAction=z.strictObject({action:z.enum(['state','stop','clear'])});
 const rowProcess=require('./process-rows.cjs');
-const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictObject({action:z.literal('export-data'),format:z.enum(['csv','tsv','json','jsonl','txt','xlsx']),data:z.string().max(4194304)}),z.strictObject({action:z.literal('choose-data'),id,details:z.boolean().optional()}),z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
+const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictObject({action:z.literal('data-draft'),tabId:z.int().positive(),documentId:z.string().max(128),data:z.string().max(12582912).optional()}),z.strictObject({action:z.literal('export-data'),format:z.enum(['csv','tsv','json','jsonl','txt','xlsx']),data:z.string().max(4194304)}),z.strictObject({action:z.literal('choose-data'),id,details:z.boolean().optional()}),z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
  z.strictObject({action:z.literal('state')}),z.strictObject({action:z.literal('open')}),z.strictObject({action:z.literal('profiles')}),z.strictObject({action:z.literal('recent'),index:z.number().int().min(0).max(9)}),z.strictObject({action:z.literal('close'),id}),
  z.strictObject({action:z.literal('trust'),id,value:z.boolean()}),z.strictObject({action:z.literal('dirty'),id,value:z.boolean()}),
  z.strictObject({action:z.literal('list'),id,path:rel,query:z.string().max(200).optional()}),z.strictObject({action:z.literal('search'),id,token:id,query:z.string().trim().min(1).max(200),includeDependencies:z.boolean()}),z.strictObject({action:z.literal('search-cancel'),id,token:id}),z.strictObject({action:z.literal('watch'),id,paths:z.array(rel).max(64)}),z.strictObject({action:z.literal('read'),id,path:rel}),z.strictObject({action:z.literal('create'),id,path:rel,kind:z.enum(['file','directory'])}),
@@ -19,6 +19,19 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
  const project=createProject({profileDir,changed:()=>{send(win,'zero:project-changed');send(windowForTerminal(),'zero:local-terminal-changed');},invalidated:()=>{void terminal.closeAll().catch(()=>console.error('Terminal cleanup after project root replacement was not confirmed'));}});
  function validLocal(e){try{return e.senderFrame===e.sender.mainFrame&&path.resolve(fileURLToPath(e.senderFrame.url))===path.resolve(html);}catch{return false;}}
  function checkTerminal(e,focus=false){const owner=windowForTerminal();if(isClosing()||!owner||owner.isDestroyed()||!owner.isVisible()||owner.isMinimized()||!isTrustedSender(owner.webContents,e)||!validLocal(e))throw Error('Visible local terminal owner required');if(focus&&!hasClipboardFocus(owner,e.sender))throw Error('Focused local terminal required');return owner;}
+ let savedData;
+ function dataDraft(e,a){
+  const target=current(),role=layout.role(e),view=layout.snapshot();
+  if(isClosing()||target.private||target.retiring||target.settingsPage||target.id!==a.tabId||
+     target.refs.document!==a.documentId||view.tool!=='datasets'||!validLocal(e)||
+     !(view.workspace==='docked'?isTrustedSender(win.webContents,e):
+       ['overlay','floating'].includes(view.workspace)&&role==='workspace'))throw Error('No active Data view');
+  if(a.data===undefined)return savedData?.id===target.id&&savedData.doc===target.refs.document?savedData.data:null;
+  savedData=null;
+  if(Buffer.byteLength(a.data)>12*1024*1024)throw Error('Draft too large');
+  if(a.data)savedData={id:target.id,doc:target.refs.document,data:a.data};
+  return true;
+ }
  function checkData(e){
   const role=layout.role(e),placement=layout.snapshot();
   if(isClosing()||!validLocal(e)||current().settingsPage||current().private||!['workflows','datasets'].includes(placement.tool))throw Error('Select Workflows or Data on a regular tab');
@@ -115,7 +128,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
      project.state().root?.id!==root.id||!project.state().root.trusted)throw Error('Processing interrupted');
   try{return rowProcess.decode(completed.stdout);}catch{throw Error('Invalid structured result');}
  }
- ipcMain.handle('zero:project',async(e,input)=>{const a=projectAction.parse(input);if(a.action==='runs'){checkMain(e);if(current().private)throw Error('Unavailable in private tabs');return runs.list();}if(a.action==='export-data')return exclusive(async()=>{
+ ipcMain.handle('zero:project',async(e,input)=>{const a=projectAction.parse(input);if(a.action==='data-draft')return dataDraft(e,a);if(a.action==='runs'){checkMain(e);if(current().private)throw Error('Unavailable in private tabs');return runs.list();}if(a.action==='export-data')return exclusive(async()=>{
   checkData(e);const tab=current(),doc=tab.refs.document;
   const verify=()=>{checkData(e);if(tab.private||current()!==tab||tab.refs.document!==doc||Buffer.byteLength(a.data)>4194304)throw Error('Export unavailable');};
   verify();

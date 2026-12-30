@@ -235,6 +235,7 @@ async function check(){
   await ui(row+'.click()');
   await until(()=>ui('!!document.querySelector(".runtime-data")'),mode+' data');
   if(mode==='visual'||mode==='mapped'){
+   const done=mode==='mapped'?await require('./core-record.cjs')(w,'/tmp','core-visual','Bowl   /   Mixed records and visual mapping   /   Test runner approves synthetic batch'):null;
    const inputs=async(label,files)=>{
     const uploads=files.map(file=>[file,[...fs.readFileSync(path.join(root,'mixed',file))]]);
     await ui(`(()=>{
@@ -275,7 +276,7 @@ async function check(){
     await ui('document.querySelector(".column-mapping").scrollIntoView({block:"center"})');
     await sleep(350);
     fs.writeFileSync('/tmp/core-map.png',(await w.webContents.capturePage()).toPNG());
-    await press('Create mapped draft');
+    await sleep(1400);await press('Create mapped draft');
     await until(()=>ui('document.querySelector(".workflow-workspace").textContent.includes("Review the mapped draft")'),'mapped validation');
     await press('Save workflow');
     await until(()=>ui('document.querySelector(".workflow-workspace").textContent.includes("Saved locally.")'),'mapped save');
@@ -290,7 +291,7 @@ async function check(){
     assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
     assert.equal(batchReviews,1);
     fs.writeFileSync('/tmp/core-receipts.png',(await guest.capturePage()).toPNG());
-    console.log('MAPPED_ROSTER_PASS');
+    await done();console.log('MAPPED_ROSTER_PASS');
     continue;
    }
    await gridButton('Preview values');
@@ -457,6 +458,7 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   const page=await until(()=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL()===url&&v.webContents.getTitle()==='Practice registration')?.webContents,'college form');
   await focus();const prepared=fs.readdirSync(path.join(root,'mixed')).filter(x=>x.startsWith('prepared-')).sort();
   assert.equal(prepared.length,2);
+  const endPython=mixed&&profile==='python'?await require('./core-record.cjs')(w,'/tmp','core-python','Python   /   Prepared roster   /   Local form and verified receipts'):null;
   const input=mixed?'mixed/'+prepared[profile==='python'?0:1]+'/class.csv':data;
   await call('project',{...opts,active:true,data:input,args:['--submit']});
   const request=await until(async()=> (await call('automationServer',{action:'status'})).pending[0],'college approval');
@@ -471,6 +473,7 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
    assert.equal(fs.readFileSync(log,'utf8'),'record,status,batch\n'+i+',started,'+hash+'\n'+i+',confirmed,'+hash+'\n');
    fs.renameSync(log,log+'.'+profile+(mixed?'.mixed':''));
   }
+  if(endPython)await endPython();
   console.log(mixed?'MIXED_REGISTRATION_PASS':'COLLEGE_PASS',profile);
   }
  }
@@ -555,6 +558,7 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
  });
  await new Promise((resolve,reject)=>inventory.once('error',reject).listen(8767,'127.0.0.1',resolve));
  try{
+  const endCatalog=await require('./core-record.cjs')(w,'/tmp','core-catalog','Bowl   /   Python SDK   /   Filter product data and verify four local files');
   const target='http://127.0.0.1:8767';
   await focus();assert((await call('command','open '+target+'/table.html')).ok);
   await until(()=>w.contentView.children.some(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getTitle()==='Bowl inventory practice'),'inventory page');
@@ -564,7 +568,10 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
    throw Error('Unexpected inventory dialog '+q.title);
   };
   await focus();
-  await call('project',{action:'run',active:true,id,path:'mixed/website.py',profile:'python',interpreter:path.join(root,'.venv/bin/python')});
+  const catalogPage=w.contentView.children.find(v=>v.webContents?.getTitle()==='Bowl inventory practice').webContents;
+  fs.writeFileSync(path.join(root,'practice.pdf'),await catalogPage.printToPDF({}),{flag:'wx'});
+  await focus();
+  await call('project',{action:'run',active:true,id,args:['--check-practice-pdf'],path:'mixed/website.py',profile:'python',interpreter:path.join(root,'.venv/bin/python')});
   const pairing=await until(async()=>(await call('automationServer',{action:'status'})).pending[0],'inventory pairing');
   assert.equal(pairing.target.origin,target);
   await focus();await call('automationServer',{action:'approve',id:pairing.id,allow:true});
@@ -576,7 +583,8 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   const exported=name=>JSON.parse(fs.readFileSync(path.join(root,directory,name),'utf8'));
   assert.deepEqual(exported('summary.json'),{selected:2,total:'1798.50'});
   assert.deepEqual(exported('products.json').map(row=>row.id),['0001','0005']);
-  console.log('CATALOG_EXPORT_PASS');
+  assert(state.output.includes('PRACTICE_PDF_PASS'));
+  await endCatalog();console.log('CATALOG_EXPORT_PASS');
   console.log('INVENTORY_PASS');
  }finally{inventory.close();}
  await focus();await call('automationServer',{action:'disable'});

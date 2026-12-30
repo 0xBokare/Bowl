@@ -17,7 +17,7 @@ export function DatasetPanel({allowFiles,tabId,documentId,datasetId,revision,bus
  const exportLine=(format:'csv'|'json')=>view?.extensionId?'extension export '+view.extensionId+' '+format:'export '+format;
  return <section className="settings-workspace dataset-workspace" aria-label="Dataset workspace">
   <h1 className="workspace-heading">Data</h1>
-  {allowFiles&&<DataTable/>}
+  {allowFiles&&<DataTable scope={{tabId,documentId}}/>}
   <p className="muted">Inspect committed extraction results. Rows are held in memory, not saved automatically. Review sensitive content before exporting.</p>
   <div className="workflow-actions"><button disabled={working} onClick={()=>void refresh(view?.offset||0)}>Refresh</button></div>
   {collecting&&<p role="status" className="busy">Operation in progress. Only previously committed data is shown.</p>}

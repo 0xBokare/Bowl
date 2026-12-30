@@ -206,6 +206,7 @@ async function main() {
   await shot("normal");
   const page=w.contentView.children.find(v=>v.webContents?.getURL().startsWith("http://127.0.0.1:")).webContents;
   await focus();
+  const finishRecording=await require("./core-record.cjs")(w,output,"core-settings","Bowl   /   Settings and floating Data   /   Isolated local example");
   await layout({action:"tool",tool:"datasets"});
   await layout({action:"mode",kind:"workspace",mode:"overlay"});
   const floating=await until(()=>w.contentView.children.find(v=>v.webContents?.getURL().includes("toolWindow=workspace"))?.webContents,"native Data overlay");
@@ -236,11 +237,14 @@ async function main() {
   await layout({action:"mode",kind:"workspace",mode:"floating"});
   const detached=await until(()=>BrowserWindow.getAllWindows().find(b=>b!==w&&b.webContents.getURL().includes("toolWindow=workspace")&&b.isVisible()),"detached data");
   await until(()=>detached.webContents.executeJavaScript('!!document.querySelector(".dataset-grid")'),"detached data controls");
+  await until(()=>detached.webContents.executeJavaScript('document.querySelector(".dataset-grid").textContent.includes("2 accepted")'),"detached data continuity");
   await shot("detached-data",true);
   await layout({action:"mode",kind:"workspace",mode:"docked"});
+  await until(()=>ui('document.querySelector(".dataset-grid")?.textContent.includes("2 accepted")'),"reattached data continuity");
   await hide();
   await layout({action:"tool",tool:"browser"});
   await focus();
+  await finishRecording();
   console.log("INDEPENDENT_SETTINGS_PASS");
   const geometry=()=>page.executeJavaScript('[innerWidth,innerHeight,scrollX,scrollY]');
   await until(()=>page.executeJavaScript('!!document.querySelector("section span")'),'nested fixture');

@@ -1,10 +1,10 @@
-import {useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {parseDataJSON,calculations,comparisons,encodeRows,readTextRows,records,transform,type Recipe} from "./dataset";
 
 type Row=Record<string,string>;
 type Source={name:string;rows:Row[]};
 const empty:Recipe={version:1};
-export function DataTable({apply}:{apply?:(rows:Row[])=>void}){
+export function DataTable({apply,scope}:{scope?:{tabId:number;documentId:string};apply?:(rows:Row[])=>void}){
  const [append,adding]=useState(false);
  const [sources,load]=useState<Source[]>([]),[plan,set]=useState<Recipe>(empty);
  const [past,back]=useState<Recipe[]>([]),[future,forward]=useState<Recipe[]>([]);
@@ -14,6 +14,29 @@ export function DataTable({apply}:{apply?:(rows:Row[])=>void}){
  const [constant,arg]=useState(""),[digits,round]=useState(2),[yes,y]=useState("Pass"),[no,n]=useState("Fail");
  const [field,column]=useState(""),[predicate,test]=useState("ge"),[value,enter]=useState(""),[high,upper]=useState("");
  const mounted=useRef<HTMLDetailsElement>(null);
+ // Exactly one in-memory draft. Never persist data on disk or restore it to a
+ // different tab/document, private tab or background workspace.
+ const [ready,restored]=useState(!scope);
+ useEffect(()=>{
+   if(!scope)return;
+   let live=true;
+   void window.zero.project({action:"data-draft",...scope}).then(raw=>{
+     if(!live||!raw)return;
+     const saved=parseDataJSON(String(raw));
+     if(!Array.isArray(saved.sources)||!saved.sources.length||saved.sources.length>4)throw Error();
+     const next=saved.sources.map((s:Source)=>({name:String(s.name),rows:records(JSON.stringify(s.rows),true,",",true)}));
+     load(next);
+     try{transform(next.map((s:Source)=>s.rows),saved.plan);set(saved.plan);}
+     catch{say("Sources restored. Load a valid preparation plan.");}
+     if(mounted.current)mounted.current.open=true;
+   }).catch(()=>{if(live)say("No draft available in this context.");}).finally(()=>{if(live)restored(true);});
+   return ()=>{live=false;};
+ },[scope?.tabId,scope?.documentId]);
+ useEffect(()=>{
+   if(!scope||!ready)return;
+   const data=sources.length?JSON.stringify({sources,plan}):"";
+   void window.zero.project({action:"data-draft",...scope,data}).catch(()=>say("Draft cannot follow this move. Save the plan and retain the source files."));
+ },[scope?.tabId,scope?.documentId,ready,sources,plan]);
  const all=Array.from(new Set(sources.flatMap(s=>Object.keys(s.rows[0]))));
  const names=[...all,...(plan.calculate??[]).map(c=>c.as)];
  const selected=plan.columns??names;
@@ -39,7 +62,7 @@ export function DataTable({apply}:{apply?:(rows:Row[])=>void}){
  }
  return <details ref={mounted} className="dataset-grid">
   <summary>Join, calculate and export</summary>
-  <fieldset disabled={busy}>
+  <fieldset disabled={busy||!ready}>
    {!!sources.length&&<label><input type="checkbox" checked={append} onChange={e=>adding(e.target.checked)}/>Append files instead of replacing sources</label>}
    <label>Sources in join order (1–4)
     <input aria-label="Join sources" type="file" multiple accept=".csv,.tsv,.json,.jsonl,.txt,.xlsx" onChange={async e=>{

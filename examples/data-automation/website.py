@@ -66,3 +66,15 @@ with (folder / "products.csv").open(encoding="utf8", newline="") as src:
     assert list(csv.reader(src)) == [fields, *expected]
 assert list(map(list, load_workbook(folder / "products.xlsx").active.values)) == [fields, *expected]
 print("Verified two products", summary["total"])
+
+# Optional test on the exact synthetic sheet printed from the browser.
+import sys
+
+if "--check-practice-pdf" in sys.argv:
+    from pypdf import PdfReader
+
+    pdf = PdfReader("practice.pdf")
+    text = " ".join(page.extract_text() for page in pdf.pages)
+    if "Keyboard" not in text or "Mouse" not in text:
+        raise ValueError("Printed catalog does not match the expected fixture")
+    print("PRACTICE_PDF_PASS")
