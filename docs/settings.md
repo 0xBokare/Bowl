@@ -16,9 +16,6 @@ Open Settings from the browser menu or type `bowl://settings/search` in the loca
 | Downloads | Opens download controls. Each save uses a destination prompt. |
 | Accessibility | Page zoom, contrast, reduced motion and keyboard help. |
 | System | Isolation and runtime information. No security override. |
-| Developer tools | Project trust, workspace size, placement and layout presets. |
-| Terminal | Font size, height and placement. Select a shell in System Terminal. |
-| Automation | Dock next to a visible page for explicit pairing and revocation. |
 | Extensions | Opens local package management and developer tools. |
 | Reset settings | Requires confirmation. Restores display, search, homepage, startup and zoom defaults. Clears startup restore data. |
 | About Bowl | Application and runtime versions, license and help. |
@@ -30,3 +27,9 @@ Switching providers leaves startup and homepage alone. Settings are protected sh
 Open Privacy and security → Browser Identity. Choose a profile and Apply, then open a new regular tab. Existing tabs keep their identity. Check the active tab label and Copy effective User-Agent. Restore default clears the saved custom value. The setting is stored locally in plain text. Never put secrets in it.
 
 Chromium uses the installed engine version on Linux x64. Bowl adds its product token. Chrome and Edge simulate product formatting. Firefox, Safari and Opera are fixed historical test examples. These profiles change the UA string only. They do not install a different engine, alter Chromium client hints or guarantee website access. Custom accepts 1–512 printable ASCII characters without surrounding spaces. Private tabs always use the Chromium default. There are no per-site rules or background profile downloads. Reviewed source updates replace the offline profiles in [identity.cjs](../src/main/browser/identity.cjs) and [identities.json](../src/shared/identities.json).
+
+## Independent tab on the development branch
+
+The browser menu, Customize Bowl and supported bowl://settings routes open a singleton Settings tab. Category history is bounded to 40 entries. Closing returns to the preceding tab when available. The shell renders Settings without giving a website a privileged preload. Switching tabs interrupts document authorization. Return to the visible website and review again.
+
+Developer tools, Output and Automation are managed under Toolbox preferences. Select the API action on a regular website for pairing. The terminal layout identifier refers to script output only. No system shell is embedded.

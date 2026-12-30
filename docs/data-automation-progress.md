@@ -17,3 +17,13 @@ Resume from the existing branches. Check git log, run node --test tests/records1
 - Native run 52530779477 passed mixed preparation and receipt tests, then the inventory check encountered the earlier server shutdown. This revision moves shutdown after the inventory test and verifies the disabled state. Recheck Native script runner and SDK qualification at the exact commits. Do not count a previous run as final evidence.
 - Open items include physical testing, non-English field discovery across sites, virtualized editing beyond paged previews, broader formula tools and library compatibility. Imports are untrusted. Run only reviewed scripts and use no real student data.
 - Resume with the tutorial in data-automation.md. Compare the browser and SDK copies of dataset.ts and workbook.py, check the native screenshot archive and review each Actions job on the PR heads. Retain earlier CI failure evidence.
+
+## 2026-12-30 engineering checkpoint
+
+Read core-product-requirements.md for the original matrix. Browser f9c9b689 added grouped conditions, abs, left joins and single-sheet export. At 0cdcd08f the native runner verified visual mapping, both scripted registrations and catalog output. Earlier CI failure at 71fe0d15 involved fixed tab IDs and a stale inspection expectation after opening Settings. Use the latest revisions for acceptance.
+
+- [x] Inspect scripts, readers, Studio, protocol pin and native test paths. Preserve signed decimal ordering and the existing execution gateway.
+- [x] Local record, navigation, continuity, Studio and runner suites passed 48 cases. Local core-cycles ran 100 plans, 100 exports and 100 recovery trials. The 100,000-line synthetic SQLite exercise returned 3375000.00.
+- [ ] Check exact-head native placement, captured media, SDK package retrieval and final branch checks. Use REVISIONS inside the kit to match code and packages.
+- [ ] Extend beyond the verified subset. Larger native streamed batches, arbitrary cross-renderer editing continuity, generalized receipt matching and separate automatic outcome exports remain open. Preserve the 512-character limit and manual reconciliation.
+- [ ] Physical Kali checks and long-duration combined workload. Use physical-core.md.
