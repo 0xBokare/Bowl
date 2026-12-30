@@ -449,6 +449,7 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
  console.log('VERIFIED_BATCH_PASS');
  {
   const original=dialog.showMessageBox;
+  await verifiedPage.executeJavaScript(`document.body.append(Object.assign(document.createElement('p'),{textContent:'Not Registered [R001]'}))`);
   const rows=fs.readFileSync(path.join(__dirname,'../examples/registration/hundred.csv'),'utf8').trim().split('\n').slice(1).map((line,index)=>{
    const [roll_number,score]=line.split(',');
    const calculated=String((index+1)%51+50);assert.equal(score,calculated);
@@ -478,6 +479,15 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
   assert.equal(result.data.batch.confirmed,100);assert.equal(result.data.batch.remaining,0);
   assert.deepEqual(await verifiedPage.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent).slice(3)'),rows.map(r=>'Registered ['+r.roll_number+']'));
   dialog.showMessageBox=original;
+  const previousSave=dialog.showSaveDialog,report=path.join(root,'hundred-report.json');
+  dialog.showSaveDialog=async(_,q)=>{assert.equal(q.title,'Export masked diagnostics');return {canceled:false,filePath:report};};
+  await focus();
+  assert(await call('workflowLibrary',{action:'diagnostics',id:result.data.operationId}));
+  dialog.showSaveDialog=previousSave;
+  const exportedReport=JSON.parse(fs.readFileSync(report,'utf8'));
+  assert.equal(exportedReport.records.length,100);
+  assert(exportedReport.records.every((r,i)=>r.outcome==='confirmed'&&r.row===i+1));
+  assert(!JSON.stringify(exportedReport).includes('R001'));
   console.log('HUNDRED_RECEIPTS_PASS',result.data.operations,result.data.elapsedMs);
  }
 

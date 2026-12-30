@@ -128,7 +128,7 @@ The npm companion bowl-session handles status, scoped tabs list, inspect, extrac
 
 Choose UTF-8 CSV, TSV, JSON string records or XLSX. Use one visible worksheet with a contiguous header starting at A1. Give each column a unique, public identifier like roll_number. Save dates and leading zeros as text. Bowl reads raw values without Excel formatting. Remove formulas, merged cells, hidden rows and columns and macros. Legacy XLS is unsupported. XLSX needs /usr/bin/python3.
 
-A source can contain 10,000 records within 2 MiB, ten columns and 200 characters per field. XLSX expansion is capped at 16 MiB and the converted JSON at 4 MiB. Filter first, then choose 1–20 rows per batch. Reduce batch size if a serialized runtime input exceeds 512 characters. A local processor exchanges up to 20 records within 16 KiB.
+A source can contain 10,000 records within 2 MiB, ten columns and 200 characters per field. XLSX expansion is capped at 16 MiB and the converted JSON at 4 MiB. For ordinary workflows filter first, then choose 1–20 rows per batch. For larger batches use [ID-based receipts](batch-processing.md). Reduce batch size if a serialized runtime input exceeds 512 characters. A local processor exchanges up to 20 records within 16 KiB.
 
 ## Run a processor inside a workflow
 

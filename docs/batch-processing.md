@@ -1,6 +1,6 @@
 # Reviewed registration batches
 
-Use a regular, authorized website with stable, unique controls and a distinct visible receipt for every submission. The target must stay on the same document and return text such as `Registered [R001]`. Use synthetic public records for practice.
+Use a regular, authorized website with stable, unique controls and a distinct visible receipt for every submission. The target must stay on the same document and return a separate visible line exactly matching a receipt such as `Registered [R001]`. Use synthetic public records for practice.
 
 ## Try 100 records
 
@@ -12,7 +12,7 @@ Use a regular, authorized website with stable, unique controls and a distinct vi
 
 ## Map your own records
 
-Map up to five distinct named text inputs including a unique ID column. Set a single submit button name. Choose the mapped Receipt ID column and enter the text prefix, for example Registered. Each ID must contain 1–48 ASCII letters, digits, underscores or hyphens. Bowl requires a new prefix followed by a space and the ID in square brackets. A generic success message cannot establish a large batch receipt. Use a trusted destination and verify receipts independently.
+Map up to five distinct named text inputs including a unique ID column. Set a single submit button name. Choose the mapped Receipt ID column and enter the text prefix, for example Registered. Each ID must contain 1–48 ASCII letters, digits, underscores or hyphens. Bowl requires a new visible line containing only the prefix followed by a space and the ID in square brackets. A page with over one million visible text characters stops the run. A generic success message cannot establish a large batch receipt. Use a trusted destination and verify receipts independently.
 
 Receipt batches accept the exact configured number of records, up to 100 and 32,768 JSON characters within the 64 KiB input budget. Maximum 600 ordered writes, 1,601 operations and 30 minutes including reviews and pauses. A ten-second recheck is optional. The practice workflow allows ten minutes. The local row processor still accepts 20 rows. Prepare larger datasets with a project script before importing the results. Legacy mappings retain their original smaller budgets. SDK action limits are unchanged.
 

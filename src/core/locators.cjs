@@ -107,8 +107,14 @@ async function test(t,c,s,doc){
   return {exists:!!r,missing:!r,visible:!!r?.visible,hidden:!r?.visible,enabled:!!r?.enabled,disabled:!!r&&!r.enabled}[c.is];
  }
  const frame=await elements.world(t,doc,s);
- const fn=function(kind,value){return kind==='ready'?document.readyState===value:kind==='url'?location.href===value:(document.body?.innerText||'').includes(value)!==(kind==='noText');};
- const result=await elements.send(t,doc,s,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:fn.toString(),arguments:[{value:c.is},{value:c.value}],returnByValue:true});
+ const fn=function(kind,value){
+  if(kind==='receiptLine'){
+   const text=document.body?.innerText||'';
+   if(text.length>1000000)return null;
+   return text.split('\n').some(line=>line.trim()===value);
+  }
+  return kind==='ready'?document.readyState===value:kind==='url'?location.href===value:(document.body?.innerText||'').includes(value)!==(kind==='noText');};
+ const result=await elements.send(t,doc,s,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:fn.toString(),arguments:[{value:t.workflowScope?.receiptLines&&c.is==='text'?'receiptLine':c.is},{value:c.value}],returnByValue:true});
  if(typeof result.result?.value!=='boolean')throw new CommandError('STALE','Condition unavailable');
  return result.result.value;
 }

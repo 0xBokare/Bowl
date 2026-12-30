@@ -54,7 +54,7 @@ Both scripts create private prepared- folders. Python invokes the project-local 
 
 6. Open Data and load that exact preview.csv. Under Reconcile website receipts choose roll_number. Compare each row to the destination. Mark 101 and 102 confirmed only after seeing both matching receipts. Export confirmed to confirmed.json and failed to failed.json. Expect two confirmed and an empty list of failures for the clean practice run. Export unresolved separately if any result is uncertain. Save before leaving the tool.
 
-These JSON reports contain the original prepared values. Use a private destination. Decisions are manual, never trigger retries and reset on data or identifier changes. Reconcile at most 20 rows at once. A failed submission requires an explicit rejection. The rejected view contains preparation issues only.
+These JSON reports contain the original prepared values. Use a private destination. Decisions are manual, never trigger retries and reset on data or identifier changes. Reconcile up to 100 rows, displayed 20 per page. A failed submission requires an explicit rejection. The rejected view contains preparation issues only.
 
 ## Submit with Python or JavaScript
 
