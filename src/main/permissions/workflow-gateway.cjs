@@ -72,7 +72,7 @@ function createGateway({dialog,owner,authorizeBatch,runs,processRows,reviewResum
   if(!job||job.name!=='workflow run'||job.controller.signal!==signal)throw new CommandError('DENIED','Workflow must own the active executor lock');
   if([...executor.jobs.values()].some(j=>j!==job&&j.name==='workflow run'))throw new CommandError('BUSY','Another workflow is running');
   const timer=setTimeout(()=>{job.timedOut=true;job.controller.abort();},p.workflow.limits?.ms||workflow.MAX_DURATION);
-  tab.workflowScope={origin:p.workflow.origin,receiptLines:!!p.workflow.steps[0]?.receiptKey};job.datasetOwner={producer:'workflow',producerId:id};
+  tab.workflowScope={origin:p.workflow.origin,confirmationPath:p.workflow.steps[0]?.confirmationPath,receiptLines:!!p.workflow.steps[0]?.receiptKey};job.datasetOwner={producer:'workflow',producerId:id};
   const finish=runs?.begin(calls?'field':'workflow');
   let outcome='failed',batchWrite;
   try{const status=await workflow.execute(p,tab,signal,{operationId:job.operationId,timedOut:()=>job.timedOut,

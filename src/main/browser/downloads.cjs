@@ -16,7 +16,11 @@ function createDownloads({approvedJob=()=>false,dialog,shell,window,lookup,eligi
  const pending=r=>r.pending;const visible=(r,t)=>!r.hidden&&t&&r.private===t.private&&(!r.private||r.tabId===t.id);
  const notify=()=>{if(!closed)changed();},active=()=>[...rows.values()].filter(pending).length;
  function explicit(t,url,reviewed=false){if(!(reviewed?approvedJob(t):eligible(t))||!webOrigin(url)||url.length>2048)throw Error('Download context unavailable');tickets.set(t,{url,reviewed,document:t.refs.document,expires:now()+5000});t.contents.downloadURL(url);}
- function verified(t,url,signal,check){
+ async function verified(t,url,signal,check){
+  // Reserve no network work until the global prompt interval has elapsed.
+  const delay=1000-(now()-lastPrompt);
+  if(delay>0)await require('node:timers/promises').setTimeout(delay+1,undefined,{signal});
+  if(closed||prompting||active()>=CONCURRENT||now()-lastPrompt<1000)throw Error('Download busy');
   return new Promise((resolve,reject)=>{
    check();
    if(signal.aborted||!approvedJob(t)||webOrigin(url)!==webOrigin(t.contents.getURL()))throw Error('Review required');
@@ -40,7 +44,7 @@ function createDownloads({approvedJob=()=>false,dialog,shell,window,lookup,eligi
   if(!Array.isArray(chain)||!chain.length){event.preventDefault();return;}
   const ticket=t?tickets.get(t):null,explicitRequest=!!ticket&&ticket.document===t.refs.document&&ticket.expires>=now()&&ticket.url===chain[0];if(t)tickets.delete(t);
   const validChain=urls=>Array.isArray(urls)&&urls.length>0&&urls.every(webOrigin)&&(!webOrigin(chain[0])?.startsWith('https://')||urls.every(u=>webOrigin(u)?.startsWith('https://')));
-  if(closed||prompting||!t||t.session!==session||(!eligible(t)&&!(explicitRequest&&ticket.reviewed&&approvedJob(t)))||(!explicitRequest&&(!focused(t)||!gesture(t)))||!orig||(frame&&frame!==contents.mainFrame)||(!explicitRequest&&item.getInitiatorOrigin?.()&&webOrigin(item.getInitiatorOrigin())!==orig)||!validChain(chain)||explicitRequest&&ticket.reviewed&&!chain.every(url=>webOrigin(url)===orig)||active()>=CONCURRENT||now()-lastPrompt<1000){event.preventDefault();return;}
+  if(closed||prompting||!t||t.session!==session||(!eligible(t)&&!(explicitRequest&&ticket.reviewed&&approvedJob(t)))||(!explicitRequest&&(!focused(t)||!gesture(t)))||!orig||(frame&&frame!==contents.mainFrame)||(!explicitRequest&&item.getInitiatorOrigin?.()&&webOrigin(item.getInitiatorOrigin())!==orig)||!validChain(chain)||explicitRequest&&ticket.reviewed&&!chain.every(url=>webOrigin(url)===orig)||active()>=CONCURRENT||now()-lastPrompt<1000){event.preventDefault();if(explicitRequest)ticket.finish?.(null);return;}
   const receipt=explicitRequest&&ticket.finish?ticket:null;
   const permitted=()=>{try{receipt?.check();return !receipt||!receipt.signal.aborted&&approvedJob(t);}catch{return false;}};
   if(!permitted()){event.preventDefault();return;}

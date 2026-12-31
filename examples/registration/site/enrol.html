@@ -24,6 +24,8 @@ document.querySelector('form').onsubmit=e=>{
  const input=document.querySelector('#document');
  receipt.dataset.document=input.files[0]?.name||'';
  input.value='';
- document.querySelector('section').append(receipt);
+ const ticket=document.createElement('div');
+ ticket.textContent='Ticket '+id+' code C'+received.size;
+ document.querySelector('section').append(receipt,ticket);
 };
 </script></html>

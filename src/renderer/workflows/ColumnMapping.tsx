@@ -12,6 +12,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
  const [message,say]=useState(""),[busy,wait]=useState(false),[preview,show]=useState(false);
  const [submit,button]=useState(""),[receipt,confirm]=useState(""),[pace,delay]=useState(0);
  const columns=Object.keys(rows[0]??{});
+ const [confirmationPath,setPath]=useState('');
  const [attachmentId,attachment]=useState("");
  const [partial,allowPartial]=useState(false);
  const [receiptKey,chooseKey]=useState("");
@@ -52,7 +53,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
    ...(target.action==="radio"?{choices:Array.from(new Set(rows.map(r=>r[links[i]])))}:{}),target:{name:target.name},value:{from:"row",field:links[i]}}]:[]);
   const draft={...blank(),name:"Mapped record",origin,inputs:["records"],inputTypes:{records:"array"},
    ...(bulk?{limits:{steps:1001,iterations:100,ms:1800000}}:{}),
-   steps:[{action:"forEach",...(bulk?{receiptKey,...(attachmentId?{attachmentId}:{}),...(partial?{allowPartial:true}:{})}:{}),value:{from:"records"},as:"row",count:rows.length,
+   steps:[{action:"forEach",...(bulk?{receiptKey,...(confirmationPath?{confirmationPath}:{}),...(attachmentId?{attachmentId}:{}),...(partial?{allowPartial:true}:{})}:{}),value:{from:"records"},as:"row",count:rows.length,
    ...(sending?{checkpoint:true,reviewBatch:true}:{}),
    steps:sending?[...steps,{action:"click",target:{name:submit.trim()}},
      {action:"wait",when:{is:"text",value:receipt.trim()},timeoutMs:3000},
@@ -83,9 +84,10 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
      <option value="">None · up to 12 writes</option>{columns.filter(k=>links.some((link,i)=>link===k&&targets[i].action==="fill")).map(k=><option key={k}>{k}</option>)}
     </select></label>
     {bulk&&<label><input type="checkbox" checked={partial} onChange={e=>allowPartial(e.target.checked)}/>Allow smaller batches with separate review</label>}
-    {bulk&&<p>Map a unique ID. Use a prefix or include {"{id}"} once in an exact line. First receipt: {receipt.includes("{id}")?receipt.trim().replace("{id}",rows[0]?.[receiptKey]||""):receipt.trim()+" ["+rows[0]?.[receiptKey]+"]"}</p>}
+    {bulk&&<p>Map a unique ID. Use a prefix or include {"{id}"} once in an exact line. Add {"{receipt}"} for a distinct generated code. First receipt: {receipt.includes("{id}")?receipt.trim().replace("{id}",rows[0]?.[receiptKey]||""):receipt.trim()+" ["+rows[0]?.[receiptKey]+"]"}</p>}
     <label>New confirmation text<input aria-label="New confirmation text" disabled={busy} maxLength={120} value={receipt} onChange={e=>confirm(e.target.value)}/></label>
     <label><input type="checkbox" disabled={busy} checked={!!pace} onChange={e=>delay(e.target.checked?10000:0)}/>Wait 10 seconds and recheck confirmation</label>
+    {bulk&&<label>Optional confirmation URL path (same page)<input maxLength={160} placeholder="/success" value={confirmationPath} onChange={e=>setPath(e.target.value)}/></label>}
     {bulk&&<label>Optional file input ID (choose files per row)<input maxLength={120} value={attachmentId} onChange={e=>attachment(e.target.value)}/></label>}
     {bulk&&<label>Recheck after (ms, 0 disables)<input type="number" min={0} max={30000} step={100} value={pace} onChange={e=>delay(Number(e.target.value))}/></label>}
     <p>{rows.length} records · {rows.length*(writes+1+(bulk&&attachmentId?1:0))} of {bulk?600:12} writes. Each submission needs a new visible confirmation. Review receipts before resuming.</p>

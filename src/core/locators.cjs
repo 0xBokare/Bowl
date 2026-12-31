@@ -107,14 +107,30 @@ async function test(t,c,s,doc){
   return {exists:!!r,missing:!r,visible:!!r?.visible,hidden:!r?.visible,enabled:!!r?.enabled,disabled:!!r&&!r.enabled}[c.is];
  }
  const frame=await elements.world(t,doc,s);
- const fn=function(kind,value){
+ const fn=function(kind,value,expectedPath){
   if(kind==='receiptLine'){
    const text=document.body?.innerText||'';
    if(text.length>1000000)return null;
-   return text.split('\n').some(line=>line.trim()===value);
+   if(expectedPath&&location.pathname!==expectedPath)return false;
+   const lines=text.split('\n');
+   if(!value.includes('{receipt}'))return lines.some(line=>line.trim()===value);
+   const [prefix,suffix]=value.split('{receipt}');
+   let match=false;
+   for(const source of lines){
+    const line=source.trim();
+    if(!line.startsWith(prefix)||!line.endsWith(suffix))continue;
+    const code=line.slice(prefix.length,line.length-suffix.length);
+    if(!/^[a-zA-Z0-9_-]{1,64}$/.test(code))continue;
+    if(match!==false)return null;
+    match=code;
+   }
+   return match;
   }
   return kind==='ready'?document.readyState===value:kind==='url'?location.href===value:(document.body?.innerText||'').includes(value)!==(kind==='noText');};
- const result=await elements.send(t,doc,s,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:fn.toString(),arguments:[{value:t.workflowScope?.receiptLines&&c.is==='text'?'receiptLine':c.is},{value:c.value}],returnByValue:true});
+ const result=await elements.send(t,doc,s,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:fn.toString(),arguments:[{value:t.workflowScope?.receiptLines&&c.is==='text'?'receiptLine':c.is},{value:c.value},{value:t.workflowScope?.submitted?t.workflowScope.confirmationPath||'':''}],returnByValue:true});
+ if(t.workflowScope?.receiptLines&&c.is==='text'&&typeof result.result?.value==='string'){
+  return verifyReceipt(t.workflowScope,c.value,result.result.value);
+ }
  if(typeof result.result?.value!=='boolean')throw new CommandError('STALE','Condition unavailable');
  return result.result.value;
 }
@@ -128,4 +144,15 @@ async function wait(t,input,ms,s){
  }
  throw new CommandError('TIMEOUT','Condition '+(c.is||'group')+' unmet after '+ms+' ms');
 }
-module.exports={read,locator,condition,select,preview,wait,resolve,test,attribute};
+function verifyReceipt(scope,pattern,code){
+ if(!scope.submitted)return true;
+ const codes=scope.codes??=new Map();
+ if(codes.has(pattern)){
+  if(codes.get(pattern)!==code)throw new CommandError('ASSERTION_FAILED','Receipt changed during recheck');
+  return true;
+ }
+ if(codes.size>=100||[...codes.values()].includes(code))throw new CommandError('ASSERTION_FAILED','Duplicate receipt. Reconcile with the site.');
+ codes.set(pattern,code);
+ return true;
+}
+module.exports={verifyReceipt,read,locator,condition,select,preview,wait,resolve,test,attribute};

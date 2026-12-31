@@ -51,3 +51,7 @@ Choose --size 50 for 50 records per group. The local planners accept up to 1,000
 For a form with a visible, empty native file input, enter the optional input ID without # when creating a receipt workflow. A separate chooser and confirmation appear before each submission. The website may receive the file immediately. The control must reset after the preceding submission. Never store file paths in the workflow. Stop and reconcile with the site if the target changes or a transfer is uncertain. The enrolment fixture uses the ID document. Choose only synthetic practice data.
 
 Workflows → Run history keeps bounded run summaries including batch progress across restarts. Export JSON or CSV for a finished run. Reports distinguish previous reviewed rows, confirmations, an unresolved row and records not yet started. The external command `bowl runs show UUID` includes the same positions. The profile stores counters without the submitted values. The source file and stable ordering are needed to match positions to records.
+
+## Generated ticket numbers
+
+Use `Ticket {id} code {receipt}` on the enrolment page to require a visible line with the row ID and a site-generated code. The code accepts 1–64 ASCII letters, digits, underscores or hyphens. Multiple matches, a reused code within a run or a changed code during a recheck stop processing. Check the site for duplicates across separate runs. An optional `confirmationPath` such as `/confirmed` also checks the exact pathname after submission on the same document. Full page replacements still require a fresh session.

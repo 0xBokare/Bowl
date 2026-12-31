@@ -155,3 +155,24 @@ test('report survives an interruption without storing field data or claiming an 
  await again.checkpoint(identity,()=>true,done.track);done('completed');
  assert.deepEqual(create(root).list()[0].batch,{total:2,start:2,confirmed:2,pending:false});
 });
+test('generated receipts require a stable unique code and a same-document path',()=>{
+ const {verifyReceipt}=require('../src/core/locators.cjs');
+ const scope={submitted:false};
+ assert.equal(verifyReceipt(scope,'Ticket A','C1'),true);
+ assert.equal(scope.codes,undefined);
+ scope.submitted=true;
+ for(let i=0;i<2;i++)assert.equal(verifyReceipt(scope,'Ticket A','C1'),true);
+ assert.throws(()=>verifyReceipt(scope,'Ticket A','C2'),/changed/);
+ assert.throws(()=>verifyReceipt(scope,'Ticket B','C1'),/Duplicate/);
+ const plan=structuredClone(require('../examples/registration/enrol.json')),loop=plan.steps[0];
+ const when=loop.steps.at(-1).when;
+ when.value='Ticket {id} code {receipt}';
+ loop.confirmationPath='/confirmed';
+ compile(plan);
+ for(const path of ['//external','/../confirmed','https://example.org','/x?y']){
+  loop.confirmationPath=path;assert.throws(()=>compile(plan));
+ }
+ for(const value of ['Ticket {receipt}','{id} {receipt} {receipt}','{id} {unknown}']){
+  loop.confirmationPath='/confirmed';when.value=value;assert.throws(()=>compile(plan));
+ }
+});

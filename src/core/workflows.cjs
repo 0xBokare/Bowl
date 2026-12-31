@@ -234,7 +234,7 @@ async function execute(p,tab,signal,host){
          if(s.when&&!await condition(s.when))break;
          if(++state.iterations>p.workflow.limits.iterations)throw new CommandError('LIMIT','Iteration budget');
          if(items)set(s.as,items[i]);
-         if(s.receiptKey)state.batch.current=i+1;
+         if(s.receiptKey){state.batch.current=i+1;if(tab.workflowScope)tab.workflowScope.submitted=false;}
          batch?.before(i);
          const receipt=s.receiptKey?{is:'text',value:require('./program.cjs').receiptText(s.steps.at(-1).when.value,items[i][s.receiptKey])}:null;
          const steps=receipt?require('./program.cjs').recordSteps(s,items[i]).map(x=>x.action==='wait'?{...x,when:receipt}:x):s.steps;
@@ -274,7 +274,10 @@ async function execute(p,tab,signal,host){
           args.push(value);
          }
          tab.workflowTarget={id:hit.id,query:s.target,radio:s.radio===true};
-         try{await invoke({name:s.action,args,cap:'page.interact'});}finally{delete tab.workflowTarget;}
+         try{
+          await invoke({name:s.action,args,cap:'page.interact'});
+          if(bulk&&s.action==='click'&&tab.workflowScope)tab.workflowScope.submitted=true;
+         }finally{delete tab.workflowTarget;}
         }else for(const op of operations(s))await invoke(op);
       }
       scoped();state.completedSteps++;
