@@ -34,7 +34,8 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
  async function nextStage(ticket,allow){
   const previous=launches.get(ticket);
   const batch=!!previous?.batchCompleted&&!previous.navigationDispatched;
-  if(!(batch||previous?.navigationDispatched)||previous.revoked||previous.launchEpoch!==launchEpoch||previous.runDeadline<=now()||pair)throw error('TARGET_NOT_AUTHORIZED');
+  const click=previous?.reviewedClickUntil>now();
+  if(!(batch||click||previous?.navigationDispatched)||previous.revoked||previous.launchEpoch!==launchEpoch||previous.runDeadline<=now()||pair)throw error('TARGET_NOT_AUTHORIZED');
   const until=now()+10000;
   for(let i=0;!batch&&i<100&&now()<until&&previous.tab?.contents&&!previous.tab.contents.isDestroyed()&&
     (previous.tab.contents.isLoading()||previous.tab.refs.document===previous.documentId);i++)await new Promise(r=>setTimeout(r,100));

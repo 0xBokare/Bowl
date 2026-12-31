@@ -70,7 +70,7 @@ export function records(text: string, json: boolean, delimiter: ","|"\t"|";" = "
           }
         } else field += c;
       } else if (c === delimiter || c === "\n" || c === "\r") {
-        if(row.length>=10||data.length>(bulk?10000:20))throw Error("Too many fields or rows");
+        if(row.length>=(bulk?20:10)||data.length>(bulk?10000:20))throw Error("Too many fields or rows");
         row.push(field);
         field = "";
         closed = false;
@@ -100,7 +100,7 @@ function validateTable(rows:unknown[],keys:string[],bulk:boolean){
     !rows.length ||
     rows.length > (bulk?10000:20) ||
     !keys.length ||
-    keys.length > 10 ||
+    keys.length > (bulk?20:10) ||
     new Set(keys).size !== keys.length ||
     keys.some(
       (k) =>
@@ -110,7 +110,7 @@ function validateTable(rows:unknown[],keys:string[],bulk:boolean){
         ),
     )
   )
-    throw Error(`Use 1–${bulk?"10,000":"20"} rows and 1–10 unique public field names`);
+    throw Error(`Use 1–${bulk?"10,000":"20"} rows and 1–${bulk?20:10} unique public field names`);
   for (const r of rows) {
     if (
       !r ||
@@ -385,7 +385,7 @@ export function transform(tables:Row[][],plan:Recipe){
   }
   for(const k of [plan.unique,plan.sort,plan.group])if(k!==undefined)column(k);
   const columns=plan.columns??names;
-  check(Array.isArray(columns)&&integer(columns.length,10)&&new Set(columns).size===columns.length,"Select 1–10 distinct output columns");
+  check(Array.isArray(columns)&&integer(columns.length,20)&&new Set(columns).size===columns.length,"Select 1–20 distinct output columns");
   columns.forEach(column);
   const seen=new Set<string>(),accepted:{row:Row;index:number}[]=[];
   for(const [source,table] of tables.entries())for(const [index,original] of table.entries()){

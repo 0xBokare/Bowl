@@ -51,7 +51,7 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
  }
  return <details className="runtime-data">
   <summary>Data · import and prepare records</summary>
-  <p>Public test data only. Up to 10,000 records and 10 columns. One visible XLSX sheet, plain values only. Select up to 100 rows with a receipt key. Local row processing accepts 20 at once. Runtime values are temporary.</p>
+  <p>Public test data only. Up to 10,000 records and 20 columns. One visible XLSX sheet, plain values only. Select up to 100 rows with a receipt key. Local row processing accepts 20 at once. Runtime values are temporary.</p>
   <fieldset disabled={busy}>
    <label>CSV delimiter<select value={delimiter} onChange={e=>{separator(e.target.value as typeof delimiter);reset();}}>
     <option value=",">Comma</option><option value=";">Semicolon</option><option value={"\t"}>Tab</option>

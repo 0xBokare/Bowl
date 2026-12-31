@@ -16,7 +16,7 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
  if(tab.private||tab.protocolReview||tab.workflowClient&&(!step.receiptKey||tab.workflowClient.batchSignal!==signal)||!authorize||!writes.length||
     (items.length-start)*writes.length>(step.receiptKey?600:12)||start>items.length)deny();
  if(step.receiptKey){
-  if(writes.length<2||writes.length>6||items.length>100||!step.reviewBatch||!step.checkpoint)deny();
+  if(writes.length<2||writes.length>21||items.length>100||!step.reviewBatch||!step.checkpoint)deny();
   const ids=items.map(item=>item?.[step.receiptKey]);
   if(!items.length||items.length>step.count||!step.allowPartial&&items.length!==step.count||new Set(ids).size!==items.length||
    ids.some(v=>typeof v!=='string'||!/^[a-zA-Z0-9_-]{1,48}$/.test(v)))deny();
@@ -39,7 +39,7 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
    value=item[s.value.field];
    if(typeof value!=='string'||!value.trim()||value.length>120||/\p{C}/u.test(value))deny();
   }
-  if(s.action==='select'){
+  if(s.action==='select'&&!step.dependentOptions){
    const key=JSON.stringify([name,value]);
    if(!options.has(key)){
     const e=require('../../core/elements.cjs'),doc=tab.refs.document;

@@ -176,3 +176,45 @@ test('generated receipts require a stable unique code and a same-document path',
   loop.confirmationPath='/confirmed';when.value=value;assert.throws(()=>compile(plan));
  }
 });
+test('20-field form import and review preserve hard write bounds',async()=>{
+ const keys=Array.from({length:20},(_,i)=>'field'+i);
+ const data=records(keys.join(',')+'\n'+keys.join(','),false,',',true);
+ assert.equal(Object.keys(data[0]).length,20);
+ const plan=structuredClone(require('../examples/registration/enrol.json')),loop=plan.steps[0];
+ loop.count=28;loop.receiptKey=keys[0];
+ loop.steps=[...keys.map(name=>({action:'fill',target:{name},value:{from:'row',field:name}})),...loop.steps.slice(-2)];
+ compile(plan);
+ loop.count=29;assert.throws(()=>compile(plan));
+ loop.count=1;loop.steps.unshift({action:'fill',target:{name:'extra'},value:{from:'row',field:'extra'}});
+ assert.throws(()=>compile(plan));loop.steps.shift();
+ loop.mapDocuments=true;assert.throws(()=>compile(plan));loop.attachmentId='document';compile(plan);
+ loop.receiptElement='invalid > *';assert.throws(()=>compile(plan));
+ const {createAuthorization}=require('../src/main/permissions/authorization.cjs');
+ const tab={id:1,isInteractive:()=>true,refs:{document:'A'},view:{webContents:{getURL:()=>plan.origin}}};
+ let prompts=0;
+ const auth=createAuthorization({isActive:()=>true,getWindow:()=>null,dialog:{async showMessageBox(){prompts++;return {response:1};}}});
+ const ops=[...keys.map(name=>({verb:'fill',name,value:'value'})),{verb:'click',name:'Send'}];
+ const valid=await auth.authorizeBatch(tab,ops,new AbortController().signal,21);
+ assert.equal(prompts,5);assert(valid());tab.refs.document='B';assert(!valid());
+});
+test('select uploads by exact record ID independent of file chooser order',async t=>{
+ const {chooseMapped}=require('../src/main/automation/documents.cjs'),d=dir(t);
+ const paths=['B.txt','A.txt'].map(n=>path.join(d,n));
+ paths.forEach(p=>fs.writeFileSync(p,'test'));
+ let approved=true;
+ const pick=ids=>chooseMapped({showOpenDialog:async()=>({filePaths:paths}),showMessageBox:async()=>({response:Number(approved)})},null,'https://example.org','file',ids,new AbortController().signal);
+ assert.equal((await pick(['A','B'])).get('A').file,paths[1]);
+ await assert.rejects(pick(['A','C']));approved=false;await assert.rejects(pick(['A','B']));
+});
+test('queue persists jobs, cancels and never launches changed files',t=>{
+ const home=dir(t),file=path.join(home,'script.py');fs.writeFileSync(file,'pass');
+ const call=(...args)=>execFileSync(process.execPath,[path.resolve(__dirname,'../bin/bowl'),'queue',...args],{env:{...process.env,HOME:home},encoding:'utf8'});
+ const add=()=>JSON.parse(call('add',new Date(Date.now()+60000).toISOString(),file));
+ const first=add();call('cancel',first.id);assert.match(call('report'),/cancelled/);
+ const second=add();fs.writeFileSync(file,'raise Exception()');
+ const p=path.join(home,'.bowl-jobs-default',second.id+'.pending'),job=JSON.parse(fs.readFileSync(p));
+ fs.writeFileSync(p,JSON.stringify({...job,at:Date.now()}));
+ assert.throws(()=>call('work'));
+ assert.match(call('list'),/changed/);
+ assert.equal(call('work'),'');
+});

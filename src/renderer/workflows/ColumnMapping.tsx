@@ -14,6 +14,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
  const columns=Object.keys(rows[0]??{});
  const [confirmationPath,setPath]=useState('');
  const [attachmentId,attachment]=useState("");
+ const [mapDocuments,setMapping]=useState(false),[receiptElement,setReceiptElement]=useState(''),[dependentOptions,setDependent]=useState(false);
  const [partial,allowPartial]=useState(false);
  const [receiptKey,chooseKey]=useState("");
  const bulk=!!receiptKey&&!!submit.trim();
@@ -29,7 +30,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
  });
  const sending=!!submit.trim();
  const batchOK=sending?!!receipt.trim()&&fieldsOK&&
-    (bulk?writes<=5&&(!attachmentId||/^[A-Za-z][A-Za-z0-9_:-]{0,119}$/.test(attachmentId)&&(writes+2)*rows.length<=600)&&links.some((link,i)=>link===receiptKey&&targets[i].action==="fill")&&new Set(rows.map(row=>row[receiptKey])).size===rows.length&&rows.every(row=>/^[A-Za-z0-9_-]{1,48}$/.test(row[receiptKey]||"")):rows.length*(writes+1)<=12&&rows.length*pace<50000)&&new Set(rows.map(row=>JSON.stringify(links.map(k=>row[k]?.trim())))).size===rows.length:rows.length===1&&fieldsOK;
+    (bulk?writes<=20&&(writes+1)*rows.length<=600&&(!attachmentId||/^[A-Za-z][A-Za-z0-9_:-]{0,119}$/.test(attachmentId)&&(writes+2)*rows.length<=600)&&links.some((link,i)=>link===receiptKey&&targets[i].action==="fill")&&new Set(rows.map(row=>row[receiptKey])).size===rows.length&&rows.every(row=>/^[A-Za-z0-9_-]{1,48}$/.test(row[receiptKey]||"")):rows.length*(writes+1)<=12&&rows.length*pace<50000)&&new Set(rows.map(row=>JSON.stringify(links.map(k=>row[k]?.trim())))).size===rows.length:rows.length===1&&fieldsOK;
  const valid=targets.some((_,i)=>links[i])&&targets.every((_,i)=>!links[i]||
   columns.includes(links[i])&&rows.every(row=>row[links[i]]?.trim()));
  async function scan(){
@@ -53,7 +54,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
    ...(target.action==="radio"?{choices:Array.from(new Set(rows.map(r=>r[links[i]])))}:{}),target:{name:target.name},value:{from:"row",field:links[i]}}]:[]);
   const draft={...blank(),name:"Mapped record",origin,inputs:["records"],inputTypes:{records:"array"},
    ...(bulk?{limits:{steps:1001,iterations:100,ms:1800000}}:{}),
-   steps:[{action:"forEach",...(bulk?{receiptKey,...(confirmationPath?{confirmationPath}:{}),...(attachmentId?{attachmentId}:{}),...(partial?{allowPartial:true}:{})}:{}),value:{from:"records"},as:"row",count:rows.length,
+   steps:[{action:"forEach",...(bulk?{receiptKey,...(receiptElement?{receiptElement}:{}),...(dependentOptions?{dependentOptions}:{}),...(attachmentId&&mapDocuments?{mapDocuments}:{}),...(confirmationPath?{confirmationPath}:{}),...(attachmentId?{attachmentId}:{}),...(partial?{allowPartial:true}:{})}:{}),value:{from:"records"},as:"row",count:rows.length,
    ...(sending?{checkpoint:true,reviewBatch:true}:{}),
    steps:sending?[...steps,{action:"click",target:{name:submit.trim()}},
      {action:"wait",when:{is:"text",value:receipt.trim()},timeoutMs:3000},
@@ -87,12 +88,15 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
     {bulk&&<p>Map a unique ID. Use a prefix or include {"{id}"} once in an exact line. Add {"{receipt}"} for a distinct generated code. First receipt: {receipt.includes("{id}")?receipt.trim().replace("{id}",rows[0]?.[receiptKey]||""):receipt.trim()+" ["+rows[0]?.[receiptKey]+"]"}</p>}
     <label>New confirmation text<input aria-label="New confirmation text" disabled={busy} maxLength={120} value={receipt} onChange={e=>confirm(e.target.value)}/></label>
     <label><input type="checkbox" disabled={busy} checked={!!pace} onChange={e=>delay(e.target.checked?10000:0)}/>Wait 10 seconds and recheck confirmation</label>
+    {bulk&&<label>Optional confirmation element ID<input maxLength={120} value={receiptElement} onChange={e=>setReceiptElement(e.target.value)}/></label>}
+    {bulk&&<label><input type="checkbox" checked={dependentOptions} onChange={e=>setDependent(e.target.checked)}/>Wait for dependent dropdown options</label>}
+    {bulk&&attachmentId&&<label><input type="checkbox" checked={mapDocuments} onChange={e=>setMapping(e.target.checked)}/>Choose files upfront by record ID (ID.ext)</label>}
     {bulk&&<label>Optional confirmation URL path (same page)<input maxLength={160} placeholder="/success" value={confirmationPath} onChange={e=>setPath(e.target.value)}/></label>}
-    {bulk&&<label>Optional file input ID (choose files per row)<input maxLength={120} value={attachmentId} onChange={e=>attachment(e.target.value)}/></label>}
+    {bulk&&<label>Optional file input ID<input maxLength={120} value={attachmentId} onChange={e=>attachment(e.target.value)}/></label>}
     {bulk&&<label>Recheck after (ms, 0 disables)<input type="number" min={0} max={30000} step={100} value={pace} onChange={e=>delay(Number(e.target.value))}/></label>}
     <p>{rows.length} records · {rows.length*(writes+1+(bulk&&attachmentId?1:0))} of {bulk?600:12} writes. Each submission needs a new visible confirmation. Review receipts before resuming.</p>
   </>}
   <button type="button" disabled={!valid||busy||!fits||!batchOK} onClick={()=>void stage()}>Create mapped draft</button>
-  <p role="status">{message} {!fits?"For more than 512 characters or 20 rows, map a unique receipt ID and button. Maximum 100 rows or 32768 characters.":!valid?"Choose at least one populated column.":!batchOK?"Check the button, confirmation, unique mapped values, control values and batch limits.":""}</p>
+  <p role="status">{message} {!fits?"For more than 512 characters or 20 rows, map a unique receipt ID and button. Maximum 100 rows or 32768 characters.":!valid?"Choose at least one populated column.":!batchOK?"Map up to 20 controls within 600 writes. Check the button, confirmation, unique mapped values, control values and batch limits.":""}</p>
  </details>;
 }

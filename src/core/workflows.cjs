@@ -258,7 +258,7 @@ async function execute(p,tab,signal,host){
          if(receipt&&s.action==='click'&&!bulk&&await condition(receipt))
           throw new CommandError('ASSERTION_FAILED','Confirmation already visible before submission. Check the last receipt.');
          if(bulk&&receipt&&s.action==='click'&&p.workflow.steps[0].attachmentId){
-          await invoke({name:'batch attach',args:[p.workflow.steps[0].attachmentId,state.batch.current],cap:'page.interact'});
+          await invoke({name:'batch attach',args:[p.workflow.steps[0].attachmentId,state.batch.current,vars.get(p.workflow.steps[0].as)[bulk]],cap:'page.interact'});
          }
          const [hit]=await invoke({name:'locator find',args:[JSON.stringify(s.target)],cap:'page.read'});
          if(bulk&&receipt&&s.action==='click'){
@@ -272,6 +272,16 @@ async function execute(p,tab,signal,host){
           const value=read(s.value,vars);
           if(typeof value!=='string'||!value.length||value.length>512||value==='REPLACE_WITH_NON_SECRET_VALUE')throw new CommandError('INVALID_ARGUMENTS','Expected non-empty string');
           args.push(value);
+         }
+         if(bulk&&s.action==='select'&&p.workflow.steps[0].dependentOptions){
+          const e=require('./elements.cjs'),end=Date.now()+5000;
+          const target=tab.refs.resolve(hit.id);
+          while(!await e.withNode(tab,target,document,signal,id=>e.call(tab,document,signal,id,e.optionPlan,[args[1]]))){
+           scoped();
+           if(Date.now()>=end)throw new CommandError('TIMEOUT','Dependent option unavailable');
+           await require('./waiting.cjs').pause(signal,150);
+          }
+          scoped();
          }
          tab.workflowTarget={id:hit.id,query:s.target,radio:s.radio===true};
          try{

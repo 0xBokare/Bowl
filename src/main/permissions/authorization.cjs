@@ -60,6 +60,7 @@ function createAuthorization({dialog,getWindow,isActive,fixtureScopes,now=Date.n
    guard(signal);external.check();
    if(!(response.response===1||eligible&&response.response===2)||!same(current,scope(tab,frameOrigin,frameId,frameDocument)))
     throw new CommandError('DENIED','Action not approved or page changed');
+   if(client&&external.method==='element.click'&&verb==='click')client.reviewedClickUntil=now()+10000;
    if(response.response===2)fields.set(tab,{owner:new WeakRef(client),...current,node:field.backendNodeId,group,
     name:field.name,type:field.inputType,expires:now()+60000,remaining:11});
    return;
@@ -79,10 +80,23 @@ function createAuthorization({dialog,getWindow,isActive,fixtureScopes,now=Date.n
   const valid=()=>!signal.aborted&&now()<expires&&!tab.private&&!tab.protocolReview&&(!tab.workflowClient||width&&tab.workflowClient.batchSignal===signal)&&
    isActive(tab.id)&&tab.isInteractive()&&same(original,scope(tab));
   if(width){
-   if(!Number.isInteger(width)||width<2||width>6||!calls.length||calls.length%width||calls.length>width*100||!valid())throw new CommandError('DENIED','Invalid record plan');
+   if(!Number.isInteger(width)||width<2||width>21||calls.length>600||!calls.length||calls.length%width||calls.length>width*100||!valid())throw new CommandError('DENIED','Invalid record plan');
    const names=calls.slice(0,width).map(c=>JSON.stringify(c.name));
    const total=calls.length/width;
-   for(let row=0;row<total;){
+   if(width>6){
+    for(let row=0;row<total;row++){
+     const part=calls.slice(row*width,(row+1)*width);
+     if(part.some((c,i)=>i===width-1?c.verb!=='click'||JSON.stringify(c.name)!==names[i]:
+       c.radio?c.verb!=='check':JSON.stringify(c.name)!==names[i]||!['fill','select','check','uncheck'].includes(c.verb)))throw new CommandError('DENIED','Record layout changed');
+     for(let i=0;i<width-1;i+=4){
+      const last=i+4>=width-1&&row+1===total;
+      const detail=['Tab '+tab.id+' · '+original.origin+' · current document only',...part.slice(i,Math.min(width-1,i+4)).map(c=>c.verb+' '+JSON.stringify(c.name)+(c.value===undefined?'':' = '+JSON.stringify(c.value))),
+       'Then click '+names.at(-1)+' once per record. '+calls.length+' writes. Stop to revoke.'].join('\n');
+      const answer=await dialog.showMessageBox(getWindow(),{signal,type:'warning',title:'Review receipt batch',message:'Record '+(row+1)+' of '+total+' · fields '+(i+1)+'–'+Math.min(width-1,i+4),detail,buttons:['Cancel',last?'Run reviewed records':'Next fields'],defaultId:0,cancelId:0});
+      if(answer.response!==1||!valid())throw new CommandError('DENIED','Review declined or document changed');
+     }
+    }
+   }else for(let row=0;row<total;){
     const first=row,lines=[];
     while(row<total&&lines.length<10){
      const part=calls.slice(row*width,(row+1)*width);

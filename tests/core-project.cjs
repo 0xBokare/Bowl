@@ -39,6 +39,7 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
   if(ext==='py')workflow.steps=workflow.steps.map(loop=>({...loop,attachmentId:'document'}));
   if(ext==='mjs'){
    workflow.steps=structuredClone(workflow.steps);
+   workflow.steps[0].receiptElement="results";workflow.steps[0].dependentOptions=true;
    workflow.steps[0].confirmationPath='/registration/'+file;
    workflow.steps[0].steps.at(-1).when.value='Ticket {id} code {receipt}';
   }

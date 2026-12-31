@@ -72,15 +72,18 @@ function createGateway({dialog,owner,authorizeBatch,runs,processRows,reviewResum
   if(!job||job.name!=='workflow run'||job.controller.signal!==signal)throw new CommandError('DENIED','Workflow must own the active executor lock');
   if([...executor.jobs.values()].some(j=>j!==job&&j.name==='workflow run'))throw new CommandError('BUSY','Another workflow is running');
   const timer=setTimeout(()=>{job.timedOut=true;job.controller.abort();},p.workflow.limits?.ms||workflow.MAX_DURATION);
-  tab.workflowScope={origin:p.workflow.origin,confirmationPath:p.workflow.steps[0]?.confirmationPath,receiptLines:!!p.workflow.steps[0]?.receiptKey};job.datasetOwner={producer:'workflow',producerId:id};
+  tab.workflowScope={origin:p.workflow.origin,receiptElement:p.workflow.steps[0]?.receiptElement,confirmationPath:p.workflow.steps[0]?.confirmationPath,receiptLines:!!p.workflow.steps[0]?.receiptKey};job.datasetOwner={producer:'workflow',producerId:id};
   const finish=runs?.begin(calls?'field':'workflow');
-  let outcome='failed',batchWrite;
+  let outcome='failed',batchWrite,mapped;
   try{const status=await workflow.execute(p,tab,signal,{operationId:job.operationId,timedOut:()=>job.timedOut,
    check:(t,origin,doc,allow)=>{t.workflowClient?.authority?.();checkTarget(t,origin,doc,allow,isActive);},
    batch:async(step,items)=>{
     if(!runs||!reviewResume||tab.protocolReview||tab.workflowClient&&(!step.receiptKey||tab.workflowClient.batchSignal!==signal))throw new CommandError('DENIED','Checkpoints require a local workflow');
     const saved=await runs.checkpoint({id,workflow:p.workflow,inputs:p.inputs},(next,pending)=>reviewResume(next,pending,signal),step.receiptKey?finish?.track:undefined);
     if(step.reviewBatch)batchWrite=await require('./batch.cjs').review(tab,step,items,saved.start,signal,authorizeBatch);
+    if(step.mapDocuments&&saved.start<items.length){
+     mapped=await require('../automation/documents.cjs').chooseMapped(dialog,owner(),p.workflow.origin,step.attachmentId,items.slice(saved.start).map(row=>row[step.receiptKey]),signal);
+    }
     return saved;
    },
    processRows:async(path,rows)=>{
@@ -106,6 +109,7 @@ function createGateway({dialog,owner,authorizeBatch,runs,processRows,reviewResum
     if(op.name.startsWith('data ')&&currentDataset(tab,job).origin!==p.workflow.origin)throw new CommandError('DENIED','Dataset is outside the authorized origin');
     if(op.name==='batch attach'){
      if(!batchWrite||!dialog||!owner||!tab.workflowScope.receiptLines)throw new CommandError('DENIED','Missing upload review');
+     if(mapped&&!mapped.has(op.args[2]))throw new CommandError('DENIED','File mapping changed');
      const valid=batchWrite(op),origin=tab.workflowScope.origin,documentId=tab.refs.document;
      const check=()=>{
       guard(signal);tab.workflowClient?.authority?.();
@@ -113,7 +117,7 @@ function createGateway({dialog,owner,authorizeBatch,runs,processRows,reviewResum
       checkTarget(tab,origin,documentId,false,isActive);
      };
      check();
-     return require('../automation/documents.cjs').perform({method:'page.attach',p:{fieldId:op.args[0]},t:tab,
+     return require('../automation/documents.cjs').perform({method:'page.attach',mapped:mapped?.get(op.args[2]),p:{fieldId:op.args[0]},t:tab,
       scope:{origin,documentId},signal,check,dialog,owner:owner(),label:'Reviewed workflow row '+op.args[1]});
     }
     if(batchWrite&&op.cap==='page.interact'){

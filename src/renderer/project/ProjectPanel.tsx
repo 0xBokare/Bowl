@@ -19,10 +19,12 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
  const [needle,setNeedle]=useState(''),[defs,setDefs]=useState(false),[hits,setHits]=useState<Hit[]>([]);
  const [replace,setReplace]=useState(''),[matched,setMatched]=useState<string[]>([]),[searchNote,note]=useState('');
  const [proposal,propose]=useState<{path:string;text:string;before:string;count:number}[]>([]);
+ type DiskEdit={path:string;revision:ProjectFile["revision"];text:string;count:number};
+ const [diskEdits,setDiskEdits]=useState<DiskEdit[]>([]);
  const token=useRef('');
  const [jump,setJump]=useState<Hit|null>(null);
  useEffect(()=>{setHits([]);propose([]);},[needle,defs,files,replace]);
- useEffect(()=>{setMatched([]);note('');token.current='';},[needle,state.root?.id]);
+ useEffect(()=>{setDiskEdits([]);setMatched([]);note('');token.current='';},[needle,replace,state.root?.id]);
  useEffect(()=>{
   if(!jump||jump.path!==active)return;
   files.find(f=>f.path===active)?.editor.jump?.(jump.from,needle);
@@ -91,6 +93,43 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
    setMatched([...files.filter(f=>f.text.includes(needle)).map(f=>f.path),...paths]);
    note((result.cancelled?'Cancelled. ':result.truncated?'Partial scan. ':'')+result.scanned+' entries scanned · '+result.skipped+' skipped');
   }catch(e){if(token.current===id)note(errorText(e));}
+ }
+ async function previewProject(){
+  if(!rootId||!root?.trusted||busy||!needle||needle===replace)return;
+  const id=crypto.randomUUID();token.current=id;
+  setBusy(true);propose([]);setDiskEdits([]);
+  try{
+   const result=await window.zero.project({action:'search',content:true,id:rootId,token:id,query:needle,includeDependencies:false}) as ProjectSearch;
+   if(result.cancelled||result.truncated)throw Error("Partial scan. Narrow the search before replacing.");
+   const edits:DiskEdit[]=[];
+   let size=0;
+   for(const entry of result.entries){
+    if(current.current.rootId!==rootId||token.current!==id)return;
+    if(current.current.files.some(f=>f.path===entry.path))continue;
+    const file=await window.zero.project({action:'read',id:rootId,path:entry.path}) as ProjectFile;
+    const next=replacement(file.text,needle,replace);
+    if(!next.count)continue;
+    size+=next.text.length;
+    if(size>4194304||edits.length>=50)throw Error("Narrow the search to 50 files and 4 MiB of text.");
+    edits.push({path:file.path,revision:file.revision,...next});
+   }
+   if(token.current!==id||current.current.rootId!==rootId)return;
+   setDiskEdits(edits);note(edits.length?'Review closed files below. Open tabs are excluded.':'No matching closed files.');
+  }catch(e){note(errorText(e));}finally{setBusy(false);}
+ }
+ async function saveDiskEdits(){
+  if(!rootId||!root?.trusted||busy||!diskEdits.length)return;
+  const id=token.current;
+  setBusy(true);setDiskEdits([]);
+  let saved=0;
+  try{
+   for(const edit of diskEdits){
+    if(!id||token.current!==id||current.current.rootId!==rootId||current.current.files.some(f=>f.path===edit.path))throw Error("Project or tabs changed");
+    await window.zero.project({action:'save',id:rootId,path:edit.path,revision:edit.revision,text:edit.text});
+    saved++;
+   }
+   note('Saved '+saved+' closed files.');
+  }catch(e){note('Stopped after '+saved+' saves. '+errorText(e));}finally{setBusy(false);}
  }
  function previewReplacement(){
   try{
@@ -161,6 +200,9 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
  {matched.map(path=><button key={path} onClick={()=>void openFile(path)}>{path}</button>)}
  <input aria-label="Replace literal text in open tabs" placeholder="Replacement" value={replace} maxLength={256} onChange={e=>setReplace(e.target.value)}/>
  <button disabled={defs||!needle||needle===replace||busy} onClick={previewReplacement}>Preview in open tabs</button>
+ <button disabled={!root.trusted||defs||!needle.trim()||needle!==needle.trim()||needle===replace||busy} onClick={()=>void previewProject()}>Preview closed files</button>
+ {diskEdits.map(p=><div key={p.path}>{p.path} · {p.count} replacements</div>)}
+ {!!diskEdits.length&&<button disabled={busy} onClick={()=>void saveDiskEdits()}>Save replacements to {diskEdits.length} closed files</button>}
  {proposal.map(p=><div key={p.path}>{p.path} · {p.count} replacements</div>)}
  {!!proposal.length&&<button disabled={busy} onClick={applyReplacement}>Apply to unsaved buffers</button>}
 </details>

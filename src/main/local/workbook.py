@@ -52,7 +52,7 @@ def parse(data):
             require(r.get("hidden", "0") in ("0", "false") and len(rows) <= 10000)
             values = {}
             for cell in r.findall("{*}c"):
-                pos = re.fullmatch(r"([A-J])([1-9][0-9]{0,6})", cell.get("r", ""))
+                pos = re.fullmatch(r"([A-T])([1-9][0-9]{0,6})", cell.get("r", ""))
                 require(pos and pos[2] == r.get("r") and pos[1] not in values)
                 kind = cell.get("t", "n")
                 require(kind in ("s", "n", "inlineStr", "str", "b", "d"))
@@ -67,7 +67,7 @@ def parse(data):
             if not any(values.values()):
                 continue
             if not rows:
-                columns = "ABCDEFGHIJ"[:len(values)]
+                columns = "ABCDEFGHIJKLMNOPQRST"[:len(values)]
                 require(sorted(values) == list(columns))
             require(all(k in columns for k in values))
             rows.append([values.get(k, "") for k in columns])
@@ -85,7 +85,7 @@ def write_book(raw):
     rows = json.loads(raw)
     require(isinstance(rows, list) and 1 <= len(rows) <= 10000)
     keys = list(rows[0])
-    require(1 <= len(keys) <= 10)
+    require(1 <= len(keys) <= 20)
     ns = "http://schemas.openxmlformats.org/"
     doc = ns + "officeDocument/2006/relationships"
     main = ns + "spreadsheetml/2006/main"

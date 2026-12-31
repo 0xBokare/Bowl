@@ -107,9 +107,16 @@ async function test(t,c,s,doc){
   return {exists:!!r,missing:!r,visible:!!r?.visible,hidden:!r?.visible,enabled:!!r?.enabled,disabled:!!r&&!r.enabled}[c.is];
  }
  const frame=await elements.world(t,doc,s);
- const fn=function(kind,value,expectedPath){
+ const fn=function(kind,value,expectedPath,elementId){
   if(kind==='receiptLine'){
-   const text=document.body?.innerText||'';
+   let root=document.body;
+   if(elementId){
+    const hits=document.querySelectorAll('#'+CSS.escape(elementId));
+    if(hits.length>1)return null;
+    root=hits[0];
+    if(!root||!root.getClientRects().length||!root.checkVisibility({opacityProperty:true,visibilityProperty:true}))return false;
+   }
+   const text=root?.innerText||'';
    if(text.length>1000000)return null;
    if(expectedPath&&location.pathname!==expectedPath)return false;
    const lines=text.split('\n');
@@ -127,7 +134,7 @@ async function test(t,c,s,doc){
    return match;
   }
   return kind==='ready'?document.readyState===value:kind==='url'?location.href===value:(document.body?.innerText||'').includes(value)!==(kind==='noText');};
- const result=await elements.send(t,doc,s,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:fn.toString(),arguments:[{value:t.workflowScope?.receiptLines&&c.is==='text'?'receiptLine':c.is},{value:c.value},{value:t.workflowScope?.submitted?t.workflowScope.confirmationPath||'':''}],returnByValue:true});
+ const result=await elements.send(t,doc,s,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:fn.toString(),arguments:[{value:t.workflowScope?.receiptLines&&c.is==='text'?'receiptLine':c.is},{value:c.value},{value:t.workflowScope?.submitted?t.workflowScope.confirmationPath||'':''},{value:t.workflowScope?.receiptElement||''}],returnByValue:true});
  if(t.workflowScope?.receiptLines&&c.is==='text'&&typeof result.result?.value==='string'){
   return verifyReceipt(t.workflowScope,c.value,result.result.value);
  }

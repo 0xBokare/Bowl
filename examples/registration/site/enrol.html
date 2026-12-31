@@ -10,7 +10,7 @@
 <label>Optional document <input id="document" type="file"></label>
 <button>Enrol</button>
 </form>
-<section aria-live="polite"></section>
+<section id="results" aria-live="polite"></section>
 <script>
 const received=new Set();
 document.querySelector('form').onsubmit=e=>{

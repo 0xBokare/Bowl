@@ -19,7 +19,24 @@ function clip(rect){
  if(![x,y,width,height].every(Number.isFinite)||x<0||y<0||width<1||height<1||width>8192||height>16000||width*height>12000000)throw error('PAYLOAD_TOO_LARGE');
  return {x,y,width,height,scale:1};
 }
-async function perform({method,p,t,scope,row,signal,check,dialog,owner,label,requestDownload}){
+async function chooseMapped(dialog,owner,origin,id,ids,signal){
+ const choice=await dialog.showOpenDialog(owner,{title:'Choose ID.ext for '+origin+' · #'+id,properties:['openFile','multiSelections']});
+ if(choice.canceled||signal.aborted)throw error('USER_DENIED');
+ if(ids.length>100||!ids.length||choice.filePaths.length!==ids.length)throw error('INVALID_REQUEST');
+ const result=new Map();
+ for(const file of choice.filePaths){
+  const {name,ext}=path.parse(file);
+  if(!ids.includes(name)||result.has(name)||!/^\.[a-zA-Z0-9]{1,12}$/.test(ext)||fs.realpathSync(file)!==file)throw error('INVALID_REQUEST');
+  result.set(name,{file,identity:files([file])});
+ }
+ for(let i=0;i<ids.length;i+=6){
+  const detail=[origin+' · #'+id+' · files can upload immediately',...ids.slice(i,i+6).map(key=>key+' → '+result.get(key).file)].join('\n');
+  const answer=await dialog.showMessageBox(owner,{signal,title:'Review mapped uploads',message:'Share these files for the listed records?',detail,type:'warning',buttons:['Deny','Approve listed files'],defaultId:0,cancelId:0});
+  if(signal.aborted||answer.response!==1)throw error('USER_DENIED');
+ }
+ return result;
+}
+async function perform({method,p,mapped,t,scope,row,signal,check,dialog,owner,label,requestDownload}){
  const doc=scope.documentId;
  const request=(name,params)=>send(t,doc,signal,name,params);
  async function allow(message,detail){
@@ -60,11 +77,12 @@ async function perform({method,p,t,scope,row,signal,check,dialog,owner,label,req
    }finally{await t.contents.debugger.sendCommand('Runtime.releaseObject',{objectId}).catch(()=>{});}
   };
   const field=await resolve();
-  const choice=await dialog.showOpenDialog(owner,{title:'Choose files for '+scope.origin+' · #'+p.fieldId,properties:field.multiple?['openFile','multiSelections']:['openFile']});
+  const choice=mapped?{filePaths:[mapped.file]}:await dialog.showOpenDialog(owner,{title:'Choose files for '+scope.origin+' · #'+p.fieldId,properties:field.multiple?['openFile','multiSelections']:['openFile']});
   check();if(choice.canceled)throw error('USER_DENIED');
   const paths=choice.filePaths,identity=files(paths);
   if(!field.multiple&&paths.length>1)throw error('INVALID_REQUEST');
-  await allow('Share files with this page immediately?', 'Field #'+p.fieldId+'\n'+paths.join('\n')+'\nThe website may upload them as soon as you allow.');
+  if(mapped&&(fs.realpathSync(mapped.file)!==mapped.file||JSON.stringify(mapped.identity)!==JSON.stringify(identity)))throw error('STALE_ELEMENT');
+  if(!mapped)await allow('Share files with this page immediately?', 'Field #'+p.fieldId+'\n'+paths.join('\n')+'\nThe website may upload them as soon as you allow.');
   if(JSON.stringify(await resolve())!==JSON.stringify(field)||JSON.stringify(files(paths))!==JSON.stringify(identity))throw error('STALE_ELEMENT');
   await request('DOM.setFileInputFiles',{backendNodeId:field.backendNodeId,files:paths});check();
   const {object}=await request('DOM.resolveNode',{backendNodeId:field.backendNodeId,executionContextId:frame.contextId});
@@ -130,4 +148,4 @@ async function perform({method,p,t,scope,row,signal,check,dialog,owner,label,req
  if(!data.length||data.length>MAX_EXPORT)throw error('PAYLOAD_TOO_LARGE');
  await safeExport(choice.filePath,data,check);return {saved:true};
 }
-module.exports={perform,clip,files};
+module.exports={chooseMapped,perform,clip,files};

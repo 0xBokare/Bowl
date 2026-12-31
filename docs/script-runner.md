@@ -202,3 +202,22 @@ Inspect the project, lock files and requested command before approval. Setup use
 ### Project text search and replacement
 
 Search and replace scans literal, case-sensitive text in trusted project files, excluding links, common dependencies and build folders. The scan stops after 500 file attempts, approximately 16 MiB or the project traversal budget. Review the partial scan indicator. Open matching files to edit them. Preview the match counts per open tab before applying. Edits are staged in memory. Check each modified tab before Save all. At most 12 tabs can be changed together. External changes still require conflict resolution.
+
+### Scheduled project runs on Linux
+
+Use the external launcher with your normal desktop user. Pick a future date with a time zone. Use trusted scripts, helpers and dependencies. The queue stores absolute paths and SHA-256 digests for the entry script and explicit data files under a private per-profile directory in your home folder. It cannot detect changes to imported packages or undeclared files.
+
+```sh
+bowl queue add 2030-02-01T10:00:00+05:30 ./register.py ./students.csv
+bowl queue list
+bowl queue work
+bowl queue report > jobs.csv
+```
+
+Run one worker and keep the desktop awake. The worker can wait while Bowl is closed. At the due time it invokes the normal active-tab launcher. Open the intended site and be available for review. No approval is stored. The worker exits when empty or on the first problem. Restart work to process pending jobs. Use `bowl queue cancel UUID` before a job starts. A late start by more than 30 seconds or changed inputs prevents launch. Each file is limited to 32 MiB. The script has a 7,800-second timeout. Split longer work into independently verified jobs.
+
+The report lists scheduling and process outcomes. Completed means script exit zero. Verify website receipts separately. A claimed or uncertain job requires manual reconciliation and is never replayed. Stop a live script using Bowl's Stop control. Closing the worker alone does not reverse a browser action.
+
+### Closed file replacements
+
+Use Preview closed files for a literal search in a trusted project. Inspect every listed path and match count before saving. Up to 50 matching closed files with a combined four million UTF-16 units can be changed per preview. The content scan excludes dependencies, links and unreadable files. A truncated scan blocks the operation. If a file conflicts, earlier saves remain. Open tabs use the separate unsaved preview.
