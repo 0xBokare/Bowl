@@ -24,8 +24,19 @@ async function check(){
   w.setContentSize(width,height);
   await until('innerWidth==='+width+' && innerHeight==='+height);
   const capture=async(name,selectors)=>{
-   await sleep(300);
-   const shot=await w.webContents.capturePage();
+   // After resizing, Xvfb can briefly have no compositor surface to copy.
+   // Only reacquire the frame. Never replay clicks or retry assertions.
+   let shot;
+   for(let attempt=1;attempt<=3;attempt++){
+    await ui('document.fonts.ready.then(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))');
+    await sleep(250*attempt);
+    try{shot=await w.webContents.capturePage();break;}
+    catch(error){
+     if(error.message!=='UnknownVizError'||attempt===3)throw error;
+     console.warn('Waiting for compositor',name,width,attempt);
+     w.webContents.invalidate();
+    }
+   }
    assert.deepEqual(shot.getSize(),{width,height});
    fs.writeFileSync('graphite/'+width+'-'+theme+'-'+name+'.png',shot.toPNG());
    const issues=await ui('('+function(selectors){
