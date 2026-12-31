@@ -108,3 +108,8 @@
 .phase8-shell :is(.pref-layout nav,.project-workspace,.home-page,.tool-title) button:focus-visible {
   outline:var(--ring);outline-offset:-2px;
 }
+.project-start .project-primary {margin-block:6px;padding:7px 12px}
+.home-page .home-tools button:focus-visible {outline-offset:0}
+@container (max-width:530px) {
+  .home-tools:has(button:nth-child(4)) {display:grid;grid-template-columns:repeat(2,auto)}
+}

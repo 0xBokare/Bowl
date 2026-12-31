@@ -41,6 +41,7 @@ async function check(){
    assert.deepEqual(issues,[]);
    console.log('GRAPHITE_PASS',width,height,theme,name);
   };
+  w.webContents.sendInputEvent({type:'mouseMove',x:10,y:height-10});
   await click('.home-page footer button');
   await ready('.preferences select[aria-label="Theme"]');
   await ui(`{const s=document.querySelector('.preferences select[aria-label="Theme"]');s.value='${theme}';s.dispatchEvent(new Event('change',{bubbles:true}));}`);
@@ -51,10 +52,14 @@ async function check(){
   await capture('home',['.home-search input','.home-tools button','.home-page footer button']);
   await click('.home-tools button');
   await ready('.project-start');
-  await capture('project',['.project-header button','[aria-label="Close workspace"]','.home-search input']);
+  await capture('project',['.project-start button','[aria-label="Close workspace"]','.home-search input']);
   await click('[aria-label="Close workspace"]');
   await until('!document.querySelector(".project-workspace")?.offsetWidth');
  }
+ assert.equal(await ui('window.zero.command("tab private").then(r=>r.ok)'),true);
+ await until('document.querySelector(".home-brand h1")?.textContent==="Private browsing"');
+ assert.equal(await ui('document.querySelectorAll(".home-tools,.quick-links,.home-page footer").length'),0);
+ console.log('GRAPHITE_PRIVATE_PASS');
  app.exit(0);
 }
 check().catch(e=>{console.error(e);app.exit(1);});

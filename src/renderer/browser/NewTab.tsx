@@ -88,9 +88,12 @@ export function NewTab({
             <button onClick={() => openTool("project")}><Icon name="folder" size={16} />Project</button>
             <button onClick={() => openTool("workflows")}><Icon name="workflow" size={16} />Workflows</button>
             <button onClick={() => openTool("datasets")}><Icon name="data" size={16} />Datasets</button>
+            {settings.showShortcuts && links.length === 0 && (
+              <button onClick={() => setEdit(0)}><Icon name="plus" size={16} />Add shortcut</button>
+            )}
           </nav>
         )}
-        {!privateTab && settings.showShortcuts && (
+        {!privateTab && settings.showShortcuts && links.length > 0 && (
           <div className="quick-links">
             {links.map((item, i) => (
               <div className="quick-tile" key={i}>
