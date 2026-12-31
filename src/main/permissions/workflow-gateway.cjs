@@ -72,13 +72,14 @@ function createGateway({dialog,owner,authorizeBatch,runs,processRows,reviewResum
   if(!job||job.name!=='workflow run'||job.controller.signal!==signal)throw new CommandError('DENIED','Workflow must own the active executor lock');
   if([...executor.jobs.values()].some(j=>j!==job&&j.name==='workflow run'))throw new CommandError('BUSY','Another workflow is running');
   const timer=setTimeout(()=>{job.timedOut=true;job.controller.abort();},p.workflow.limits?.ms||workflow.MAX_DURATION);
-  tab.workflowScope={origin:p.workflow.origin,receiptElement:p.workflow.steps[0]?.receiptElement,confirmationPath:p.workflow.steps[0]?.confirmationPath,receiptLines:!!p.workflow.steps[0]?.receiptKey};job.datasetOwner={producer:'workflow',producerId:id};
+  tab.workflowScope={origin:p.workflow.origin,postStatus:p.workflow.steps[0]?.postStatus,receiptElement:p.workflow.steps[0]?.receiptElement,confirmationPath:p.workflow.steps[0]?.confirmationPath,receiptLines:!!p.workflow.steps[0]?.receiptKey};job.datasetOwner={producer:'workflow',producerId:id};
   const finish=runs?.begin(calls?'field':'workflow');
   let outcome='failed',batchWrite,mapped;
   try{const status=await workflow.execute(p,tab,signal,{operationId:job.operationId,timedOut:()=>job.timedOut,
    check:(t,origin,doc,allow)=>{t.workflowClient?.authority?.();checkTarget(t,origin,doc,allow,isActive);},
    batch:async(step,items)=>{
     if(!runs||!reviewResume||tab.protocolReview||tab.workflowClient&&(!step.receiptKey||tab.workflowClient.batchSignal!==signal))throw new CommandError('DENIED','Checkpoints require a local workflow');
+    if(step.postStatus&&tab.network?.mode!=='capturing')throw new CommandError('DENIED','Start Network capture before running this plan');
     const saved=await runs.checkpoint({id,workflow:p.workflow,inputs:p.inputs},(next,pending)=>reviewResume(next,pending,signal),step.receiptKey?finish?.track:undefined);
     if(step.reviewBatch)batchWrite=await require('./batch.cjs').review(tab,step,items,saved.start,signal,authorizeBatch);
     if(step.mapDocuments&&saved.start<items.length){

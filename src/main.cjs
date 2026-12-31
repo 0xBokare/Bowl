@@ -120,7 +120,14 @@ w.on('did-fail-load',(_e,code,_description,_url,isMain)=>{if(isMain&&code!==-3&&
 w.on('did-navigate',(_event,url)=>{if(t.retiring||closing)return;recorder.navigation(t,url);try{if(t.restoreInitial)t.restoreInitial=false;else store.record({private:t.private,url,title:w.getTitle()});}catch{console.warn('Browsing history write failed');}});
 w.setWindowOpenHandler(()=>({action:'deny'}));const navigationGuard=(e,url)=>{const destination=e.url||url;try{safeURL(destination);if(t.protocolNavigationOrigin&&e.isMainFrame!==false&&new URL(destination).origin!==t.protocolNavigationOrigin){e.preventDefault();executor.abort(t);return;}if(gateway&&!gateway.navigationAllowed(t,destination,e.isMainFrame!==false)){e.preventDefault();executor.abort(t);}}catch{e.preventDefault();if(t.workflowScope)executor.abort(t);}};
 w.on('will-navigate',navigationGuard);w.on('will-redirect',navigationGuard);
-w.on('did-start-navigation',(e,url,_same,isMain)=>{if(t.workflowScope&&(e.isMainFrame??isMain)!==false&&!gateway.navigationAllowed(t,e.url||url,true))executor.abort(t);});
+w.on('did-start-navigation',(e,url,_same,isMain)=>{
+ if(t.workflowScope?.confirmationPath&&(e.isInPlace??_same)===true){
+  try{
+   const dest=new URL(e.url||url);
+   if(dest.origin===t.workflowScope.origin&&dest.pathname===t.workflowScope.confirmationPath)return;
+  }catch{}
+ }
+ if(t.workflowScope&&(e.isMainFrame??isMain)!==false&&!gateway.navigationAllowed(t,e.url||url,true))executor.abort(t);});
 for(const event of ['did-start-navigation','render-process-gone','did-navigate-in-page'])w.on(event,(details,_url,first,second)=>{
  if(retainMain(t,childNavigation(event,details,first,second)))return;
  diagnostics.reset(t);if(t.retiring||closing)return;if(event==='render-process-gone'||event==='did-start-navigation')automation?.targetEvent(t.id,event==='render-process-gone'?'page.crashed':'page.navigationStarted');t.browserGesture=null;permissions.revoke(t);clearFind(t);authorization.revoke(t);t.faviconFetch?.abort();t.faviconSource=null;t.favicon=undefined;if(event==='render-process-gone')t.network.pause('stopped');void recorder.pause(t);monitoring.invalidate(t);recovery.revokeChallenge(t);t.workflowChallenge=null;t.securityChallenge=null;t.extensionChallenge=null;t.extensionInstall=null;t.extensionResult=null;t.dataset.clear();const dataJob=executor.jobs.get(t.id);if(dataJob)dataJob.datasetStage=null;t.findings=[];t.frameSelection=null;t.frameCatalog=null;t.refs.invalidate();executor.abort(t,{navigation:event!=='render-process-gone'});state();});

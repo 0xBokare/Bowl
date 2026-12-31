@@ -107,6 +107,7 @@ async function test(t,c,s,doc){
   return {exists:!!r,missing:!r,visible:!!r?.visible,hidden:!r?.visible,enabled:!!r?.enabled,disabled:!!r&&!r.enabled}[c.is];
  }
  const frame=await elements.world(t,doc,s);
+ if(t.workflowScope?.submitted&&t.workflowScope.postStatus&&c.is==='text'&&!confirmedPost(t.network,t.workflowScope,frame))return false;
  const fn=function(kind,value,expectedPath,elementId){
   if(kind==='receiptLine'){
    let root=document.body;
@@ -162,4 +163,16 @@ function verifyReceipt(scope,pattern,code){
  codes.set(pattern,code);
  return true;
 }
-module.exports={verifyReceipt,read,locator,condition,select,preview,wait,resolve,test,attribute};
+function confirmedPost(network,scope,frame){
+ if(network?.mode!=='capturing'||scope.responseRows!==network.rows||!frame.loaderId||!frame.frameId||
+    !scope.responseStart||network.rows[0]?.id>scope.responseStart)
+  throw new CommandError('STALE','Network history unavailable. Reconcile before continuing.');
+ const matches=network.rows.filter(r=>r.id>=scope.responseStart&&r.method==='POST'&&['XHR','Fetch'].includes(r.type)&&
+  r.origin===scope.origin&&r.documentOrigin===scope.origin&&r.frameId===frame.frameId&&r.loaderId===frame.loaderId);
+ if(matches.length>1)throw new CommandError('ASSERTION_FAILED','Ambiguous POST activity');
+ const row=matches[0];
+ if(!row||row.state==='pending')return false;
+ if(row.state!=='finished'||row.status!==scope.postStatus)throw new CommandError('ASSERTION_FAILED','POST confirmation failed');
+ return true;
+}
+module.exports={confirmedPost,verifyReceipt,read,locator,condition,select,preview,wait,resolve,test,attribute};

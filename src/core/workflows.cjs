@@ -283,6 +283,11 @@ async function execute(p,tab,signal,host){
           }
           scoped();
          }
+         if(bulk&&s.action==='click'&&tab.workflowScope?.postStatus){
+          if(tab.network?.mode!=='capturing')throw new CommandError('DENIED','Network capture stopped');
+          tab.workflowScope.responseStart=tab.network.next;
+          tab.workflowScope.responseRows=tab.network.rows;
+         }
          tab.workflowTarget={id:hit.id,query:s.target,radio:s.radio===true};
          try{
           await invoke({name:s.action,args,cap:'page.interact'});

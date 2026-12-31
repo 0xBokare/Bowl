@@ -65,3 +65,9 @@ Use **Optional confirmation element ID** to check a dedicated visible region ins
 ## Map documents before submitting
 
 Set the file input ID and choose **Choose files upfront by record ID**. Select exactly one regular file for each remaining row, named with its case-sensitive ID and a simple extension such as S1.pdf. Inspect the absolute paths and destination before approving. An incorrect mapping, duplicate ID, symbolic link or changed file stops the run. Keep the files in a trusted folder. The selection stays in memory for this run. Reconcile uncertain uploads with the destination before trying again.
+
+## Optional HTTP confirmation
+
+For an authorized form that sends exactly one same-origin Fetch or XHR POST per submission, start Network capture on that tab and set Optional POST status to the expected 2xx code. Bowl requires a completed response from the current main frame after the submission checkpoint and the matching visible receipt. Multiple eligible requests, mismatched status or missing evidence prevent confirmation. This checks metadata only. It cannot prove which endpoint handled a request. Leave this setting empty on forms that issue multiple POST requests. Do not use the local enrolment fixture for HTTP verification because it updates the page entirely in memory.
+
+In Workflows → Run history choose Export history CSV or JSON for a combined summary of finished runs. Counts distinguish earlier reviewed positions from new confirmations. The unresolved position requires checking the destination. Export a single batch for row outcomes. The history omits submitted values and file paths.

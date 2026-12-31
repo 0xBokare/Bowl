@@ -14,6 +14,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
  const columns=Object.keys(rows[0]??{});
  const [confirmationPath,setPath]=useState('');
  const [attachmentId,attachment]=useState("");
+ const [postStatus,setPostStatus]=useState('');
  const [mapDocuments,setMapping]=useState(false),[receiptElement,setReceiptElement]=useState(''),[dependentOptions,setDependent]=useState(false);
  const [partial,allowPartial]=useState(false);
  const [receiptKey,chooseKey]=useState("");
@@ -54,7 +55,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
    ...(target.action==="radio"?{choices:Array.from(new Set(rows.map(r=>r[links[i]])))}:{}),target:{name:target.name},value:{from:"row",field:links[i]}}]:[]);
   const draft={...blank(),name:"Mapped record",origin,inputs:["records"],inputTypes:{records:"array"},
    ...(bulk?{limits:{steps:1001,iterations:100,ms:1800000}}:{}),
-   steps:[{action:"forEach",...(bulk?{receiptKey,...(receiptElement?{receiptElement}:{}),...(dependentOptions?{dependentOptions}:{}),...(attachmentId&&mapDocuments?{mapDocuments}:{}),...(confirmationPath?{confirmationPath}:{}),...(attachmentId?{attachmentId}:{}),...(partial?{allowPartial:true}:{})}:{}),value:{from:"records"},as:"row",count:rows.length,
+   steps:[{action:"forEach",...(bulk?{receiptKey,...(postStatus?{postStatus:Number(postStatus)}:{}),...(receiptElement?{receiptElement}:{}),...(dependentOptions?{dependentOptions}:{}),...(attachmentId&&mapDocuments?{mapDocuments}:{}),...(confirmationPath?{confirmationPath}:{}),...(attachmentId?{attachmentId}:{}),...(partial?{allowPartial:true}:{})}:{}),value:{from:"records"},as:"row",count:rows.length,
    ...(sending?{checkpoint:true,reviewBatch:true}:{}),
    steps:sending?[...steps,{action:"click",target:{name:submit.trim()}},
      {action:"wait",when:{is:"text",value:receipt.trim()},timeoutMs:3000},
@@ -88,6 +89,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
     {bulk&&<p>Map a unique ID. Use a prefix or include {"{id}"} once in an exact line. Add {"{receipt}"} for a distinct generated code. First receipt: {receipt.includes("{id}")?receipt.trim().replace("{id}",rows[0]?.[receiptKey]||""):receipt.trim()+" ["+rows[0]?.[receiptKey]+"]"}</p>}
     <label>New confirmation text<input aria-label="New confirmation text" disabled={busy} maxLength={120} value={receipt} onChange={e=>confirm(e.target.value)}/></label>
     <label><input type="checkbox" disabled={busy} checked={!!pace} onChange={e=>delay(e.target.checked?10000:0)}/>Wait 10 seconds and recheck confirmation</label>
+    {bulk&&<label>Optional POST status (requires Network capture)<input type="number" min={200} max={299} placeholder="201" value={postStatus} onChange={e=>setPostStatus(e.target.value)}/></label>}
     {bulk&&<label>Optional confirmation element ID<input maxLength={120} value={receiptElement} onChange={e=>setReceiptElement(e.target.value)}/></label>}
     {bulk&&<label><input type="checkbox" checked={dependentOptions} onChange={e=>setDependent(e.target.checked)}/>Wait for dependent dropdown options</label>}
     {bulk&&attachmentId&&<label><input type="checkbox" checked={mapDocuments} onChange={e=>setMapping(e.target.checked)}/>Choose files upfront by record ID (ID.ext)</label>}

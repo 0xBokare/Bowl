@@ -218,3 +218,18 @@ test('queue persists jobs, cancels and never launches changed files',t=>{
  assert.match(call('list'),/changed/);
  assert.equal(call('work'),'');
 });
+test('POST receipt checks require one completed request from this frame after dispatch',()=>{
+ const {confirmedPost}=require('../src/core/locators.cjs');
+ const origin='https://example.org',frame={frameId:'top',loaderId:'doc'};
+ const row={...frame,id:3,origin,documentOrigin:origin,type:'Fetch',method:'POST',state:'pending'};
+ const rows=[{...row,id:1},{...row,frameId:'other'},row];
+ const scope={origin,postStatus:201,responseStart:2,responseRows:rows};
+ const test=()=>confirmedPost({mode:'capturing',rows},scope,frame);
+ assert.equal(test(),false);
+ row.state='finished';row.status=400;assert.throws(test,/failed/);
+ row.status=201;assert(test());rows.push({...row,id:4});assert.throws(test,/Ambiguous/);
+ assert.throws(()=>confirmedPost({mode:'capturing',rows:[]},scope,frame),/unavailable/);
+ const plan=structuredClone(require('../examples/registration/enrol.json'));
+ plan.steps[0].postStatus=201;assert(compile(plan).capabilities.includes('data.read'));
+ plan.steps[0].postStatus=500;assert.throws(()=>compile(plan));
+});

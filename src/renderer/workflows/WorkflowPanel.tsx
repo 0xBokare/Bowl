@@ -980,6 +980,17 @@ function RunHistory(){
    setItems(z.array(historyRow).max(200).parse(await window.zero.project({action:"runs"})));
   }catch{setItems([]);say("History unavailable here");}
  }
+ async function combined(format:"csv"|"json"){
+  const runs=items.filter(r=>r.state!=="running").map(r=>({
+   id:r.id,started:new Date(r.started).toISOString(),kind:r.kind,state:r.state,ms:r.ms,
+   total:r.batch?.total??"",previous:r.batch?.start??"",confirmed:r.batch?r.batch.confirmed-r.batch.start:"",
+   unresolved:r.batch?.pending?r.batch.confirmed+1:""
+  }));
+  if(!runs.length)return;
+  const data=format==="json"?JSON.stringify(runs,null,2):[Object.keys(runs[0]).join(","),...runs.map(row=>Object.values(row).join(","))].join("\n")+"\n";
+  try{say(await window.zero.project({action:"export-data",format,data})?"History saved":"Export cancelled");}
+  catch{say("Choose a new destination and keep Workflows active.");}
+ }
  async function report(run:HistoryItem,format:"json"|"csv"){
   const b=run.batch;
   if(!b)return;
@@ -990,6 +1001,7 @@ function RunHistory(){
  }
  return <details onToggle={e=>{if(e.currentTarget.open)void refresh();else setItems([]);}}><summary>Run history</summary>
   <button type="button" onClick={()=>void refresh()}>Refresh history</button>
+  {items.some(r=>r.state!=="running")&&(["csv","json"] as const).map(f=><button key={f} type="button" onClick={()=>void combined(f)}>Export history {f.toUpperCase()}</button>)}
   <small role="status">{note}</small>
   <ol style={{maxHeight:180,overflow:"auto"}}>{items.map(r=><li key={r.id}>
     {new Date(r.started).toLocaleString()} · {r.kind} · {r.state} · {r.ms} ms

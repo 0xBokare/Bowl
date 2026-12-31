@@ -12,7 +12,7 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
  let reviews=0;
  dialog.showMessageBox=async(_,q)=>{
   if(q.title==='Review receipt batch'&&q.detail.includes(origin)){reviews++;return {response:1};}
-  if(['Run saved script?','Bowl reviewed records','Bowl document operation','Bowl automation navigation','Bowl next document'].includes(q.title)&&
+  if(['Review mapped uploads','Run saved script?','Bowl reviewed records','Bowl document operation','Bowl automation navigation','Bowl next document'].includes(q.title)&&
      (q.detail.includes(origin)||q.message.includes(origin)))return {response:1};
   throw Error('Unexpected dialog '+q.title);
  };
@@ -28,8 +28,14 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
   }
   assert.equal(await exited,0,output);
  }
+ let mappings=0;
  dialog.showOpenDialog=async(_,q)=>{
   assert(q.title.includes(origin)&&q.title.includes('#document'));
+  if(q.title.includes('ID.ext')){
+   const files=(mappings++===0?['S3','S1']:['S4']).map(id=>path.join(root,id+'.txt'));
+   for(const file of files)fs.writeFileSync(file,'synthetic');
+   return {filePaths:files,canceled:false};
+  }
   return {filePaths:[path.join(root,'hundred.csv')],canceled:false};
  };
  fs.copyFileSync(path.join(examples,'enrol-data.json'),path.join(root,'enrol-data.json'));
@@ -39,6 +45,7 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
   if(ext==='py')workflow.steps=workflow.steps.map(loop=>({...loop,attachmentId:'document'}));
   if(ext==='mjs'){
    workflow.steps=structuredClone(workflow.steps);
+   workflow.steps[0].attachmentId='document';workflow.steps[0].mapDocuments=true;
    workflow.steps[0].receiptElement="results";workflow.steps[0].dependentOptions=true;
    workflow.steps[0].confirmationPath='/registration/'+file;
    workflow.steps[0].steps.at(-1).when.value='Ticket {id} code {receipt}';
@@ -50,7 +57,7 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
   assert.equal(reviews,2);
   assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("section p"),e=>[e.textContent,e.dataset.record])'),[
    ['Accepted S1','Science/true/Morning'],['Accepted S3','Arts/false/Afternoon'],['Accepted S4','Science/true/Morning']]);
-  assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("section p"),e=>e.dataset.document)'),Array(3).fill(ext==='py'?'hundred.csv':''));
+  assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("section p"),e=>e.dataset.document)'),ext==='py'?Array(3).fill('hundred.csv'):['S1.txt','S3.txt','S4.txt']);
   const log=fs.readFileSync(path.join(root,ext==='py'?'enrol-python.jsonl':'enrol-node.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
   assert.deepEqual(log.filter(r=>r.status==='confirmed').map(r=>r.row),[1,3,4]);
   assert.deepEqual(log.filter(r=>r.status==='invalid').map(r=>r.row),[2]);
