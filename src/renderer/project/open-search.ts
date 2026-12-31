@@ -16,3 +16,15 @@ export function searchOpen(files:readonly {path:string;text:string}[], query:str
  }
  return hits;
 }
+
+export function replacement(text:string,term:string,value:string){
+ if(!term||term.length>128||value.length>256||value.includes('\0'))throw Error('Invalid replacement');
+ let count=0;
+ for(let i=text.indexOf(term);i!==-1;i=text.indexOf(term,i+term.length)){
+  if(++count>10000)throw Error('Too many matches in one file');
+ }
+ if(text.length+count*(value.length-term.length)>1048576)throw Error('Replacement exceeds 1 MiB');
+ const result=text.replaceAll(term,()=>value);
+ if(new TextEncoder().encode(result).length>1048576)throw Error('Replacement exceeds 1 MiB');
+ return {text:result,count};
+}

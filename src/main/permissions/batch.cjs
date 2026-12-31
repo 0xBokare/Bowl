@@ -50,7 +50,17 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
   expected.push({radio:s.radio,name:row.name,verb:s.action,node:row.backendNodeId,frame:row.frameDocument,frameId:row.frameId,value});
  }
  const check=await authorize(tab,expected,signal,step.receiptKey?writes.length:0);
+ let attached=false;
  return op=>{
+  if(step.attachmentId&&op.name==='batch attach'){
+   if(attached||expected[0]?.verb!=='click'||op.args[0]!==step.attachmentId||!check())deny();
+   attached=true;
+   return check;
+  }
+  if(op.name==='click'&&step.attachmentId){
+   if(!attached)deny();
+   attached=false;
+  }
   guard(signal);
   const next=expected.shift(),row=tab.refs.resolve(op.args[0]);
   if(!next||!check()||next.verb!==op.name||next.value!==op.args[1]||!permitted(row,op.name,next.radio)||!!next.radio!==!!tab.workflowTarget?.radio||

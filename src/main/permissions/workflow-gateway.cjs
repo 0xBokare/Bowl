@@ -10,7 +10,7 @@ function checkTarget(tab,origin,document,allowInitialNavigation,isActive){
  if(!allowInitialNavigation&&currentOrigin(tab)!==origin)throw new CommandError('DENIED','Workflow origin scope changed');
 }
 const integration=require('../../core/extensions/workflow.cjs');
-function createGateway({authorizeBatch,runs,processRows,reviewResume,executor,store,isActive,state,extensionStore,confirmExtension=async()=>false}){
+function createGateway({dialog,owner,authorizeBatch,runs,processRows,reviewResume,executor,store,isActive,state,extensionStore,confirmExtension=async()=>false}){
  function prepare(tab,id,params={}){const input=store.get(id);checkTarget(tab,input.origin,tab.refs.document,input.version===1&&input.steps[0].action==='open',isActive);integration.preflight(extensionStore,input);return workflow.prepare(tab,id,input,Date.now(),params);}
  async function run(tab,id,token,signal){
   const input=store.get(id),p=workflow.consume(tab,id,token,input);
@@ -79,7 +79,7 @@ function createGateway({authorizeBatch,runs,processRows,reviewResume,executor,st
    check:(t,origin,doc,allow)=>{t.workflowClient?.authority?.();checkTarget(t,origin,doc,allow,isActive);},
    batch:async(step,items)=>{
     if(!runs||!reviewResume||tab.protocolReview||tab.workflowClient&&(!step.receiptKey||tab.workflowClient.batchSignal!==signal))throw new CommandError('DENIED','Checkpoints require a local workflow');
-    const saved=await runs.checkpoint({id,workflow:p.workflow,inputs:p.inputs},(next,pending)=>reviewResume(next,pending,signal));
+    const saved=await runs.checkpoint({id,workflow:p.workflow,inputs:p.inputs},(next,pending)=>reviewResume(next,pending,signal),step.receiptKey?finish?.track:undefined);
     if(step.reviewBatch)batchWrite=await require('./batch.cjs').review(tab,step,items,saved.start,signal,authorizeBatch);
     return saved;
    },
@@ -104,6 +104,18 @@ function createGateway({authorizeBatch,runs,processRows,reviewResume,executor,st
     }
     if(!caps.includes(op.cap))throw new CommandError('DENIED','Workflow capability denied');
     if(op.name.startsWith('data ')&&currentDataset(tab,job).origin!==p.workflow.origin)throw new CommandError('DENIED','Dataset is outside the authorized origin');
+    if(op.name==='batch attach'){
+     if(!batchWrite||!dialog||!owner||!tab.workflowScope.receiptLines)throw new CommandError('DENIED','Missing upload review');
+     const valid=batchWrite(op),origin=tab.workflowScope.origin,documentId=tab.refs.document;
+     const check=()=>{
+      guard(signal);tab.workflowClient?.authority?.();
+      if(!valid())throw new CommandError('DENIED','Attachment review expired');
+      checkTarget(tab,origin,documentId,false,isActive);
+     };
+     check();
+     return require('../automation/documents.cjs').perform({method:'page.attach',p:{fieldId:op.args[0]},t:tab,
+      scope:{origin,documentId},signal,check,dialog,owner:owner(),label:'Reviewed workflow row '+op.args[1]});
+    }
     if(batchWrite&&op.cap==='page.interact'){
      const valid=batchWrite(op);
      tab.fieldCall={signal,verb:op.name,id:op.args[0],document:tab.refs.document,origin:p.workflow.origin,valid};

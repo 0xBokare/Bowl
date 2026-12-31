@@ -966,15 +966,35 @@ function JsonReview({ text }: { text: string }) {
   );
 }
 
+const historyRow=z.object({
+ id:z.string().uuid(),kind:z.string(),state:z.string(),started:z.number(),ms:z.number(),
+ batch:z.object({total:z.number().int().min(1).max(100),start:z.number(),confirmed:z.number(),pending:z.boolean()}).optional()
+});
+type HistoryItem=z.infer<typeof historyRow>;
 function RunHistory(){
- const [items,setItems]=useState<string[]>([]);
+ const [items,setItems]=useState<HistoryItem[]>([]);
+ const [note,say]=useState("");
  async function refresh(){
   try{
-   const rows=z.array(z.object({kind:z.string(),state:z.string(),started:z.number(),ms:z.number()})).max(200).parse(await window.zero.project({action:"runs"}));
-   setItems(rows.map(r=>new Date(r.started).toLocaleString()+" · "+r.kind+" · "+r.state+" · "+r.ms+" ms"));
-  }catch{setItems(["History unavailable here"]);}
+   say("");
+   setItems(z.array(historyRow).max(200).parse(await window.zero.project({action:"runs"})));
+  }catch{setItems([]);say("History unavailable here");}
+ }
+ async function report(run:HistoryItem,format:"json"|"csv"){
+  const b=run.batch;
+  if(!b)return;
+  const records=Array.from({length:b.total},(_,i)=>({row:i+1,outcome:i<b.start?"previously reviewed":i<b.confirmed?"confirmed":b.pending&&i===b.confirmed?"unresolved":"not started"}));
+  const data=format==="json"?JSON.stringify({...run,records},null,2):"row,outcome\n"+records.map(r=>r.row+","+r.outcome).join("\n")+"\n";
+  try{say(await window.zero.project({action:"export-data",format,data})?"Report saved":"Export cancelled");}
+  catch{say("Choose a new file in a writable folder while Workflows is active.");}
  }
  return <details onToggle={e=>{if(e.currentTarget.open)void refresh();else setItems([]);}}><summary>Run history</summary>
   <button type="button" onClick={()=>void refresh()}>Refresh history</button>
-  <ol style={{maxHeight:180,overflow:"auto"}}>{items.map((r,i)=><li key={i}>{r}</li>)}</ol></details>;
+  <small role="status">{note}</small>
+  <ol style={{maxHeight:180,overflow:"auto"}}>{items.map(r=><li key={r.id}>
+    {new Date(r.started).toLocaleString()} · {r.kind} · {r.state} · {r.ms} ms
+    {r.batch&&<div>{r.batch.confirmed} of {r.batch.total} reviewed or confirmed{r.batch.pending?" · reconcile row "+(r.batch.confirmed+1):""}
+      {r.state!=="running"&&(["csv","json"] as const).map(f=><button key={f} type="button" onClick={()=>void report(r,f)}>Export {f.toUpperCase()}</button>)}
+    </div>}
+  </li>)}</ol></details>;
 }

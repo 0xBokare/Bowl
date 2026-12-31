@@ -7,6 +7,7 @@
 <label><input type="checkbox" name="transport">Bus pass</label>
 <label><input type="radio" name="slot" value="Morning" required>Morning</label>
 <label><input type="radio" name="slot" value="Afternoon">Afternoon</label>
+<label>Optional document <input id="document" type="file"></label>
 <button>Enrol</button>
 </form>
 <section aria-live="polite"></section>
@@ -20,6 +21,9 @@ document.querySelector('form').onsubmit=e=>{
  const receipt=document.createElement('p');
  receipt.textContent='Accepted '+id;
  receipt.dataset.record=[row.get('subject'),row.has('transport'),row.get('slot')].join('/');
+ const input=document.querySelector('#document');
+ receipt.dataset.document=input.files[0]?.name||'';
+ input.value='';
  document.querySelector('section').append(receipt);
 };
 </script></html>

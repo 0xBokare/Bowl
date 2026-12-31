@@ -3,14 +3,14 @@ const fs=require('node:fs'),{randomUUID}=require('node:crypto'),path=require('no
 const {profiles,inspectInterpreter}=require('./interpreters.cjs'),{createProject}=require('./project.cjs');
 const {isTrustedSender,hasClipboardFocus}=require('../ipc/handlers.cjs');
 const id=z.string().uuid(),rel=z.string().max(4096),profile=z.enum(['default','bash','zsh','fish','python','node']),name=z.string().min(1).max(80).regex(/^[^\x00-\x1f\x7f]+$/),text=z.string().max(1048576),revision=z.string().regex(/^[0-9a-f]{64}$/);
-const terminalAction=z.strictObject({action:z.enum(['state','stop','clear','resume'])});
+const terminalAction=z.strictObject({action:z.enum(['state','stop','clear','resume','into','over','out'])});
 const rowProcess=require('./process-rows.cjs');
-const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictObject({action:z.literal('data-draft'),tabId:z.int().positive(),documentId:z.string().max(128),data:z.string().max(12582912).optional()}),z.strictObject({action:z.literal('export-data'),format:z.enum(['csv','tsv','json','jsonl','txt','xlsx']),data:z.string().max(4194304)}),z.strictObject({action:z.literal('choose-data'),id,details:z.boolean().optional()}),z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
+const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictObject({action:z.literal('setup'),id,kind:z.enum(['venv','wheels','node'])}),z.strictObject({action:z.literal('data-draft'),tabId:z.int().positive(),documentId:z.string().max(128),data:z.string().max(12582912).optional()}),z.strictObject({action:z.literal('export-data'),format:z.enum(['csv','tsv','json','jsonl','txt','xlsx']),data:z.string().max(4194304)}),z.strictObject({action:z.literal('choose-data'),id,details:z.boolean().optional()}),z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
  z.strictObject({action:z.literal('state')}),z.strictObject({action:z.literal('open')}),z.strictObject({action:z.literal('profiles')}),z.strictObject({action:z.literal('recent'),index:z.number().int().min(0).max(9)}),z.strictObject({action:z.literal('close'),id}),
  z.strictObject({action:z.literal('trust'),id,value:z.boolean()}),z.strictObject({action:z.literal('dirty'),id,value:z.boolean()}),
- z.strictObject({action:z.literal('list'),id,path:rel,query:z.string().max(200).optional()}),z.strictObject({action:z.literal('search'),id,token:id,query:z.string().trim().min(1).max(200),includeDependencies:z.boolean()}),z.strictObject({action:z.literal('search-cancel'),id,token:id}),z.strictObject({action:z.literal('watch'),id,paths:z.array(rel).max(64)}),z.strictObject({action:z.literal('read'),id,path:rel}),z.strictObject({action:z.literal('create'),id,path:rel,kind:z.enum(['file','directory'])}),
+ z.strictObject({action:z.literal('list'),id,path:rel,query:z.string().max(200).optional()}),z.strictObject({action:z.literal('search'),id,token:id,query:z.string().trim().min(1).max(200),includeDependencies:z.boolean(),content:z.boolean().optional()}),z.strictObject({action:z.literal('search-cancel'),id,token:id}),z.strictObject({action:z.literal('watch'),id,paths:z.array(rel).max(64)}),z.strictObject({action:z.literal('read'),id,path:rel}),z.strictObject({action:z.literal('create'),id,path:rel,kind:z.enum(['file','directory'])}),
  z.strictObject({action:z.literal('save'),id,path:rel,text,revision}),z.strictObject({action:z.literal('save-as'),id,path:rel,text}),z.strictObject({action:z.literal('move'),id,path:rel,to:rel}),z.strictObject({action:z.literal('delete'),id,path:rel}),
- z.strictObject({action:z.literal('reveal'),id,path:rel,kind:z.enum(['file','directory'])}),z.strictObject({action:z.literal('run'),id,path:rel,data:z.union([rel.min(1),z.array(rel.min(1)).min(1).max(16)]).optional(),cwd:rel.optional(),interpreter:rel.optional(),active:z.boolean().optional(),timeout:z.number().int().min(100).max(10800000).optional(),args:z.array(z.string().max(1024).regex(/^[^\p{C}]*$/u)).max(32).optional(),profile:z.enum(['python','node'])})]).refine(a=>a.action!=='run'||!a.active||(a.timeout??0)<=7800000);
+ z.strictObject({action:z.literal('reveal'),id,path:rel,kind:z.enum(['file','directory'])}),z.strictObject({action:z.literal('run'),id,path:rel,lines:z.array(z.int().min(1).max(1048576)).max(64).optional(),data:z.union([rel.min(1),z.array(rel.min(1)).min(1).max(16)]).optional(),cwd:rel.optional(),interpreter:rel.optional(),active:z.boolean().optional(),timeout:z.number().int().min(100).max(10800000).optional(),args:z.array(z.string().max(1024).regex(/^[^\p{C}]*$/u)).max(32).optional(),profile:z.enum(['python','node'])})]).refine(a=>a.action!=='run'||!a.active||(a.timeout??0)<=7800000);
 function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,html,profileDir,isClosing}){
  let busy=false,homeConsent=false;
  const windowForTerminal=()=>{const m=layout.snapshot().terminal;return m==='docked'?win:['floating','overlay'].includes(m)?layout.windows.get('terminal'):null;};
@@ -50,7 +50,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   checkTerminal(e,a.action!=='state');
   if(a.action==='stop')await terminal.closeAll();
   if(a.action==='clear')terminal.clear();
-  if(a.action==='resume')terminal.resume();
+  if(['resume','into','over','out'].includes(a.action))terminal.resume(a.action);
   return terminal.state();
  });
  async function run(a,e,opts={}){
@@ -79,7 +79,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   const studio=()=>layout.snapshot().workspace==='docked'&&layout.snapshot().tool==='workflows';
   if(opts.payload&&!opts.inPlan&&!studio())throw Error('Dock Workflows to process records');
   if(!await confirm('Run saved script?',a.active?'Run on '+target+'?':'Run local script?',
-   'File: '+JSON.stringify(script)+'\nDirectory: '+JSON.stringify(cwd)+'\nInterpreter: '+JSON.stringify(exe.resolved)+
+   (opts.lines?.length?'Debug at lines '+opts.lines.join(', ')+'\n':'')+'File: '+JSON.stringify(script)+'\nDirectory: '+JSON.stringify(cwd)+'\nInterpreter: '+JSON.stringify(exe.resolved)+
    (opts.payload?'\nProcess '+opts.records+' records via stdin. No SDK ticket. Limit 30 seconds.':opts.send?'\nReturn stdout and stderr to the requesting local program.\nArguments: '+JSON.stringify(opts.args)+'\nDataset: '+JSON.stringify(data)+'\nTime limit: '+opts.timeout+' ms':'\nDataset: '+JSON.stringify(data)+'\nArguments: '+JSON.stringify(opts.args||[])+'\nTime limit: '+(opts.timeout??300000)+' ms')+
    '\nThis code has your account’s file and network access.'+(a.active?' A one-use SDK pairing code for this document will be sent to this process. Review access in Automation Server. The session may last up to the displayed time limit.':''),'Run'))return opts.send?.(4,'DECLINED');
   if(e)await afterDialog(e,win,!opts.payload);
@@ -153,6 +153,21 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   check();const data=await require('./workbook.cjs').decode(a.bytes);check();return data;
  }if(a.action==='process')return processRows(e,a);const general=['state','trust','dirty','profiles'].includes(a.action);checkMain(e,!['state','list','read','dirty','search','search-cancel','profiles','watch'].includes(a.action),!general);if(a.action==='state')return project.state();if(a.action==='profiles'){return {available:process.platform==='linux',profiles:Object.keys(profiles()).filter(p=>['python','node'].includes(p))};}if(a.action==='dirty'){project.setDirty(a.id,a.value);return true;}if(busy)throw Error('Local workspace change pending');if(a.action==='open'||a.action==='recent'||a.action==='close')return exclusive(async()=>{if(a.action==='close'&&project.state().root?.id!==a.id)throw Error('Project changed');if(!await allowDiscard())return project.state();await afterDialog(e,win,true);let selected;if(a.action==='open'){const result=await dialog.showOpenDialog(win,{title:'Open or create a project folder',properties:['openDirectory','createDirectory']});if(result.canceled||result.filePaths.length!==1)return project.state();selected=result.filePaths[0];}else if(a.action==='recent'){selected=project.state().recents[a.index];if(!selected)throw Error('Recent project unavailable');}await afterDialog(e,win,true);await terminal.closeAll();terminal.clear();await afterDialog(e,win,true);if(a.action==='close'){project.close();return project.state();}return project.open(selected);});
  if(a.action==='trust')return exclusive(async()=>{const r=project.assertRoot(a.id);if(a.value){if(!await confirm('Trust local project?','Allow local execution in this project?','Folder: '+r.path+'\nScripts can access the filesystem and network with your OS permissions. Workspace trust is consent, not sandboxing.','Trust project'))return project.state();await afterDialog(e,win);project.assertRoot(a.id);return project.trust(a.id,true);}project.trust(a.id,false);await terminal.closeAll();terminal.clear();return project.state();});
+ if(a.action==='setup')return exclusive(async()=>{
+  const {plan}=require('./setup.cjs');
+  const tab=current(),doc=tab.refs.document;
+  if(tab.private||terminal.count())throw Error('Use a regular tab with no script running');
+  const spec=plan(project,a.id,a.kind);
+  const detail=[JSON.stringify(spec.cwd),JSON.stringify([spec.tool.path,...spec.args]),...Object.keys(spec.files),
+    a.kind==='venv'?'Creates a new .venv folder.':'Downloads dependencies and writes files. Review the lock and trust the packages before proceeding.',
+    'Runs with your local user permissions. Stop can leave a partial installation.'].join('\n');
+  if(!await confirm('Set up project environment?',a.kind==='venv'?'Create Python environment?':'Install locked packages?',detail,'Proceed'))return false;
+  await afterDialog(e,win,true);
+  if(current()!==tab||tab.private||doc!==tab.refs.document||terminal.count()||JSON.stringify(plan(project,a.id,a.kind))!==JSON.stringify(spec))throw Error('Setup changed. Review again.');
+  const [first,...args]=spec.args;
+  terminal.start(spec.tool.path,first,spec.cwd,null,{args,timeout:300000,setup:true});
+  showTerminal();return true;
+ });
  if(a.action==='choose-data')return exclusive(async()=>{
   project.requireTrust(a.id);
   const root=project.state().root;
@@ -169,7 +184,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   if(a.details)return paths.map(file=>({file,size:project.attachment(a.id,file).size}));
   return paths.length===1?paths[0]:paths;
  });
- switch(a.action){case 'list':return project.list(a.id,a.path,a.query);case 'search':return project.search(a.id,a.token,a.query,a.includeDependencies);case 'search-cancel':return project.cancelSearch(a.id,a.token);case 'watch':return project.watch(a.id,a.paths);case 'read':return project.read(a.id,a.path);case 'create':return project.create(a.id,a.path,a.kind);case 'save':return project.save(a.id,a.path,a.text,a.revision);case 'save-as':return project.saveAs(a.id,a.path,a.text);case 'move':return project.move(a.id,a.path,a.to);case 'delete':return exclusive(async()=>{const expected=project.inspect(a.id,a.path);if(!await confirm('Delete project item?','Permanently delete '+a.path+'?','Only empty directories can be deleted. This operation cannot be undone here.','Delete'))return false;await afterDialog(e,win,true);return project.remove(a.id,a.path,expected);});case 'reveal':{const absolute=a.kind==='directory'?project.absoluteDir(a.id,a.path):project.absoluteFile(a.id,a.path);shell.showItemInFolder(absolute);return true;}case 'run':return exclusive(()=>run(a,e,{args:a.args||[],timeout:a.timeout,data:a.data}));}
+ switch(a.action){case 'list':return project.list(a.id,a.path,a.query);case 'search':return project.search(a.id,a.token,a.query,a.includeDependencies,a.content);case 'search-cancel':return project.cancelSearch(a.id,a.token);case 'watch':return project.watch(a.id,a.paths);case 'read':return project.read(a.id,a.path);case 'create':return project.create(a.id,a.path,a.kind);case 'save':return project.save(a.id,a.path,a.text,a.revision);case 'save-as':return project.saveAs(a.id,a.path,a.text);case 'move':return project.move(a.id,a.path,a.to);case 'delete':return exclusive(async()=>{const expected=project.inspect(a.id,a.path);if(!await confirm('Delete project item?','Permanently delete '+a.path+'?','Only empty directories can be deleted. This operation cannot be undone here.','Delete'))return false;await afterDialog(e,win,true);return project.remove(a.id,a.path,expected);});case 'reveal':{const absolute=a.kind==='directory'?project.absoluteDir(a.id,a.path):project.absoluteFile(a.id,a.path);shell.showItemInFolder(absolute);return true;}case 'run':return exclusive(()=>run(a,e,{lines:a.lines,args:a.args||[],timeout:a.timeout,data:a.data}));}
  });
  return {external,stop:terminal.closeAll,workflowStep:(file,rows,signal)=>processRows(null,rowProcess.request.parse({action:'process',path:file,rows}),signal),terminalCount:terminal.count,shutdown:async()=>{await terminal.closeAll();project.close();},hasDirty:()=>project.state().dirty,allowDiscard};
 }

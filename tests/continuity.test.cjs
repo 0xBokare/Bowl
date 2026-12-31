@@ -143,3 +143,15 @@ test('mixed batches map only reviewed choices and require literal checkbox state
  const unsafe=structuredClone(input);unsafe.steps[0].steps[5].when.value='{id} {id}';
  assert.throws(()=>compile(unsafe));
 });
+test('report survives an interruption without storing field data or claiming an uncertain receipt',async t=>{
+ const root=dir(t),store=create(root),finish=store.begin('workflow');
+ const identity={id:'demo',inputs:{records:[{id:'PRIVATE_ROW'},{id:'PRIVATE_ROW2'}]}};
+ const first=await store.checkpoint(identity,null,finish.track);
+ first.before(0);first.after(0);first.before(1);
+ const again=create(root),r=again.list()[0];
+ assert.deepEqual(r.batch,{total:2,start:0,confirmed:1,pending:true});assert.equal(r.state,'interrupted');
+ assert(!fs.readFileSync(path.join(root,'automation-runs-v1.json'),'utf8').includes('PRIVATE_ROW'));
+ const done=again.begin('workflow');
+ await again.checkpoint(identity,()=>true,done.track);done('completed');
+ assert.deepEqual(create(root).list()[0].batch,{total:2,start:2,confirmed:2,pending:false});
+});

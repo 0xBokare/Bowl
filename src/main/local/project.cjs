@@ -59,7 +59,9 @@ function createProject({profileDir,changed=()=>{},invalidated=()=>{}}={}){
  function list(id,relative,query=''){return dir(id,relative,fd=>{const d=fs.opendirSync(fdPath(fd));let out=[],count=0,truncated=false;try{let e;while((e=d.readSync())){if(++count>MAX_SCAN){truncated=true;break;}if(!e.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()))continue;if(out.length>=MAX_LIST){truncated=true;break;}const kind=e.isSymbolicLink()?'link':e.isDirectory()?'directory':e.isFile()?'file':'special';out.push({name:e.name,path:relative?relative+'/'+e.name:e.name,kind});}}finally{d.closeSync();}out.sort((a,b)=>Number(b.kind==='directory')-Number(a.kind==='directory')||a.name.localeCompare(b.name));return {entries:out,truncated,scanned:Math.min(count,MAX_SCAN)};});}
 
  // A single cooperative search per project; no persistent index or symlink traversal.
- async function search(id,token,query,includeDependencies=false){
+ async function search(id,token,query,includeDependencies=false,content=false){
+  if(content){requireTrust(id);includeDependencies=false;}
+  let readCount=0,bytes=0;
   assertRoot(id);if(typeof query!=='string'||!query.trim()||query.length>200)throw Error('Enter a filename to search');
   if(activeSearch)activeSearch.cancelled=true;
   const job={id,token,cancelled:false};activeSearch=job;
@@ -70,6 +72,7 @@ function createProject({profileDir,changed=()=>{},invalidated=()=>{}}={}){
     await new Promise(resolve=>setImmediate(resolve));
     if(job.cancelled)break;
     assertRoot(id);
+    if(content&&(readCount>=500||bytes>=16777216)){truncated=true;break;}
     if(directories>=256||scanned>=20000||entries.length>=500){truncated=true;break;}
     const relative=queue.shift();directories++;
     try{
@@ -86,14 +89,27 @@ function createProject({profileDir,changed=()=>{},invalidated=()=>{}}={}){
          if(child.split('/').length>=24||directories+queue.length+children.length>=256)truncated=true;
          else children.push(child);
         }
-        if(e.name.toLocaleLowerCase().includes(needle)){
+        if(content?e.isFile():e.name.toLocaleLowerCase().includes(needle)){
          try{const {s}=entry(fd,e.name);matches.push({name:e.name,path:child,kind:s.isDirectory()?'directory':'file'});}catch{skipped++;}
         }
        }
       }finally{d.closeSync();}
       assertRoot(id);validateDir(fd,root);return {matches,children};
      });
-     entries.push(...batch.matches);queue.push(...batch.children);
+     if(content){
+      for(const file of batch.matches){
+       if(job.cancelled||readCount>=500||bytes>=16777216){truncated=true;break;}
+       if(readCount++%8===0)await new Promise(resolve=>setImmediate(resolve));
+       if(job.cancelled)break;
+       requireTrust(id);
+       try{
+        const {text}=read(id,file.path);
+        bytes+=Buffer.byteLength(text);
+        if(text.includes(query))entries.push(file);
+       }catch{skipped++;}
+      }
+     }else entries.push(...batch.matches);
+     queue.push(...batch.children);
     }catch(err){assertRoot(id);if(!relative)throw err;skipped++;}
    }
    if(!job.cancelled)assertRoot(id);

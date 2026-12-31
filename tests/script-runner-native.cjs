@@ -32,12 +32,14 @@ async function check(){
  // Only synthetic test files. Keep production IPC, document checks and pairing.
  dialog.showOpenDialog=async(_w,q)=>{assert.match(q.title,/project folder/);return {filePaths:[root],canceled:false};};
  for(const name of ['pets.txt','main.py','helpers.py'])fs.copyFileSync(path.join(__dirname,'../examples/project/pets',name),path.join(root,name));
+ fs.writeFileSync(path.join(root,'debug.py'),'num = 7\nprint(num * 6)\n');
  for(const name of ['field.py','field.mjs'])fs.writeFileSync(path.join(root,name),'');
  const classroom=path.join(__dirname,'../examples/classroom');
  fs.copyFileSync(path.join(classroom,'students.csv'),path.join(root,'students.csv'));
  fs.writeFileSync(path.join(root,'register.py'),fs.readFileSync(path.join(classroom,'register.py'),'utf8').replace('http://127.0.0.1:8765',origin));
  let launches=0,operations=0,expectedWrites=[],batchReviews=0,resumes=0;
  dialog.showMessageBox=async(_w,q)=>{
+  if(q.title==='Run saved script?'&&q.message==='Run local script?'&&q.detail.includes('/debug.py')&&q.detail.includes('Debug at lines 1'))return {response:1};
   if(q.title==='Run saved script?'&&q.message==='Run local script?'&&q.detail.includes('/long.js'))return {response:1};
   if(q.title==='Run saved script?'&&q.detail.includes('Process 2 records via stdin.'))return {response:1};
   if(q.title==='Run saved script?'&&q.detail.includes('Process 5 records via stdin.')&&q.detail.includes('prepare.py'))return {response:1};
@@ -66,6 +68,17 @@ async function check(){
  await press('Trust project');
  await until(async()=> (await call('project',{action:'state'})).root?.trusted,'trust');
  await call('automationServer',{action:'enable'});
+ await until(()=>ui(`!!document.querySelector('[role="treeitem"][title="debug.py"]')`),'debug entry');
+ await ui(`document.querySelector('[role="treeitem"][title="debug.py"]').dispatchEvent(new MouseEvent("dblclick",{bubbles:true}))`);
+ await until(()=>ui('!!document.querySelector(".cm-bowl-breaks")'),'debug gutter');
+ await ui(`document.querySelector('.cm-content').dispatchEvent(new KeyboardEvent('keydown',{key:'F9',code:'F9',bubbles:true,cancelable:true}))`);
+ await press('Run File');
+ await until(async()=>(await call('localTerminal',{action:'state'})).debug,'entry line paused');
+ await focus();await call('localTerminal',{action:'over'});
+ await until(async()=>(await call('localTerminal',{action:'state'})).output.includes('Entry · line 2'),'step over');
+ await focus();await call('localTerminal',{action:'resume'});
+ await until(async()=>{const s=await call('localTerminal',{action:'state'});return !s.running&&s.status==='Exit 0'&&s.output.trim().endsWith('42');},'debug exit');
+ console.log('EDITOR_DEBUG_PASS');
  async function verify(){
   const pending=await until(async()=> (await call('automationServer',{action:'status'})).pending[0],'pair request');
   assert.deepEqual(pending.capabilities,['metadata']);assert.equal(pending.target.origin,origin);
@@ -80,6 +93,7 @@ async function check(){
  await until(()=>ui(`!!document.querySelector('[role="treeitem"][title="active.mjs"]')`),'script in explorer');
  await ui(`document.querySelector('[role="treeitem"][title="active.mjs"]').dispatchEvent(new MouseEvent("dblclick",{bubbles:true}))`);
  await until(()=>ui('!!document.querySelector(`.editor-controls button[title^="Run with"]`)'),'run controls on the editor toolbar');
+ await until(()=>ui('!!document.querySelector(`.cm-content[aria-label="Code editor active.mjs"]`)'),'active script editor');
  await press('Run on active tab');
  await verify();console.log('GUI_RUN_PASS');
  fs.copyFileSync(path.join(classroom,'automation.js'),path.join(root,'automation.js'));

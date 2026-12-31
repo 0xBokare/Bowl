@@ -12,7 +12,7 @@ if(args[0]==='--profile'||args[0]==='-p'){
 }
 const help=`Bowl · Browse. Script. Automate.
   bowl [open] [https://example.com]
-  bowl -a -s FILE [-d FILE ...] [--resume] [--timeout MS] [--json] [-- ARG ...]
+  bowl -a -s FILE [-d FILE ...] [--break-at LINE ...] [--resume] [--timeout MS] [--json] [-- ARG ...]
   bowl run --active --script FILE [--data FILE ...] [--timeout MS]
            [--cwd DIR] [--interpreter PATH] [--json] [-- ARG ...]
   bowl [--profile NAME] open [URL] | profiles list
@@ -70,12 +70,17 @@ async function main(){
  if(args[0]==='run')args.shift();
  const {values,positionals}=require('node:util').parseArgs({args,allowPositionals:true,options:{
   active:{short:'a',type:'boolean'},script:{short:'s',type:'string'},data:{short:'d',type:'string',multiple:true},
-  resume:{type:'boolean'},timeout:{type:'string'},json:{type:'boolean'},cwd:{type:'string'},interpreter:{type:'string'}
+  'break-at':{type:'string',multiple:true},resume:{type:'boolean'},timeout:{type:'string'},json:{type:'boolean'},cwd:{type:'string'},interpreter:{type:'string'}
  }});
  const timeout=Number(values.timeout??300000);
  if(!values.active||!values.script||!/[.](py|m?js|cjs)$/i.test(values.script)||!Number.isSafeInteger(timeout)||timeout<100||timeout>7800000||
     (positionals.length&&!args.includes('--')))throw Error('Use bowl -a -s FILE with a timeout of 100–7800000 ms');
  const spec={script:path.resolve(values.script),timeout,args:values.resume?["--resume",...positionals]:positionals};
+ if(values['break-at']){
+  const points=values['break-at'];
+  if(points.length>64||points.some(s=>!/^[1-9][0-9]{0,6}$/.test(s)||Number(s)>1048576))throw Error('Choose up to 64 executable line numbers');
+  spec.lines=points.map(Number);
+ }
  if(values.data){
   if(values.data.length>16||values.data.some(p=>!p))throw Error('Choose up to 16 project files');
   const files=values.data.map(p=>path.resolve(p));

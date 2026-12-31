@@ -28,10 +28,15 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
   }
   assert.equal(await exited,0,output);
  }
+ dialog.showOpenDialog=async(_,q)=>{
+  assert(q.title.includes(origin)&&q.title.includes('#document'));
+  return {filePaths:[path.join(root,'hundred.csv')],canceled:false};
+ };
  fs.copyFileSync(path.join(examples,'enrol-data.json'),path.join(root,'enrol-data.json'));
  for(const ext of ['py','mjs']){
   const file='enrol.'+ext,guest=await open(file);
   const workflow={...require('../examples/registration/enrol.json'),origin,name:'Mixed form '+ext};
+  if(ext==='py')workflow.steps=workflow.steps.map(loop=>({...loop,attachmentId:'document'}));
   const saved=await call('workflowLibrary',{action:'save',id:null,workflow});
   fs.writeFileSync(path.join(root,file),fs.readFileSync(path.join(examples,file),'utf8').replace('http://127.0.0.1:8766',origin));
   reviews=0;
@@ -39,6 +44,7 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
   assert.equal(reviews,2);
   assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("section p"),e=>[e.textContent,e.dataset.record])'),[
    ['Accepted S1','Science/true/Morning'],['Accepted S3','Arts/false/Afternoon'],['Accepted S4','Science/true/Morning']]);
+  assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("section p"),e=>e.dataset.document)'),Array(3).fill(ext==='py'?'hundred.csv':''));
   const log=fs.readFileSync(path.join(root,ext==='py'?'enrol-python.jsonl':'enrol-node.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
   assert.deepEqual(log.filter(r=>r.status==='confirmed').map(r=>r.row),[1,3,4]);
   assert.deepEqual(log.filter(r=>r.status==='invalid').map(r=>r.row),[2]);

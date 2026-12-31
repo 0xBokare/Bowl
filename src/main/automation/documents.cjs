@@ -67,7 +67,16 @@ async function perform({method,p,t,scope,row,signal,check,dialog,owner,label,req
   await allow('Share files with this page immediately?', 'Field #'+p.fieldId+'\n'+paths.join('\n')+'\nThe website may upload them as soon as you allow.');
   if(JSON.stringify(await resolve())!==JSON.stringify(field)||JSON.stringify(files(paths))!==JSON.stringify(identity))throw error('STALE_ELEMENT');
   await request('DOM.setFileInputFiles',{backendNodeId:field.backendNodeId,files:paths});check();
-  return {count:paths.length};
+  const {object}=await request('DOM.resolveNode',{backendNodeId:field.backendNodeId,executionContextId:frame.contextId});
+  if(!object.objectId)throw error('STALE_ELEMENT');
+  try{
+   const same=await call(t,doc,signal,object.objectId,function(id,expected){
+    return this.isConnected&&document.getElementById(id)===this&&this.files?.length===expected.length&&
+     expected.every(([name,size],i)=>this.files[i].name===name&&this.files[i].size===size);
+   }.toString(),[p.fieldId,paths.map((file,i)=>[path.basename(file),identity[i][2]])]);
+   if(!same)throw error('ELEMENT_NOT_INTERACTABLE');
+  }finally{await t.contents.debugger.sendCommand('Runtime.releaseObject',{objectId:object.objectId}).catch(()=>{});}
+  check();return {count:paths.length};
  }
  if((p.format==='element')!==!!row||p.format!=='element'&&p.ref)throw error('INVALID_REQUEST');
  const ext=p.format==='pdf'?'pdf':'png';

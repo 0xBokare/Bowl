@@ -13,6 +13,8 @@ test('strict launch envelope refuses foreign reply paths and unknown flags',()=>
  const opts={script:'/project/a.js',timeout:3000,args:[],reply:'/tmp/bowl-result-a1B2c3/reply'};
  const encode=q=>'--bowl-request='+Buffer.from(JSON.stringify(q)).toString('base64url');
  assert.deepEqual(parse(encode(opts)),opts);
+ assert.deepEqual(parse(encode({...opts,lines:[3,7]})).lines,[3,7]);
+ for(const lines of [[-1],[0],[1.5],Array(65).fill(1)])assert.throws(()=>parse(encode({...opts,lines})));
  for(const partial of [{reply:'/tmp/test'},{script:'bad.js'},{args:['a\nb']},{shell:true},{timeout:0}])assert.throws(()=>parse(encode({...opts,...partial})));
 });
 test('runner keeps stderr separate, returns status and cancels by deadline',async()=>{

@@ -18,7 +18,7 @@ const step=z.discriminatedUnion('action',[
  op('extension',{extensionId:z.string().max(131).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*){1,3}$/),version:z.string().max(20).regex(/^\d+\.\d+\.\d+$/),digest:z.string().regex(/^[0-9a-f]{64}$/),as:key}),
  op('set',{as:key,value}),op('return',{value}),op('log'),op('stop'),op('break'),op('continue'),
  op('if',{when,then:steps,otherwise:steps.optional()}),op('assert',{when}),
- op('forMatches',{target:locator,as:key,count,steps}),op('repeat',{count,steps}),op('while',{when,count,steps}),op('forEach',{allowPartial:z.boolean().optional(),checkpoint:z.boolean().optional(),reviewBatch:z.boolean().optional(),receiptKey:key.optional(),as:key,value,count:z.int().min(1).max(100),steps}),
+ op('forMatches',{target:locator,as:key,count,steps}),op('repeat',{count,steps}),op('while',{when,count,steps}),op('forEach',{attachmentId:z.string().regex(/^[A-Za-z][A-Za-z0-9_:-]{0,119}$/).optional(),allowPartial:z.boolean().optional(),checkpoint:z.boolean().optional(),reviewBatch:z.boolean().optional(),receiptKey:key.optional(),as:key,value,count:z.int().min(1).max(100),steps}),
  op('wait',{when:condition,timeoutMs:z.int().min(100).max(15000)}),
  op('locate',{target:locator,as:key}),
  op('read',{target:locator,as:key,property:z.enum(['name','role','visible','enabled','text','title','alt','placeholder','data-testid','aria-checked','aria-expanded'])}),op('scan'),op('extract',{kind:z.enum(['table','text','links','images'])}),
@@ -71,7 +71,7 @@ function compile(input){
     if(depth!==1||raw!==list.at(-1)||u.origin!==workflow.origin||u.username||u.password||u.search||u.hash||u.href!==s.url)invalid();
     cap.add('browser.navigate');
    }
-   if(s.action==='forEach'&&!s.receiptKey&&(s.allowPartial||s.count>20))invalid();
+   if(s.action==='forEach'&&!s.receiptKey&&(s.attachmentId||s.allowPartial||s.count>20))invalid();
    if(s.receiptKey&&(!bulk||!s.reviewBatch||s.as==='records'||s.value.from!=='records'||s.value.field||
       parameters.length!==1||workflow.inputTypes?.records!=='array'))invalid();
    if(s.reviewBatch){
@@ -91,6 +91,11 @@ function compile(input){
        s.steps.slice(click+1).some(x=>x.action==='wait'&&(x.when?.is!=='text'||x.when.value!==s.steps.at(-1).when.value||x.when.value.length>120)))invalid();
     const pattern=s.steps.at(-1).when.value;
     if(pattern.includes('{id}')&&(pattern.split('{id}').length!==2||pattern.trim()!==pattern))invalid();
+    if(s.attachmentId){
+     if((click+2)*s.count>600)invalid();
+     review.push('Choose files for #'+s.attachmentId+' before each submission. Sharing may upload immediately.');
+     operations+=s.count;
+    }
     operations+=s.count;
     review.push('Receipt required per record: '+JSON.stringify(receiptText(pattern,s.receiptKey))+'. Review every page of exact writes before execution.');
    }

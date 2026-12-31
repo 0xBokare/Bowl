@@ -1,3 +1,4 @@
+import {breakpoints,lines} from './Breakpoints';
 import {syntaxTree} from '@codemirror/language';
 import {linter,type Diagnostic} from '@codemirror/lint';
 import {completeFromList} from '@codemirror/autocomplete';
@@ -34,7 +35,7 @@ import {shell} from '@codemirror/legacy-modes/mode/shell';
 import type {Extension} from '@codemirror/state';
 function language(file:string):Extension{const ext=file.split('.').pop()?.toLowerCase();switch(ext){case 'py':return python();case 'ts':return javascript({typescript:true});case 'tsx':return javascript({typescript:true,jsx:true});case 'js':case 'mjs':case 'cjs':return javascript();case 'jsx':return javascript({jsx:true});case 'json':return json();case 'html':case 'htm':return html();case 'css':return css();case 'md':return markdown();case 'yaml':case 'yml':return yaml();case 'sh':case 'bash':case 'zsh':case 'fish':return StreamLanguage.define(shell);default:return [];}}
 // Each open buffer owns its snapshot; closing a buffer releases it.
-export type EditorSnapshot={jump?:(from:number,word:string)=>void;insert?:(code:string)=>boolean;state?:EditorState;scrollTop?:number;scrollLeft?:number};
+export type EditorSnapshot={points?:()=>number[];jump?:(from:number,word:string)=>void;insert?:(code:string)=>boolean;state?:EditorState;scrollTop?:number;scrollLeft?:number};
 const options=new Compartment(),actions=new Compartment();
 export function CodeEditor({file,value,snapshot,onChange,onSave,fontSize,wrap,theme}:{file:string;value:string;snapshot:EditorSnapshot;onChange:(value:string)=>void;onSave:()=>void;fontSize:number;wrap:boolean;theme:'dark'|'light'}){
  const host=useRef<HTMLDivElement>(null),view=useRef<EditorView|null>(null),callbacks=useRef({onChange,onSave});callbacks.current={onChange,onSave};
@@ -45,8 +46,9 @@ export function CodeEditor({file,value,snapshot,onChange,onSave,fontSize,wrap,th
   const previous=snapshot.state;
   const state=previous&&previous.doc.toString()===value
    ?previous.update({effects:[options.reconfigure(config()),actions.reconfigure(bindings())]}).state
-   :EditorState.create({doc:value,extensions:[basicSetup,language(file),scriptTools(file),syntaxHighlighting(defaultHighlightStyle,{fallback:true}),options.of(config()),EditorView.contentAttributes.of({'aria-label':'Code editor '+file}),actions.of(bindings())]});
+   :EditorState.create({doc:value,extensions:[basicSetup,language(file),scriptTools(file),/\.(py|[cm]?js)$/i.test(file)?breakpoints:[],syntaxHighlighting(defaultHighlightStyle,{fallback:true}),options.of(config()),EditorView.contentAttributes.of({'aria-label':'Code editor '+file}),actions.of(bindings())]});
   const v=new EditorView({state,parent:host.current});view.current=v;
+  snapshot.points=()=>lines(v.state);
   snapshot.jump=(from,word)=>{
    if(v.state.doc.sliceString(from,from+word.length)!==word)return;
    v.dispatch({selection:{anchor:from,head:from+word.length},scrollIntoView:true});
@@ -66,7 +68,7 @@ export function CodeEditor({file,value,snapshot,onChange,onSave,fontSize,wrap,th
    v.focus();return true;
   };
   const frame=requestAnimationFrame(()=>{if(snapshot.scrollTop!==undefined)v.scrollDOM.scrollTop=snapshot.scrollTop;if(snapshot.scrollLeft!==undefined)v.scrollDOM.scrollLeft=snapshot.scrollLeft;});
-  return()=>{cancelAnimationFrame(frame);delete snapshot.jump;delete snapshot.insert;snapshot.state=v.state;snapshot.scrollTop=v.scrollDOM.scrollTop;snapshot.scrollLeft=v.scrollDOM.scrollLeft;v.destroy();view.current=null;};
+  return()=>{cancelAnimationFrame(frame);delete snapshot.points;delete snapshot.jump;delete snapshot.insert;snapshot.state=v.state;snapshot.scrollTop=v.scrollDOM.scrollTop;snapshot.scrollLeft=v.scrollDOM.scrollLeft;v.destroy();view.current=null;};
  },[file,snapshot]);
  useEffect(()=>{view.current?.dispatch({effects:options.reconfigure(config())});},[fontSize,wrap,theme]);
  useEffect(()=>{const v=view.current;if(v&&v.state.doc.toString()!==value)v.dispatch({changes:{from:0,to:v.state.doc.length,insert:value},annotations:Transaction.addToHistory.of(false)});},[value]);

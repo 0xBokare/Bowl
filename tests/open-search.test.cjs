@@ -8,3 +8,9 @@ test('literal open file navigation, unsaved definitions and truncation',()=>{
  assert.equal(searchOpen(files,'',false).length,0);
  assert.equal(searchOpen([{path:'c',text:'*'.repeat(5000)}],'*',false).length,51);
 });
+test('replacement treats dollar signs literally and rejects excessive edits',()=>{
+ const {replacement}=require('../src/renderer/project/open-search.ts');
+ assert.deepEqual(replacement('a a','a','$&'),{text:'$& $&',count:2});
+ assert.throws(()=>replacement('a'.repeat(10001),'a','x'));
+ assert.throws(()=>replacement('a','', 'b'));
+});

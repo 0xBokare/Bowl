@@ -257,6 +257,9 @@ async function execute(p,tab,signal,host){
         if(s.target){
          if(receipt&&s.action==='click'&&!bulk&&await condition(receipt))
           throw new CommandError('ASSERTION_FAILED','Confirmation already visible before submission. Check the last receipt.');
+         if(bulk&&receipt&&s.action==='click'&&p.workflow.steps[0].attachmentId){
+          await invoke({name:'batch attach',args:[p.workflow.steps[0].attachmentId,state.batch.current],cap:'page.interact'});
+         }
          const [hit]=await invoke({name:'locator find',args:[JSON.stringify(s.target)],cap:'page.read'});
          if(bulk&&receipt&&s.action==='click'){
           scoped();state.operations++;

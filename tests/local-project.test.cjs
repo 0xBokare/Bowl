@@ -9,3 +9,20 @@ test('recursive search is bounded, cancellable and root scoped',{skip:process.pl
 test('bounded filesystem watches notify external changes, follow replacement registration and clean up',{skip:process.platform!=='linux'},async()=>{const temp=fs.mkdtempSync(path.join(os.tmpdir(),'owl-watch-')),root=path.join(temp,'root');fs.mkdirSync(root);fs.mkdirSync(path.join(root,'data'));let changes=0,invalidations=0;const p=createProject({changed:()=>changes++,invalidated:()=>invalidations++});const delay=ms=>new Promise(r=>setTimeout(r,ms));async function notified(before){for(let i=0;i<60;i++){if(changes>before)return;await delay(25);}throw Error('filesystem watch notification missing');}try{const id=p.open(root).root.id;assert.equal(p.watch(id,['data']).watched,2);let before=changes;fs.writeFileSync(path.join(root,'data','a.txt'),'one');await notified(before);const a=p.read(id,'data/a.txt');before=changes;fs.writeFileSync(path.join(root,'data','a.txt'),'two');await notified(before);assert.notEqual(p.read(id,'data/a.txt').revision,a.revision);assert.throws(()=>p.save(id,'data/a.txt','overwrite',a.revision),/changed/);before=changes;fs.renameSync(path.join(root,'data'),path.join(root,'old'));fs.mkdirSync(path.join(root,'data'));await notified(before);assert.equal(p.watch(id,['data']).watched,2);before=changes;fs.writeFileSync(path.join(root,'data','b.txt'),'new');await notified(before);p.trust(id,true);fs.renameSync(root,root+'-old');fs.mkdirSync(root);assert.throws(()=>p.requireTrust(id),/root changed/);assert.equal(p.state().root.trusted,false);assert.equal(invalidations,1);p.close();before=changes;fs.writeFileSync(path.join(root+'-old','data','late.txt'),'late');await delay(250);assert.equal(changes,before);}finally{p.close();fs.rmSync(temp,{recursive:true,force:true});}});
 
 test('eight repeated project watch and close cycles release notifications and descriptors',{skip:process.platform!=='linux'},async()=>{const temp=fs.mkdtempSync(path.join(os.tmpdir(),'owl-watch-soak-')),root=path.join(temp,'root');fs.mkdirSync(root);fs.mkdirSync(path.join(root,'data'));let changed=0;const p=createProject({changed:()=>changed++}),delay=ms=>new Promise(r=>setTimeout(r,ms));const baseline=fs.readdirSync('/proc/self/fd').length;try{for(let i=0;i<8;i++){const id=p.open(root).root.id;assert.equal(p.watch(id,['data']).watched,2);const before=changed;fs.writeFileSync(path.join(root,'data','fixture.txt'),String(i));for(let j=0;j<80&&changed===before;j++)await delay(25);assert(changed>before);p.close();const closed=changed;fs.writeFileSync(path.join(root,'data','after.txt'),String(i));await delay(160);assert.equal(changed,closed);assert.equal(p.state().root,null);}assert(fs.readdirSync('/proc/self/fd').length<=baseline+2,'watch descriptors accumulated');}finally{p.close();fs.rmSync(temp,{recursive:true,force:true});}});
+test('project text search excludes links and dependencies, setup rejects replacements and unsafe locks',async t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'bowl-search-')),p=createProject({changed:()=>{}});
+ t.after(()=>{p.close();fs.rmSync(root,{recursive:true,force:true});});
+ const id=p.open(root).root.id,find=()=>p.search(id,'q','Needle',true,true);
+ await assert.rejects(find());
+ p.trust(id,true);fs.writeFileSync(path.join(root,'main.py'),'Needle');
+ fs.symlinkSync('main.py',path.join(root,'alias'));
+ fs.mkdirSync(path.join(root,'node_modules'));fs.writeFileSync(path.join(root,'node_modules','a'),'Needle');
+ assert.deepEqual((await find()).entries.map(e=>e.path),['main.py']);
+ const {plan}=require('../src/main/local/setup.cjs');
+ assert.deepEqual(plan(p,id,'venv').args,['-I','-m','venv','.venv']);
+ fs.mkdirSync(path.join(root,'.venv','bin'),{recursive:true});
+ fs.writeFileSync(path.join(root,'.venv','pyvenv.cfg'),'include-system-site-packages = false');
+ fs.writeFileSync(path.join(root,'requirements.lock'),'--index-url file:///tmp');
+ assert.throws(()=>plan(p,id,'venv'));assert.throws(()=>plan(p,id,'wheels'),/one package/);
+ assert.throws(()=>plan(p,id,'node'),/Already exists/);
+});

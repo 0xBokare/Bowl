@@ -47,6 +47,10 @@ function manage({tabs,current,window,dialog,executor,local,runs,profiles,state,i
    else if(command==='runs list')result=runs.list();
    else if(command==='runs show'){
     result=runs.list().find(r=>r.id===id);if(!result)throw Error('Unknown run');
+    if(result.batch){
+     const {total,start,confirmed,pending}=result.batch;
+     result.records=Array.from({length:total},(_,i)=>({row:i+1,outcome:i<start?'previously reviewed':i<confirmed?'confirmed':pending&&i===confirmed?'unresolved':'not started'}));
+    }
    }else if(command==='stop'||command==='runs cancel'){
     if(!active||id&&active.id!==id||!runs.list().some(r=>r.id===active.id&&r.state==='running'))throw Error('No matching local run');
     await local.stop();result={stopped:active.id};

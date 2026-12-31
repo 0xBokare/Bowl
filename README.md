@@ -4,7 +4,7 @@
 
 [Calculate grades from CSV and fill a reviewed form](examples/college/README.md)
 
-[Run 100 reviewed records](docs/batch-processing.md) · [Edit scripts and use checkpoints](docs/script-runner.md#editing-and-checkpoints)
+[Mixed forms and reviewed record groups](docs/batch-processing.md#multiple-groups-and-mixed-controls) · [Line debugger](docs/script-runner.md#line-debugger) · [Run 100 reviewed records](docs/batch-processing.md) · [Edit scripts and use checkpoints](docs/script-runner.md#editing-and-checkpoints)
 
 [Try Bowl on public sites](docs/authorized-testing.md) · [Run a field script](docs/field-scripts.md)
 

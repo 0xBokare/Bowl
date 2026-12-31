@@ -5,7 +5,7 @@ const states=['running','completed','failed','cancelled','interrupted','timeout'
 const count=z.int().nonnegative().max(100);
 const schema=z.strictObject({
  key:z.string().regex(/^[a-f0-9]{64}$/),
- runs:z.array(z.strictObject({id:z.uuid(),kind:z.enum(kinds),state:z.enum(states),started:z.int().positive(),ms:z.int().nonnegative()})).max(200),
+ runs:z.array(z.strictObject({id:z.uuid(),kind:z.enum(kinds),state:z.enum(states),batch:z.strictObject({total:count,start:count,confirmed:count,pending:z.boolean()}).optional(),started:z.int().positive(),ms:z.int().nonnegative()})).max(200),
  batches:z.array(z.strictObject({tag:z.string().regex(/^[a-f0-9]{64}$/),next:count,pending:z.boolean()})).max(100)
 });
 function create(dir){
@@ -32,9 +32,11 @@ function create(dir){
  function begin(kind){
   const r={id:randomUUID(),kind,state:'running',started:Date.now(),ms:0};
   db.runs.unshift(r);db.runs.length=Math.min(200,db.runs.length);record();
-  return state=>{r.state=state;r.ms=Math.max(0,Date.now()-r.started);record();};
+  const finish=state=>{r.state=state;r.ms=Math.max(0,Date.now()-r.started);record();};
+  finish.track=(total,start,confirmed,pending)=>{r.batch={total,start,confirmed,pending};};
+  return finish;
  }
- async function checkpoint(identity,review){
+ async function checkpoint(identity,review,track){
   const tag=createHmac('sha256',db.key).update(JSON.stringify(identity)).digest('hex');
   let entry=db.batches.find(x=>x.tag===tag);
   if(!entry){
@@ -46,10 +48,13 @@ function create(dir){
    try{save();}catch(e){Object.assign(entry,prior);throw e;}
   }
   if(entry.pending)commit(entry.next+1,false);
+  const start=entry.next,total=identity.inputs?.records?.length;
+  const report=(confirmed,pending)=>{if(track&&Number.isInteger(total)&&total>0&&total<=100)track(total,start,confirmed,pending);};
+  report(start,false);
   return {
-   start:entry.next,
-   before(i){if(i!==entry.next||entry.pending)throw Error('Unresolved row');commit(i,true);},
-   after(i){if(i!==entry.next||!entry.pending)throw Error('Unresolved row');commit(i+1,false);}
+   start,
+   before(i){if(i!==entry.next||entry.pending)throw Error('Unresolved row');report(i,true);commit(i,true);},
+   after(i){if(i!==entry.next||!entry.pending)throw Error('Unresolved row');report(i+1,false);try{commit(i+1,false);}catch(error){report(i,true);throw error;}}
   };
  }
  return {begin,checkpoint,list:()=>structuredClone(db.runs)};

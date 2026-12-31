@@ -186,3 +186,19 @@ After an approved same-origin navigation or reload, close the previous client an
 With metadata, navigate and interact, Python page.download_verified(url) and JavaScript await page.downloadVerified(url) first probe page.downloadSupport. Protocol v1 adds this read and page.downloadVerified as a mutation. The probe returns version 1. The mutation accepts the same URL as page.download and returns saved, suggestedName and bytes only after publication. The suggested name comes from the website. The private destination path stays in Bowl. Approval, staging and transfer share a 20-second operation deadline. Cancellation stops pending work where possible. If the reply is lost, check Downloads before making another request. Older browsers return UNSUPPORTED_METHOD. No automatic fallback or retry occurs. Use the original request-only API for slow downloads.
 
 A completed receipt group can request a fresh session using next_stage or nextStage on the same active document. Every additional group requires fresh pairing and exact write review. A failed or cancelled group cannot use this path. Stop All revokes outstanding handoffs.
+
+### Line debugger
+
+Click the narrow gutter in a saved Python or JavaScript entry file or press F9 on an executable line. Toggle the same point to remove it. Run File or Run on active tab uses up to 64 entry lines. From a system terminal use `bowl -a -s main.py --break-at 8 --break-at 12`. See Output in Bowl for Continue script, Step into, Step over, Step out and Stop. The line number and up to 16 variable names and types appear there. Keep private information out of variable names, printed output and exceptions. Stops share the script deadline and do not freeze the website.
+
+Use Python 3.10+ or Node 22+. Python uses trace events on the main thread. Node uses a private worker attached to the launched process. No debugging listener is opened. Blank lines may be skipped or map to the next statement. Debug the entry point and synchronous helpers below its folder. External libraries, child processes and worker threads are outside the intended stepping scope. Async boundaries may resume at a different statement. The original explicit checkpoints also remain available.
+
+### Project environment
+
+Use Project environment in a trusted project with saved changes. On Linux the setup buttons use /usr/bin/python3 and /usr/bin/npm. Python needs the system venv package. Create .venv in a fresh folder, then select .venv Python for Python scripts. Install requirements.lock accepts one fully pinned package per line with a SHA-256 wheel hash. List every dependency. The Python installer requires wheels, hashes and an active virtual environment. Install package-lock.json accepts a standalone npm v3 lock with integrity-pinned npm registry archives and no existing node_modules. It runs npm ci with install scripts disabled. Other package managers and editable installs remain external terminal tasks.
+
+Inspect the project, lock files and requested command before approval. Setup uses local account permissions and may contact package registries. Cancellation may leave a partial installation. Keep the same project open until Output reports exit 0. Existing environments are never removed automatically.
+
+### Project text search and replacement
+
+Search and replace scans literal, case-sensitive text in trusted project files, excluding links, common dependencies and build folders. The scan stops after 500 file attempts, approximately 16 MiB or the project traversal budget. Review the partial scan indicator. Open matching files to edit them. Preview the match counts per open tab before applying. Edits are staged in memory. Check each modified tab before Save all. At most 12 tabs can be changed together. External changes still require conflict resolution.
