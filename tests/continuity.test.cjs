@@ -129,3 +129,17 @@ test('large reviews reject duplicate IDs and stop before writes if any page is d
  rows[1].roll_number=rows[0].roll_number;
  await assert.rejects(start());assert.equal(prompts,3);
 });
+test('mixed batches map only reviewed choices and require literal checkbox states',()=>{
+ const {recordSteps,receiptText}=require('../src/core/program.cjs');
+ const input=require('../examples/registration/enrol.json');
+ const loop=compile(input).workflow.steps[0];
+ const row={student:'S3',subject:'Arts',bus:'false',slot:'Afternoon'};
+ const steps=recordSteps(loop,row);
+ assert.equal(steps[2].action,'uncheck');assert.equal(steps[3].target.name,'Afternoon');
+ assert.equal(recordSteps(loop,{...row,bus:'true'})[2].action,'check');
+ for(const patch of [{slot:'Enrol'},{bus:'maybe'},{slot:'anything'}])assert.throws(()=>recordSteps(loop,{...row,...patch}));
+ assert.equal(receiptText('Accepted {id}',row.student),'Accepted S3');
+ assert.equal(receiptText('Accepted',row.student),'Accepted [S3]');
+ const unsafe=structuredClone(input);unsafe.steps[0].steps[5].when.value='{id} {id}';
+ assert.throws(()=>compile(unsafe));
+});

@@ -48,7 +48,7 @@ function createAdapter({requestDownload,workflowStore,gateway,tabs,current,isAct
     const challenge=t.workflowChallenge;
     try{
      const rows=challenge.bound.inputs.records;
-     if(!Array.isArray(rows)||rows.length!==step.count)throw error('INVALID_REQUEST');
+     if(!Array.isArray(rows)||!rows.length||rows.length>step.count||!step.allowPartial&&rows.length!==step.count)throw error('INVALID_REQUEST');
      const answer=await dialog.showMessageBox(window(),{signal,type:'warning',title:'Bowl reviewed records',
       message:'Run '+approval.workflowName+' for '+label+'?',
       detail:['Unverified client · '+scope.origin,'Tab '+scope.tabId+' · document '+scope.documentId,
@@ -60,10 +60,12 @@ function createAdapter({requestDownload,workflowStore,gateway,tabs,current,isAct
      job.name='workflow run';t.workflowClient=scope;scope.batchSignal=signal;
      const result=await gateway.run(t,p.workflowId,approval.command.split(' ').at(-1),signal);
      check();
+     scope.batchCompleted=result.batch.total===rows.length&&result.batch.confirmed===rows.length;
      return {confirmed:result.batch.confirmed,total:result.batch.total,operations:result.operations};
     }finally{delete scope.batchSignal;delete t.workflowClient;if(t.workflowChallenge===challenge)t.workflowChallenge=null;}
    }
-   if(['page.attach','page.save','page.download'].includes(method)){
+   if(method==='page.downloadSupport')return {version:1};
+   if(['page.attach','page.save','page.download','page.downloadVerified'].includes(method)){
     const row=method==='page.save'&&p.format==='element'?ref(t,scope,p.ref):null;
     return await require('./documents.cjs').perform({method,p,t,scope,row,signal,check,dialog,owner:window(),label,requestDownload});
    }

@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Practice enrolment</title>
+<style>body{font:16px system-ui;max-width:38rem;margin:3vh auto;color:#272933;background:#fafafa}label{display:block;margin:.7em}input,button,select{font:inherit;padding:.25em}</style>
+<h1>Practice enrolment</h1><p>Synthetic student records only. Reloading clears the list.</p>
+<form>
+<label>Student ID <input name="student" required></label>
+<label>Subject <select name="subject"><option>Arts</option><option>Science</option></select></label>
+<label><input type="checkbox" name="transport">Bus pass</label>
+<label><input type="radio" name="slot" value="Morning" required>Morning</label>
+<label><input type="radio" name="slot" value="Afternoon">Afternoon</label>
+<button>Enrol</button>
+</form>
+<section aria-live="polite"></section>
+<script>
+const received=new Set();
+document.querySelector('form').onsubmit=e=>{
+ e.preventDefault();
+ const row=new FormData(e.target),id=row.get('student');
+ if(received.has(id))return;
+ received.add(id);
+ const receipt=document.createElement('p');
+ receipt.textContent='Accepted '+id;
+ receipt.dataset.record=[row.get('subject'),row.has('transport'),row.get('slot')].join('/');
+ document.querySelector('section').append(receipt);
+};
+</script></html>

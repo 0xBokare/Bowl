@@ -86,12 +86,13 @@ function createAuthorization({dialog,getWindow,isActive,fixtureScopes,now=Date.n
     const first=row,lines=[];
     while(row<total&&lines.length<10){
      const part=calls.slice(row*width,(row+1)*width);
-     if(part.some((c,i)=>JSON.stringify(c.name)!==names[i]||c.verb!==(i===width-1?'click':'fill')))throw new CommandError('DENIED','Record layout changed');
-     const line=(row+1)+'. '+JSON.stringify(part.slice(0,-1).map(c=>c.value));
+     if(part.some((c,i)=>i===width-1?c.verb!=='click'||JSON.stringify(c.name)!==names[i]:
+       c.radio?c.verb!=='check':JSON.stringify(c.name)!==names[i]||!['fill','select','check','uncheck'].includes(c.verb)))throw new CommandError('DENIED','Record layout changed');
+     const line=(row+1)+'. '+JSON.stringify(part.slice(0,-1).map(c=>c.radio?'choose '+c.name:c.value??c.verb));
      if(lines.length&&lines.join('\n').length+line.length>1200)break;
      lines.push(line);row++;
     }
-    const detail=['Tab '+tab.id+' · '+original.origin,'Fill in order: '+names.slice(0,-1).join(', '),'Then click '+names.at(-1)+' once per row. '+calls.length+' writes total. Current document only. Expires within 30 minutes. Stop to revoke.',...lines].join('\n');
+    const detail=['Tab '+tab.id+' · '+original.origin,'In order: '+calls.slice(0,width-1).map(c=>c.radio?'Radio option':(['check','uncheck'].includes(c.verb)?'Checkbox':c.verb)+' '+JSON.stringify(c.name)).join(', '),'Then click '+names.at(-1)+' once per row. '+calls.length+' writes total. Current document only. Expires within 30 minutes. Stop to revoke.',...lines].join('\n');
     const answer=await dialog.showMessageBox(getWindow(),{signal,type:'warning',title:'Review receipt batch',message:'Review records '+(first+1)+'–'+row+' of '+total,detail,buttons:['Cancel',row===total?'Run reviewed records':'Review next records'],defaultId:0,cancelId:0});
     if(answer.response!==1||!valid())throw new CommandError('DENIED','Review declined or document changed');
    }

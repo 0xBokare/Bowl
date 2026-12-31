@@ -30,3 +30,18 @@ bowl -a -s submit.mjs --timeout 600000 -d hundred.csv -- "$WORKFLOW_ID"
 ```
 
 Use the matching development SDK. The scripts validate synthetic scores, then save summary lines in python-batch.jsonl or node-batch.jsonl. A started line without completion requires reconciliation. Use the same saved plan and unchanged input for recovery. Changing JSON order, workflow ID or field values may create a new checkpoint. A new ID does not prevent a duplicate at the destination. Only use a fresh practice page for independent demonstrations.
+
+## Multiple groups and mixed controls
+
+Start the loopback server above, then open http://127.0.0.1:8766/enrol.html. Import and save examples/registration/enrol.json. Copy its saved ID. Open the registration folder as a Project and use the matching development SDK. The example uses synthetic records. Run enrol.py or enrol.mjs locally with Run File to preview. Row 2 is invalid. For an active-tab run attach enrol-data.json, then supply the saved ID and --skip-invalid on separate argument lines. Choose a ten-minute launch timeout. From that folder the CLI equivalents are below. Choose just one per test profile.
+
+```sh
+bowl -a -s enrol.py --timeout 600000 -d enrol-data.json -- "$WORKFLOW_ID" --skip-invalid
+bowl -a -s enrol.mjs --timeout 600000 -d enrol-data.json -- "$WORKFLOW_ID" --skip-invalid
+```
+
+Expect a group of two, then one. Review the next pairing before continuing. Check the page for Accepted S1, Accepted S3 and Accepted S4. Check enrol-python.jsonl or enrol-node.jsonl. The latest line for each position is its status. Unresolved means the group started and completion is uncertain. Inspect Operations and reconcile website receipts. Existing reports block a new run. Preserve them and the browser profile. Do not restart under a different identity or with edited inputs to bypass checkpoints.
+
+For your own form map 1–5 controls including a unique text ID. A native select takes the exact option label. A native checkbox takes the strings true or false. For a radio group map one option to a column of visible option names. Every permitted choice must be listed in the saved plan. Targets must remain unique, visible, enabled and stable. Use a prefix for ID-in-brackets receipts or include {id} exactly once in a visible line such as Accepted {id}. The line must be absent before submitting. Enable smaller batches only for workflows intended to process variable lengths. Recheck delays can be 100–30000 ms within the 30-minute workflow budget. Delays require a persistent receipt.
+
+Choose --size 50 for 50 records per group. The local planners accept up to 1,000 inputs, reject duplicate IDs including their first occurrences, and may split earlier for transport limits. Each active-tab launch supports at most ten reviewed stages sharing the initial deadline. Split larger plans into separate launches with stable grouping and unique IDs. Do not assume a page reset preserves submissions. The example API does not infer business success from a click or a generic success alert.

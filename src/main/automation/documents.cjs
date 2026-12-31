@@ -28,9 +28,15 @@ async function perform({method,p,t,scope,row,signal,check,dialog,owner,label,req
    detail:['Unverified client: '+label,'Tab '+t.id+' · '+scope.origin,detail].join('\n'),buttons:['Deny','Allow once'],cancelId:0,defaultId:0});
   check();if(result.response!==1)throw error('USER_DENIED');
  }
- if(method==='page.download'){
+ if(method==='page.download'||method==='page.downloadVerified'){
   let u;try{u=new URL(p.url);}catch{throw error('INVALID_REQUEST');}
   if(u.origin!==scope.origin||u.username||u.password||!['http:','https:'].includes(u.protocol)||u.search||u.hash)throw error('TARGET_NOT_AUTHORIZED');
+  if(method==='page.downloadVerified'){
+   await allow('Download and verify saved bytes?',u.href+'\nChoose a new destination. Return the suggested filename and byte count only.');
+   check();
+   try{const result=await requestDownload(t,u.href,signal,check);check();return result;}
+   catch{check();throw error('ELEMENT_NOT_INTERACTABLE');}
+  }
   await allow('Request this download?',u.href+'\nChoose the destination in Downloads. This request does not verify completion.');
   check();requestDownload(t,u.href);return {requested:true};
  }

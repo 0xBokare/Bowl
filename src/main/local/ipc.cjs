@@ -93,7 +93,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   let ticket=a.active?automation.issue(opts.timeout??300000):null;
   const nextStage=async()=>{
    if(!ticket||current()!==tab||opts.signal?.aborted||isClosing())throw Error('Launch ended');
-   const next=await automation.nextStage(ticket,scope=>confirm('Bowl next document','Pair this script with a new document?',JSON.stringify(script)+'\nTab '+scope.tabId+' · '+scope.origin+' · '+scope.documentId+'\nReview the next client separately.','Continue'));
+   const next=await automation.nextStage(ticket,scope=>confirm('Bowl next document',scope.batch?'Start a new reviewed session after the completed batch?':'Pair this script with a new document?',JSON.stringify(script)+'\nTab '+scope.tabId+' · '+scope.origin+' · '+scope.documentId+'\nReview the next client separately.','Continue'));
    ticket=next;
    return next;
   };

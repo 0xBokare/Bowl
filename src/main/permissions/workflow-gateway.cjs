@@ -37,6 +37,12 @@ function createGateway({authorizeBatch,runs,processRows,reviewResume,executor,st
    if(rows.truncated)throw new CommandError('DISCOVERY_LIMIT','Incomplete field scan');
    const unique=new Map();
    for(const row of rows)unique.set(row.name,unique.has(row.name)?null:row);
+   if(request.action==='batchFields')return {fields:[...unique.values()].flatMap(row=>{
+    if(!row)return [];
+    const actions=control(row);
+    if(row.tag==='input'&&row.inputType==='radio'&&control({...row,inputType:'checkbox'}).includes('check'))actions.push('radio');
+    return actions.filter(action=>['radio','check','fill','select'].includes(action)).map(action=>({name:row.name,action}));
+   })};
    if(!compiled)return {fields:[...unique.values()].flatMap(row=>control(row,request.action==='projectFields').map(action=>({name:row.name,action})))};
    const calls=compiled.calls.map(call=>{
     const row=unique.get(call.name);

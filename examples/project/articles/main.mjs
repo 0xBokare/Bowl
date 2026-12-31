@@ -4,11 +4,25 @@ import {journal} from "./journal.mjs";
 import {setTimeout as wait} from "node:timers/promises";
 
 const {values:args}=parseArgs({options:{
+  "start-at":{type:"string"},
   folder:{type:"string",default:"articles"},
   minutes:{type:"string",default:"120"},
   publish:{type:"string"}, run:{type:"string"}, resume:{type:"boolean"}
 }});
 const articles=prepare(args.folder);
+const scheduled=args["start-at"];
+if(scheduled!==undefined){
+  const at=Date.parse(scheduled);
+  if(!Number.isFinite(at)||!/(Z|[+-]\d\d:\d\d)$/.test(scheduled)||at<Date.now()||at-Date.now()>7200000)
+    throw Error("Use a future ISO timestamp with timezone within two hours");
+  console.log("Planned start",new Date(at).toISOString());
+  if(args.publish){
+
+    while(Date.now()<at)await wait(Math.min(30000,at-Date.now()));
+    if(JSON.stringify(articles)!==JSON.stringify(prepare(args.folder)))throw Error("Scheduled files changed");
+    if(Date.now()-at>30000)throw Error("Missed start. Check the clock and reschedule.");
+  }
+}
 const duration=Number(args.minutes);
 if(!Number.isFinite(duration)||duration<=0||duration>150)throw Error("Set 1–150 minutes or a positive fraction");
 const period=60000*duration/articles.length;

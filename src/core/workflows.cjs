@@ -236,8 +236,8 @@ async function execute(p,tab,signal,host){
          if(items)set(s.as,items[i]);
          if(s.receiptKey)state.batch.current=i+1;
          batch?.before(i);
-         const receipt=s.receiptKey?{is:'text',value:s.steps.at(-1).when.value+' ['+items[i][s.receiptKey]+']'}:null;
-         const steps=receipt?s.steps.map(x=>x.action==='wait'?{...x,when:receipt}:x):s.steps;
+         const receipt=s.receiptKey?{is:'text',value:require('./program.cjs').receiptText(s.steps.at(-1).when.value,items[i][s.receiptKey])}:null;
+         const steps=receipt?require('./program.cjs').recordSteps(s,items[i]).map(x=>x.action==='wait'?{...x,when:receipt}:x):s.steps;
          const result=await run(steps,nodePath+".steps",s.reviewBatch?steps.at(-1).when:null);
          scoped();
          batch?.after(i);
@@ -270,7 +270,7 @@ async function execute(p,tab,signal,host){
           if(typeof value!=='string'||!value.length||value.length>512||value==='REPLACE_WITH_NON_SECRET_VALUE')throw new CommandError('INVALID_ARGUMENTS','Expected non-empty string');
           args.push(value);
          }
-         tab.workflowTarget={id:hit.id,query:s.target};
+         tab.workflowTarget={id:hit.id,query:s.target,radio:s.radio===true};
          try{await invoke({name:s.action,args,cap:'page.interact'});}finally{delete tab.workflowTarget;}
         }else for(const op of operations(s))await invoke(op);
       }

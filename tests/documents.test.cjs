@@ -46,3 +46,20 @@ test('article recovery locks a plan and refuses changed or incomplete journals',
  resumed.record({...items[1],state:'started'});resumed.close();
  assert.throws(()=>journal(run,target,items,true));
 });
+test('an API reusing a publication receipt stops the live run and blocks replay',async t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bowl-post-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ for(let i=1;i<=3;i++)fs.writeFileSync(path.join(dir,i+'.md'),'# Article '+i+'\nText '+i);
+ let requests=0;
+ const server=require('node:http').createServer((req,res)=>{
+  requests++;req.resume();res.writeHead(201,{'X-Article-Id':'SAME'});res.end();
+ });
+ await new Promise((ok,no)=>server.once('error',no).listen(0,'127.0.0.1',ok));t.after(()=>server.close());
+ const run=(...args)=>require('node:util').promisify(require('node:child_process').execFile)(process.execPath,
+  [path.resolve(__dirname,'../examples/project/articles/main.mjs'),'--folder','.','--publish','http://127.0.0.1:'+server.address().port,'--run','test','--minutes','0.05',...args],{cwd:dir});
+ await assert.rejects(run('--start-at','invalid'),/future ISO/);
+ await assert.rejects(run(),/Duplicate publication receipt/);
+ const rows=fs.readFileSync(path.join(dir,'test.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
+ assert.deepEqual(rows.map(x=>x.state),['started','confirmed','started','unresolved']);
+ await assert.rejects(run('--resume'),/uncertain outcome/);assert.equal(requests,2);
+});

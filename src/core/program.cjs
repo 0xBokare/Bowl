@@ -18,13 +18,14 @@ const step=z.discriminatedUnion('action',[
  op('extension',{extensionId:z.string().max(131).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*){1,3}$/),version:z.string().max(20).regex(/^\d+\.\d+\.\d+$/),digest:z.string().regex(/^[0-9a-f]{64}$/),as:key}),
  op('set',{as:key,value}),op('return',{value}),op('log'),op('stop'),op('break'),op('continue'),
  op('if',{when,then:steps,otherwise:steps.optional()}),op('assert',{when}),
- op('forMatches',{target:locator,as:key,count,steps}),op('repeat',{count,steps}),op('while',{when,count,steps}),op('forEach',{checkpoint:z.boolean().optional(),reviewBatch:z.boolean().optional(),receiptKey:key.optional(),as:key,value,count:z.int().min(1).max(100),steps}),
+ op('forMatches',{target:locator,as:key,count,steps}),op('repeat',{count,steps}),op('while',{when,count,steps}),op('forEach',{allowPartial:z.boolean().optional(),checkpoint:z.boolean().optional(),reviewBatch:z.boolean().optional(),receiptKey:key.optional(),as:key,value,count:z.int().min(1).max(100),steps}),
  op('wait',{when:condition,timeoutMs:z.int().min(100).max(15000)}),
  op('locate',{target:locator,as:key}),
  op('read',{target:locator,as:key,property:z.enum(['name','role','visible','enabled','text','title','alt','placeholder','data-testid','aria-checked','aria-expanded'])}),op('scan'),op('extract',{kind:z.enum(['table','text','links','images'])}),
  op('open',{url:z.string().max(2048)}),op('scroll',{direction:z.enum(['top','bottom','up','down'])}),
  ...['fill','select'].map(k=>op(k,{target:locator,value:ref})),
- ...['click','clear','check','uncheck','focus'].map(k=>op(k,{target:locator}))
+ op('check',{target:locator,value:ref.optional(),choices:z.array(z.string().min(1).max(120)).min(1).max(32).optional()}),
+ ...['click','clear','uncheck','focus'].map(k=>op(k,{target:locator}))
 ]);
 const schema=z.strictObject({version:z.literal(2),name:z.string().min(1).max(100).regex(/^[^\p{C}]+$/u),
  description:string.optional(),origin:z.string().max(512).refine(s=>{try{return /^https?:/.test(s)&&new URL(s).origin===s;}catch{return false;}}),
@@ -63,31 +64,35 @@ function compile(input){
    if(++n>30||!loop&&['break','continue'].includes(a))invalid();
    expanded+=mult;
    const write=['click','clear','check','uncheck','focus','fill','select','scroll'].includes(a);
+   if(a==='check'&&(s.value||s.choices)&&(!bulk||depth!==2||!s.value))invalid();
    if(write)cap.add('page.interact');
    if(a==='open'){
     let u;try{u=new URL(s.url);}catch{invalid();}
     if(depth!==1||raw!==list.at(-1)||u.origin!==workflow.origin||u.username||u.password||u.search||u.hash||u.href!==s.url)invalid();
     cap.add('browser.navigate');
    }
-   if(s.action==='forEach'&&!s.receiptKey&&s.count>20)invalid();
+   if(s.action==='forEach'&&!s.receiptKey&&(s.allowPartial||s.count>20))invalid();
    if(s.receiptKey&&(!bulk||!s.reviewBatch||s.as==='records'||s.value.from!=='records'||s.value.field||
       parameters.length!==1||workflow.inputTypes?.records!=='array'))invalid();
    if(s.reviewBatch){
-    const writes=s.steps.filter(x=>x?.action==='fill'||x?.action==='click');
-    if(!s.checkpoint||s.steps.some(x=>!['fill','click','wait','delay'].includes(x?.action))||
+    const writes=s.steps.filter(x=>['fill','click','check','select'].includes(x?.action));
+    if(!s.checkpoint||s.steps.some(x=>!(s.receiptKey?['fill','select','check','click','wait','delay']:['fill','click','wait','delay']).includes(x?.action))||
        s.steps.at(-1)?.when?.is!=='text'||writes.length<2||writes.length*s.count>(s.receiptKey?600:12)||
        writes.some((x,i)=>!x.target?.name||Object.keys(x.target).length!==1||
-        (i===writes.length-1?x.action!=='click':x.action!=='fill'||x.value?.from!==s.as||!x.value?.field)))invalid();
+        (i===writes.length-1?x.action!=='click':!['fill','select','check'].includes(x.action)||x.value?.from!==s.as||!x.value?.field)))invalid();
    }
    if(s.receiptKey){
     const click=s.steps.findIndex(x=>x.action==='click');
-    if(click<1||click>5||s.steps.slice(0,click).some(x=>x.action!=='fill')||
-       !s.steps.slice(0,click).some(x=>x.value.field===s.receiptKey)||
+    if(click<1||click>5||s.steps.slice(0,click).some(x=>!['fill','check','select'].includes(x.action))||
+       !s.steps.slice(0,click).some(x=>x.action==='fill'&&x.value.field===s.receiptKey)||
+       s.steps.some(x=>x.choices&&(x.action!=='check'||!Array.isArray(x.choices)||!x.choices.includes(x.target.name)||new Set(x.choices).size!==x.choices.length))||
        new Set(s.steps.slice(0,click+1).map(x=>x.target.name)).size!==click+1||
        !['wait','wait,delay,wait'].includes(s.steps.slice(click+1).map(x=>x.action).join(','))||
        s.steps.slice(click+1).some(x=>x.action==='wait'&&(x.when?.is!=='text'||x.when.value!==s.steps.at(-1).when.value||x.when.value.length>120)))invalid();
+    const pattern=s.steps.at(-1).when.value;
+    if(pattern.includes('{id}')&&(pattern.split('{id}').length!==2||pattern.trim()!==pattern))invalid();
     operations+=s.count;
-    review.push('Receipt required per record: '+JSON.stringify(s.steps.at(-1).when.value)+' ['+s.receiptKey+']. Review every page of exact writes before execution.');
+    review.push('Receipt required per record: '+JSON.stringify(receiptText(pattern,s.receiptKey))+'. Review every page of exact writes before execution.');
    }
    if(s.checkpoint&&(depth!==1||workflow.steps.length!==1||!s.value.from||s.steps.some(x=>!['fill','click','wait','assert','delay','check','select','clear','focus','uncheck'].includes(x?.action))||!['wait','assert'].includes(s.steps.at(-1)?.action)))invalid();
    if(a==='extension'&&depth!==1)invalid();
@@ -128,4 +133,30 @@ function compareValues(c,vars){
  if(typeof x!=='number'||typeof y!=='number')invalid();
  return {lt:x<y,le:x<=y,gt:x>y,ge:x>=y}[c.op];
 }
-module.exports={safe,compile,read,compareValues};
+function receiptText(pattern,id){
+ return pattern.includes('{id}')?pattern.replace('{id}',id):pattern+' ['+id+']';
+}
+function recordSteps(loop,item){
+ if(!loop.receiptKey)return loop.steps;
+ const used=new Set();
+ return loop.steps.map(s=>{
+  if(!s.target)return s;
+  let target=s.target,out=s;
+  if(s.action==='check'){
+   if(!Object.hasOwn(item,s.value.field))invalid();
+   const value=item[s.value.field];
+   if(s.choices){
+    if(!s.choices.includes(value))invalid();
+    target={name:value};
+    out={action:'check',target,radio:true,breakpoint:s.breakpoint};
+   }else{
+    if(!['true','false'].includes(value))invalid();
+    out={action:value==='true'?'check':'uncheck',target,breakpoint:s.breakpoint};
+   }
+  }
+  if(used.has(target.name))invalid();
+  used.add(target.name);
+  return out;
+ });
+}
+module.exports={receiptText,recordSteps,safe,compile,read,compareValues};

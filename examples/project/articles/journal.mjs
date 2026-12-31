@@ -17,11 +17,12 @@ export function journal(run,target,items,resume) {
     const st=fstatSync(fd);
     if(!st.isFile()||st.nlink!==1||st.size>262144)throw Error("Invalid journal");
     let offset=0;
+    const seen=new Set();
     if(resume){
       const text=readFileSync(fd,"utf8");
       const rows=text.trimEnd().split("\n").map(JSON.parse);
       if(!text.endsWith("\n")||rows.length%2||rows.length>items.length*2)throw Error("Incomplete journal");
-      const seen=new Set();
+
       for(const [i,row] of rows.entries()){
         const item=items[Math.floor(i/2)];
         if(row.plan!==plan||row.file!==item.file||row.hash!==item.hash||
@@ -33,8 +34,12 @@ export function journal(run,target,items,resume) {
       offset=rows.length/2;
     }
     return {offset,close,record(entry){
+      const duplicate=entry.state==="confirmed"&&seen.has(entry.receipt);
+      if(duplicate)entry={...entry,state:"unresolved",reason:"duplicate receipt",receipt:null};
       writeFileSync(fd,JSON.stringify({...entry,plan,at:new Date().toISOString()})+"\n");
       fsyncSync(fd);
+      if(duplicate)throw Error("Duplicate publication receipt. Check the server before continuing.");
+      if(entry.state==="confirmed")seen.add(entry.receipt);
     }};
   } catch(e){close();throw e;}
 }

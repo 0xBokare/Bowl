@@ -36,7 +36,8 @@ const saved=z.strictObject({workflowId:z.string().uuid(),inputs:z.array(inputPai
 add('workflow.batchSupport','metadata');
 add('workflow.batch','interact',z.strictObject({workflowId:z.uuid(),records:z.string().min(2).max(28000)}),null,()=>[],'mutation');
 add('page.attach','interact',z.strictObject({fieldId:z.string().min(1).max(120).regex(/^[A-Za-z][A-Za-z0-9_:-]*$/)}),null,()=>[],'mutation');
-add('page.download','interact',z.strictObject({url:z.string().min(1).max(2048)}),null,()=>[],'mutation');
+add('page.downloadSupport','metadata');
+for(const method of ['page.download','page.downloadVerified'])add(method,'interact',z.strictObject({url:z.string().min(1).max(2048)}),null,()=>[],'mutation');
 add('page.save','extract',z.strictObject({format:z.enum(['pdf','full','element']),ref:ref.optional()}));
 add('workflow.validate','interact',saved);
 add('workflow.run','interact',saved,null,()=>[],'mutation');

@@ -180,3 +180,9 @@ Use the [reviewed batch walkthrough](batch-processing.md) for Python and JavaScr
 Use page.attach with a unique visible file input ID, discover and interact. Choose up to eight regular files totaling at most 32 MiB. The page may upload immediately. With interact and navigate, use page.download with a direct same-origin URL without credentials, query or fragment. Confirm the saved file in Downloads. A requested download does not prove completion.
 
 After an approved same-origin navigation or reload, close the previous client and request Browser.next_stage in Python or Browser.nextStage in Node. Review the new document and pair again. Use fresh references and verify the destination before continuing. Up to nine new stages share the launch deadline. Cross-origin navigation and automatic retries of uncertain writes are excluded.
+
+### Verified downloads and stage changes
+
+With metadata, navigate and interact, Python page.download_verified(url) and JavaScript await page.downloadVerified(url) first probe page.downloadSupport. Protocol v1 adds this read and page.downloadVerified as a mutation. The probe returns version 1. The mutation accepts the same URL as page.download and returns saved, suggestedName and bytes only after publication. The suggested name comes from the website. The private destination path stays in Bowl. Approval, staging and transfer share a 20-second operation deadline. Cancellation stops pending work where possible. If the reply is lost, check Downloads before making another request. Older browsers return UNSUPPORTED_METHOD. No automatic fallback or retry occurs. Use the original request-only API for slow downloads.
+
+A completed receipt group can request a fresh session using next_stage or nextStage on the same active document. Every additional group requires fresh pairing and exact write review. A failed or cancelled group cannot use this path. Stop All revokes outstanding handoffs.

@@ -125,7 +125,7 @@ if(verb==='focus'||verb==='fill'||verb==='clear'){interactive(t);t.view.webConte
 if(!meta.hit)throw new CommandError('UNAVAILABLE','Element center is obscured or outside viewport');const w=t.view.webContents;interactive(t);w.focus();check(t,doc,signal);if(verb==='hover'){
   await send(t,doc,signal,'Input.dispatchMouseEvent',{type:'mouseMoved',x:meta.x,y:meta.y,button:'none',buttons:0,pointerType:'mouse'});
   return {dispatched:true,verified:null};
-}if(verb==='check'||verb==='uncheck'){const state=await call(t,doc,signal,id,'function(){return this.matches("input[type=checkbox]")?this.checked:null}');if(state===null)throw new CommandError('UNAVAILABLE','Not a native checkbox');if(state===(verb==='check'))return 'Already in desired state';}
+}if(verb==='check'||verb==='uncheck'){const state=await call(t,doc,signal,id,'function(radio){return this.matches(radio?"input[type=radio]":"input[type=checkbox]")?this.checked:null}',[t.workflowTarget?.radio===true&&verb==='check']);if(state===null)throw new CommandError('UNAVAILABLE','Expected native checkbox or reviewed radio option');if(state===(verb==='check'))return 'Already in desired state';}
 // Native compositor gesture, not a DOM click. Check the target immediately before dispatch.
 interactive(t);const fresh=await call(t,doc,signal,id,inspect,[false]);
 if(!fresh.connected||!fresh.hit||!fresh.visible||!fresh.enabled||fresh.sensitive||fresh.x!==meta.x||fresh.y!==meta.y)throw new CommandError('STALE','Element moved or changed');
