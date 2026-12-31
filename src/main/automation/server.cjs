@@ -31,7 +31,7 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
   if(requested!==undefined){ticket.sessionMs=duration;launches.set(ticket,scope);}
   return ticket;
  }
- async function nextStage(ticket,allow){
+ async function nextStage(ticket,allow,expectedPath){
   const previous=launches.get(ticket);
   const batch=!!previous?.batchCompleted&&!previous.navigationDispatched;
   const click=previous?.reviewedClickUntil>now();
@@ -47,8 +47,11 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
   adapter.validate(scope,true);
   const remaining=Math.floor(previous.runDeadline-now());
   if(previous.revoked||previous!==launches.get(ticket)||previous.launchEpoch!==launchEpoch||remaining<1000||pair)throw error('SESSION_EXPIRED');
+  if(expectedPath&&new URL(scope.tab.contents.getURL()).pathname!==expectedPath)throw error('TARGET_NOT_AUTHORIZED');
   finishLaunch(ticket);
-  return issue(remaining);
+  const next=issue(remaining);
+  if(expectedPath)launches.get(next).expectedPath=expectedPath;
+  return next;
  }
  function finishLaunch(ticket){
   const scope=launches.get(ticket);if(!scope)return;

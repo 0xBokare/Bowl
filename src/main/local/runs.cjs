@@ -3,6 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),{randomUUID,randomBytes,cr
 const kinds=['workflow','field','python','node','processor'];
 const states=['running','completed','failed','cancelled','interrupted','timeout'];
 const count=z.int().nonnegative().max(100);
+const cursor=z.strictObject({tag:z.string().regex(/^[a-f0-9]{64}$/),next:count,pending:z.boolean(),prefix:z.string().regex(/^[a-f0-9]{64}$/).optional()});
 const schema=z.strictObject({
  key:z.string().regex(/^[a-f0-9]{64}$/),
  runs:z.array(z.strictObject({id:z.uuid(),kind:z.enum(kinds),state:z.enum(states),batch:z.strictObject({total:count,start:count,confirmed:count,pending:z.boolean()}).optional(),started:z.int().positive(),ms:z.int().nonnegative()})).max(200),
@@ -13,20 +14,22 @@ function create(dir){
  let db;
  try{
   const stat=fs.lstatSync(file);
-  if(!stat.isFile()||stat.size>65536||(stat.mode&0o077)||stat.uid!==process.getuid())throw Error('Invalid run store');
+  if(!stat.isFile()||stat.size>131072||(stat.mode&0o077)||stat.uid!==process.getuid())throw Error('Invalid run store');
   db=schema.parse(JSON.parse(fs.readFileSync(file,'utf8')));
  }catch(e){
   if(e.code!=='ENOENT')return {list:()=>[],begin:()=>()=>{},checkpoint:()=>{throw Error('Inspect the damaged run store before resuming');}};
+  if(fs.existsSync(path.join(dir,'workflow-checkpoints')))return {list:()=>[],begin:()=>()=>{},checkpoint:()=>{throw Error('Missing original run store');}};
   db={key:randomBytes(32).toString('hex'),runs:[],batches:[]};
  }
- function save(){
+ function write(file,data){
   const tmp=file+'.'+randomUUID();
   try{
-   fs.writeFileSync(tmp,JSON.stringify(schema.parse(db)),{mode:0o600,flag:'wx',flush:true});
+   fs.writeFileSync(tmp,JSON.stringify(data),{mode:0o600,flag:'wx',flush:true});
    fs.renameSync(tmp,file);
-   const fd=fs.openSync(dir,'r');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+   const fd=fs.openSync(path.dirname(file),'r');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
   }finally{fs.rmSync(tmp,{force:true});}
  }
+ function save(){write(file,schema.parse(db));}
  function record(){try{save();}catch{console.warn('Run history unavailable');}}
  for(const r of db.runs)if(r.state==='running')r.state='interrupted';
  function begin(kind){
@@ -37,24 +40,56 @@ function create(dir){
   return finish;
  }
  async function checkpoint(identity,review,track){
-  const tag=createHmac('sha256',db.key).update(JSON.stringify(identity)).digest('hex');
-  let entry=db.batches.find(x=>x.tag===tag);
-  if(!entry){
-   if(db.batches.length>=100)throw Error('Checkpoint storage full');
-   entry={tag,next:0,pending:false};db.batches.push(entry);
-  }else if(!await review(entry.next,entry.pending))throw Error('Resume declined');
-  function commit(next,pending){
-   const prior={...entry};Object.assign(entry,{next,pending});
-   try{save();}catch(e){Object.assign(entry,prior);throw e;}
+  const digest=value=>createHmac('sha256',db.key).update(JSON.stringify(value)).digest('hex');
+  const rows=identity.inputs?.records,total=rows?.length,key=identity.workflow?.steps?.[0]?.receiptKey;
+  const ordered=key&&Array.isArray(rows)?rows.map(row=>row?.[key]):null;
+  if(ordered&&(!ordered.length||ordered.length>100||new Set(ordered).size!==ordered.length||
+     ordered.some(v=>typeof v!=='string'||!/^[a-zA-Z0-9_-]{1,48}$/.test(v))))throw Error('Invalid receipt IDs');
+  const exact=digest(identity);
+  const tag=ordered?digest(['registration',identity.id,identity.workflow,ordered]):exact;
+  const folder=path.join(dir,'workflow-checkpoints');
+  // Keep the original profile key durable before recording progress under it.
+  if(!fs.existsSync(file)){
+   if(fs.existsSync(folder))throw Error('Missing original run store');
+   save();
   }
-  if(entry.pending)commit(entry.next+1,false);
-  const start=entry.next,total=identity.inputs?.records?.length;
+  if(!fs.existsSync(folder))fs.mkdirSync(folder,{mode:0o700});
+  const st=fs.lstatSync(folder);
+  if(!st.isDirectory()||st.uid!==process.getuid()||(st.mode&0o077))throw Error('Unsafe checkpoint folder');
+  const dest=path.join(folder,tag+'.json');
+  let entry;
+  try{
+   const stat=fs.lstatSync(dest);
+   if(!stat.isFile()||stat.uid!==process.getuid()||stat.size>1024||(stat.mode&0o077))throw Error('Unsafe checkpoint');
+   entry=cursor.parse(JSON.parse(fs.readFileSync(dest,'utf8')));
+   if(entry.tag!==tag)throw Error('Checkpoint mismatch');
+  }catch(e){
+   if(e.code!=='ENOENT')throw e;
+   const legacy=db.batches.find(x=>x.tag===exact);
+   if(legacy)entry={...legacy,tag};
+  }
+  const prefix=n=>ordered?digest(rows.slice(0,n)):undefined;
+  let retry=false;
+  if(entry){
+   if(ordered&&(entry.next>total||entry.pending&&entry.next===total||entry.prefix&&entry.prefix!==prefix(entry.next)))
+    throw Error('Restore previously confirmed rows before correcting remaining records');
+   const decision=await review(entry.next,entry.pending);
+   retry=entry.pending&&decision==='retry';
+   if(!retry&&decision!==true)throw Error('Resume declined');
+  }else entry={tag,next:0,pending:false};
+  function commit(next,pending){
+   const updated=cursor.parse({tag,next,pending,prefix:prefix(next)});
+   write(dest,updated);
+   entry=updated;if(track)record();
+  }
+  if(entry.pending&&!retry)commit(entry.next+1,false);
+  const start=entry.next;
   const report=(confirmed,pending)=>{if(track&&Number.isInteger(total)&&total>0&&total<=100)track(total,start,confirmed,pending);};
-  report(start,false);
+  report(start,entry.pending);
   return {
    start,
-   before(i){if(i!==entry.next||entry.pending)throw Error('Unresolved row');report(i,true);commit(i,true);},
-   after(i){if(i!==entry.next||!entry.pending)throw Error('Unresolved row');report(i+1,false);try{commit(i+1,false);}catch(error){report(i,true);throw error;}}
+   before(i){if(i!==entry.next||entry.pending&&!retry)throw Error('Unresolved row');retry=false;report(i,true);commit(i,true);},
+   after(i){if(i!==entry.next||!entry.pending||retry)throw Error('Unresolved row');report(i+1,false);try{commit(i+1,false);}catch(error){report(i,true);throw error;}}
   };
  }
  return {begin,checkpoint,list:()=>structuredClone(db.runs)};

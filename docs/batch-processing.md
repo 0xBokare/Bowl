@@ -58,7 +58,7 @@ Use `Ticket {id} code {receipt}` on the enrolment page to require a visible line
 
 ## Wide forms and dependent choices
 
-The bulk importer supports 20 columns. Count a write for every mapped control, the submit button and any file upload. Use the smaller of 100 and 600 divided by writes per record, rounded down. A 15-field form with a document permits 35 records at a time. Data size and timeout limits may reduce this further. Review each page before any writes. For an existing enabled native select populated by an earlier field, enable **Wait for dependent dropdown options**. The exact option must become available within five seconds. A replaced control stops the run.
+The bulk importer supports 20 columns. Count a write for every mapped control, the submit button and any file upload. Use the smaller of 100 and 600 divided by writes per record, rounded down. A 15-field form with a document permits 35 records at a time. Data size and timeout limits may reduce this further. Review each page before any writes. For a visible native select populated by an earlier field, enable **Wait for dependent dropdown options**. The exact option must become available within five seconds. An initially disabled dropdown may become enabled. If the site replaces it, check the replacement name and value before approving the single selection. Ambiguous or cross-frame targets stop the run.
 
 Use **Optional confirmation element ID** to check a dedicated visible region instead of the entire page. On the enrolment fixture use results and the ticket pattern above. The same document and record-specific text are still required.
 
@@ -71,3 +71,11 @@ Set the file input ID and choose **Choose files upfront by record ID**. Select e
 For an authorized form that sends exactly one same-origin Fetch or XHR POST per submission, start Network capture on that tab and set Optional POST status to the expected 2xx code. Bowl requires a completed response from the current main frame after the submission checkpoint and the matching visible receipt. Multiple eligible requests, mismatched status or missing evidence prevent confirmation. This checks metadata only. It cannot prove which endpoint handled a request. Leave this setting empty on forms that issue multiple POST requests. Do not use the local enrolment fixture for HTTP verification because it updates the page entirely in memory.
 
 In Workflows → Run history choose Export history CSV or JSON for a combined summary of finished runs. Counts distinguish earlier reviewed positions from new confirmations. The unresolved position requires checking the destination. Export a single batch for row outcomes. The history omits submitted values and file paths.
+
+## Correcting a record
+
+Use Show values and Edit row to change source data in memory. Apply correction rechecks the row and unbinds the previous preview. Check filters, included records, sorting and calculated values before binding again. The local processor accepts at most 20 rows of 20 columns within 16 KiB per input or result.
+
+For an interrupted receipt batch, use the same saved workflow and the same ordered IDs. Leave confirmed rows untouched. Correct only pending or later records. A changed confirmed prefix blocks resumption. At review, choose **Receipt verified · skip row** if the destination already accepted the pending record. Choose **Verified absent · retry row** only after checking that no submission was accepted. Cancel when uncertain. A retry still requires normal batch review. Changes to IDs, order, group boundaries or the workflow create a separate batch. Check for duplicates on the site before starting one.
+
+The profile retains one small checkpoint per new batch in workflow-checkpoints. Files contain keyed digests and cursor state without input values. Keep the original run store and checkpoint folder together. Older checkpoints require the original unchanged input on first resume. The history view remains limited to 200 runs. No pending record is automatically discarded.

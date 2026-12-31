@@ -221,3 +221,11 @@ The report lists scheduling and process outcomes. Completed means script exit ze
 ### Closed file replacements
 
 Use Preview closed files for a literal search in a trusted project. Inspect every listed path and match count before saving. Up to 50 matching closed files with a combined four million UTF-16 units can be changed per preview. The content scan excludes dependencies, links and unreadable files. A truncated scan blocks the operation. If a file conflicts, earlier saves remain. Open tabs use the separate unsaved preview.
+
+### Scheduling in the Project panel
+
+Save a Python or JavaScript file in a trusted project. Choose its data files and run options, expand **Schedule a run**, select a local date and time and optionally select **Use this active document**. Choose **Schedule saved script**. Return to that section to view, cancel or dismiss entries. Review the normal launch prompt at the due time. Launched means the script started. Check Output and Run history for its result.
+
+Keep Bowl and this project open. This session holds up to 20 entries for up to seven days. An unavailable runner, revoked trust, unsaved edits or a changed script, attachment or target can block the run. Starts over 30 seconds late are missed. Stop All clears scheduled entries. Schedules end when the project closes. Use the independent CLI queue for persistent scheduling. Neither option stores approval. Review helper files and dependencies separately.
+
+For a same-origin redirect use a fresh SDK stage. The optional Python keyword expected_path and Node second argument restrict the new stage to a named pathname such as /registration/stage-two. Confirm the new document and check the receipt before continuing. Query strings and fragments are excluded.

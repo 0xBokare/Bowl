@@ -175,4 +175,19 @@ function confirmedPost(network,scope,frame){
  if(row.state!=='finished'||row.status!==scope.postStatus)throw new CommandError('ASSERTION_FAILED','POST confirmation failed');
  return true;
 }
-module.exports={confirmedPost,verifyReceipt,read,locator,condition,select,preview,wait,resolve,test,attribute};
+async function waitOption(tab,target,value,signal,document,check){
+ const end=Date.now()+5000;
+ while(Date.now()<end){
+  check();guard(signal);
+  const rows=await resolve(tab,target,signal);
+  if(rows.length>1)throw new CommandError('AMBIGUOUS','Multiple dependent controls');
+  const row=rows[0];
+  if(row&&row.frameDepth===0&&row.visible&&row.enabled&&row.tag==='select'&&
+     await elements.withNode(tab,row,document,signal,id=>elements.call(tab,document,signal,id,elements.optionPlan,[value]))){
+   check();return;
+  }
+  await require('./waiting.cjs').pause(signal,150);
+ }
+ throw new CommandError('TIMEOUT','Dependent option unavailable');
+}
+module.exports={waitOption,confirmedPost,verifyReceipt,read,locator,condition,select,preview,wait,resolve,test,attribute};

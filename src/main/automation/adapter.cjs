@@ -11,6 +11,7 @@ function createAdapter({requestDownload,workflowStore,gateway,tabs,current,isAct
   if(!t||t!==scope.tab||isClosing()||t.retiring||t.contents.isDestroyed()||t.contents.isCrashed()||executor.recoveries.has(t.id))throw error('BROWSER_UNAVAILABLE');
   if(t.private)throw error('PRIVATE_TAB_DENIED');
   if(t.refs.document!==scope.documentId)throw error('DOCUMENT_CHANGED');
+  if(scope.expectedPath&&new URL(t.contents.getURL()).pathname!==scope.expectedPath)throw error('DOCUMENT_CHANGED');
   if(originOf(t)!==scope.origin)throw error('ORIGIN_CHANGED');
   if(!isActive(t.id)||t.frameSelection||t.watch||(t.workflowScope&&t.workflowClient!==scope)||t.recorder?.status==='recording')throw error('TARGET_NOT_AUTHORIZED');
   if(visible&&!t.isInteractive())throw error('TARGET_NOT_AUTHORIZED');return t;

@@ -260,6 +260,9 @@ async function execute(p,tab,signal,host){
          if(bulk&&receipt&&s.action==='click'&&p.workflow.steps[0].attachmentId){
           await invoke({name:'batch attach',args:[p.workflow.steps[0].attachmentId,state.batch.current,vars.get(p.workflow.steps[0].as)[bulk]],cap:'page.interact'});
          }
+         if(bulk&&s.action==='select'&&p.workflow.steps[0].dependentOptions){
+          await require('./locators.cjs').waitOption(tab,s.target,read(s.value,vars),signal,document,scoped);
+         }
          const [hit]=await invoke({name:'locator find',args:[JSON.stringify(s.target)],cap:'page.read'});
          if(bulk&&receipt&&s.action==='click'){
           scoped();state.operations++;
@@ -272,16 +275,6 @@ async function execute(p,tab,signal,host){
           const value=read(s.value,vars);
           if(typeof value!=='string'||!value.length||value.length>512||value==='REPLACE_WITH_NON_SECRET_VALUE')throw new CommandError('INVALID_ARGUMENTS','Expected non-empty string');
           args.push(value);
-         }
-         if(bulk&&s.action==='select'&&p.workflow.steps[0].dependentOptions){
-          const e=require('./elements.cjs'),end=Date.now()+5000;
-          const target=tab.refs.resolve(hit.id);
-          while(!await e.withNode(tab,target,document,signal,id=>e.call(tab,document,signal,id,e.optionPlan,[args[1]]))){
-           scoped();
-           if(Date.now()>=end)throw new CommandError('TIMEOUT','Dependent option unavailable');
-           await require('./waiting.cjs').pause(signal,150);
-          }
-          scoped();
          }
          if(bulk&&s.action==='click'&&tab.workflowScope?.postStatus){
           if(tab.network?.mode!=='capturing')throw new CommandError('DENIED','Network capture stopped');

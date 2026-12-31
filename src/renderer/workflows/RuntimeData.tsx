@@ -16,12 +16,23 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
  const [offset,page]=useState(0);
  const [sourceStart,viewSource]=useState(0);
  const [processed,setProcessed]=useState<typeof rows>();
+ const [editing,edit]=useState<number|null>(null);
+ const [draft,revise]=useState<Record<string,string>>({});
+ function correct(){
+  if(editing===null)return;
+  const updated=rows.map((row,i)=>i===editing?draft:row);
+  try{
+   records(JSON.stringify(updated),true,",",true);
+   setRows(updated);edit(null);revise({});unbind();
+   say("Row updated in memory. Keep the original IDs, order and batch size to resume a saved workflow.");
+  }catch{say("Check public values, column lengths and file size.");}
+ }
  const [mappingEpoch,invalidateMapping]=useState(0);
  function unbind(){invalidateMapping(v=>v+1);setProcessed(undefined);bind("");say("");}
  const epoch=useRef(0);
  const keys=Object.keys(rows[0]||{});
  function change(next:Rules){viewSource(0);page(0);unbind();exclude([]);setRules(next);}
- function reset(){setRows([]);change({});say("");reveal(false);return ++epoch.current;}
+ function reset(){edit(null);revise({});setRows([]);change({});say("");reveal(false);return ++epoch.current;}
  const {error,results}=useMemo(()=>{
   try{return {error:"",results:rows.length?prepare(rows,rules,true):[]};}
   catch(e){return {error:e instanceof Error?e.message:"Invalid data",results:[]};}
@@ -44,7 +55,7 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
   try{
    const result=await window.zero.project({action:"process",path,rows:batch});
    if(id!==epoch.current)return;
-   const next=records(JSON.stringify(result),true);
+   const next=records(JSON.stringify(result),true,",",true);
    setProcessed(next);reveal(false);say("Processed this batch. Review the output before binding.");
   }catch{say("Processing failed or declined. Check the trusted project, saved script and JSON result.");}
   finally{working(false);}
@@ -81,11 +92,17 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
      {rules.change==="replace"&&<><input aria-label="Find literal" value={rules.find||""} maxLength={80} onChange={e=>change({...rules,find:e.target.value})}/><input aria-label="Replace with" value={rules.replacement||""} maxLength={80} onChange={e=>change({...rules,replacement:e.target.value})}/></>}
     </>}
     <input aria-label="Filter records" placeholder="Filter records" maxLength={100} value={rules.search||""} onChange={e=>change({...rules,search:e.target.value})}/>
-    <button type="button" onClick={()=>reveal(!show)}>{show?"Mask preview":"Show values"}</button>
+    <button type="button" onClick={()=>{edit(null);revise({});reveal(!show);}}>{show?"Mask preview":"Show values"}</button>
     <div style={{maxHeight:180,overflow:"auto"}}>
-     {results.slice(sourceStart,sourceStart+100).map(r=><label key={r.index}><input type="checkbox" disabled={!!r.issues.length} checked={!r.issues.length&&!omitted.has(r.index)} onChange={e=>{page(0);unbind();exclude(e.target.checked?excluded.filter(n=>n!==r.index):[...excluded,r.index]);}}/>
-      Row {r.index} · {r.issues.join(", ")||"Valid"} {show&&<code>{JSON.stringify(r.output)}</code>}</label>)}
+     {results.slice(sourceStart,sourceStart+100).map(r=><div key={r.index}><label><input type="checkbox" disabled={!!r.issues.length} checked={!r.issues.length&&!omitted.has(r.index)} onChange={e=>{page(0);unbind();exclude(e.target.checked?excluded.filter(n=>n!==r.index):[...excluded,r.index]);}}/>
+      Row {r.index} · {r.issues.join(", ")||"Valid"} {show&&<code>{JSON.stringify(r.output)}</code>}</label>
+      {show&&<button type="button" onClick={()=>{edit(r.index-1);revise({...rows[r.index-1]});}}>Edit row {r.index}</button>}</div>)}
     </div>
+    {show&&editing!==null&&<fieldset><legend>Source row {editing+1}</legend>
+      {keys.map(k=><label key={k}>{k}<input maxLength={200} value={draft[k]??""} onChange={e=>revise({...draft,[k]:e.target.value})}/></label>)}
+      <button type="button" onClick={correct}>Apply correction</button>
+      <button type="button" onClick={()=>{edit(null);revise({});}}>Discard correction</button>
+    </fieldset>}
     {results.length>100&&<div>
      <button type="button" disabled={!sourceStart} onClick={()=>viewSource(sourceStart-100)}>Previous rows</button>
      <span> Rows {sourceStart+1}–{Math.min(results.length,sourceStart+100)} of {results.length} </span>

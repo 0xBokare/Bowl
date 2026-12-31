@@ -233,3 +233,53 @@ test('POST receipt checks require one completed request from this frame after di
  plan.steps[0].postStatus=201;assert(compile(plan).capabilities.includes('data.read'));
  plan.steps[0].postStatus=500;assert.throws(()=>compile(plan));
 });
+test('record checkpoints retain completed and unresolved cursors beyond 100 jobs',async t=>{
+ const d=dir(t),r=create(d),id=i=>({id:String(i),inputs:{records:[{name:'secret-sample'}]}});
+ for(let i=0;i<125;i++){
+  const x=await r.checkpoint(id(i));x.before(0);if(i!==1)x.after(0);
+ }
+ const fresh=create(d);
+ assert.equal((await fresh.checkpoint(id(0),()=>true)).start,1);
+ await assert.rejects(fresh.checkpoint(id(1),()=>false));
+ const again=await fresh.checkpoint(id(1),(n,p)=>p&&n===0?'retry':false);
+ assert.equal(again.start,0);
+ again.before(0);again.after(0);
+ assert.equal((await create(d).checkpoint(id(1),()=>true)).start,1);
+ for(const name of fs.readdirSync(path.join(d,'workflow-checkpoints')))
+  assert(!fs.readFileSync(path.join(d,'workflow-checkpoints',name),'utf8').includes('secret-sample'));
+});
+test('correct only remaining records while preserving the confirmed prefix',async t=>{
+ const d=dir(t),identity={id:'reviewed',workflow:require('../examples/registration/enrol.json'),inputs:{records:[{student:'A',grade:'1'},{student:'B',grade:'2'}]}};
+ const first=await create(d).checkpoint(identity);
+ first.before(0);first.after(0);first.before(1);
+ identity.inputs.records[1].grade='corrected';
+ const second=await create(d).checkpoint(identity,(n,p)=>n===1&&p?'retry':false);
+ assert.equal(second.start,1);assert.throws(()=>second.before(0));
+ await assert.rejects(create(d).checkpoint(identity,()=>false));
+ second.before(1);second.after(1);
+ assert.equal((await create(d).checkpoint(identity,()=>true)).start,2);
+ identity.inputs.records[0].grade='changed';
+ await assert.rejects(create(d).checkpoint(identity,()=>true),/Restore/);
+});
+test('scheduled scripts require unchanged snapshots, respect cancellation and never replay',async()=>{
+ let now=10,current='first',launched=0,tick;
+ const scheduler=require('../src/main/local/schedule.cjs').createSchedule({snapshot:()=>current,now:()=>now,set:fn=>{tick=fn;},clear(){},launch:async()=>{launched++;return true;}});
+ const add=()=>scheduler.add({path:'main.py',at:now+10,active:true});
+ add();current='changed';now+=10;await tick();assert.equal(scheduler.list()[0].status,'changed');
+ scheduler.cancel(add());now+=10;await tick();assert.equal(launched,0);
+ add();now+=40000;await tick();assert.equal(scheduler.list()[1].status,'missed');
+ add();now+=10;await tick();await tick();assert.equal(launched,1);
+ scheduler.reset();assert.deepEqual(scheduler.list(),[]);
+});
+test('dependent select replacements require a fresh one-action decision',async()=>{
+ const {review}=require('../src/main/permissions/batch.cjs');
+ const tab={refs:{resolve:()=>({...field,backendNodeId:99,enabled:true,supportedActions:['select']})}};
+ const field={tag:'select',name:'Region',visible:true,enabled:false,frameDepth:0,frameId:'top',frameDocument:'A',backendNodeId:2};
+ const step={dependentOptions:true,reviewBatch:true,checkpoint:true,receiptKey:'id',count:1,steps:[
+  {action:'select',target:{name:'Region'},value:{field:'region'}},{action:'click',target:{name:'Send'}}]};
+ const consume=await review(tab,step,[{id:'A',region:'West'}],0,new AbortController().signal,async()=>()=>true,async(_,q)=>[q.name==='Region'?field:{...field,name:'Send',tag:'button',type:'button',enabled:true,backendNodeId:3}]);
+ const op={name:'select',args:['ref','West']};
+ await assert.rejects(consume.reviewReplacement(op,async()=>false));
+ await consume.reviewReplacement(op,async(name,value)=>name==='Region'&&value==='West');
+ assert(consume(op)());assert.throws(()=>consume(op));
+});

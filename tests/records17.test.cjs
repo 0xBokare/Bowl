@@ -126,3 +126,12 @@ test('plain XLSX output preserves Unicode and literal formulas and rejects malfo
  assert.deepEqual(JSON.parse(await io.decode(file)),values);
  await assert.rejects(io.decode(Buffer.from('[{"token":"x"}]'),true));
 });
+test('process scripts accept the same 20 columns as the bulk reader in both directions',()=>{
+ for(const count of [10,11,15,20,21]){
+  const rows=[Object.fromEntries(Array.from({length:count},(_,i)=>['field'+i,'ok']))];
+  const data=JSON.stringify({version:1,rows});
+  assert.equal(request.safeParse({action:'process',path:'main.py',rows}).success,count<=20);
+  if(count>20)assert.throws(()=>decode(data));
+  else assert.deepEqual(records(JSON.stringify(decode(data)),true,',',true),rows);
+ }
+});

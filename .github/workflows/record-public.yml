@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
-          ref: 66a84e3b1d74c9b90823682e86cd64d2ab2df5cc
+          ref: 3abb165963d5341026aed660a2e6c80a089f214c
           path: sdk
           persist-credentials: false
       - name: Capture a disposable Linux session

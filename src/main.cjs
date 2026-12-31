@@ -78,7 +78,7 @@ const {clearFind}=require('./main/browser/find.cjs');
 const {installEditing,installPageShortcuts}=require('./main/browser/editing.cjs');
 const {iconData}=require('./main/browser/favicon.cjs');
 const {clampBounds}=require('./main/browser/viewport.cjs');
-let toolbar;let terminalCount=()=>0,layout;
+let cancelScheduled=()=>{};let toolbar;let terminalCount=()=>0,layout;
 let libraryRequest,automation,win,downloads,permissions,printing,sessionStore,store,workflowStore,scriptStore,extensionStore,gateway,active=0,next=1,revision=0,closing=false;const tabs=new Map(),closedTabs=[],privatePurges=new Set();let bounds={x:0,y:0,width:0,height:0};
 function dialogWindow(){const focused=BrowserWindow.getFocusedWindow();return focused&&layout&&[...layout.windows.values()].includes(focused)?focused:win;}
 const eligible=t=>!!t&&!closing&&!t.retiring&&!t.contents.isDestroyed()&&t.isInteractive()&&!executor.jobs.has(t.id)&&!executor.recoveries.has(t.id);
@@ -292,7 +292,7 @@ for(const action of ['pause','step','resume'])cmd('workflow '+action,0,0,t=>{
  return {requested:action};
 },{capabilities:['page.interact'],observation:true});
 cmd('automation stop',0,0,()=>{
- automation?.stopAll();
+ cancelScheduled();automation?.stopAll();
  for(const t of tabs.values()){
   t.workflowChallenge=null;
   if(executor.jobs.get(t.id)?.name==='workflow run')executor.abort(t);
@@ -399,7 +399,14 @@ if(ownsProfile)app.on('second-instance',(_event,_argv,_cwd,data)=>{if(win&&!win.
 }});
 if(ownsProfile)app.whenReady().then(()=>{store=createStore(app.getPath('userData'));sessionStore=createSessionStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));scriptStore=createScriptStore(app.getPath('userData'));extensionStore=createExtensionStore(app.getPath('userData'));const runs=require('./main/local/runs.cjs').create(app.getPath('userData'));gateway=createGateway({dialog,owner:()=>win,authorizeBatch:authorization.authorizeBatch,runs,
  processRows:(file,rows,signal)=>local.workflowStep(file,rows,signal),
- reviewResume:async(next,pending,signal)=>(await dialog.showMessageBox(win,{signal,type:'warning',title:'Resume reviewed rows',message:'Skip '+next+' completed rows?',detail:pending?'Row '+(next+1)+' may have been submitted. Confirm only after checking its receipt. It will also be skipped. Cancel if uncertain.':'Check the same records and destination before continuing.',buttons:['Cancel',pending?'Receipt verified · skip row':'Resume'],defaultId:0,cancelId:0})).response===1,
+ reviewResume:async(next,pending,signal)=>{
+  const result=await dialog.showMessageBox(win,{signal,type:'warning',title:'Resume reviewed rows',
+   message:'Skip '+next+' completed rows?',
+   detail:pending?'Row '+(next+1)+' may have been submitted. Check the destination first. Skip if confirmed, retry only if you verified it was never accepted. Cancel if uncertain.':'Check the same records and destination before continuing.',
+   buttons:pending?['Cancel','Receipt verified · skip row','Verified absent · retry row']:['Cancel','Resume'],defaultId:0,cancelId:0});
+  if(pending&&result.response===2)return 'retry';
+  return result.response===1;
+ },
  executor,extensionStore,confirmExtension:async({origin,id,version,digest,operation,signal})=>(await dialog.showMessageBox(dialogWindow(),{signal,type:'warning',title:'Review extension step',message:'Allow one page read on '+origin+'?',detail:[id+' v'+version,JSON.stringify(operation),digest,'Only a count or completion flag is returned.'].join('\n'),buttons:['Deny','Allow once'],defaultId:0,cancelId:0})).response===1,store:workflowStore,isActive:id=>!closing&&id===active&&tabs.has(id),state});Menu.setApplicationMenu(null);win=new BrowserWindow({title:'Bowl',width:1200,height:850,icon:path.join(__dirname,'assets','zero-icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}});
 secureSession(win.webContents.session); // Trusted chrome and floating tools do not need website permissions or native downloads.
 installEditing(win.webContents,Menu,()=>win);
@@ -444,7 +451,7 @@ toolbar=require('./main/browser/toolbar.cjs').toolbar({win,ipcMain,WebContentsVi
 }});
 registerAutomation({ipcMain,win,server:automation,isClosing:()=>closing});
 const local=registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,html:path.join(__dirname,'renderer-dist','index.html'),profileDir:app.getPath('userData'),isClosing:()=>closing});
-terminalCount=local.terminalCount;const manage=management.manage({tabs,current,window:win,dialog,executor,local,runs,profiles,state,isClosing:()=>closing});
+cancelScheduled=local.cancelSchedule;terminalCount=local.terminalCount;const manage=management.manage({tabs,current,window:win,dialog,executor,local,runs,profiles,state,isClosing:()=>closing});
 externalScript=(script,opts)=>opts?.command?manage(opts):local.external(script,opts);
 libraryRequest=registerWorkflowLibrary({isStudio:e=>!closing&&layout.groupToolVisible(layout.role(e),'extensions'),ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>!isTrustedSender(win.webContents,e),dialog,executor,current,store:workflowStore,recording:recorder.preview,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace'&&layout.visible('workspace')||layout.groupToolVisible(layout.role(e),'workflows'))});
 registerScriptLibrary({gateway,ipcMain,win,getDialogWindow:dialogWindow,requireExpected:e=>!isTrustedSender(win.webContents,e),dialog,executor,current,store:scriptStore,isTrusted:e=>!closing&&(isTrustedSender(win.webContents,e)||layout.role(e)==='workspace'&&layout.visible('workspace')||layout.groupToolVisible(layout.role(e),'scripts'))});

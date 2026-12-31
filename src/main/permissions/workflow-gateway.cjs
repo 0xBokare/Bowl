@@ -40,6 +40,7 @@ function createGateway({dialog,owner,authorizeBatch,runs,processRows,reviewResum
    if(request.action==='batchFields')return {fields:[...unique.values()].flatMap(row=>{
     if(!row)return [];
     const actions=control(row);
+    if(require('./batch.cjs').waitingSelect(row))actions.push('select');
     if(row.tag==='input'&&row.inputType==='radio'&&control({...row,inputType:'checkbox'}).includes('check'))actions.push('radio');
     return actions.filter(action=>['radio','check','fill','select'].includes(action)).map(action=>({name:row.name,action}));
    })};
@@ -122,6 +123,13 @@ function createGateway({dialog,owner,authorizeBatch,runs,processRows,reviewResum
       scope:{origin,documentId},signal,check,dialog,owner:owner(),label:'Reviewed workflow row '+op.args[1]});
     }
     if(batchWrite&&op.cap==='page.interact'){
+     if(op.name==='select')await batchWrite.reviewReplacement(op,async(name,value)=>{
+      const answer=await dialog.showMessageBox(owner(),{type:'warning',signal,title:'Review replacement dropdown',
+       message:'The website replaced this control. Select the listed option once?',
+       detail:p.workflow.origin+' · Tab '+tab.id+'\n'+JSON.stringify(name)+' → '+JSON.stringify(value),
+       buttons:['Cancel','Select once'],defaultId:0,cancelId:0});
+      return answer.response===1;
+     });
      const valid=batchWrite(op);
      tab.fieldCall={signal,verb:op.name,id:op.args[0],document:tab.refs.document,origin:p.workflow.origin,valid};
     }

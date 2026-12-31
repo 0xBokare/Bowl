@@ -10,6 +10,9 @@ function permitted(row,verb,radio=false){
  if(radio)return verb==='check'&&row.tag==='input'&&row.inputType==='radio'&&!row.readOnly;
  return verb==='click'?row.tag==='button'&&row.type==='button':['fill','select','check','uncheck'].includes(verb)&&control(row).includes(verb);
 }
+function waitingSelect(row){
+ return row?.tag==='select'&&!row.enabled&&permitted({...row,enabled:true,supportedActions:['select']},'select');
+}
 async function review(tab,step,items,start,signal,authorize,lookup=resolve){
  const actions=steps=>steps.filter(s=>['fill','click','select','check','uncheck'].includes(s.action));
  const writes=actions(step.steps);
@@ -32,7 +35,7 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
    fields.set(name,found);
   }
   const row=fields.get(name);
-  if(!row||!permitted(row,s.action,s.radio)||name!==row.name)deny();
+  if(!row||name!==row.name||!(permitted(row,s.action,s.radio)||step.dependentOptions&&s.action==='select'&&waitingSelect(row)))deny();
   let value;
   if(s.action==='fill'||s.action==='select'){
    if(!item||!Object.hasOwn(item,s.value.field))deny();
@@ -51,7 +54,7 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
  }
  const check=await authorize(tab,expected,signal,step.receiptKey?writes.length:0);
  let attached=false;
- return op=>{
+ const consume=op=>{
   if(step.attachmentId&&op.name==='batch attach'){
    if(attached||expected[0]?.verb!=='click'||op.args[0]!==step.attachmentId||!check())deny();
    attached=true;
@@ -67,5 +70,15 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
     row.name!==next.name||row.backendNodeId!==next.node||row.frameId!==next.frameId||row.frameDocument!==next.frame)deny();
   return check;
  };
+ consume.reviewReplacement=async(op,confirm)=>{
+  const next=expected[0],row=tab.refs.resolve(op.args[0]);
+  if(!step.dependentOptions||op.name!=='select'||next?.node===row.backendNodeId)return;
+  if(!check()||next?.verb!=='select'||row.name!==next.name||op.args[1]!==next.value||
+    row.frameDocument!==next.frame||row.frameId!==next.frameId||!permitted(row,'select'))deny();
+  if(!await confirm(row.name,next.value)||!check())deny();
+  guard(signal);
+  next.node=row.backendNodeId;
+ };
+ return consume;
 }
-module.exports={review};
+module.exports={review,waitingSelect};

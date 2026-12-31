@@ -10,13 +10,25 @@ const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictOb
  z.strictObject({action:z.literal('trust'),id,value:z.boolean()}),z.strictObject({action:z.literal('dirty'),id,value:z.boolean()}),
  z.strictObject({action:z.literal('list'),id,path:rel,query:z.string().max(200).optional()}),z.strictObject({action:z.literal('search'),id,token:id,query:z.string().trim().min(1).max(200),includeDependencies:z.boolean(),content:z.boolean().optional()}),z.strictObject({action:z.literal('search-cancel'),id,token:id}),z.strictObject({action:z.literal('watch'),id,paths:z.array(rel).max(64)}),z.strictObject({action:z.literal('read'),id,path:rel}),z.strictObject({action:z.literal('create'),id,path:rel,kind:z.enum(['file','directory'])}),
  z.strictObject({action:z.literal('save'),id,path:rel,text,revision}),z.strictObject({action:z.literal('save-as'),id,path:rel,text}),z.strictObject({action:z.literal('move'),id,path:rel,to:rel}),z.strictObject({action:z.literal('delete'),id,path:rel}),
- z.strictObject({action:z.literal('reveal'),id,path:rel,kind:z.enum(['file','directory'])}),z.strictObject({action:z.literal('run'),id,path:rel,lines:z.array(z.int().min(1).max(1048576)).max(64).optional(),data:z.union([rel.min(1),z.array(rel.min(1)).min(1).max(16)]).optional(),cwd:rel.optional(),interpreter:rel.optional(),active:z.boolean().optional(),timeout:z.number().int().min(100).max(10800000).optional(),args:z.array(z.string().max(1024).regex(/^[^\p{C}]*$/u)).max(32).optional(),profile:z.enum(['python','node'])})]).refine(a=>a.action!=='run'||!a.active||(a.timeout??0)<=7800000);
+ z.strictObject({action:z.literal('reveal'),id,path:rel,kind:z.enum(['file','directory'])}),z.strictObject({action:z.literal('scheduled')}),z.strictObject({action:z.literal('unschedule'),job:id}),
+ z.strictObject({action:z.literal('run'),at:z.int().positive().optional(),id,path:rel,lines:z.array(z.int().min(1).max(1048576)).max(64).optional(),data:z.union([rel.min(1),z.array(rel.min(1)).min(1).max(16)]).optional(),cwd:rel.optional(),interpreter:rel.optional(),active:z.boolean().optional(),timeout:z.number().int().min(100).max(10800000).optional(),args:z.array(z.string().max(1024).regex(/^[^\p{C}]*$/u)).max(32).optional(),profile:z.enum(['python','node'])})]).refine(a=>a.action!=='run'||!a.active||(a.timeout??0)<=7800000);
 function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,html,profileDir,isClosing}){
  let busy=false,homeConsent=false;
  const windowForTerminal=()=>{const m=layout.snapshot().terminal;return m==='docked'?win:['floating','overlay'].includes(m)?layout.windows.get('terminal'):null;};
  const send=(w,channel)=>{if(w&&!w.isDestroyed()&&w.isVisible()&&!w.webContents.isDestroyed())try{w.webContents.send(channel);}catch{}};
  const terminal=require('./script-runner.cjs').createRunner(()=>send(windowForTerminal(),'zero:local-terminal-changed'));
- const project=createProject({profileDir,changed:()=>{send(win,'zero:project-changed');send(windowForTerminal(),'zero:local-terminal-changed');},invalidated:()=>{void terminal.closeAll().catch(()=>console.error('Terminal cleanup after project root replacement was not confirmed'));}});
+ const schedule=require('./schedule.cjs').createSchedule({
+  snapshot(a){
+   project.requireTrust(a.id);
+   const tab=current();
+   if(tab.private||tab.retiring||project.state().dirty||isClosing())throw Error('Check the project and tab');
+   return JSON.stringify([a.active?[tab.id,tab.refs.document,tab.contents.getURL()]:null,
+    project.read(a.id,a.path).revision,inspectInterpreter(a.interpreter||profiles()[a.profile]).identity,
+    project.absoluteDir(a.id,a.cwd||''),[].concat(a.data||[]).map(file=>project.attachment(a.id,file).revision)]);
+  },
+  launch:(a,signal)=>exclusive(()=>run(a,null,{signal,args:a.args||[],timeout:a.timeout,data:a.data}))
+ });
+ const project=createProject({profileDir,changed:()=>{send(win,'zero:project-changed');send(windowForTerminal(),'zero:local-terminal-changed');},invalidated:()=>{schedule.reset();void terminal.closeAll().catch(()=>console.error('Terminal cleanup after project root replacement was not confirmed'));}});
  function validLocal(e){try{return e.senderFrame===e.sender.mainFrame&&path.resolve(fileURLToPath(e.senderFrame.url))===path.resolve(html);}catch{return false;}}
  function checkTerminal(e,focus=false){const owner=windowForTerminal();if(isClosing()||!owner||owner.isDestroyed()||!owner.isVisible()||owner.isMinimized()||!isTrustedSender(owner.webContents,e)||!validLocal(e))throw Error('Visible local terminal owner required');if(focus&&!hasClipboardFocus(owner,e.sender))throw Error('Focused local terminal required');return owner;}
  let savedData;
@@ -91,9 +103,9 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
      inspectInterpreter(exe.path).identity!==exe.identity)throw Error('Script, project or target changed');
   if(a.active&&new URL(tab.contents.getURL()).origin!==target)throw Error('Target changed');
   let ticket=a.active?automation.issue(opts.timeout??300000):null;
-  const nextStage=async()=>{
+  const nextStage=async expectedPath=>{
    if(!ticket||current()!==tab||opts.signal?.aborted||isClosing())throw Error('Launch ended');
-   const next=await automation.nextStage(ticket,scope=>confirm('Bowl next document',scope.batch?'Start a new reviewed session after the completed batch?':'Pair this script with a new document?',JSON.stringify(script)+'\nTab '+scope.tabId+' · '+scope.origin+' · '+scope.documentId+'\nReview the next client separately.','Continue'));
+   const next=await automation.nextStage(ticket,scope=>confirm('Bowl next document',scope.batch?'Start a new reviewed session after the completed batch?':'Pair this script with a new document?',JSON.stringify(script)+'\nTab '+scope.tabId+' · '+scope.origin+' · '+scope.documentId+(expectedPath?'\nOnly on path '+expectedPath:'')+'\nReview the next client separately.','Continue'),expectedPath);
    ticket=next;
    return next;
   };
@@ -102,6 +114,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   try{terminal.start(exe.path,script,cwd,ticket,{...opts,nextStage,send,args:[...data.flatMap(p=>['--data',p]),...(opts.args||[])]});}
   catch(error){if(ticket)automation.finishLaunch?.(ticket);finish?.('failed');throw error;}
   if(!opts.payload)showTerminal();
+  return true;
  }
  function external(script,opts={}){
   return exclusive(async()=>{
@@ -135,7 +148,11 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
      project.state().root?.id!==root.id||!project.state().root.trusted)throw Error('Processing interrupted');
   try{return rowProcess.decode(completed.stdout);}catch{throw Error('Invalid structured result');}
  }
- ipcMain.handle('zero:project',async(e,input)=>{const a=projectAction.parse(input);if(a.action==='data-draft')return dataDraft(e,a);if(a.action==='runs'){checkMain(e);if(current().private)throw Error('Unavailable in private tabs');return runs.list();}if(a.action==='export-data')return exclusive(async()=>{
+ ipcMain.handle('zero:project',async(e,input)=>{const a=projectAction.parse(input);if(a.action==='scheduled'||a.action==='unschedule'){
+  checkMain(e,a.action==='unschedule',true);
+  if(current().private)throw Error('Unavailable on private tabs');
+  return a.action==='scheduled'?schedule.list():schedule.cancel(a.job);
+ }if(a.action==='data-draft')return dataDraft(e,a);if(a.action==='runs'){checkMain(e);if(current().private)throw Error('Unavailable in private tabs');return runs.list();}if(a.action==='export-data')return exclusive(async()=>{
   checkData(e);const tab=current(),doc=tab.refs.document;
   const verify=()=>{checkData(e);if(tab.private||current()!==tab||tab.refs.document!==doc||Buffer.byteLength(a.data)>4194304)throw Error('Export unavailable');};
   verify();
@@ -151,8 +168,8 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   checkData(e);const tab=current(),doc=tab.refs.document;
   const check=()=>{checkData(e);if(current()!==tab||tab.private||tab.refs.document!==doc)throw Error('Select Workflows on a regular tab');};
   check();const data=await require('./workbook.cjs').decode(a.bytes);check();return data;
- }if(a.action==='process')return processRows(e,a);const general=['state','trust','dirty','profiles'].includes(a.action);checkMain(e,!['state','list','read','dirty','search','search-cancel','profiles','watch'].includes(a.action),!general);if(a.action==='state')return project.state();if(a.action==='profiles'){return {available:process.platform==='linux',profiles:Object.keys(profiles()).filter(p=>['python','node'].includes(p))};}if(a.action==='dirty'){project.setDirty(a.id,a.value);return true;}if(busy)throw Error('Local workspace change pending');if(a.action==='open'||a.action==='recent'||a.action==='close')return exclusive(async()=>{if(a.action==='close'&&project.state().root?.id!==a.id)throw Error('Project changed');if(!await allowDiscard())return project.state();await afterDialog(e,win,true);let selected;if(a.action==='open'){const result=await dialog.showOpenDialog(win,{title:'Open or create a project folder',properties:['openDirectory','createDirectory']});if(result.canceled||result.filePaths.length!==1)return project.state();selected=result.filePaths[0];}else if(a.action==='recent'){selected=project.state().recents[a.index];if(!selected)throw Error('Recent project unavailable');}await afterDialog(e,win,true);await terminal.closeAll();terminal.clear();await afterDialog(e,win,true);if(a.action==='close'){project.close();return project.state();}return project.open(selected);});
- if(a.action==='trust')return exclusive(async()=>{const r=project.assertRoot(a.id);if(a.value){if(!await confirm('Trust local project?','Allow local execution in this project?','Folder: '+r.path+'\nScripts can access the filesystem and network with your OS permissions. Workspace trust is consent, not sandboxing.','Trust project'))return project.state();await afterDialog(e,win);project.assertRoot(a.id);return project.trust(a.id,true);}project.trust(a.id,false);await terminal.closeAll();terminal.clear();return project.state();});
+ }if(a.action==='process')return processRows(e,a);const general=['state','trust','dirty','profiles'].includes(a.action);checkMain(e,!['state','list','read','dirty','search','search-cancel','profiles','watch'].includes(a.action),!general);if(a.action==='state')return project.state();if(a.action==='profiles'){return {available:process.platform==='linux',profiles:Object.keys(profiles()).filter(p=>['python','node'].includes(p))};}if(a.action==='dirty'){project.setDirty(a.id,a.value);return true;}if(busy)throw Error('Local workspace change pending');if(a.action==='open'||a.action==='recent'||a.action==='close')return exclusive(async()=>{if(a.action==='close'&&project.state().root?.id!==a.id)throw Error('Project changed');if(!await allowDiscard())return project.state();await afterDialog(e,win,true);let selected;if(a.action==='open'){const result=await dialog.showOpenDialog(win,{title:'Open or create a project folder',properties:['openDirectory','createDirectory']});if(result.canceled||result.filePaths.length!==1)return project.state();selected=result.filePaths[0];}else if(a.action==='recent'){selected=project.state().recents[a.index];if(!selected)throw Error('Recent project unavailable');}await afterDialog(e,win,true);schedule.reset();await terminal.closeAll();terminal.clear();await afterDialog(e,win,true);if(a.action==='close'){project.close();return project.state();}return project.open(selected);});
+ if(a.action==='trust')return exclusive(async()=>{const r=project.assertRoot(a.id);if(a.value){if(!await confirm('Trust local project?','Allow local execution in this project?','Folder: '+r.path+'\nScripts can access the filesystem and network with your OS permissions. Workspace trust is consent, not sandboxing.','Trust project'))return project.state();await afterDialog(e,win);project.assertRoot(a.id);return project.trust(a.id,true);}schedule.reset();project.trust(a.id,false);await terminal.closeAll();terminal.clear();return project.state();});
  if(a.action==='setup')return exclusive(async()=>{
   const {plan}=require('./setup.cjs');
   const tab=current(),doc=tab.refs.document;
@@ -184,8 +201,8 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   if(a.details)return paths.map(file=>({file,size:project.attachment(a.id,file).size}));
   return paths.length===1?paths[0]:paths;
  });
- switch(a.action){case 'list':return project.list(a.id,a.path,a.query);case 'search':return project.search(a.id,a.token,a.query,a.includeDependencies,a.content);case 'search-cancel':return project.cancelSearch(a.id,a.token);case 'watch':return project.watch(a.id,a.paths);case 'read':return project.read(a.id,a.path);case 'create':return project.create(a.id,a.path,a.kind);case 'save':return project.save(a.id,a.path,a.text,a.revision);case 'save-as':return project.saveAs(a.id,a.path,a.text);case 'move':return project.move(a.id,a.path,a.to);case 'delete':return exclusive(async()=>{const expected=project.inspect(a.id,a.path);if(!await confirm('Delete project item?','Permanently delete '+a.path+'?','Only empty directories can be deleted. This operation cannot be undone here.','Delete'))return false;await afterDialog(e,win,true);return project.remove(a.id,a.path,expected);});case 'reveal':{const absolute=a.kind==='directory'?project.absoluteDir(a.id,a.path):project.absoluteFile(a.id,a.path);shell.showItemInFolder(absolute);return true;}case 'run':return exclusive(()=>run(a,e,{lines:a.lines,args:a.args||[],timeout:a.timeout,data:a.data}));}
+ switch(a.action){case 'list':return project.list(a.id,a.path,a.query);case 'search':return project.search(a.id,a.token,a.query,a.includeDependencies,a.content);case 'search-cancel':return project.cancelSearch(a.id,a.token);case 'watch':return project.watch(a.id,a.paths);case 'read':return project.read(a.id,a.path);case 'create':return project.create(a.id,a.path,a.kind);case 'save':return project.save(a.id,a.path,a.text,a.revision);case 'save-as':return project.saveAs(a.id,a.path,a.text);case 'move':return project.move(a.id,a.path,a.to);case 'delete':return exclusive(async()=>{const expected=project.inspect(a.id,a.path);if(!await confirm('Delete project item?','Permanently delete '+a.path+'?','Only empty directories can be deleted. This operation cannot be undone here.','Delete'))return false;await afterDialog(e,win,true);return project.remove(a.id,a.path,expected);});case 'reveal':{const absolute=a.kind==='directory'?project.absoluteDir(a.id,a.path):project.absoluteFile(a.id,a.path);shell.showItemInFolder(absolute);return true;}case 'run':if(a.at)return schedule.add(a);return exclusive(()=>run(a,e,{lines:a.lines,args:a.args||[],timeout:a.timeout,data:a.data}));}
  });
- return {external,stop:terminal.closeAll,workflowStep:(file,rows,signal)=>processRows(null,rowProcess.request.parse({action:'process',path:file,rows}),signal),terminalCount:terminal.count,shutdown:async()=>{await terminal.closeAll();project.close();},hasDirty:()=>project.state().dirty,allowDiscard};
+ return {external,cancelSchedule:schedule.reset,stop:()=>{schedule.reset();return terminal.closeAll();},workflowStep:(file,rows,signal)=>processRows(null,rowProcess.request.parse({action:'process',path:file,rows}),signal),terminalCount:terminal.count,shutdown:async()=>{schedule.reset();await terminal.closeAll();project.close();},hasDirty:()=>project.state().dirty,allowDiscard};
 }
 module.exports={registerLocal,terminalAction,projectAction};

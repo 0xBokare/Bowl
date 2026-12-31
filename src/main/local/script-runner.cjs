@@ -115,10 +115,11 @@ function createRunner(changed){
    pipe.on('error',()=>{});
    proc.once('exit',()=>pipe.destroy());
    pipe.on('data',async chunk=>{
-    if(waiting||chunk.toString()!=='next\n'||remaining--<=0||child!==proc||status!=='Running'){pipe.destroy();return;}
+    const request=/^next(?: (\/(?!\/)[A-Za-z0-9_./~-]{0,159}))?\n$/.exec(chunk.toString());
+    if(waiting||!request||request[0]!==chunk.toString()||remaining--<=0||child!==proc||status!=='Running'){pipe.destroy();return;}
     waiting=true;
     try{
-     const next=await opts.nextStage();
+     const next=await opts.nextStage(request[1]);
      if(child!==proc||status!=='Running')throw Error();
      pipe.write(JSON.stringify(next)+'\n');
     }catch{pipe.end('{}\n');}

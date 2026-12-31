@@ -9,8 +9,9 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
   await focus();assert((await call('command','open '+url)).ok);
   return until(()=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL()===url&&v.webContents.getTitle()===(name.startsWith('enrol.')?'Practice enrolment':'Practice registration'))?.webContents,'batch target');
  };
- let reviews=0;
+ let reviews=0,replacements=0;
  dialog.showMessageBox=async(_,q)=>{
+  if(q.title==='Review replacement dropdown'&&q.detail.includes(origin)&&q.detail.includes('Subject')){replacements++;return {response:1};}
   if(q.title==='Review receipt batch'&&q.detail.includes(origin)){reviews++;return {response:1};}
   if(['Review mapped uploads','Run saved script?','Bowl reviewed records','Bowl document operation','Bowl automation navigation','Bowl next document'].includes(q.title)&&
      (q.detail.includes(origin)||q.message.includes(origin)))return {response:1};
@@ -44,6 +45,14 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
   const workflow={...require('../examples/registration/enrol.json'),origin,name:'Mixed form '+ext};
   if(ext==='py')workflow.steps=workflow.steps.map(loop=>({...loop,attachmentId:'document'}));
   if(ext==='mjs'){
+   await guest.executeJavaScript(`(()=>{
+    document.querySelector('select').disabled=true;
+    document.querySelector('[name=student]').addEventListener('input',()=>{
+     const old=document.querySelector('select'),next=old.cloneNode(true);
+     next.disabled=true;old.replaceWith(next);
+     setTimeout(()=>{next.disabled=false;},250);
+    });
+   })()`);
    workflow.steps=structuredClone(workflow.steps);
    workflow.steps[0].attachmentId='document';workflow.steps[0].mapDocuments=true;
    workflow.steps[0].receiptElement="results";workflow.steps[0].dependentOptions=true;
@@ -55,6 +64,7 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
   reviews=0;
   await launch(file,['-d','enrol-data.json','--',saved.id,'--skip-invalid'],2);
   assert.equal(reviews,2);
+  if(ext==='mjs')assert.equal(replacements,3);
   assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("section p"),e=>[e.textContent,e.dataset.record])'),[
    ['Accepted S1','Science/true/Morning'],['Accepted S3','Arts/false/Afternoon'],['Accepted S4','Science/true/Morning']]);
   assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("section p"),e=>e.dataset.document)'),ext==='py'?Array(3).fill('hundred.csv'):['S1.txt','S3.txt','S4.txt']);
@@ -92,7 +102,7 @@ with Browser.current(capabilities=["metadata","discover","extract","interact","n
     assert p.save_evidence("full")["saved"]
     assert p.save_evidence("element", ref=p.locator("Roster number").one().ref)["saved"]
     p.navigate("${origin}/registration/stage-two")
-with Browser.next_stage(capabilities=["metadata","discover","interact","navigate"]) as b:
+with Browser.next_stage(expected_path="/registration/stage-two",capabilities=["metadata","discover","interact","navigate"]) as b:
     p=b.authorized_tab()
     assert p.title()=="Practice registration"
     assert p.attach("practice")["count"]==1
@@ -117,7 +127,7 @@ try {
  assert.equal((await p.saveEvidence('element',row.ref)).saved,true);
  await p.navigate('${origin}/registration/stage-two');
 } finally {await b.disconnect();}
-const next=await Browser.nextStage(['metadata','discover','interact','navigate']);
+const next=await Browser.nextStage(['metadata','discover','interact','navigate'],"/registration/stage-two");
 try {
  const page=next.authorizedTab();
  assert.equal(await page.title(),'Practice registration');
