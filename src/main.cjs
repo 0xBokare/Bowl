@@ -399,11 +399,12 @@ if(ownsProfile)app.on('second-instance',(_event,_argv,_cwd,data)=>{if(win&&!win.
 }});
 if(ownsProfile)app.whenReady().then(()=>{store=createStore(app.getPath('userData'));sessionStore=createSessionStore(app.getPath('userData'));workflowStore=createWorkflowStore(app.getPath('userData'));scriptStore=createScriptStore(app.getPath('userData'));extensionStore=createExtensionStore(app.getPath('userData'));const runs=require('./main/local/runs.cjs').create(app.getPath('userData'));gateway=createGateway({dialog,owner:()=>win,authorizeBatch:authorization.authorizeBatch,runs,
  processRows:(file,rows,signal)=>local.workflowStep(file,rows,signal),
- reviewResume:async(next,pending,signal)=>{
+ reviewResume:async(next,pending,signal,changed,evidence)=>{
   const result=await dialog.showMessageBox(win,{signal,type:'warning',title:'Resume reviewed rows',
    message:'Skip '+next+' completed rows?',
-   detail:pending?'Row '+(next+1)+' may have been submitted. Check the destination first. Skip if confirmed, retry only if you verified it was never accepted. Cancel if uncertain.':'Check the same records and destination before continuing.',
-   buttons:pending?['Cancel','Receipt verified · skip row','Verified absent · retry row']:['Cancel','Resume'],defaultId:0,cancelId:0});
+   detail:changed?'Pending row '+(next+1)+' differs from the saved submission or predates value verification. Restore the original row to confirm it. Retry only after checking it was never accepted.':pending?(evidence?evidence+'\n':'')+'Row '+(next+1)+' may have been submitted. Check the destination first. Skip if confirmed, retry only if you verified it was never accepted. Cancel if uncertain.':'Check the same records and destination before continuing.',
+   buttons:changed?['Cancel','Verified absent · retry row']:pending?['Cancel','Receipt verified · skip row','Verified absent · retry row']:['Cancel','Resume'],defaultId:0,cancelId:0});
+  if(changed)return result.response===1?'retry':false;
   if(pending&&result.response===2)return 'retry';
   return result.response===1;
  },

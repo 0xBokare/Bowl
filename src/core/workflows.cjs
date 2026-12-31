@@ -258,6 +258,10 @@ async function execute(p,tab,signal,host){
          if(receipt&&s.action==='click'&&!bulk&&await condition(receipt))
           throw new CommandError('ASSERTION_FAILED','Confirmation already visible before submission. Check the last receipt.');
          if(bulk&&receipt&&s.action==='click'&&p.workflow.steps[0].attachmentId){
+          scoped();state.operations++;
+          if(await require('./locators.cjs').test(tab,receipt,signal,document))
+           throw new CommandError('ASSERTION_FAILED','Receipt already present before file transfer.');
+          scoped();
           await invoke({name:'batch attach',args:[p.workflow.steps[0].attachmentId,state.batch.current,vars.get(p.workflow.steps[0].as)[bulk]],cap:'page.interact'});
          }
          if(bulk&&s.action==='select'&&p.workflow.steps[0].dependentOptions){

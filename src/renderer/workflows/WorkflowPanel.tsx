@@ -172,6 +172,21 @@ export function WorkflowPanel({
       if (scope.current(token)) setBusy(false);
     }
   }
+  async function transfer(text?:string){
+    const before=latestDraft.current,token=scope.begin();
+    setBusy(true);
+    try{
+      const value=await scope.run(token,()=>window.zero.project({action:"workflow-draft",tabId:context.tabId,documentId:context.documentId,text}));
+      if(!scope.current(token))return;
+      if(text!==undefined){setNotice(text?"Draft available in other placements on this document.":"Shared draft cleared.");return;}
+      if(typeof value!=="string"){setNotice("No shared draft for this document.");return;}
+      if(before!==latestDraft.current){setNotice("Draft changed. Try restoring again.");return;}
+      if(before===value){setNotice("Already showing this draft.");return;}
+      remember();setSelected(null);change(value);mode(false);
+      setNotice("Restored as an unsaved copy. Check the draft and prepare a new review.");
+    }catch{if(scope.current(token))setNotice("Keep this document and Workflows active. Draft limit 131,072 characters.");}
+    finally{if(scope.current(token))setBusy(false);}
+  }
   async function reload() {
     await operation(
       async (call) =>
@@ -477,6 +492,12 @@ export function WorkflowPanel({
         </section>
       )}
       <p role="status">{notice}</p>
+      <details><summary>Move draft between windows</summary>
+       <p>Keep one draft in memory for this document. Share before moving, then restore in the other window. Runtime inputs and approvals stay behind.</p>
+       <button type="button" disabled={busy||!draft} onClick={()=>void transfer(draft)}>Share draft</button>
+       <button type="button" disabled={busy} onClick={()=>void transfer()}>Restore shared draft</button>
+       <button type="button" disabled={busy} onClick={()=>void transfer("")}>Clear shared draft</button>
+      </details>
       {recovery && (
         <button
           disabled={busy}
@@ -991,6 +1012,11 @@ function RunHistory(){
   try{say(await window.zero.project({action:"export-data",format,data})?"History saved":"Export cancelled");}
   catch{say("Choose a new destination and keep Workflows active.");}
  }
+ async function split(id:string){
+  try{const folder=await window.zero.project({action:"split-report",id});
+   say(folder?"Saved separate CSV reports in "+String(folder):"Export cancelled");
+  }catch{say("Choose a writable folder and keep the same document active.");}
+ }
  async function report(run:HistoryItem,format:"json"|"csv"){
   const b=run.batch;
   if(!b)return;
@@ -1006,6 +1032,7 @@ function RunHistory(){
   <ol style={{maxHeight:180,overflow:"auto"}}>{items.map(r=><li key={r.id}>
     {new Date(r.started).toLocaleString()} · {r.kind} · {r.state} · {r.ms} ms
     {r.batch&&<div>{r.batch.confirmed} of {r.batch.total} reviewed or confirmed{r.batch.pending?" · reconcile row "+(r.batch.confirmed+1):""}
+      {r.state!=="running"&&<button type="button" onClick={()=>void split(r.id)}>Split outcome reports</button>}
       {r.state!=="running"&&(["csv","json"] as const).map(f=><button key={f} type="button" onClick={()=>void report(r,f)}>Export {f.toUpperCase()}</button>)}
     </div>}
   </li>)}</ol></details>;

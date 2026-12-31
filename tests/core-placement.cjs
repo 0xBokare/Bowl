@@ -38,6 +38,20 @@ async function measure(){
   await until(()=>ui('!document.querySelector(".dataset-grid")'));
   if(n%20===19)console.log('CORE_PROGRESS',n+1);
  }
+ await call('layout',{action:'tool',tool:'workflows'});
+ await mode('docked');
+ const draft={action:'workflow-draft',tabId:tab.id,documentId:tab.document};
+ await until(()=>ui('!!document.querySelector("[aria-label=\\"Workflow templates\\"]")'));
+ assert.equal(await call('project',{...draft,text:'synthetic unsaved draft'}),true);
+ await mode('overlay');
+ await until(()=>overlay()?.getVisible()&&overlay().webContents.executeJavaScript('!!document.querySelector("[aria-label=\\"Workflow templates\\"]")'));
+ const transfer=q=>overlay().webContents.executeJavaScript('window.zero.project('+JSON.stringify(q)+')');
+ assert.equal(await transfer(draft),'synthetic unsaved draft');
+ await assert.rejects(transfer({...draft,documentId:'other-document'}));
+ await transfer({...draft,text:''});
+ await mode('docked');
+ assert.equal(await call('project',draft),null);
+ console.log('WORKFLOW_TRANSFER_PASS');
  const elapsedMs=Math.round(performance.now()-start);
  await wait(3000);
  assert.equal((await call('getState')).tabs.length,base.tabs.length);

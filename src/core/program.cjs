@@ -110,7 +110,7 @@ function compile(input){
     if(s.attachmentId){
      if((click+2)*s.count>600)invalid();
      review.push('Choose files for #'+s.attachmentId+' before each submission. Sharing may upload immediately.');
-     operations+=s.count;
+     operations+=2*s.count; // Check for a pre-existing receipt before sharing the file.
     }
     operations+=s.count;
     review.push('Receipt required per record: '+JSON.stringify(receiptText(pattern,s.receiptKey))+'. Review every page of exact writes before execution.');

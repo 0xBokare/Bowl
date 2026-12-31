@@ -439,3 +439,31 @@ export function transform(tables:Row[][],plan:Recipe){
   if(rows.length)records(JSON.stringify(rows),true,",",true);
   return {rows,rejected,groups:[...groups],columns};
 }
+
+// Parse independent windows. Keep only the byte offset and schema between
+// windows, never a second copy of the complete input. Multiline values are
+// already prohibited by validateTable.
+export async function readWindow(file:Blob,name:string,delimiter:","|"\t"|";",cursor={byte:0,count:0,header:"",keys:""}){
+ const kind=name.toLowerCase().split(".").pop();
+ if(!kind||!["csv","tsv","jsonl","txt"].includes(kind)||file.size>256*1024*1024)throw Error("Use CSV, TSV, JSONL or TXT up to 256 MiB");
+ const csv=kind==="csv"||kind==="tsv";
+ const chunk=new Uint8Array(await file.slice(cursor.byte,cursor.byte+1048576).arrayBuffer());
+ let lines=0,end=0;
+ for(let i=0;i<chunk.length;i++){
+  if(chunk[i]!==10&&chunk[i]!==13)continue;
+  if(chunk[i]===13){
+   if(i+1===chunk.length&&cursor.byte+chunk.length<file.size)break;
+   if(chunk[i+1]===10)i++;
+  }
+  end=i+1;
+  if(++lines>=1000+Number(csv&&!cursor.byte))break;
+ }
+ if(cursor.byte+chunk.length===file.size&&lines<1000+Number(csv&&!cursor.byte))end=chunk.length;
+ if(!end)throw Error("Record exceeds the streaming window");
+ const text=new TextDecoder("utf-8",{fatal:true,ignoreBOM:!!cursor.byte}).decode(chunk.subarray(0,end));
+ const header=cursor.header||(csv?text.split(/[\r\n]/,1)[0]:"");
+ const rows=readTextRows((cursor.byte&&csv?header+"\n":"")+text,name,delimiter);
+ const keys=JSON.stringify(Object.keys(rows[0]).sort());
+ if(cursor.keys&&keys!==cursor.keys)throw Error("Changed columns");
+ return {rows,next:{byte:cursor.byte+end,count:cursor.count+rows.length,header,keys}};
+}

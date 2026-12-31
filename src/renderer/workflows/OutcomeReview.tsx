@@ -8,6 +8,7 @@ type State=typeof states[number];
 // This is a human reconciliation aid. Never infer a receipt from a completed
 // workflow or use an exported decision to authorize another submission.
 export function OutcomeReview({rows,save}:{rows:Row[];save:(data:string,kind:string)=>Promise<void>}){
+ const [note,say]=useState(""),[saving,working]=useState(false);
  const [review,change]=useState<{source:Row[];field:string;marks:State[]}>();
  const active=review?.source===rows?review:undefined;
  const field=active?.field??"";
@@ -34,6 +35,15 @@ export function OutcomeReview({rows,save}:{rows:Row[];save:(data:string,kind:str
     }}>{states.map(s=><option key={s}>{s}</option>)}</select>
    </label>;})}
    <p>Each JSON file contains the original prepared rows for one outcome. An empty group saves as []. Save before leaving.</p>
+   <button type="button" disabled={saving} onClick={async()=>{
+    working(true);say("");
+    try{
+     const folder=await window.zero.project({action:"split-decisions",unresolved:groups[0].items,confirmed:groups[1].items,failed:groups[2].items});
+     say(folder?"Saved all three JSON files in "+String(folder):"Export cancelled");
+    }catch{say("Choose a writable destination and keep this document active.");}
+    finally{working(false);}
+   }}>Export all three reports</button>
+   <small role="status">{note}</small>
    {groups.map(({state,items})=><button key={state} type="button" onClick={()=>void save(encodeRows(items,"json"),"json")}>Export {state} ({items.length})</button>)}
   </>}
  </details>;

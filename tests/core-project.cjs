@@ -94,6 +94,15 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
    await launch('changed.mjs',[]);
    assert.deepEqual(await guest.executeJavaScript(`[document.querySelector('[name=student]').value,window.submitClicks,document.querySelectorAll('section p').length]`),['altered',0,3]);
    console.log('CHANGED_FIELD_STOP_PASS');
+   await guest.executeJavaScript(`(()=>{
+    document.querySelector('[value=Morning]').addEventListener('change',()=>{
+     document.querySelector('select').selectedOptions[0].value='wrong-code';
+    });
+   })()`);
+   fs.writeFileSync(path.join(root,'changed-option.mjs'),fs.readFileSync(path.join(root,'changed.mjs'),'utf8').replace("student:'S5'","student:'S6'").replace("slot:'Afternoon'","slot:'Morning'"));
+   await launch('changed-option.mjs',[]);
+   assert.deepEqual(await guest.executeJavaScript(`[document.querySelector('select').value,document.querySelector('select').selectedOptions[0].label,window.submitClicks,document.querySelectorAll('section p').length]`),['wrong-code','Arts',0,3]);
+   console.log('CHANGED_OPTION_STOP_PASS');
   }
  }
  for(const ext of ['py','mjs']){

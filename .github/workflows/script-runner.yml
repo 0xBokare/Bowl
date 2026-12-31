@@ -39,6 +39,7 @@ jobs:
           node --test tests/script-runner.test.cjs tests/project-fields.test.cjs
           node --expose-gc tests/data-performance.cjs
           node tests/core-cycles.cjs
+          node --expose-gc tests/batch-endurance.cjs
           export BOWL_CORE_CAPTURE=1
           export BOWL_FIXTURE_PROJECT=$(mktemp -d /tmp/bowl-script-XXXXXXXX)
           export BOWL_TEST_PROFILE=$(mktemp -d)
@@ -80,6 +81,8 @@ jobs:
           grep -qx PETS_PROJECT_PASS /tmp/runner.log
           grep -qx "MIXED_BATCH_PASS py" /tmp/runner.log
           grep -qx "MIXED_BATCH_PASS mjs" /tmp/runner.log
+          grep -qx CHANGED_FIELD_STOP_PASS /tmp/runner.log
+          grep -qx CHANGED_OPTION_STOP_PASS /tmp/runner.log
           grep -qx 'SDK_HUNDRED_PASS py' /tmp/runner.log
           grep -qx 'SDK_HUNDRED_PASS mjs' /tmp/runner.log
           grep -qx PROJECT_DOCUMENTS_PASS /tmp/runner.log
@@ -153,4 +156,5 @@ jobs:
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
           xvfb-run -a timeout 600s ./node_modules/.bin/electron tests/core-placement.cjs | tee /tmp/placement.log
+          grep -qx WORKFLOW_TRANSFER_PASS /tmp/placement.log
           grep -q ^CORE_PLACEMENT_PASS /tmp/placement.log

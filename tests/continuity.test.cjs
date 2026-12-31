@@ -325,3 +325,62 @@ test('receipt field verification rejects silent resets and invalid controls',t=>
   assert.equal(unchanged.call({...row,checked:false},'check',null,type==='radio'),false);
  }
 });
+test('a changed pending row cannot be skipped, a new attempt replaces its digest',async t=>{
+ const d=dir(t),job=subject=>({id:'saved',workflow:require('../examples/registration/enrol.json'),inputs:{records:[{student:'A',subject}]}});
+ (await create(d).checkpoint(job('Science'))).before(0);
+ await assert.rejects(create(d).checkpoint(job('Arts'),(n,p,changed)=>{assert.ok(changed);return true;}),{code:'PENDING_CHANGED'});
+ const retry=await create(d).checkpoint(job('Arts'),()=> 'retry');
+ retry.before(0);
+ await assert.rejects(create(d).checkpoint(job('Science'),()=>true),{code:'PENDING_CHANGED'});
+ assert.equal((await create(d).checkpoint(job('Arts'),()=>true)).start,1);
+ const copy=job('Science');copy.id='copy';copy.workflow={...copy.workflow,name:'Another name'};
+ await assert.rejects(create(d).checkpoint(copy),{code:'BATCH_OVERLAP'});
+});
+test('an unchanged dropdown label cannot conceal a changed value or a duplicate',async t=>{
+ const e=require('../src/core/elements.cjs'),{verifyFields,optionValue}=require('../src/main/permissions/batch.cjs');
+ const opt={label:'Arts',value:'ART',matches:()=>false};
+ const select={isConnected:true,options:[opt]};
+ const row={tag:'select',inputType:'',connected:true,enabled:true,visible:true};
+ t.mock.method(e,'withNode',async(a,b,c,d,fn)=>fn(1));
+ t.mock.method(e,'call',async(a,b,c,d,fn)=>fn===e.inspect?row:fn===optionValue.toString()?optionValue.call(select,'Arts'):true);
+ const verify=()=>verifyFields({refs:{document:'d'}},new AbortController().signal,[{row,verb:'select',value:'Arts',option:'ART'}],()=>true);
+ await verify();opt.value='SCI';
+ await assert.rejects(verify(),{code:'FIELD_CHANGED'});
+ opt.value='ART';select.options.push({...opt});
+ await assert.rejects(verify(),{code:'FIELD_CHANGED'});
+});
+test('streamed CSV and JSONL windows preserve Unicode and reject later schema changes',async()=>{
+ const {readWindow}=require('../src/renderer/workflows/dataset.ts');
+ const file=new Blob(['id,label\r\n',Array.from({length:12001},(_,i)=>i+',"मराठी, '+('x'.repeat(180))+'"').join('\r\n')]);
+ let cursor;
+ do{
+  const {rows,next}=await readWindow(file,'source.csv',',',cursor);
+  assert.equal(rows[0].id,String(cursor?.count||0));
+  assert.equal(rows.at(-1).id,String(next.count-1));
+  assert.ok(rows.length<=1000);cursor=next;
+ }while(cursor.byte<file.size);
+ assert.equal(cursor.count,12001);
+ const json=new Blob(['{"id":"1"}\n'.repeat(1000),'{"other":"1"}']);
+ const first=await readWindow(json,'source.jsonl',',');
+ await assert.rejects(readWindow(json,'source.jsonl',',',first.next),/columns/);
+});
+test('split reports separate pending from unstarted and clean up cancelled output',t=>{
+ const {splitReport}=require('../src/main/local/reports.cjs');
+ const d=dir(t),run={id:'sample',state:'interrupted',batch:{start:1,confirmed:2,pending:true,total:4}};
+ let checks=0;
+ assert.throws(()=>splitReport(run,d,()=>{if(++checks===4)throw Error('revoked');}),/revoked/);
+ assert.deepEqual(fs.readdirSync(d),[]);
+ const out=splitReport(run,d,()=>{});
+ for(const [i,key] of ['previous','confirmed','unresolved','unstarted'].entries()){
+  assert.equal(fs.readFileSync(path.join(d,out,key+'.csv'),'utf8'),'run,row,outcome\nsample,'+(i+1)+','+key+'\n');
+ }
+});
+test('one destination produces separate confirmed, failed and unresolved JSON reports',t=>{
+ const d=dir(t),groups={confirmed:[{id:"1"}],failed:[{id:"2"}],unresolved:[]};
+ const name=require('../src/main/local/reports.cjs').splitDecisions(groups,d,()=>{});
+ for(const [key,rows] of Object.entries(groups)){
+  const file=path.join(d,name,key+'.json');
+  assert.equal(fs.statSync(file).mode&0o077,0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)),rows);
+ }
+});

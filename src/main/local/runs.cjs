@@ -4,7 +4,7 @@ const {CommandError}=require('../../core/commands.cjs');
 const kinds=['workflow','field','python','node','processor'];
 const states=['running','completed','failed','cancelled','interrupted','timeout'];
 const count=z.int().nonnegative().max(100);
-const cursor=z.strictObject({tag:z.string().regex(/^[a-f0-9]{64}$/),next:count,pending:z.boolean(),prefix:z.string().regex(/^[a-f0-9]{64}$/).optional()});
+const cursor=z.strictObject({tag:z.string().regex(/^[a-f0-9]{64}$/),next:count,pending:z.boolean(),pendingHash:z.string().regex(/^[a-f0-9]{64}$/).optional(),prefix:z.string().regex(/^[a-f0-9]{64}$/).optional()});
 const schema=z.strictObject({
  key:z.string().regex(/^[a-f0-9]{64}$/),
  runs:z.array(z.strictObject({id:z.uuid(),kind:z.enum(kinds),state:z.enum(states),batch:z.strictObject({total:count,start:count,confirmed:count,pending:z.boolean()}).optional(),started:z.int().positive(),ms:z.int().nonnegative()})).max(200),
@@ -40,7 +40,7 @@ function create(dir){
   finish.track=(total,start,confirmed,pending)=>{r.batch={total,start,confirmed,pending};};
   return finish;
  }
- async function checkpoint(identity,review,track){
+ async function checkpoint(identity,review,track,pathname=''){
   const digest=value=>createHmac('sha256',db.key).update(JSON.stringify(value)).digest('hex');
   const rows=identity.inputs?.records,total=rows?.length,key=identity.workflow?.steps?.[0]?.receiptKey;
   const ordered=key&&Array.isArray(rows)?rows.map(row=>row?.[key]):null;
@@ -72,9 +72,12 @@ function create(dir){
   // Keep the original cursor as the recovery authority. This secondary index
   // prevents a different order or group size from bypassing it.
   const claims=ordered?.map(id=>path.join(folder,'record-'+digest(['row',identity.id,identity.workflow.origin,id])+'.json'));
-  function claimed(i){
-   if(!claims)return false;
-   const name=claims[i];
+  // A renamed copy of the same plan gets a new library id, but still
+  // points at the same destination. Keep the per-id index for edited plans.
+  const shape=ordered&&JSON.stringify({...identity.workflow,name:''},(_,v)=>
+   v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+  const shared=ordered?.map(id=>path.join(folder,'plan-'+digest(['copy',pathname,shape,id])+'.json'));
+  function exists(name,i){
    let stat;
    try{stat=fs.lstatSync(name);}catch(e){if(e.code==='ENOENT')return false;throw e;}
    if(!stat.isFile()||stat.uid!==process.getuid()||stat.size>256||(stat.mode&0o077))throw Error('Unsafe record checkpoint');
@@ -83,14 +86,18 @@ function create(dir){
     throw new CommandError('BATCH_OVERLAP','Record '+(i+1)+' overlaps another batch. Restore the original workflow and record order.');
    return true;
   }
+  function claimed(i){
+   const direct=exists(claims[i],i),copy=exists(shared[i],i);
+   return {any:direct||copy,both:direct&&copy};
+  }
   function reserve(i){
-   if(claims&&!claimed(i))write(claims[i],{tag,position:i});
+   if(claims)for(const name of [shared[i],claims[i]])if(!exists(name,i))write(name,{tag,position:i});
   }
   const missing=[];
   if(claims)for(let i=0;i<claims.length;i++){
-   const exists=claimed(i);
-   if(exists&&(!entry||i>=entry.next+Number(entry.pending)))throw Error('Missing matching batch progress');
-   if(!exists&&entry&&i<entry.next+Number(entry.pending))missing.push(i);
+   const {any,both}=claimed(i);
+   if(any&&(!entry||i>=entry.next+Number(entry.pending)))throw Error('Missing matching batch progress');
+   if(!both&&entry&&i<entry.next+Number(entry.pending))missing.push(i);
   }
   const prefix=n=>ordered?digest(rows.slice(0,n)):undefined;
   let retry=false;
@@ -98,12 +105,14 @@ function create(dir){
    if(ordered&&(entry.next>total||entry.pending&&entry.next===total||entry.prefix&&entry.prefix!==prefix(entry.next)))
     throw Error('Restore previously confirmed rows before correcting remaining records');
    for(const i of missing)reserve(i);
-   const decision=await review(entry.next,entry.pending);
+   const changed=!!(ordered&&entry.pending&&entry.pendingHash!==digest(rows[entry.next]));
+   const decision=await review(entry.next,entry.pending,changed);
+   if(changed&&decision===true)throw new CommandError('PENDING_CHANGED','Cannot confirm an edited or unverifiable pending row');
    retry=entry.pending&&decision==='retry';
    if(!retry&&decision!==true)throw Error('Resume declined');
   }else entry={tag,next:0,pending:false};
   function commit(next,pending){
-   const updated=cursor.parse({tag,next,pending,prefix:prefix(next)});
+   const updated=cursor.parse({tag,next,pending,pendingHash:pending&&ordered?digest(rows[next]):undefined,prefix:prefix(next)});
    write(dest,updated);
    entry=updated;if(track)record();
   }
@@ -115,7 +124,7 @@ function create(dir){
    start,
    before(i){
     if(i!==entry.next||entry.pending&&!retry||claims&&i>=claims.length)throw Error('Unresolved row');
-    if(claims&&!retry&&claimed(i))throw Error('Record already started');
+    if(claims&&!retry&&claimed(i).any)throw Error('Record already started');
     retry=false;report(i,true);commit(i,true);reserve(i);
    },
    after(i){if(i!==entry.next||!entry.pending||retry)throw Error('Unresolved row');report(i+1,false);try{commit(i+1,false);}catch(error){report(i,true);throw error;}}

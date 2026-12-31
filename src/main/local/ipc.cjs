@@ -5,7 +5,8 @@ const {isTrustedSender,hasClipboardFocus}=require('../ipc/handlers.cjs');
 const id=z.string().uuid(),rel=z.string().max(4096),profile=z.enum(['default','bash','zsh','fish','python','node']),name=z.string().min(1).max(80).regex(/^[^\x00-\x1f\x7f]+$/),text=z.string().max(1048576),revision=z.string().regex(/^[0-9a-f]{64}$/);
 const terminalAction=z.strictObject({action:z.enum(['state','stop','clear','resume','into','over','out'])});
 const rowProcess=require('./process-rows.cjs');
-const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictObject({action:z.literal('setup'),id,kind:z.enum(['venv','wheels','node'])}),z.strictObject({action:z.literal('data-draft'),tabId:z.int().positive(),documentId:z.string().max(128),data:z.string().max(12582912).optional()}),z.strictObject({action:z.literal('export-data'),format:z.enum(['csv','tsv','json','jsonl','txt','xlsx']),data:z.string().max(4194304)}),z.strictObject({action:z.literal('choose-data'),id,details:z.boolean().optional()}),z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
+const outcomeRows=z.array(z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/).refine(k=>!/(password|token|secret|cookie|credential|constructor|prototype|authorization)/i.test(k)),z.string().max(200)).refine(row=>Object.keys(row).length<=20)).max(100);
+const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictObject({action:z.literal('split-decisions'),confirmed:outcomeRows,failed:outcomeRows,unresolved:outcomeRows}),z.strictObject({action:z.literal('workflow-draft'),tabId:z.int().positive(),documentId:z.string().max(128),text:z.string().max(131072).optional()}),z.strictObject({action:z.literal('split-report'),id}),z.strictObject({action:z.literal('setup'),id,kind:z.enum(['venv','wheels','node'])}),z.strictObject({action:z.literal('data-draft'),tabId:z.int().positive(),documentId:z.string().max(128),data:z.string().max(12582912).optional()}),z.strictObject({action:z.literal('export-data'),format:z.enum(['csv','tsv','json','jsonl','txt','xlsx']),data:z.string().max(4194304)}),z.strictObject({action:z.literal('choose-data'),id,details:z.boolean().optional()}),z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
  z.strictObject({action:z.literal('state')}),z.strictObject({action:z.literal('open')}),z.strictObject({action:z.literal('profiles')}),z.strictObject({action:z.literal('recent'),index:z.number().int().min(0).max(9)}),z.strictObject({action:z.literal('close'),id}),
  z.strictObject({action:z.literal('trust'),id,value:z.boolean()}),z.strictObject({action:z.literal('dirty'),id,value:z.boolean()}),
  z.strictObject({action:z.literal('list'),id,path:rel,query:z.string().max(200).optional()}),z.strictObject({action:z.literal('search'),id,token:id,query:z.string().trim().min(1).max(200),includeDependencies:z.boolean(),content:z.boolean().optional()}),z.strictObject({action:z.literal('search-cancel'),id,token:id}),z.strictObject({action:z.literal('watch'),id,paths:z.array(rel).max(64)}),z.strictObject({action:z.literal('read'),id,path:rel}),z.strictObject({action:z.literal('create'),id,path:rel,kind:z.enum(['file','directory'])}),
@@ -31,7 +32,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
  const project=createProject({profileDir,changed:()=>{send(win,'zero:project-changed');send(windowForTerminal(),'zero:local-terminal-changed');},invalidated:()=>{schedule.reset();void terminal.closeAll().catch(()=>console.error('Terminal cleanup after project root replacement was not confirmed'));}});
  function validLocal(e){try{return e.senderFrame===e.sender.mainFrame&&path.resolve(fileURLToPath(e.senderFrame.url))===path.resolve(html);}catch{return false;}}
  function checkTerminal(e,focus=false){const owner=windowForTerminal();if(isClosing()||!owner||owner.isDestroyed()||!owner.isVisible()||owner.isMinimized()||!isTrustedSender(owner.webContents,e)||!validLocal(e))throw Error('Visible local terminal owner required');if(focus&&!hasClipboardFocus(owner,e.sender))throw Error('Focused local terminal required');return owner;}
- let savedData;
+ let savedData,workflowDraft;
  function dataDraft(e,a){
   const target=current(),role=layout.role(e),view=layout.snapshot();
   if(isClosing()||target.private||target.retiring||target.settingsPage||target.id!==a.tabId||
@@ -152,7 +153,25 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   checkMain(e,a.action==='unschedule',true);
   if(current().private)throw Error('Unavailable on private tabs');
   return a.action==='scheduled'?schedule.list():schedule.cancel(a.job);
- }if(a.action==='data-draft')return dataDraft(e,a);if(a.action==='runs'){checkMain(e);if(current().private)throw Error('Unavailable in private tabs');return runs.list();}if(a.action==='export-data')return exclusive(async()=>{
+ }if(a.action==='data-draft')return dataDraft(e,a);if(a.action==='workflow-draft'){
+  checkData(e);
+  const tab=current();
+  if(layout.snapshot().tool!=='workflows'||tab.retiring||tab.id!==a.tabId||tab.refs.document!==a.documentId)throw Error('Draft target changed');
+  if(a.text===undefined)return workflowDraft?.tabId===tab.id&&workflowDraft.doc===tab.refs.document?workflowDraft.text:null;
+  workflowDraft=a.text?{tabId:tab.id,doc:tab.refs.document,text:a.text}:null;
+  return true;
+ }
+ if(a.action==='split-report'||a.action==='split-decisions')return exclusive(async()=>{
+  checkData(e);const tab=current(),doc=tab.refs.document;
+  const verify=()=>{checkData(e);if(current()!==tab||tab.refs.document!==doc||tab.retiring)throw Error('Document changed');};
+  const run=a.action==='split-report'&&runs.list().find(r=>r.id===a.id&&r.batch&&r.state!=='running');
+  if(a.action==='split-report'&&!run)throw Error('Choose a finished batch');
+  const choice=await dialog.showOpenDialog(win,{title:'Create a new folder with separate outcome reports',properties:['openDirectory']});
+  if(choice.canceled)return false;
+  if(a.action==='split-decisions')return require('./reports.cjs').splitDecisions(a,choice.filePaths[0],verify);
+  return require('./reports.cjs').splitReport(run,choice.filePaths[0],verify);
+ });
+ if(a.action==='runs'){if(layout.role(e)==='workspace')checkData(e);else checkMain(e);if(current().private)throw Error('Unavailable in private tabs');return runs.list();}if(a.action==='export-data')return exclusive(async()=>{
   checkData(e);const tab=current(),doc=tab.refs.document;
   const verify=()=>{checkData(e);if(tab.private||current()!==tab||tab.refs.document!==doc||Buffer.byteLength(a.data)>4194304)throw Error('Export unavailable');};
   verify();

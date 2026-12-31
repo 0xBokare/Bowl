@@ -28,6 +28,8 @@ Read core-product-requirements.md for the original matrix. Browser f9c9b689 adde
 - [ ] Extend beyond the verified subset. Larger native streamed batches, arbitrary cross-renderer editing continuity, generalized receipt matching and separate automatic outcome exports remain open. Preserve the 512-character limit and manual reconciliation.
 - [ ] Physical Kali checks and long-duration combined workload. Use physical-core.md.
 
-Receipt reconciliation now provides three separate manual reports for up to 20 prepared records. Each identifier starts unresolved. Use the native OUTCOME_EXPORT_PASS check for the two confirmed and zero failed fixture. Automatic per-site receipt interpretation remains outside this control. Check the PR qualification record for the last exact revisions.
+Receipt reconciliation provides three separate manual reports for up to 100 prepared records. Each identifier starts unresolved. Use the native OUTCOME_EXPORT_PASS check for the two confirmed and zero failed fixture. Automatic per-site receipt interpretation remains outside this control. Check the PR qualification record for the last exact revisions.
 
 At 6b59917b and SDK 741972da all twelve triggered checks passed, including separate outcome exports, 100 native placement cycles, packaged client tests and 54 verified files in the retrieved ZIP. The first local combined run stopped with the workspace after 82 rounds. Do not count that interrupted run as a 30-minute pass. The capture follow-up adds an isolated terminal demonstration and scrolls receipts into view. Use the exact newer runs linked in the draft PRs when evaluating those recordings.
+
+See [batch processing](batch-processing.md) for streamed text windows, copied-plan checks, same-document draft transfer and split outcome reports. Global sorting across windows and automatic interpretation of arbitrary sites remain outside these controls.

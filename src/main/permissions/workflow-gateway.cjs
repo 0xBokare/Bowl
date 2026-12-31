@@ -81,7 +81,15 @@ function createGateway({dialog,owner,authorizeBatch,runs,processRows,reviewResum
    batch:async(step,items)=>{
     if(!runs||!reviewResume||tab.protocolReview||tab.workflowClient&&(!step.receiptKey||tab.workflowClient.batchSignal!==signal))throw new CommandError('DENIED','Checkpoints require a local workflow');
     if(step.postStatus&&tab.network?.mode!=='capturing')throw new CommandError('DENIED','Start Network capture before running this plan');
-    const saved=await runs.checkpoint({id,workflow:p.workflow,inputs:p.inputs},(next,pending)=>reviewResume(next,pending,signal),step.receiptKey?finish?.track:undefined);
+    const saved=await runs.checkpoint({id,workflow:p.workflow,inputs:p.inputs},async(next,pending,changed)=>{
+     let evidence='';
+     if(pending&&!changed&&step.receiptKey){
+      const value=require('../../core/program.cjs').receiptText(step.steps.at(-1).when.value,items[next][step.receiptKey]);
+      const found=await require('../../core/locators.cjs').test(tab,{is:'text',value},signal,tab.refs.document);
+      evidence=found?'Matching text visible on this document. Confirm the destination independently.':'Matching text not visible here. This does not establish that the record is absent.';
+     }
+     return reviewResume(next,pending,signal,changed,evidence);
+    },step.receiptKey?finish?.track:undefined,step.receiptKey?new URL(tab.contents.getURL()).pathname:"");
     if(step.reviewBatch)batchWrite=await require('./batch.cjs').review(tab,step,items,saved.start,signal,authorizeBatch);
     if(step.mapDocuments&&saved.start<items.length){
      mapped=await require('../automation/documents.cjs').chooseMapped(dialog,owner(),p.workflow.origin,step.attachmentId,items.slice(saved.start).map(row=>row[step.receiptKey]),signal);
@@ -132,6 +140,7 @@ function createGateway({dialog,owner,authorizeBatch,runs,processRows,reviewResum
        buttons:['Cancel','Select once'],defaultId:0,cancelId:0});
       return answer.response===1;
      });
+     if(op.name==='select')await batchWrite.bindOption(op);
      const valid=batchWrite(op);
      tab.fieldCall={signal,verb:op.name,id:op.args[0],document:tab.refs.document,origin:p.workflow.origin,valid};
     }

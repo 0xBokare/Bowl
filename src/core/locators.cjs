@@ -121,14 +121,17 @@ async function test(t,c,s,doc){
    if(text.length>1000000)return null;
    if(expectedPath&&location.pathname!==expectedPath)return false;
    const lines=text.split('\n');
-   if(!value.includes('{receipt}'))return lines.some(line=>line.trim()===value);
+   if(!value.includes('{receipt}')){
+    const matches=lines.filter(line=>line.trim()===value);
+    return matches.length>1?null:matches.length===1;
+   }
    const [prefix,suffix]=value.split('{receipt}');
    let match=false;
    for(const source of lines){
     const line=source.trim();
     if(!line.startsWith(prefix)||!line.endsWith(suffix))continue;
     const code=line.slice(prefix.length,line.length-suffix.length);
-    if(!/^[a-zA-Z0-9_-]{1,64}$/.test(code))continue;
+    if(!/^[\p{L}\p{N}_-][\p{L}\p{N}\p{M}_.:/-]{0,63}$/u.test(code))continue;
     if(match!==false)return null;
     match=code;
    }

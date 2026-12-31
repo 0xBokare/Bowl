@@ -3,7 +3,7 @@ import type {ExpectedContext} from "../../shared/contracts";
 import type {Plan} from "./studio";
 import {DataTable} from "./DataTable";
 import {useMemo,useRef,useState} from "react";
-import {records,prepare,readTextRows} from "./dataset";
+import {records,prepare,readTextRows,readWindow} from "./dataset";
 import type {Rules} from "./dataset";
 
 export function RuntimeData({bind,context,origin,create}:{context:ExpectedContext;origin:string;create:(plan:Plan)=>void;bind:(value:string)=>void}){
@@ -18,6 +18,17 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
  const [processed,setProcessed]=useState<typeof rows>();
  const [editing,edit]=useState<number|null>(null);
  const [draft,revise]=useState<Record<string,string>>({});
+ type Cursor=Awaited<ReturnType<typeof readWindow>>["next"];
+ const [stream,setStream]=useState<{file:File;next:Cursor}>();
+ async function loadWindow(file:File,id:number,cursor?:Cursor){
+  working(true);
+  try{
+   const {rows,next}=await readWindow(file,file.name,delimiter,cursor);
+   if(epoch.current!==id)return;
+   reset();setRows(rows);setStream({file,next});
+  }catch{if(epoch.current===id)say("Stopped at record "+((cursor?.count||0)+1)+". Check the next window, UTF-8, uniform headers and record lengths.");}
+  finally{working(false);}
+ }
  function correct(){
   if(editing===null)return;
   const updated=rows.map((row,i)=>i===editing?draft:row);
@@ -32,7 +43,7 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
  const epoch=useRef(0);
  const keys=Object.keys(rows[0]||{});
  function change(next:Rules){viewSource(0);page(0);unbind();exclude([]);setRules(next);}
- function reset(){edit(null);revise({});setRows([]);change({});say("");reveal(false);return ++epoch.current;}
+ function reset(){setStream(undefined);edit(null);revise({});setRows([]);change({});say("");reveal(false);return ++epoch.current;}
  const {error,results}=useMemo(()=>{
   try{return {error:"",results:rows.length?prepare(rows,rules,true):[]};}
   catch(e){return {error:e instanceof Error?e.message:"Invalid data",results:[]};}
@@ -62,7 +73,7 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
  }
  return <details className="runtime-data">
   <summary>Data · import and prepare records</summary>
-  <p>Public test data only. Up to 10,000 records and 20 columns. One visible XLSX sheet, plain values only. Select up to 100 rows with a receipt key. Local row processing accepts 20 at once. Runtime values are temporary.</p>
+  <p>Public test data only. Up to 20 columns. CSV, TSV, JSONL and TXT over 2 MiB load in windows up to 1,000 records from files up to 256 MiB. One visible XLSX sheet, plain values only. Select up to 100 rows with a receipt key. Local row processing accepts 20 at once. Runtime values are temporary.</p>
   <fieldset disabled={busy}>
    <label>CSV delimiter<select value={delimiter} onChange={e=>{separator(e.target.value as typeof delimiter);reset();}}>
     <option value=",">Comma</option><option value=";">Semicolon</option><option value={"\t"}>Tab</option>
@@ -70,6 +81,7 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
    <input type="file" aria-label="Local CSV or JSON" accept=".csv,.tsv,.json,.jsonl,.txt,.xlsx" onChange={async e=>{
     const f=e.target.files?.[0];e.target.value="";const id=reset();if(!f)return;
     try{
+     if(f.size>2097152&&f.size<=268435456&&/[.](csv|tsv|jsonl|txt)$/i.test(f.name))return void loadWindow(f,id);
      if(f.size>2097152||!/[.](csv|tsv|json|jsonl|txt|xlsx)$/i.test(f.name))throw Error("Select CSV, TSV, XLSX or JSON up to 2 MiB");
      const bytes=new Uint8Array(await f.arrayBuffer());
      const next=/\.xlsx$/i.test(f.name)?records(String(await window.zero.project({action:"workbook",bytes})),true,",",true):readTextRows(new TextDecoder("utf-8",{fatal:true}).decode(bytes),f.name,delimiter);
@@ -78,6 +90,9 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
    }}/>
    <DataTable apply={next=>{reset();setRows(next);}}/>
    {!!rows.length&&<>
+    {stream&&<div>Source records {stream.next.count-rows.length+1}–{stream.next.count}. Sorting, duplicate checks and edits apply to this window only. Finish it before moving on. Loading the next window clears edits, rules and bound inputs.
+     {stream.next.byte<stream.file.size?<button type="button" disabled={editing!==null} onClick={()=>void loadWindow(stream.file,epoch.current,stream.next)}>Load next window</button>:" End of file."}
+    </div>}
     <p>{rows.length} records · {keys.join(", ")}</p>
     {field("required","Required")}{field("email","Check email")}{field("unique","Duplicate key")}
     {field("numeric","Minimum field")}

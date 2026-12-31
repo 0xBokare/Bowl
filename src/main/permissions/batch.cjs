@@ -20,14 +20,25 @@ function unchanged(verb,value,radio){
  return this.localName==='input'&&this.type===(radio?'radio':'checkbox')&&
   !this.indeterminate&&this.checked===(verb==='check');
 }
+// Only the main process sees the bounded option value. Never log or persist it.
+function optionValue(label){
+ if(!this.isConnected||this.multiple||this.options.length>100)return null;
+ const matches=Array.from(this.options).filter(o=>o.label===label&&!o.matches(':disabled'));
+ return matches.length===1&&matches[0].value.length<=1024?matches[0].value:null;
+}
+async function readOption(tab,row,signal,label){
+ const e=require('../../core/elements.cjs'),doc=tab.refs.document;
+ return e.withNode(tab,row,doc,signal,id=>e.call(tab,doc,signal,id,optionValue.toString(),[label]));
+}
 async function verifyFields(tab,signal,completed,check){
  const e=require('../../core/elements.cjs'),doc=tab.refs.document;
- for(const {row,verb,value,radio} of completed){
+ for(const {row,verb,value,radio,option} of completed){
   guard(signal);
   if(!check())deny();
   const valid=await e.withNode(tab,row,doc,signal,async id=>{
    const live=await e.call(tab,doc,signal,id,e.inspect,[false]);
    if(live.tag!==row.tag||live.inputType!==row.inputType||!live.connected||!live.enabled||!live.visible||live.sensitive||live.protocolRestrictedName||live.readOnly)return false;
+   if(verb==='select'&&(typeof option!=='string'||await e.call(tab,doc,signal,id,optionValue.toString(),[value])!==option))return false;
    return e.call(tab,doc,signal,id,unchanged.toString(),[verb,value??null,!!radio]);
   });
   if(!valid)throw new CommandError('FIELD_CHANGED','A reviewed field changed or failed validation. Check the current record.');
@@ -60,7 +71,7 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
   }
   const row=fields.get(name);
   if(!row||name!==row.name||!(permitted(row,s.action,s.radio)||step.dependentOptions&&s.action==='select'&&waitingSelect(row)))deny();
-  let value;
+  let value,option;
   if(s.action==='fill'||s.action==='select'){
    if(!item||!Object.hasOwn(item,s.value.field))deny();
    value=item[s.value.field];
@@ -71,10 +82,13 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
    if(!options.has(key)){
     const e=require('../../core/elements.cjs'),doc=tab.refs.document;
     if(!await e.withNode(tab,row,doc,signal,id=>e.call(tab,doc,signal,id,e.optionPlan,[value])))deny();
-    options.set(key,true);
+    const initial=await readOption(tab,row,signal,value);
+    if(typeof initial!=='string')deny();
+    options.set(key,initial);
    }
+   option=options.get(key);
   }
-  expected.push({radio:s.radio,name:row.name,verb:s.action,node:row.backendNodeId,frame:row.frameDocument,frameId:row.frameId,value});
+  expected.push({option,radio:s.radio,name:row.name,verb:s.action,node:row.backendNodeId,frame:row.frameDocument,frameId:row.frameId,value});
  }
  const check=await authorize(tab,expected,signal,step.receiptKey?writes.length:0);
  let attached=false;
@@ -94,13 +108,21 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
   if(!next||!check()||next.verb!==op.name||next.value!==op.args[1]||!permitted(row,op.name,next.radio)||!!next.radio!==!!tab.workflowTarget?.radio||
     row.name!==next.name||row.backendNodeId!==next.node||row.frameId!==next.frameId||row.frameDocument!==next.frame)deny();
   if(op.name==='click')completed.length=0;
-  else if(step.receiptKey)completed.push({row,verb:op.name,value:next.value,radio:next.radio});
+  else if(step.receiptKey)completed.push({row,verb:op.name,value:next.value,radio:next.radio,option:next.option});
   return check;
  };
  consume.verify=async()=>{
   if(!step.receiptKey)return;
   if(completed.length!==writes.length-1||expected[0]?.verb!=='click')deny();
   await verifyFields(tab,signal,completed,check);
+ };
+ consume.bindOption=async op=>{
+  const next=expected[0],row=tab.refs.resolve(op.args[0]);
+  if(!check()||next?.verb!=='select'||row.backendNodeId!==next.node||!permitted(row,'select'))deny();
+  const value=await readOption(tab,row,signal,next.value);
+  if(typeof value!=='string'||next.option!==undefined&&next.option!==value)
+   throw new CommandError('FIELD_CHANGED','Dropdown value changed');
+  next.option=value;
  };
  consume.reviewReplacement=async(op,confirm)=>{
   const next=expected[0],row=tab.refs.resolve(op.args[0]);
@@ -113,4 +135,4 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
  };
  return consume;
 }
-module.exports={review,waitingSelect,verifyFields,unchanged};
+module.exports={review,waitingSelect,verifyFields,unchanged,optionValue};
