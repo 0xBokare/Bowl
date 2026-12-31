@@ -14,6 +14,7 @@ type Props = {
   privateTab: boolean;
   navigate: (url: string) => void;
   update: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
+  openTool: (tool: "project" | "workflows" | "datasets") => void;
   customize: () => void;
 };
 export function NewTab({
@@ -21,6 +22,7 @@ export function NewTab({
   privateTab,
   navigate,
   update,
+  openTool,
   customize,
 }: Props) {
   const [query, type] = useState(""),
@@ -40,6 +42,7 @@ export function NewTab({
           />
           <h1>{privateTab ? "Private browsing" : "Bowl"}</h1>
         </div>
+        {!privateTab && <p className="home-tagline">Browse. Script. Automate. Investigate.</p>}
         {privateTab && (
           <p>
             History stays out of your normal profile. Websites and your network
@@ -80,6 +83,13 @@ export function NewTab({
           </button>
         </form>
         {error && <p role="alert">{error}</p>}
+        {!privateTab && (
+          <nav className="home-tools" aria-label="Open workspace tools">
+            <button onClick={() => openTool("project")}><Icon name="folder" size={16} />Project</button>
+            <button onClick={() => openTool("workflows")}><Icon name="workflow" size={16} />Workflows</button>
+            <button onClick={() => openTool("datasets")}><Icon name="data" size={16} />Datasets</button>
+          </nav>
+        )}
         {!privateTab && settings.showShortcuts && (
           <div className="quick-links">
             {links.map((item, i) => (
@@ -184,7 +194,7 @@ export function NewTab({
       </div>
       {!privateTab && (
         <footer>
-          <button onClick={customize}>Customize Bowl</button>
+          <button onClick={customize}><Icon name="sliders" size={16} />Customize Bowl</button>
         </footer>
       )}
     </div>

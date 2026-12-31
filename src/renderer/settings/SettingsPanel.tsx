@@ -3,6 +3,13 @@ import { providers, defaultProvider } from "../../shared/navigation.mjs";
 import type { Tool, About } from "../../shared/contracts";
 import icon from "../assets/icon.svg";
 import { Icon } from "../components/Icon";
+const categoryIcons = {
+  profile: "user", passwords: "lock", privacy: "shield", performance: "gauge",
+  appearance: "theme", search: "search", default: "globe", startup: "home",
+  languages: "globe", downloads: "download", accessibility: "access", system: "sliders",
+  developer: "code", terminal: "terminal", automation: "workflow", extensions: "extension",
+  reset: "reload", about: "info",
+} as const;
 import { useEffect, useState } from "react";
 import { AutomationPanel } from "../automation/AutomationPanel";
 import type { ProjectState } from "../../shared/local-contracts";
@@ -644,10 +651,10 @@ export function SettingsPanel({
               aria-current={current === id && !query ? "page" : undefined}
               onClick={() => go(id)}
             >
-              {name}
+              <Icon name={categoryIcons[id]} size={16} />{name}
             </button>
           ))}
-          {page&&<button onClick={dock}>Toolbox preferences ↗</button>}
+          {page&&<button onClick={dock}><Icon name="workspace" size={16} />Toolbox preferences ↗</button>}
         </nav>
         <main key={current}>
           <select

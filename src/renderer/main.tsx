@@ -6,3 +6,4 @@ const root=document.getElementById('root');
 if(!root)throw new Error('Missing renderer root');
 createRoot(root).render(new URLSearchParams(location.search).has('toolbar')?<Toolbar/>:<App/>);
 import './styles/browser.css';
+import './styles/graphite.css';

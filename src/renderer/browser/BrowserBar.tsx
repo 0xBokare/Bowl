@@ -454,7 +454,8 @@ export function BrowserBar({
         )}
         <button
           type="button"
-          className="chrome-icon"
+          className="chrome-icon api-status"
+          data-connected={!!active?.protocolClients}
           aria-label="Automation Server settings"
           title={
             active?.protocolClients
