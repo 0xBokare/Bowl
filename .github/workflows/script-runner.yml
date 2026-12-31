@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
-          ref: f708a9c1fc91569c4c4fef184395144d96951164
+          ref: 7684c5633af6f39a6ad696148ed4cc5eb7c3ec99
           path: sdk
           persist-credentials: false
       - name: Exercise Python and JavaScript through active-tab launches
@@ -78,6 +78,8 @@ jobs:
           grep -qx OUTCOME_EXPORT_PASS /tmp/runner.log
           grep -qx PROJECT_INSERT_PASS /tmp/runner.log
           grep -qx PETS_PROJECT_PASS /tmp/runner.log
+          grep -qx "MIXED_BATCH_PASS py" /tmp/runner.log
+          grep -qx "MIXED_BATCH_PASS mjs" /tmp/runner.log
           grep -qx 'SDK_HUNDRED_PASS py' /tmp/runner.log
           grep -qx 'SDK_HUNDRED_PASS mjs' /tmp/runner.log
           grep -qx PROJECT_DOCUMENTS_PASS /tmp/runner.log

@@ -7,7 +7,7 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
  const open=async name=>{
   const url=origin+'/registration/'+name;
   await focus();assert((await call('command','open '+url)).ok);
-  return until(()=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL()===url&&v.webContents.getTitle()==='Practice registration')?.webContents,'batch target');
+  return until(()=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL()===url&&v.webContents.getTitle()===(name.startsWith('enrol.')?'Practice enrolment':'Practice registration'))?.webContents,'batch target');
  };
  let reviews=0;
  dialog.showMessageBox=async(_,q)=>{
@@ -27,6 +27,22 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
    assert.equal(approval.target.origin,origin);await focus();await call('automationServer',{action:'approve',id:approval.id,allow:true});
   }
   assert.equal(await exited,0,output);
+ }
+ fs.copyFileSync(path.join(examples,'enrol-data.json'),path.join(root,'enrol-data.json'));
+ for(const ext of ['py','mjs']){
+  const file='enrol.'+ext,guest=await open(file);
+  const workflow={...require('../examples/registration/enrol.json'),origin,name:'Mixed form '+ext};
+  const saved=await call('workflowLibrary',{action:'save',id:null,workflow});
+  fs.writeFileSync(path.join(root,file),fs.readFileSync(path.join(examples,file),'utf8').replace('http://127.0.0.1:8766',origin));
+  reviews=0;
+  await launch(file,['-d','enrol-data.json','--',saved.id,'--skip-invalid'],2);
+  assert.equal(reviews,2);
+  assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("section p"),e=>[e.textContent,e.dataset.record])'),[
+   ['Accepted S1','Science/true/Morning'],['Accepted S3','Arts/false/Afternoon'],['Accepted S4','Science/true/Morning']]);
+  const log=fs.readFileSync(path.join(root,ext==='py'?'enrol-python.jsonl':'enrol-node.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(log.filter(r=>r.status==='confirmed').map(r=>r.row),[1,3,4]);
+  assert.deepEqual(log.filter(r=>r.status==='invalid').map(r=>r.row),[2]);
+  console.log('MIXED_BATCH_PASS',ext);
  }
  for(const ext of ['py','mjs']){
   const file='submit.'+ext,guest=await open(file);
@@ -70,6 +86,7 @@ with Browser.next_stage(capabilities=["metadata","discover","interact","navigate
  await until(()=>fs.existsSync(path.join(root,'receipt-download.txt')),'reviewed download');
  assert.equal(fs.readFileSync(path.join(root,'receipt-download.txt'),'utf8'),'sample receipt');
  console.log('PROJECT_DOCUMENTS_PASS py');
+ dialog.showSaveDialog=async(_,q)=>({filePath:path.join(root,q.title.startsWith('Save download from ')?'verified.txt':q.defaultPath),canceled:false});
  const js=await open('js-evidence');
  fs.writeFileSync(path.join(root,'proof.mjs'),`
 import {Browser} from '@bowl/sdk';
@@ -81,16 +98,18 @@ try {
  assert.equal((await p.saveEvidence('element',row.ref)).saved,true);
  await p.navigate('${origin}/registration/stage-two');
 } finally {await b.disconnect();}
-const next=await Browser.nextStage(['metadata','discover','interact']);
+const next=await Browser.nextStage(['metadata','discover','interact','navigate']);
 try {
  const page=next.authorizedTab();
  assert.equal(await page.title(),'Practice registration');
  assert.equal((await page.attach('practice')).count,1);
+ assert.deepEqual(await page.downloadVerified('${origin}/receipt.txt'),{saved:true,suggestedName:'receipt.txt',bytes:14});
 } finally {await next.disconnect();}
 `);
  fs.unlinkSync(path.join(root,'bowl-element.png'));
  await launch('proof.mjs',[],2);
  assert.equal(fs.readFileSync(path.join(root,'bowl-element.png')).subarray(0,8).toString('hex'),'89504e470d0a1a0a');
  assert.equal(await js.executeJavaScript('document.querySelector("#practice").files[0].name'),'hundred.csv');
+ assert.equal(fs.readFileSync(path.join(root,'verified.txt'),'utf8'),'sample receipt');
  console.log('PROJECT_DOCUMENTS_PASS');
 };

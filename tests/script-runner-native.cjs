@@ -20,7 +20,7 @@ async function check(){
  const server=http.createServer((_,res)=>{
   if(_.url==='/receipt.txt'){res.setHeader('Content-Type','text/plain');res.setHeader('Content-Disposition','attachment; filename="receipt.txt"');return res.end('sample receipt');}
   if(_.url==='/registration/stage-two'){res.setHeader('Content-Type','text/html');return res.end('<title>Practice registration</title><input type="file" id="practice">');}
-  res.setHeader('Content-Type','text/html');res.end(fs.readFileSync(path.join(__dirname,_.url==='/pets'?'../examples/project/pets/site/index.html':_.url.startsWith('/registration/')?'../examples/registration/site/index.html':'../examples/classroom/site/index.html')));});
+  res.setHeader('Content-Type','text/html');res.end(fs.readFileSync(path.join(__dirname,_.url==='/pets'?'../examples/project/pets/site/index.html':_.url.startsWith('/registration/enrol.')?'../examples/registration/site/enrol.html':_.url.startsWith('/registration/')?'../examples/registration/site/index.html':'../examples/classroom/site/index.html')));});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  await focus();
  const origin='http://127.0.0.1:'+server.address().port;
