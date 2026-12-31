@@ -101,7 +101,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
-          ref: bee20056058992d5c5c2bd3e0be4cdc0c4c7f781
+          ref: a0a5eb46db1d8323e390cef1dd12072e556fc3ad
           path: sdk
           persist-credentials: false
       - name: Test real pages from Project and the system CLI

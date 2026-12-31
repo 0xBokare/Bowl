@@ -6,7 +6,7 @@ const id=z.string().uuid(),rel=z.string().max(4096),profile=z.enum(['default','b
 const terminalAction=z.strictObject({action:z.enum(['state','stop','clear','resume','into','over','out'])});
 const rowProcess=require('./process-rows.cjs');
 const outcomeRows=z.array(z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/).refine(k=>!/(password|token|secret|cookie|credential|constructor|prototype|authorization)/i.test(k)),z.string().max(200)).refine(row=>Object.keys(row).length<=20)).max(100);
-const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictObject({action:z.literal('split-decisions'),confirmed:outcomeRows,failed:outcomeRows,unresolved:outcomeRows}),z.strictObject({action:z.literal('workflow-draft'),tabId:z.int().positive(),documentId:z.string().max(128),text:z.string().max(131072).optional()}),z.strictObject({action:z.literal('split-report'),id}),z.strictObject({action:z.literal('setup'),id,kind:z.enum(['venv','wheels','node'])}),z.strictObject({action:z.literal('data-draft'),tabId:z.int().positive(),documentId:z.string().max(128),data:z.string().max(12582912).optional()}),z.strictObject({action:z.literal('export-data'),format:z.enum(['csv','tsv','json','jsonl','txt','xlsx']),data:z.string().max(4194304)}),z.strictObject({action:z.literal('choose-data'),id,details:z.boolean().optional()}),z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
+const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictObject({action:z.literal('split-decisions'),confirmed:outcomeRows,failed:outcomeRows,unresolved:outcomeRows}),z.strictObject({action:z.literal('workflow-draft'),automatic:z.boolean().optional(),tabId:z.int().positive(),documentId:z.string().max(128),text:z.string().max(131072).optional()}),z.strictObject({action:z.literal('split-report'),id}),z.strictObject({action:z.literal('setup'),id,kind:z.enum(['venv','wheels','node'])}),z.strictObject({action:z.literal('data-draft'),tabId:z.int().positive(),documentId:z.string().max(128),data:z.string().max(12582912).optional()}),z.strictObject({action:z.literal('export-data'),format:z.enum(['csv','tsv','json','jsonl','txt','xlsx']),data:z.string().max(4194304)}),z.strictObject({action:z.literal('choose-data'),id,details:z.boolean().optional()}),z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
  z.strictObject({action:z.literal('state')}),z.strictObject({action:z.literal('open')}),z.strictObject({action:z.literal('profiles')}),z.strictObject({action:z.literal('recent'),index:z.number().int().min(0).max(9)}),z.strictObject({action:z.literal('close'),id}),
  z.strictObject({action:z.literal('trust'),id,value:z.boolean()}),z.strictObject({action:z.literal('dirty'),id,value:z.boolean()}),
  z.strictObject({action:z.literal('list'),id,path:rel,query:z.string().max(200).optional()}),z.strictObject({action:z.literal('search'),id,token:id,query:z.string().trim().min(1).max(200),includeDependencies:z.boolean(),content:z.boolean().optional()}),z.strictObject({action:z.literal('search-cancel'),id,token:id}),z.strictObject({action:z.literal('watch'),id,paths:z.array(rel).max(64)}),z.strictObject({action:z.literal('read'),id,path:rel}),z.strictObject({action:z.literal('create'),id,path:rel,kind:z.enum(['file','directory'])}),
@@ -32,7 +32,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
  const project=createProject({profileDir,changed:()=>{send(win,'zero:project-changed');send(windowForTerminal(),'zero:local-terminal-changed');},invalidated:()=>{schedule.reset();void terminal.closeAll().catch(()=>console.error('Terminal cleanup after project root replacement was not confirmed'));}});
  function validLocal(e){try{return e.senderFrame===e.sender.mainFrame&&path.resolve(fileURLToPath(e.senderFrame.url))===path.resolve(html);}catch{return false;}}
  function checkTerminal(e,focus=false){const owner=windowForTerminal();if(isClosing()||!owner||owner.isDestroyed()||!owner.isVisible()||owner.isMinimized()||!isTrustedSender(owner.webContents,e)||!validLocal(e))throw Error('Visible local terminal owner required');if(focus&&!hasClipboardFocus(owner,e.sender))throw Error('Focused local terminal required');return owner;}
- let savedData,workflowDraft;
+ let savedData,workflowDraft,autoDraft;
  function dataDraft(e,a){
   const target=current(),role=layout.role(e),view=layout.snapshot();
   if(isClosing()||target.private||target.retiring||target.settingsPage||target.id!==a.tabId||
@@ -157,6 +157,12 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   checkData(e);
   const tab=current();
   if(layout.snapshot().tool!=='workflows'||tab.retiring||tab.id!==a.tabId||tab.refs.document!==a.documentId)throw Error('Draft target changed');
+  if(a.automatic){
+   if(a.text===undefined)return autoDraft?.tabId===tab.id&&autoDraft.doc===tab.refs.document?autoDraft.text:null;
+   autoDraft=a.text?{tabId:tab.id,doc:tab.refs.document,text:a.text}:null;
+   return true;
+  }
+  if(a.text==='')autoDraft=null;
   if(a.text===undefined)return workflowDraft?.tabId===tab.id&&workflowDraft.doc===tab.refs.document?workflowDraft.text:null;
   workflowDraft=a.text?{tabId:tab.id,doc:tab.refs.document,text:a.text}:null;
   return true;

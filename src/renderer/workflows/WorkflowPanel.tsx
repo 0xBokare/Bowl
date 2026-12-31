@@ -96,7 +96,15 @@ export function WorkflowPanel({
       setLogs((old) => [item, ...old.filter((x) => x !== item)].slice(0, 20));
     }
   }, [status?.status, status?.operationId, privateTab]);
+  const revision=useRef(0);
+  function cacheText(text:string){
+    revision.current++;
+    if(privateTab)return;
+    void window.zero.project({action:"workflow-draft",automatic:true,tabId:context.tabId,documentId:context.documentId,text})
+     .catch(()=>setNotice("Draft stays in this window. Check the size and active tab."));
+  }
   function change(text: string, history = true) {
+    cacheText(text);
     if (text === draft) return;
     if (history) {
       undoStack((old) => [...old.slice(-29), draft]);
@@ -220,9 +228,17 @@ export function WorkflowPanel({
     try{favorite(privateTab?[]:z.array(z.string().uuid()).max(50).parse(JSON.parse(localStorage.getItem("bowl.workflow.favorites")||"[]")))}catch{favorite([])}
     stamp({});
     restore();
+    let live=true;
+    const version=revision.current,cached=draftFor(context);
+    if(!cached?.undo)void window.zero.project({action:"workflow-draft",automatic:true,tabId:context.tabId,documentId:context.documentId}).then(text=>{
+      if(!live||version!==revision.current||!text||typeof text!=="string"||text===cached?.text||draftFor(context)?.undo)return;
+      if(cached)keep({id:cached.id,text:cached.text});
+      setSelected(null);setPrevious(undefined);setParams({});setDraft(text);undoStack([]);redoStack([]);
+      setNotice("Recovered draft for this document. Save and prepare a new review.");
+    }).catch(()=>{});
     void reload();
     window.addEventListener("bowl-insert", restore);
-    return () => window.removeEventListener("bowl-insert", restore);
+    return () => {live=false;window.removeEventListener("bowl-insert", restore);};
   }, [context.tabId, context.documentId, privateTab]);
   useEffect(() => {
     if (privateTab) return;
@@ -262,6 +278,7 @@ export function WorkflowPanel({
     setPrevious(undefined);
     setParams({});
     setSelected(row.id);
+    cacheText("");
     setDraft(JSON.stringify(row.workflow, null, 2));
     setNotice("Loaded saved workflow");
     setConfirmDelete(false);
@@ -493,7 +510,7 @@ export function WorkflowPanel({
       )}
       <p role="status">{notice}</p>
       <details><summary>Move draft between windows</summary>
-       <p>Keep one draft in memory for this document. Share before moving, then restore in the other window. Runtime inputs and approvals stay behind.</p>
+       <p>Edits follow this document in memory. Share an extra snapshot to restore manually. Runtime inputs and approvals stay behind.</p>
        <button type="button" disabled={busy||!draft} onClick={()=>void transfer(draft)}>Share draft</button>
        <button type="button" disabled={busy} onClick={()=>void transfer()}>Restore shared draft</button>
        <button type="button" disabled={busy} onClick={()=>void transfer("")}>Clear shared draft</button>
@@ -731,6 +748,7 @@ export function WorkflowPanel({
               <button
                 onClick={() => {
                   setSelected(previous.id);
+                  cacheText(previous.text);
                   setDraft(previous.text);
                   setParams({});
                   setPrevious(undefined);

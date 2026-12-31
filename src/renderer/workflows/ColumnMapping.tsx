@@ -12,6 +12,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
  const [message,say]=useState(""),[busy,wait]=useState(false),[preview,show]=useState(false);
  const [submit,button]=useState(""),[receipt,confirm]=useState(""),[pace,delay]=useState(0);
  const columns=Object.keys(rows[0]??{});
+ const [rejectionText,rejection]=useState("");
  const [confirmationPath,setPath]=useState('');
  const [attachmentId,attachment]=useState("");
  const [postStatus,setPostStatus]=useState('');
@@ -57,7 +58,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
    ...(target.action==="radio"?{choices:Array.from(new Set(rows.map(r=>r[links[i]])))}:{}),target:{name:target.name},value:{from:"row",field:links[i]}}]:[]);
   const draft={...blank(),name:"Mapped record",origin,inputs:["records"],inputTypes:{records:"array"},
    ...(bulk?{limits:{steps:1001,iterations:100,ms:1800000}}:{}),
-   steps:[{action:"forEach",...(bulk?{receiptKey,...(postStatus?{postStatus:Number(postStatus)}:{}),...(receiptElement?{receiptElement}:{}),...(dependentOptions?{dependentOptions}:{}),...(attachmentId&&mapDocuments?{mapDocuments}:{}),...(confirmationPath?{confirmationPath}:{}),...(attachmentId?{attachmentId}:{}),...(partial?{allowPartial:true}:{})}:{}),value:{from:"records"},as:"row",count:rows.length,
+   steps:[{action:"forEach",...(bulk?{receiptKey,...(rejectionText?{rejectionText}:{}),...(postStatus?{postStatus:Number(postStatus)}:{}),...(receiptElement?{receiptElement}:{}),...(dependentOptions?{dependentOptions}:{}),...(attachmentId&&mapDocuments?{mapDocuments}:{}),...(confirmationPath?{confirmationPath}:{}),...(attachmentId?{attachmentId}:{}),...(partial?{allowPartial:true}:{})}:{}),value:{from:"records"},as:"row",count:rows.length,
    ...(sending?{checkpoint:true,reviewBatch:true}:{}),
    steps:sending?[...steps,{action:"click",target:{name:submit.trim()}},
      {action:"wait",when:{is:"text",value:receipt.trim()},timeoutMs:3000},
@@ -92,6 +93,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
     <label>New confirmation text<input aria-label="New confirmation text" disabled={busy} maxLength={120} value={receipt} onChange={e=>confirm(e.target.value)}/></label>
     <label><input type="checkbox" disabled={busy} checked={!!pace} onChange={e=>delay(e.target.checked?10000:0)}/>Wait 10 seconds and recheck confirmation</label>
     {bulk&&<label>Optional POST status (requires Network capture)<input type="number" min={200} max={299} placeholder="201" value={postStatus} onChange={e=>setPostStatus(e.target.value)}/></label>}
+    {bulk&&<label>Optional exact rejection line<input placeholder="Rejected {id}" maxLength={120} value={rejectionText} onChange={e=>rejection(e.target.value)}/></label>}
     {bulk&&<label>Optional confirmation element ID<input maxLength={120} value={receiptElement} onChange={e=>setReceiptElement(e.target.value)}/></label>}
     {bulk&&<label><input type="checkbox" checked={dependentOptions} onChange={e=>setDependent(e.target.checked)}/>Wait for dependent dropdown options</label>}
     {bulk&&attachmentId&&<label><input type="checkbox" checked={mapDocuments} onChange={e=>setMapping(e.target.checked)}/>Choose files upfront by record ID (ID.ext)</label>}

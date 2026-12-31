@@ -448,6 +448,8 @@ export async function readWindow(file:Blob,name:string,delimiter:","|"\t"|";",cu
  if(!kind||!["csv","tsv","jsonl","txt"].includes(kind)||file.size>256*1024*1024)throw Error("Use CSV, TSV, JSONL or TXT up to 256 MiB");
  const csv=kind==="csv"||kind==="tsv";
  const chunk=new Uint8Array(await file.slice(cursor.byte,cursor.byte+1048576).arrayBuffer());
+ const starts:number[]=[];
+ if(!csv||cursor.byte)starts.push(cursor.byte);
  let lines=0,end=0;
  for(let i=0;i<chunk.length;i++){
   if(chunk[i]!==10&&chunk[i]!==13)continue;
@@ -455,7 +457,7 @@ export async function readWindow(file:Blob,name:string,delimiter:","|"\t"|";",cu
    if(i+1===chunk.length&&cursor.byte+chunk.length<file.size)break;
    if(chunk[i+1]===10)i++;
   }
-  end=i+1;
+  end=i+1;starts.push(cursor.byte+end);
   if(++lines>=1000+Number(csv&&!cursor.byte))break;
  }
  if(cursor.byte+chunk.length===file.size&&lines<1000+Number(csv&&!cursor.byte))end=chunk.length;
@@ -465,5 +467,80 @@ export async function readWindow(file:Blob,name:string,delimiter:","|"\t"|";",cu
  const rows=readTextRows((cursor.byte&&csv?header+"\n":"")+text,name,delimiter);
  const keys=JSON.stringify(Object.keys(rows[0]).sort());
  if(cursor.keys&&keys!==cursor.keys)throw Error("Changed columns");
- return {rows,next:{byte:cursor.byte+end,count:cursor.count+rows.length,header,keys}};
+ if(starts.at(-1)===cursor.byte+end)starts.pop();
+ if(rows.length!==starts.length)throw Error("Unexpected record boundary");
+ return {rows,starts,next:{byte:cursor.byte+end,count:cursor.count+rows.length,header,keys}};
+}
+
+type GlobalRules={unique:string;sort:string;search:string;descending:boolean};
+export type FileIndex={offsets:Uint32Array;order:Uint32Array;header:string;count:number;excluded:number;total:number};
+// Index byte positions, never whole records. Do not expose any page until
+// every window has passed schema checks and duplicate counting is complete.
+export async function indexFile(file:Blob,name:string,delimiter:","|"\t"|";",rules:GlobalRules,signal:AbortSignal){
+ const offsets=new Uint32Array(2000001),selected=new Uint32Array(2000000);
+ const seen=new Map<string,number>(),labels:string[]=[];
+ const needle=rules.search.trim().toLowerCase();
+ let cursor={byte:0,count:0,header:"",keys:""},units=0,excluded=0;
+ while(cursor.byte<file.size){
+  signal.throwIfAborted();
+  const {rows,next,starts}=await readWindow(file,name,delimiter,cursor);
+  if(next.count>selected.length)throw Error("Whole-file limit is two million rows");
+  for(const key of [rules.sort,rules.unique])if(key&&!Object.hasOwn(rows[0],key))throw Error("Unknown column");
+  offsets.set(starts,cursor.count);
+  for(const [j,row] of rows.entries()){
+   const i=cursor.count+j;
+   selected[i]=Number(!needle||Object.values(row).some(v=>v.toLowerCase().includes(needle)));
+   if(rules.unique){
+    const key=row[rules.unique].trim().toLowerCase(),first=seen.get(key);
+    if(!key||first!==undefined){
+     if(first!==undefined&&first>=0){selected[first]=0;excluded++;seen.set(key,-1);}
+     selected[i]=0;excluded++;
+    }else{seen.set(key,i);units+=key.length;}
+   }
+   if(rules.sort){const label=row[rules.sort];labels.push(label);units+=label.length;}
+   if(units>32000000)throw Error("Index keys exceed 32 million characters");
+  }
+  cursor=next;
+  await new Promise(resolve=>setTimeout(resolve,0));
+ }
+ seen.clear();
+ offsets[cursor.count]=file.size;
+ let count=0;
+ for(let i=0;i<cursor.count;i++)if(selected[i])selected[count++]=i;
+ const order=selected.slice(0,count);
+ if(!count)throw Error("No matching rows. Missing or repeated keys: "+excluded);
+ if(rules.sort){
+  const compare=new Intl.Collator("en",{numeric:true}).compare,sign=rules.descending?-1:1;
+  // Stable, yielding merge passes keep cancellation available on large files.
+  const scratch=new Uint32Array(count);
+  for(let width=1;width<count;width*=2){
+   for(let base=0;base<count;base+=2*width){
+    const mid=Math.min(base+width,count),end=Math.min(mid+width,count);
+    let a=base,b=mid;
+    for(let i=base;i<end;i++){
+     if(i%32768===0){await new Promise(resolve=>setTimeout(resolve,0));signal.throwIfAborted();}
+     scratch[i]=b===end||(a<mid&&sign*compare(labels[order[a]],labels[order[b]])<=0)?order[a++]:order[b++];
+    }
+   }
+   order.set(scratch);
+  }
+ }
+ signal.throwIfAborted();
+ return {offsets,order,header:cursor.header,count,excluded,total:cursor.count};
+}
+
+export async function indexedRows(file:Blob,name:string,delimiter:","|"\t"|";",index:FileIndex,start:number){
+ const parts:BlobPart[]=index.header?[index.header+"\n"]:[];
+ const page=index.order.subarray(start,start+1000);
+ for(const i of page){
+  parts.push(file.slice(index.offsets[i],index.offsets[i+1]));
+  if(i===index.total-1&&i!==page.at(-1)){
+   const last=await file.slice(-1).text();
+   if(last!=="\n"&&last!=="\r")parts.push("\n");
+  }
+ }
+ const bytes=await new Blob(parts).arrayBuffer();
+ const rows=readTextRows(new TextDecoder("utf-8",{fatal:true}).decode(bytes),name,delimiter);
+ if(rows.length!==page.length)throw Error("Indexed source changed");
+ return rows;
 }

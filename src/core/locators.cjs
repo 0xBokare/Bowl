@@ -107,8 +107,7 @@ async function test(t,c,s,doc){
   return {exists:!!r,missing:!r,visible:!!r?.visible,hidden:!r?.visible,enabled:!!r?.enabled,disabled:!!r&&!r.enabled}[c.is];
  }
  const frame=await elements.world(t,doc,s);
- if(t.workflowScope?.submitted&&t.workflowScope.postStatus&&c.is==='text'&&!confirmedPost(t.network,t.workflowScope,frame))return false;
- const fn=function(kind,value,expectedPath,elementId){
+ const fn=function(kind,value,expectedPath,elementId,rejection){
   if(kind==='receiptLine'){
    let root=document.body;
    if(elementId){
@@ -119,8 +118,9 @@ async function test(t,c,s,doc){
    }
    const text=root?.innerText||'';
    if(text.length>1000000)return null;
-   if(expectedPath&&location.pathname!==expectedPath)return false;
    const lines=text.split('\n');
+   if(rejection&&lines.some(line=>line.trim()===rejection))return {rejected:true};
+   if(expectedPath&&location.pathname!==expectedPath)return false;
    if(!value.includes('{receipt}')){
     const matches=lines.filter(line=>line.trim()===value);
     return matches.length>1?null:matches.length===1;
@@ -138,7 +138,9 @@ async function test(t,c,s,doc){
    return match;
   }
   return kind==='ready'?document.readyState===value:kind==='url'?location.href===value:(document.body?.innerText||'').includes(value)!==(kind==='noText');};
- const result=await elements.send(t,doc,s,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:fn.toString(),arguments:[{value:t.workflowScope?.receiptLines&&c.is==='text'?'receiptLine':c.is},{value:c.value},{value:t.workflowScope?.submitted?t.workflowScope.confirmationPath||'':''},{value:t.workflowScope?.receiptElement||''}],returnByValue:true});
+ const result=await elements.send(t,doc,s,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:fn.toString(),arguments:[{value:t.workflowScope?.receiptLines&&c.is==='text'?'receiptLine':c.is},{value:c.value},{value:t.workflowScope?.submitted?t.workflowScope.confirmationPath||'':''},{value:t.workflowScope?.receiptElement||''},{value:t.workflowScope?.rejection||''}],returnByValue:true});
+ if(result.result?.value?.rejected===true)throw new CommandError(t.workflowScope?.submitted?'SITE_REJECTED':'PRIOR_REJECTION','Check the visible rejection and reconcile before retrying');
+ if(t.workflowScope?.submitted&&t.workflowScope.postStatus&&c.is==='text'&&!confirmedPost(t.network,t.workflowScope,frame))return false;
  if(t.workflowScope?.receiptLines&&c.is==='text'&&typeof result.result?.value==='string'){
   return verifyReceipt(t.workflowScope,c.value,result.result.value);
  }

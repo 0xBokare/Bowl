@@ -234,7 +234,10 @@ async function execute(p,tab,signal,host){
          if(s.when&&!await condition(s.when))break;
          if(++state.iterations>p.workflow.limits.iterations)throw new CommandError('LIMIT','Iteration budget');
          if(items)set(s.as,items[i]);
-         if(s.receiptKey){state.batch.current=i+1;if(tab.workflowScope)tab.workflowScope.submitted=false;}
+         if(s.receiptKey){state.batch.current=i+1;if(tab.workflowScope){
+          tab.workflowScope.submitted=false;
+          tab.workflowScope.rejection=s.rejectionText?.replace('{id}',items[i][s.receiptKey]);
+         }}
          batch?.before(i);
          const receipt=s.receiptKey?{is:'text',value:require('./program.cjs').receiptText(s.steps.at(-1).when.value,items[i][s.receiptKey])}:null;
          const steps=receipt?require('./program.cjs').recordSteps(s,items[i]).map(x=>x.action==='wait'?{...x,when:receipt}:x):s.steps;

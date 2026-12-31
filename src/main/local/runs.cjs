@@ -4,7 +4,7 @@ const {CommandError}=require('../../core/commands.cjs');
 const kinds=['workflow','field','python','node','processor'];
 const states=['running','completed','failed','cancelled','interrupted','timeout'];
 const count=z.int().nonnegative().max(100);
-const cursor=z.strictObject({tag:z.string().regex(/^[a-f0-9]{64}$/),next:count,pending:z.boolean(),pendingHash:z.string().regex(/^[a-f0-9]{64}$/).optional(),prefix:z.string().regex(/^[a-f0-9]{64}$/).optional()});
+const cursor=z.strictObject({canonical:z.literal(true).optional(),tag:z.string().regex(/^[a-f0-9]{64}$/),next:count,pending:z.boolean(),pendingHash:z.string().regex(/^[a-f0-9]{64}$/).optional(),prefix:z.string().regex(/^[a-f0-9]{64}$/).optional()});
 const schema=z.strictObject({
  key:z.string().regex(/^[a-f0-9]{64}$/),
  runs:z.array(z.strictObject({id:z.uuid(),kind:z.enum(kinds),state:z.enum(states),batch:z.strictObject({total:count,start:count,confirmed:count,pending:z.boolean()}).optional(),started:z.int().positive(),ms:z.int().nonnegative()})).max(200),
@@ -99,20 +99,23 @@ function create(dir){
    if(any&&(!entry||i>=entry.next+Number(entry.pending)))throw Error('Missing matching batch progress');
    if(!both&&entry&&i<entry.next+Number(entry.pending))missing.push(i);
   }
-  const prefix=n=>ordered?digest(rows.slice(0,n)):undefined;
+  // Only column order is immaterial. Never reorder the record array.
+  const canonical=ordered&&rows.map(row=>Object.fromEntries(Object.keys(row).sort().map(k=>[k,row[k]])));
+  const prefix=n=>ordered?digest(canonical.slice(0,n)):undefined;
+  const matches=(hash,current,original)=>hash===digest(current)||(!entry.canonical&&hash===digest(original));
   let retry=false;
   if(entry){
-   if(ordered&&(entry.next>total||entry.pending&&entry.next===total||entry.prefix&&entry.prefix!==prefix(entry.next)))
+   if(ordered&&(entry.next>total||entry.pending&&entry.next===total||entry.prefix&&!matches(entry.prefix,canonical.slice(0,entry.next),rows.slice(0,entry.next))))
     throw Error('Restore previously confirmed rows before correcting remaining records');
-   for(const i of missing)reserve(i);
-   const changed=!!(ordered&&entry.pending&&entry.pendingHash!==digest(rows[entry.next]));
+   const changed=!!(ordered&&entry.pending&&!matches(entry.pendingHash,canonical[entry.next],rows[entry.next]));
    const decision=await review(entry.next,entry.pending,changed);
    if(changed&&decision===true)throw new CommandError('PENDING_CHANGED','Cannot confirm an edited or unverifiable pending row');
    retry=entry.pending&&decision==='retry';
    if(!retry&&decision!==true)throw Error('Resume declined');
+   for(const i of missing)reserve(i);
   }else entry={tag,next:0,pending:false};
   function commit(next,pending){
-   const updated=cursor.parse({tag,next,pending,pendingHash:pending&&ordered?digest(rows[next]):undefined,prefix:prefix(next)});
+   const updated=cursor.parse({tag,next,pending,canonical:ordered?true:undefined,pendingHash:pending&&ordered?digest(canonical[next]):undefined,prefix:prefix(next)});
    write(dest,updated);
    entry=updated;if(track)record();
   }

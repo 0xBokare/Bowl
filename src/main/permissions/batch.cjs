@@ -11,16 +11,20 @@ function permitted(row,verb,radio=false){
  return verb==='click'?row.tag==='button'&&row.type==='button':['fill','select','check','uncheck'].includes(verb)&&control(row).includes(verb);
 }
 // Run in the isolated element world. Return a boolean, never field contents.
-function unchanged(verb,value,radio){
+function unchanged(verb,value,radio,submission){
  if(!this.isConnected||this.ownerDocument!==document||this.matches(':disabled')||
     this.closest('[inert],[aria-disabled="true"]')||this.validity?.valid===false)return false;
  if(verb==='fill')return this.localName==='input'&&['text','search'].includes(this.type)&&this.value===value;
  if(verb==='select')return this.localName==='select'&&!this.multiple&&this.selectedOptions.length===1&&
   this.selectedOptions[0].label===value&&!this.selectedOptions[0].matches(':disabled');
  return this.localName==='input'&&this.type===(radio?'radio':'checkbox')&&
-  !this.indeterminate&&this.checked===(verb==='check');
+  typeof submission==='string'&&this.value===submission&&!this.indeterminate&&this.checked===(verb==='check');
 }
 // Only the main process sees the bounded option value. Never log or persist it.
+function choiceValue(){
+ return this.isConnected&&this.localName==='input'&&['radio','checkbox'].includes(this.type)&&
+  this.value.length<=1024?this.value:null;
+}
 function optionValue(label){
  if(!this.isConnected||this.multiple||this.options.length>100)return null;
  const matches=Array.from(this.options).filter(o=>o.label===label&&!o.matches(':disabled'));
@@ -39,7 +43,7 @@ async function verifyFields(tab,signal,completed,check){
    const live=await e.call(tab,doc,signal,id,e.inspect,[false]);
    if(live.tag!==row.tag||live.inputType!==row.inputType||!live.connected||!live.enabled||!live.visible||live.sensitive||live.protocolRestrictedName||live.readOnly)return false;
    if(verb==='select'&&(typeof option!=='string'||await e.call(tab,doc,signal,id,optionValue.toString(),[value])!==option))return false;
-   return e.call(tab,doc,signal,id,unchanged.toString(),[verb,value??null,!!radio]);
+   return e.call(tab,doc,signal,id,unchanged.toString(),[verb,value??null,!!radio,option??null]);
   });
   if(!valid)throw new CommandError('FIELD_CHANGED','A reviewed field changed or failed validation. Check the current record.');
  }
@@ -76,6 +80,15 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
    if(!item||!Object.hasOwn(item,s.value.field))deny();
    value=item[s.value.field];
    if(typeof value!=='string'||!value.trim()||value.length>120||/\p{C}/u.test(value))deny();
+  }
+  if(step.receiptKey&&['check','uncheck'].includes(s.action)){
+   const e=require('../../core/elements.cjs'),doc=tab.refs.document;
+   if(!options.has(row.backendNodeId)){
+    const initial=await e.withNode(tab,row,doc,signal,id=>e.call(tab,doc,signal,id,choiceValue.toString()));
+    if(typeof initial!=='string')deny();
+    options.set(row.backendNodeId,initial);
+   }
+   option=options.get(row.backendNodeId);
   }
   if(s.action==='select'&&!step.dependentOptions){
    const key=JSON.stringify([name,value]);

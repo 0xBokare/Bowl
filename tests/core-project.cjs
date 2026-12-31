@@ -103,6 +103,22 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
    await launch('changed-option.mjs',[]);
    assert.deepEqual(await guest.executeJavaScript(`[document.querySelector('select').value,document.querySelector('select').selectedOptions[0].label,window.submitClicks,document.querySelectorAll('section p').length]`),['wrong-code','Arts',0,3]);
    console.log('CHANGED_OPTION_STOP_PASS');
+   await guest.executeJavaScript(`(()=>{
+    document.querySelector('[name=transport]').addEventListener('change',e=>{e.target.value='changed';});
+   })()`);
+   fs.writeFileSync(path.join(root,'changed-check.mjs'),fs.readFileSync(path.join(root,'changed-option.mjs'),'utf8').replace("student:'S6'","student:'S7'").replace("bus:'false'","bus:'true'"));
+   await launch('changed-check.mjs',[]);
+   assert.deepEqual(await guest.executeJavaScript(`[document.querySelector('[name=transport]').value,window.submitClicks]`),['changed',0]);
+   console.log('CHANGED_CHECK_STOP_PASS');
+   const rejected=await open('enrol.reject');
+   await rejected.executeJavaScript(`document.querySelector("form").onsubmit=e=>{e.preventDefault();document.querySelector("section").textContent="Rejected S8";};void 0`);
+   const denied=structuredClone(changed);denied.name='Check exact rejection';denied.steps[0].rejectionText='Rejected {id}';
+   const rule=await call('workflowLibrary',{action:'save',id:null,workflow:denied});
+   fs.writeFileSync(path.join(root,'rejected.mjs'),fs.readFileSync(path.join(root,'changed.mjs'),'utf8').replace(plan.id,rule.id).replace("student:'S5'","student:'S8'"));
+   await launch('rejected.mjs',[]);
+   assert.equal(await rejected.executeJavaScript('document.querySelector("section").textContent'),'Rejected S8');
+   assert.equal((await call('command','workflow status')).data.errorCode,'SITE_REJECTED');
+   console.log('REJECTION_STOP_PASS');
   }
  }
  for(const ext of ['py','mjs']){
@@ -173,4 +189,45 @@ try {
  assert.equal(await js.executeJavaScript('document.querySelector("#practice").files[0].name'),'hundred.csv');
  assert.equal(fs.readFileSync(path.join(root,'verified.txt'),'utf8'),'sample receipt');
  console.log('PROJECT_DOCUMENTS_PASS');
+ // Exercise the convenience helpers independently of the explicit stage calls.
+ for(const ext of ['py','mjs']){
+  const guest=await open('fresh-'+ext),script='stage.'+ext;
+  fs.writeFileSync(path.join(root,script),ext==='py'?`
+from bowl_sdk import Browser
+b=Browser.current(capabilities=["metadata","navigate"])
+with b.navigate_stage("/registration/stage-two", capabilities=["metadata"]) as p:
+    assert p.authorized_tab().title()=="Practice registration"
+`:`
+import {Browser} from '@bowl/sdk';
+const b=await Browser.current(['metadata','navigate']);
+const p=await b.navigateStage('/registration/stage-two',['metadata']);
+try{if(await p.authorizedTab().title()!=='Practice registration')throw Error('Wrong page');}
+finally{await p.disconnect();}
+`);
+  await launch(script,[],2);
+  assert.equal(guest.getURL(),origin+'/registration/stage-two');
+  console.log('REVIEWED_TRANSITION_PASS',ext);
+ }
+ if(process.env.BOWL_COMBINED==='30'){
+  const guest=await open('combined-0'),start=performance.now(),samples=[];
+  const expected=rows.trim().split('\n').slice(1).map(line=>'Registered ['+line.split(',')[0]+']');
+  let rounds=0;
+  do{
+   const ext=rounds%2?'mjs':'py',file='submit.'+ext;
+   // Each loopback path is an independent roster with no existing entries.
+   if(rounds)await guest.loadURL(origin+'/registration/combined-'+rounds);
+   assert.equal(await guest.executeJavaScript('document.querySelectorAll("li").length'),1);
+   const workflow={...require('../examples/registration/hundred.json'),origin,name:'Combined '+rounds};
+   const saved=await call('workflowLibrary',{action:'save',id:null,workflow});
+   reviews=0;await launch(file,['-d','hundred.csv','--',saved.id]);
+   assert.equal(reviews,10);
+   assert.deepEqual(await guest.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent).slice(1)'),expected);
+   const status=await call('automationServer',{action:'status'});
+   assert.equal(status.pending.length,0);
+   const sample={round:++rounds,ext,ms:Math.round(performance.now()-start),mainRSS:process.memoryUsage().rss};
+   samples.push(sample);console.log('COMBINED_ROUND',JSON.stringify(sample));
+  }while(performance.now()-start<1800000);
+  assert(rounds>=2);
+  console.log('COMBINED_PASS',JSON.stringify({rounds,receipts:rounds*100,ms:samples.at(-1).ms}));
+ }
 };

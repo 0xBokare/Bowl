@@ -43,8 +43,10 @@ async function measure(){
  const draft={action:'workflow-draft',tabId:tab.id,documentId:tab.document};
  await until(()=>ui('!!document.querySelector("[aria-label=\\"Workflow templates\\"]")'));
  assert.equal(await call('project',{...draft,text:'synthetic unsaved draft'}),true);
+ assert.equal(await call("project",{...draft,automatic:true,text:"automatic draft"}),true);
  await mode('overlay');
  await until(()=>overlay()?.getVisible()&&overlay().webContents.executeJavaScript('!!document.querySelector("[aria-label=\\"Workflow templates\\"]")'));
+ await until(()=>overlay().webContents.executeJavaScript('document.querySelector(".workflow-editor")?.value==="automatic draft"'));
  const transfer=q=>overlay().webContents.executeJavaScript('window.zero.project('+JSON.stringify(q)+')');
  assert.equal(await transfer(draft),'synthetic unsaved draft');
  await assert.rejects(transfer({...draft,documentId:'other-document'}));

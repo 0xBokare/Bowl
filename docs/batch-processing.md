@@ -86,9 +86,9 @@ The profile retains one small checkpoint per new batch in workflow-checkpoints. 
 
 ## Larger inputs and moving a draft
 
-Under Workflows → Data, select a public CSV, TSV, JSONL or TXT file over 2 MiB and up to 256 MiB. Bowl reads up to 1 MiB and 1,000 records at a time. Finish the current window before choosing **Load next window**. Rules, edits, duplicate checks and sorting are local to the window. Changing windows clears rules, edits and runtime bindings. For a global sort or cross-window validation, prepare the file in a trusted project first. Use the SDK streaming helpers with strictly increasing IDs when possible.
+Under Workflows → Data, select a public CSV, TSV, JSONL or TXT file over 2 MiB and up to 256 MiB. Bowl reads up to 1 MiB and 1,000 records at a time. Finish the current window before choosing **Load next window**. For a global operation open **Whole-file search, duplicate check and sort**. Choose columns, enter an optional case-insensitive substring and choose **Scan whole file**. The scan checks the original file, excluding blank keys and all occurrences of repeated keys before filtering. Keys are trimmed and compared in lowercase. Sorting uses stable natural text order, with an optional descending direction. Use Previous results and Next results to browse the output in groups of up to 1,000. The index allows two million records and 32 million characters of sort and duplicate keys. Cancel a scan before binding if the criteria are wrong. Edits and preparation rules below this section apply only to the visible window. Loading another window clears these edits, rules and bindings. Use the SDK streaming helpers with strictly increasing IDs when possible.
 
-Open **Move draft between windows** and choose **Share draft** before changing placement. Choose **Restore shared draft** in the other Workflows view on the same tab and document. This transfers an unsaved text copy. Select **Clear shared draft** when done. Inputs, approvals, undo history and project files are excluded. Keep using the original saved workflow for resumption.
+Workflow editor changes are copied automatically into one in-memory slot scoped to the current tab and document. To keep an extra snapshot, open **Move draft between windows** and choose **Share draft** before changing placement. Choose **Restore shared draft** in the other Workflows view on the same tab and document. This transfers an unsaved text copy. Select **Clear shared draft** when done. Inputs, approvals, undo history and project files are excluded. Keep using the original saved workflow for resumption.
 
 ## Recovery and reporting
 
@@ -99,3 +99,12 @@ When a document is replaced, stop and reopen the saved workflow on the authorize
 Use **Run history → Split outcome reports** to save separate CSV files for confirmed, previously reviewed, unresolved and unstarted positions in a new folder. A failed run does not prove that a particular row was rejected. In **Data → Reconcile website receipts**, mark verified rejections and choose **Export all three reports** to save the prepared rows as confirmed, failed and unresolved JSON files. Choose a private destination.
 
 For synthetic processing and recovery checks run `node --expose-gc tests/batch-endurance.cjs 30` in the browser checkout with dependencies installed. This exercises local files, reports and interrupted batches. It does not launch Electron.
+
+
+## Explicit rejections and reviewed navigation
+
+In a receipt mapping, enter an optional rejection line such as `Rejected {id}`. Use the exact wording shown by the site with one record ID placeholder. The check uses the same visible region as the success message. A pre-existing rejection stops the row before submission. A rejection after clicking stops processing with `SITE_REJECTED`. Review the destination before any retry. Unknown wording and timeouts remain unresolved.
+
+Recovery checks compare column names and values regardless of column order for newly written checkpoints. Keep original column order when opening older checkpoints. Row order still matters. Cancelling a review does not claim records on a new path. Radio and checkbox values are verified in addition to their checked state before uploads and submission.
+
+For authorized multi-page projects, call `browser.navigate_stage("/step-two", capabilities=["metadata"])` or `await browser.navigateStage("/step-two", ["metadata"])` with metadata and navigation granted on the first stage. The browser verifies the destination path, requests a separate approval and disconnects the old client. Close the new client after use. A navigation error never means a previous submission can safely be repeated.

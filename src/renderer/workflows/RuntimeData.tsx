@@ -2,8 +2,8 @@ import {ColumnMapping} from "./ColumnMapping";
 import type {ExpectedContext} from "../../shared/contracts";
 import type {Plan} from "./studio";
 import {DataTable} from "./DataTable";
-import {useMemo,useRef,useState} from "react";
-import {records,prepare,readTextRows,readWindow} from "./dataset";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {records,prepare,readTextRows,readWindow,indexFile,indexedRows,type FileIndex} from "./dataset";
 import type {Rules} from "./dataset";
 
 export function RuntimeData({bind,context,origin,create}:{context:ExpectedContext;origin:string;create:(plan:Plan)=>void;bind:(value:string)=>void}){
@@ -29,6 +29,23 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
   }catch{if(epoch.current===id)say("Stopped at record "+((cursor?.count||0)+1)+". Check the next window, UTF-8, uniform headers and record lengths.");}
   finally{working(false);}
  }
+ const [index,indexed]=useState<FileIndex>(),[start,move]=useState(0);
+ const [full,configure]=useState({unique:"",sort:"",search:"",descending:false});
+ const scan=useRef<AbortController|null>(null);
+ useEffect(()=>()=>{epoch.current++;scan.current?.abort();},[]);
+ async function globalPage(position:number,build=false){
+  if(!stream||busy)return;
+  const id=epoch.current,controller=new AbortController();
+  scan.current=controller;working(true);unbind();
+  try{
+   const result=build?await indexFile(stream.file,stream.file.name,delimiter,full,controller.signal):index;
+   if(!result)throw Error("Index unavailable");
+   const output=await indexedRows(stream.file,stream.file.name,delimiter,result,position);
+   if(epoch.current!==id||controller.signal.aborted)return;
+   edit(null);revise({});change({});setRows(output);indexed(result);move(position);reveal(false);
+  }catch(e){if(epoch.current===id)say(controller.signal.aborted?"Scan cancelled":e instanceof Error?e.message:"Check source file");}
+  finally{scan.current=null;working(false);}
+ }
  function correct(){
   if(editing===null)return;
   const updated=rows.map((row,i)=>i===editing?draft:row);
@@ -43,7 +60,7 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
  const epoch=useRef(0);
  const keys=Object.keys(rows[0]||{});
  function change(next:Rules){viewSource(0);page(0);unbind();exclude([]);setRules(next);}
- function reset(){setStream(undefined);edit(null);revise({});setRows([]);change({});say("");reveal(false);return ++epoch.current;}
+ function reset(){indexed(undefined);configure({unique:"",sort:"",search:"",descending:false});setStream(undefined);edit(null);revise({});setRows([]);change({});say("");reveal(false);return ++epoch.current;}
  const {error,results}=useMemo(()=>{
   try{return {error:"",results:rows.length?prepare(rows,rules,true):[]};}
   catch(e){return {error:e instanceof Error?e.message:"Invalid data",results:[]};}
@@ -90,7 +107,18 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
    }}/>
    <DataTable apply={next=>{reset();setRows(next);}}/>
    {!!rows.length&&<>
-    {stream&&<div>Source records {stream.next.count-rows.length+1}–{stream.next.count}. Sorting, duplicate checks and edits apply to this window only. Finish it before moving on. Loading the next window clears edits, rules and bound inputs.
+    {stream&&<details><summary>Whole-file search, duplicate check and sort</summary>
+     <p>Scan the original file before binding. Excludes all occurrences of repeated or blank keys, including matches outside the filter. Natural text order. Rebuilding clears local edits and rules.</p>
+     {(["unique","sort"] as const).map(k=><label key={k}>{k==="unique"?"Unique across file":"Sort across file"}<select value={full[k]} onChange={e=>configure({...full,[k]:e.target.value})}><option value="">None</option>{keys.map(key=><option key={key}>{key}</option>)}</select></label>)}
+     <label>Contains<input value={full.search} maxLength={200} onChange={e=>configure({...full,search:e.target.value})}/></label>
+     <label><input type="checkbox" checked={full.descending} onChange={e=>configure({...full,descending:e.target.checked})}/>Descending</label>
+     <button type="button" disabled={editing!==null} onClick={()=>void globalPage(0,true)}>Scan whole file</button>
+    </details>}
+    {index&&<div>{index.count} matches from {index.total} rows · {index.excluded} duplicate or missing keys · results {start+1}–{start+rows.length}. Page changes discard local edits and rules.
+     <button type="button" disabled={!start||editing!==null} onClick={()=>void globalPage(start-1000)}>Previous results</button>
+     <button type="button" disabled={start+rows.length>=index.count||editing!==null} onClick={()=>void globalPage(start+1000)}>Next results</button>
+    </div>}
+    {stream&&!index&&<div>Source records {stream.next.count-rows.length+1}–{stream.next.count}. Sorting, duplicate checks and edits apply to this window only. Finish it before moving on. Loading the next window clears edits, rules and bound inputs.
      {stream.next.byte<stream.file.size?<button type="button" disabled={editing!==null} onClick={()=>void loadWindow(stream.file,epoch.current,stream.next)}>Load next window</button>:" End of file."}
     </div>}
     <p>{rows.length} records · {keys.join(", ")}</p>
@@ -140,6 +168,7 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
     <button type="button" onClick={reset}>Clear rows</button>
    </>}
   </fieldset>
+  {busy&&scan.current&&<button type="button" onClick={()=>scan.current?.abort()}>Cancel scan</button>}
   <p role="status">{busy?"Processing…":message}</p>
  </details>;
 }

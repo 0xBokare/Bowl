@@ -321,8 +321,10 @@ test('receipt field verification rejects silent resets and invalid controls',t=>
  assert.equal(unchanged.call(select,'select','Science'),false);
  for(const type of ['radio','checkbox']){
   const row={...input,type,checked:true};
-  assert.ok(unchanged.call(row,'check',null,type==='radio'));
-  assert.equal(unchanged.call({...row,checked:false},'check',null,type==='radio'),false);
+  assert.equal(unchanged.call({...row,value:'changed'},'check',null,type==='radio','Sample'),false);
+  assert.equal(unchanged.call({...row,value:'changed',checked:false},'uncheck',null,false,'Sample'),false);
+  assert.ok(unchanged.call(row,'check',null,type==='radio','Sample'));
+  assert.equal(unchanged.call({...row,checked:false},'check',null,type==='radio','Sample'),false);
  }
 });
 test('a changed pending row cannot be skipped, a new attempt replaces its digest',async t=>{
@@ -382,5 +384,42 @@ test('one destination produces separate confirmed, failed and unresolved JSON re
   const file=path.join(d,name,key+'.json');
   assert.equal(fs.statSync(file).mode&0o077,0);
   assert.deepEqual(JSON.parse(fs.readFileSync(file)),rows);
+ }
+});
+test('recovery ignores column order and declined reviews cannot claim a second path',async t=>{
+ const root=dir(t),db=create(root);
+ const job=(id,row)=>({id,workflow:require('../examples/registration/enrol.json'),inputs:{records:[row]}});
+ const a=job('original',{student:'A',subject:'Science'}),b=job('original',{subject:'Science',student:'A'});
+ const run=await db.checkpoint(a,null,null,'/one');run.before(0);
+ const resumed=await db.checkpoint(b,(n,p,changed)=>{assert.equal(changed,false);return true;},null,'/one');
+ assert.equal(resumed.start,1);
+ const files=()=>fs.readdirSync(path.join(root,'workflow-checkpoints')).sort(),before=files();
+ await assert.rejects(db.checkpoint(a,()=>false,null,'/two'),/declined/);
+ assert.deepEqual(files(),before);
+ assert.equal((await db.checkpoint({...a,id:'different'},null,null,'/two')).start,0);
+ assert.equal((await db.checkpoint(a,()=>true,null,'/one')).start,1);
+});
+test('whole-file indexing filters after rejecting all duplicates, sorts across windows and preserves last record',async()=>{
+ const {indexFile,indexedRows}=require('../src/renderer/workflows/dataset.ts');
+ const signal=new AbortController().signal;
+ for(const ext of ['csv','jsonl']){
+  const source=Array.from({length:2005},(_,i)=>({id:'P'+i,category:i===1001?'hide':'show'}));
+  source[1001].id='p0';
+  const file=new Blob([ext==='csv'?'id,category\r\n'+source.map(r=>r.id+','+r.category).join('\r\n'):source.map(r=>JSON.stringify(r)).join('\n')]);
+  const plan={unique:'id',sort:'id',descending:true,search:'Show'};
+  const result=await indexFile(file,ext,',',plan,signal);
+  assert.equal(result.excluded,2);assert.equal(result.count,2003);
+  const rows=[];
+  for(let i=0;i<result.count;i+=1000)rows.push(...await indexedRows(file,ext,',',result,i));
+  assert.deepEqual(rows,source.filter((_,i)=>i!==0&&i!==1001).reverse());
+  await assert.rejects(indexFile(file,ext,',',plan,AbortSignal.abort()),{name:'AbortError'});
+ }
+});
+test('website rejection requires an exact record identifier and a distinct success pattern',()=>{
+ const plan=structuredClone(require('../examples/registration/enrol.json'));
+ const loop=plan.steps[0];
+ loop.rejectionText='Rejected {id}';assert(compile(plan).review.some(line=>line.includes('Rejected {id}')));
+ for(const text of ['Rejected','{id}','Rejected {id} {id}','Accepted {id}','No {id}\n','{receipt}']){
+  loop.rejectionText=text;assert.throws(()=>compile(plan));
  }
 });

@@ -18,7 +18,7 @@ const step=z.discriminatedUnion('action',[
  op('extension',{extensionId:z.string().max(131).regex(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*){1,3}$/),version:z.string().max(20).regex(/^\d+\.\d+\.\d+$/),digest:z.string().regex(/^[0-9a-f]{64}$/),as:key}),
  op('set',{as:key,value}),op('return',{value}),op('log'),op('stop'),op('break'),op('continue'),
  op('if',{when,then:steps,otherwise:steps.optional()}),op('assert',{when}),
- op('forMatches',{target:locator,as:key,count,steps}),op('repeat',{count,steps}),op('while',{when,count,steps}),op('forEach',{postStatus:z.int().min(200).max(299).optional(),mapDocuments:z.boolean().optional(),dependentOptions:z.boolean().optional(),receiptElement:z.string().regex(/^[A-Za-z][A-Za-z0-9_:-]{0,119}$/).optional(),confirmationPath:z.string().max(160).regex(/^\/(?!\/)[a-zA-Z0-9_./~-]*$/).optional(),attachmentId:z.string().regex(/^[A-Za-z][A-Za-z0-9_:-]{0,119}$/).optional(),allowPartial:z.boolean().optional(),checkpoint:z.boolean().optional(),reviewBatch:z.boolean().optional(),receiptKey:key.optional(),as:key,value,count:z.int().min(1).max(100),steps}),
+ op('forMatches',{target:locator,as:key,count,steps}),op('repeat',{count,steps}),op('while',{when,count,steps}),op('forEach',{rejectionText:z.string().max(120).regex(/^[^\x00-\x1f\x7f{}]*\{id\}[^\x00-\x1f\x7f{}]*$/).optional(),postStatus:z.int().min(200).max(299).optional(),mapDocuments:z.boolean().optional(),dependentOptions:z.boolean().optional(),receiptElement:z.string().regex(/^[A-Za-z][A-Za-z0-9_:-]{0,119}$/).optional(),confirmationPath:z.string().max(160).regex(/^\/(?!\/)[a-zA-Z0-9_./~-]*$/).optional(),attachmentId:z.string().regex(/^[A-Za-z][A-Za-z0-9_:-]{0,119}$/).optional(),allowPartial:z.boolean().optional(),checkpoint:z.boolean().optional(),reviewBatch:z.boolean().optional(),receiptKey:key.optional(),as:key,value,count:z.int().min(1).max(100),steps}),
  op('wait',{when:condition,timeoutMs:z.int().min(100).max(15000)}),
  op('locate',{target:locator,as:key}),
  op('read',{target:locator,as:key,property:z.enum(['name','role','visible','enabled','text','title','alt','placeholder','data-testid','aria-checked','aria-expanded'])}),op('scan'),op('extract',{kind:z.enum(['table','text','links','images'])}),
@@ -71,7 +71,7 @@ function compile(input){
     if(depth!==1||raw!==list.at(-1)||u.origin!==workflow.origin||u.username||u.password||u.search||u.hash||u.href!==s.url)invalid();
     cap.add('browser.navigate');
    }
-   if(s.action==='forEach'&&!s.receiptKey&&(s.postStatus||s.mapDocuments||s.dependentOptions||s.receiptElement||s.confirmationPath||s.attachmentId||s.allowPartial||s.count>20))invalid();
+   if(s.action==='forEach'&&!s.receiptKey&&(s.rejectionText||s.postStatus||s.mapDocuments||s.dependentOptions||s.receiptElement||s.confirmationPath||s.attachmentId||s.allowPartial||s.count>20))invalid();
    if(s.receiptKey&&(!bulk||!s.reviewBatch||s.as==='records'||s.value.from!=='records'||s.value.field||
       parameters.length!==1||workflow.inputTypes?.records!=='array'))invalid();
    if(s.reviewBatch){
@@ -96,6 +96,10 @@ function compile(input){
     if(s.confirmationPath){
      if(new URL(s.confirmationPath,workflow.origin).pathname!==s.confirmationPath)invalid();
      review.push('Require address path '+s.confirmationPath+' on the same document after submitting.');
+    }
+    if(s.rejectionText){
+     if(s.rejectionText.trim()!==s.rejectionText||s.rejectionText===receiptText(pattern,'{id}')||s.rejectionText==='{id}')invalid();
+     review.push('Stop for an exact visible rejection line '+JSON.stringify(s.rejectionText)+'. Reconcile before retrying.');
     }
     if(s.postStatus){
      cap.add('data.read');
