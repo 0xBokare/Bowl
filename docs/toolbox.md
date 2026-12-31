@@ -1,5 +1,7 @@
 # Toolbox
 
+[Alpha 2 installation, Graphite navigation and CLI setup](alpha-2.md)
+
 Use the workspace button alongside the address bar or the browser menu. Fresh profiles start hidden. Select Data for offline preparation, Elements for inspection, Workflows for mapping and review, Project for trusted files, Scripts for field commands and Operations for monitoring. The active tab and web host identify the target. Always verify the origin in the plan review.
 
 Drag the title to dock or use the placement controls. In-browser floating uses a native sibling view above the page. Detach opens an independent window. Dock before maximizing the in-browser work area. Project, Library, Help and Toolbox preferences use the trusted main window. Keep the system terminal external.

@@ -1,5 +1,7 @@
 # Settings
 
+[Alpha 2 installation, Graphite navigation and CLI setup](alpha-2.md)
+
 Open Settings from the browser menu or type `bowl://settings/search` in the location bar. Filter by category or keyword, then press Enter to visit the first result. Escape clears the filter. Alt+Left and Alt+Right move through category history. At narrow widths use the category selector. Changes to toggles and lists save immediately. Choose **Save settings** after editing the homepage.
 
 | Category | Available behavior and boundaries |

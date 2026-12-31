@@ -1,5 +1,7 @@
 # Start browsing
 
+[Alpha 2 installation, Graphite navigation and CLI setup](../alpha-2.md)
+
 This guide covers Alpha 1 on Linux x64. For the development build, see [Project, Output and the external CLI](../script-runner.md). Alpha 1 is an unsigned public prerelease. Start with a local sample site. Avoid personal accounts and production systems.
 
 ## Your first tab

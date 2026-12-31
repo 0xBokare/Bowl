@@ -1,12 +1,16 @@
 # Run a saved script in Bowl
 
+[Alpha 2 installation, Graphite navigation and CLI setup](alpha-2.md)
+
 [Choose a data file and run the student example](../examples/college/README.md). For a script, **Project → Choose data** accepts 1–16 ordinary files of any format inside the trusted project. Select multiple files together. Each is passed as a separate `--data` and absolute path pair. Repeat `-d` on the command line. Check the displayed paths before running. Scripts that accept one file, including the college example, still need exactly one. [Read two inputs, filter the active page and write CSV and compressed JSON](../examples/file-reports/README.md).
 
 The editor still opens UTF-8 text up to 1 MiB. Attachments use paths and can be larger. Bowl checks file identity, size and timestamps around approval and hashes files up to 1 MiB. Paths can change after launch. Validate data in your script and work from a private, stable copy when processing important records. Links and special files are rejected. The CLI also limits the serialized launch request to 16,000 bytes. The Studio importer below has its own format and size limits.
 
-Development branch only. Check out `phase-17/automation-first` in Bowl and `phase-17/automation-sdk` in Bowl-SDK. Released binaries and SDKs do not provide this interface. Older screenshots and terminal walkthroughs describe earlier builds.
+Alpha 2 candidate or matching development source. Check out `phase-17/automation-first` in Bowl and `phase-17/automation-sdk` in Bowl-SDK. Released binaries and SDKs do not provide this interface. Older screenshots and terminal walkthroughs describe earlier builds.
 
 ## Internal packaged build
+
+The following paths refer to separate GitHub Actions archives. For the combined download use the Alpha 2 instructions above.
 
 Use matching push artifacts from the [browser](https://github.com/0xBokare/Bowl/actions) and [SDK](https://github.com/0xBokare/Bowl-SDK/actions) branches. Extract each ZIP into its own directory. Verify the candidate and kit checksums there. Use the SDK distributions from the corresponding SDK run. Set the paths below to your own extracted directories. Use a fresh practice directory. The launcher uses Node 22 or newer.
 

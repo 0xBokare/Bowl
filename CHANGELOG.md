@@ -2,11 +2,13 @@
 
 **Alpha 2 candidate · 0.1.0-alpha.2** (unpublished). The Linux build is `Bowl-0.1.0-alpha.2-linux-x86_64.AppImage`. It includes the field script editor, dropdown checks before editing, better session restoration and a resizable Output panel. Review extensions again before enabling them. Alpha 1 extension manifests need an exact version update. Verify candidate files with the SHA256SUMS provided alongside them. The published Alpha 1 checksums apply only to Alpha 1 downloads.
 
-## Unreleased browser changes
+## Alpha 2 changes
+
+[Graphite and project quick start](docs/alpha-2.md). New Tab opens Project, Workflows and Datasets directly. Settings categories have icons and the compact workspace retains the placement menu. Private tabs omit project shortcuts.
 
 Project runs saved Python and JavaScript files. Output replaces the two interactive terminals. The external CLI returns bounded process results and can request cancellation. Automation Studio imports and validates runtime records. An optional reviewed local processor can prepare rows before binding. [Run the synthetic registration exercise](docs/script-runner.md).
 
-New profiles search with DuckDuckGo. Browser Identity applies to newly opened regular tabs. The toolbar now offers native download and extension panels, searchable session downloads and review before extension execution. Detach opens separate terminal and workspace windows. Use your own local server for examples. The practice listener moved into tests.
+New profiles search with Yandex. Browser Identity applies to newly opened regular tabs. The toolbar now offers native download and extension panels, searchable session downloads and review before extension execution. Output and supported workspace tools can detach. Use your own local server for examples. The practice listener moved into tests.
 
 ## [Alpha 1](https://github.com/0xBokare/Bowl/releases/tag/v0.1.0-alpha.1) · 2026-12-21
 

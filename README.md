@@ -2,6 +2,8 @@
 
 # Bowl
 
+**[Start with Alpha 2](docs/alpha-2.md)** · Installation, the new Graphite interface, project files and CLI setup. The Alpha 1 downloads below are historical.
+
 [Calculate grades from CSV and fill a reviewed form](examples/college/README.md)
 
 [Mixed forms and reviewed record groups](docs/batch-processing.md#multiple-groups-and-mixed-controls) · [Line debugger](docs/script-runner.md#line-debugger) · [Run 100 reviewed records](docs/batch-processing.md) · [Edit scripts and use checkpoints](docs/script-runner.md#editing-and-checkpoints)
