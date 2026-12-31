@@ -10,6 +10,30 @@ function permitted(row,verb,radio=false){
  if(radio)return verb==='check'&&row.tag==='input'&&row.inputType==='radio'&&!row.readOnly;
  return verb==='click'?row.tag==='button'&&row.type==='button':['fill','select','check','uncheck'].includes(verb)&&control(row).includes(verb);
 }
+// Run in the isolated element world. Return a boolean, never field contents.
+function unchanged(verb,value,radio){
+ if(!this.isConnected||this.ownerDocument!==document||this.matches(':disabled')||
+    this.closest('[inert],[aria-disabled="true"]')||this.validity?.valid===false)return false;
+ if(verb==='fill')return this.localName==='input'&&['text','search'].includes(this.type)&&this.value===value;
+ if(verb==='select')return this.localName==='select'&&!this.multiple&&this.selectedOptions.length===1&&
+  this.selectedOptions[0].label===value&&!this.selectedOptions[0].matches(':disabled');
+ return this.localName==='input'&&this.type===(radio?'radio':'checkbox')&&
+  !this.indeterminate&&this.checked===(verb==='check');
+}
+async function verifyFields(tab,signal,completed,check){
+ const e=require('../../core/elements.cjs'),doc=tab.refs.document;
+ for(const {row,verb,value,radio} of completed){
+  guard(signal);
+  if(!check())deny();
+  const valid=await e.withNode(tab,row,doc,signal,async id=>{
+   const live=await e.call(tab,doc,signal,id,e.inspect,[false]);
+   if(live.tag!==row.tag||live.inputType!==row.inputType||!live.connected||!live.enabled||!live.visible||live.sensitive||live.protocolRestrictedName||live.readOnly)return false;
+   return e.call(tab,doc,signal,id,unchanged.toString(),[verb,value??null,!!radio]);
+  });
+  if(!valid)throw new CommandError('FIELD_CHANGED','A reviewed field changed or failed validation. Check the current record.');
+ }
+ guard(signal);if(!check())deny();
+}
 function waitingSelect(row){
  return row?.tag==='select'&&!row.enabled&&permitted({...row,enabled:true,supportedActions:['select']},'select');
 }
@@ -54,6 +78,7 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
  }
  const check=await authorize(tab,expected,signal,step.receiptKey?writes.length:0);
  let attached=false;
+ const completed=[];
  const consume=op=>{
   if(step.attachmentId&&op.name==='batch attach'){
    if(attached||expected[0]?.verb!=='click'||op.args[0]!==step.attachmentId||!check())deny();
@@ -68,7 +93,14 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
   const next=expected.shift(),row=tab.refs.resolve(op.args[0]);
   if(!next||!check()||next.verb!==op.name||next.value!==op.args[1]||!permitted(row,op.name,next.radio)||!!next.radio!==!!tab.workflowTarget?.radio||
     row.name!==next.name||row.backendNodeId!==next.node||row.frameId!==next.frameId||row.frameDocument!==next.frame)deny();
+  if(op.name==='click')completed.length=0;
+  else if(step.receiptKey)completed.push({row,verb:op.name,value:next.value,radio:next.radio});
   return check;
+ };
+ consume.verify=async()=>{
+  if(!step.receiptKey)return;
+  if(completed.length!==writes.length-1||expected[0]?.verb!=='click')deny();
+  await verifyFields(tab,signal,completed,check);
  };
  consume.reviewReplacement=async(op,confirm)=>{
   const next=expected[0],row=tab.refs.resolve(op.args[0]);
@@ -81,4 +113,4 @@ async function review(tab,step,items,start,signal,authorize,lookup=resolve){
  };
  return consume;
 }
-module.exports={review,waitingSelect};
+module.exports={review,waitingSelect,verifyFields,unchanged};

@@ -21,6 +21,8 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
  const bulk=!!receiptKey&&!!submit.trim();
  const fits=rows.length>0&&rows.length<=(bulk?100:20)&&JSON.stringify(rows).length<=(bulk?32768:512);
  const writes=links.filter(Boolean).length;
+ const perRow=writes+1+(bulk&&attachmentId?1:0);
+ const writeLimit=Math.min(100,Math.floor(600/perRow));
  const radios=targets.filter(t=>t.action==="radio").map(t=>t.name);
  const fieldsOK=targets.every((t,i)=>{
   if(!links[i]||t.action==="fill")return true;
@@ -96,7 +98,7 @@ export function ColumnMapping({context,origin,rows,create}:{context:ExpectedCont
     {bulk&&<label>Optional confirmation URL path (same page)<input maxLength={160} placeholder="/success" value={confirmationPath} onChange={e=>setPath(e.target.value)}/></label>}
     {bulk&&<label>Optional file input ID<input maxLength={120} value={attachmentId} onChange={e=>attachment(e.target.value)}/></label>}
     {bulk&&<label>Recheck after (ms, 0 disables)<input type="number" min={0} max={30000} step={100} value={pace} onChange={e=>delay(Number(e.target.value))}/></label>}
-    <p>{rows.length} records · {rows.length*(writes+1+(bulk&&attachmentId?1:0))} of {bulk?600:12} writes. Each submission needs a new visible confirmation. Review receipts before resuming.</p>
+    <p>{rows.length} records · {rows.length*perRow} of {bulk?600:12} writes. {bulk&&<span>{perRow} writes per row · up to {writeLimit} records by write budget. {rows.length>writeLimit?"Reduce Batch size before creating the draft.":""}</span>} Each submission needs a new visible confirmation. Review receipts before resuming.</p>
   </>}
   <button type="button" disabled={!valid||busy||!fits||!batchOK} onClick={()=>void stage()}>Create mapped draft</button>
   <p role="status">{message} {!fits?"For more than 512 characters or 20 rows, map a unique receipt ID and button. Maximum 100 rows or 32768 characters.":!valid?"Choose at least one populated column.":!batchOK?"Map up to 20 controls within 600 writes. Check the button, confirmation, unique mapped values, control values and batch limits.":""}</p>

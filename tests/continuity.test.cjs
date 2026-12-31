@@ -283,3 +283,45 @@ test('dependent select replacements require a fresh one-action decision',async()
  await consume.reviewReplacement(op,async(name,value)=>name==='Region'&&value==='West');
  assert(consume(op)());assert.throws(()=>consume(op));
 });
+test('receipt IDs survive regrouping, edits, unresolved writes and restarts without exposing data',async t=>{
+ const d=dir(t),job=(...ids)=>({id:'saved',workflow:require('../examples/registration/enrol.json'),inputs:{records:ids.map(student=>({student}))}});
+ const a='CONFIDENTIAL_001',b='CONFIDENTIAL_002',c='CONFIDENTIAL_003';
+ await create(d).checkpoint(job(b,a)); // opening a plan claims nothing
+ const run=await create(d).checkpoint(job(a,b,c));
+ run.before(0);run.after(0);run.before(1);
+ for(const j of [job(b,a,c),job(a),job(c,b),{...job(a,b,c),workflow:{...job(a).workflow,name:'Edited'}}]){
+  await assert.rejects(create(d).checkpoint(j),{code:'BATCH_OVERLAP'});
+ }
+ assert.equal((await create(d).checkpoint(job(c))).start,0);
+ const folder=path.join(d,'workflow-checkpoints');
+ const index=fs.readdirSync(folder).filter(x=>x.startsWith('record-'));
+ assert.equal(index.length,2);
+ for(const name of index){
+  assert.doesNotMatch(name+fs.readFileSync(path.join(folder,name),'utf8'),/CONFIDENTIAL/);
+  fs.unlinkSync(path.join(folder,name)); // simulate a pre-index cursor
+ }
+ const resumed=await create(d).checkpoint(job(a,b,c),async(n,pending)=>{
+  assert.equal(n,1);assert.equal(pending,true);return 'retry';
+ });
+ assert.equal(resumed.start,1);
+ await assert.rejects(create(d).checkpoint(job(b)),{code:'BATCH_OVERLAP'});
+ resumed.before(1);resumed.after(1);
+ await assert.rejects(create(d).checkpoint(job(a)),{code:'BATCH_OVERLAP'});
+});
+test('receipt field verification rejects silent resets and invalid controls',t=>{
+ const {unchanged}=require('../src/main/permissions/batch.cjs');
+ const doc={};global.document=doc;t.after(()=>delete global.document);
+ const input={isConnected:true,ownerDocument:doc,matches:()=>false,closest:()=>null,localName:'input',type:'text',value:'Sample'};
+ assert.ok(unchanged.call(input,'fill','Sample'));
+ for(const change of [{value:''},{validity:{valid:false}},{isConnected:false},{ownerDocument:{}},{type:'password'},{matches:()=>true}]){
+  assert.equal(unchanged.call({...input,...change},'fill','Sample'),false);
+ }
+ const select={...input,localName:'select',selectedOptions:[{label:'Arts',matches:()=>false}]};
+ assert.ok(unchanged.call(select,'select','Arts'));
+ assert.equal(unchanged.call(select,'select','Science'),false);
+ for(const type of ['radio','checkbox']){
+  const row={...input,type,checked:true};
+  assert.ok(unchanged.call(row,'check',null,type==='radio'));
+  assert.equal(unchanged.call({...row,checked:false},'check',null,type==='radio'),false);
+ }
+});

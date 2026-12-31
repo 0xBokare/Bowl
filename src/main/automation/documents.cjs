@@ -36,7 +36,7 @@ async function chooseMapped(dialog,owner,origin,id,ids,signal){
  }
  return result;
 }
-async function perform({method,p,mapped,t,scope,row,signal,check,dialog,owner,label,requestDownload}){
+async function perform({method,p,mapped,t,scope,row,signal,check,dialog,owner,label,requestDownload,verify}){
  const doc=scope.documentId;
  const request=(name,params)=>send(t,doc,signal,name,params);
  async function allow(message,detail){
@@ -83,6 +83,7 @@ async function perform({method,p,mapped,t,scope,row,signal,check,dialog,owner,la
   if(!field.multiple&&paths.length>1)throw error('INVALID_REQUEST');
   if(mapped&&(fs.realpathSync(mapped.file)!==mapped.file||JSON.stringify(mapped.identity)!==JSON.stringify(identity)))throw error('STALE_ELEMENT');
   if(!mapped)await allow('Share files with this page immediately?', 'Field #'+p.fieldId+'\n'+paths.join('\n')+'\nThe website may upload them as soon as you allow.');
+  if(verify){await verify();check();}
   if(JSON.stringify(await resolve())!==JSON.stringify(field)||JSON.stringify(files(paths))!==JSON.stringify(identity))throw error('STALE_ELEMENT');
   await request('DOM.setFileInputFiles',{backendNodeId:field.backendNodeId,files:paths});check();
   const {object}=await request('DOM.resolveNode',{backendNodeId:field.backendNodeId,executionContextId:frame.contextId});

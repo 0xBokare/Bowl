@@ -72,6 +72,29 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
   assert.deepEqual(log.filter(r=>r.status==='confirmed').map(r=>r.row),[1,3,4]);
   assert.deepEqual(log.filter(r=>r.status==='invalid').map(r=>r.row),[2]);
   console.log('MIXED_BATCH_PASS',ext);
+  if(ext==='mjs'){
+   await guest.executeJavaScript(`(()=>{
+    window.submitClicks=0;
+    document.querySelector('button').addEventListener('click',()=>window.submitClicks++);
+    document.querySelector('[value=Afternoon]').addEventListener('change',()=>{
+     document.querySelector('[name=student]').value='altered';
+    });
+   })()`);
+   const changed=structuredClone(require('../examples/registration/enrol.json'));
+   changed.origin=origin;changed.name='Stop on field reset';changed.steps[0].dependentOptions=true;
+   const plan=await call('workflowLibrary',{action:'save',id:null,workflow:changed});
+   fs.writeFileSync(path.join(root,'changed.mjs'),`
+    import {Browser} from '@bowl/sdk';
+    const browser=await Browser.current(['metadata','discover','extract','interact']);
+    try{
+     const op=await browser.runBatch('${plan.id}',[{student:'S5',subject:'Arts',bus:'false',slot:'Afternoon'}]);
+     await op.result.then(()=>{throw Error('Unexpected success');},error=>{if(!error.code)throw error;});
+    }finally{await browser.disconnect();}
+   `);
+   await launch('changed.mjs',[]);
+   assert.deepEqual(await guest.executeJavaScript(`[document.querySelector('[name=student]').value,window.submitClicks,document.querySelectorAll('section p').length]`),['altered',0,3]);
+   console.log('CHANGED_FIELD_STOP_PASS');
+  }
  }
  for(const ext of ['py','mjs']){
   const file='submit.'+ext,guest=await open(file);

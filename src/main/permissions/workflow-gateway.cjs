@@ -112,6 +112,7 @@ function createGateway({dialog,owner,authorizeBatch,runs,processRows,reviewResum
     if(op.name==='batch attach'){
      if(!batchWrite||!dialog||!owner||!tab.workflowScope.receiptLines)throw new CommandError('DENIED','Missing upload review');
      if(mapped&&!mapped.has(op.args[2]))throw new CommandError('DENIED','File mapping changed');
+     await batchWrite.verify();
      const valid=batchWrite(op),origin=tab.workflowScope.origin,documentId=tab.refs.document;
      const check=()=>{
       guard(signal);tab.workflowClient?.authority?.();
@@ -120,9 +121,10 @@ function createGateway({dialog,owner,authorizeBatch,runs,processRows,reviewResum
      };
      check();
      return require('../automation/documents.cjs').perform({method:'page.attach',mapped:mapped?.get(op.args[2]),p:{fieldId:op.args[0]},t:tab,
-      scope:{origin,documentId},signal,check,dialog,owner:owner(),label:'Reviewed workflow row '+op.args[1]});
+      scope:{origin,documentId},signal,check,verify:batchWrite.verify,dialog,owner:owner(),label:'Reviewed workflow row '+op.args[1]});
     }
     if(batchWrite&&op.cap==='page.interact'){
+     if(op.name==='click')await batchWrite.verify();
      if(op.name==='select')await batchWrite.reviewReplacement(op,async(name,value)=>{
       const answer=await dialog.showMessageBox(owner(),{type:'warning',signal,title:'Review replacement dropdown',
        message:'The website replaced this control. Select the listed option once?',

@@ -1,5 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),{randomUUID,randomBytes,createHmac}=require('node:crypto'),{z}=require('zod');
+const {CommandError}=require('../../core/commands.cjs');
 const kinds=['workflow','field','python','node','processor'];
 const states=['running','completed','failed','cancelled','interrupted','timeout'];
 const count=z.int().nonnegative().max(100);
@@ -68,11 +69,35 @@ function create(dir){
    const legacy=db.batches.find(x=>x.tag===exact);
    if(legacy)entry={...legacy,tag};
   }
+  // Keep the original cursor as the recovery authority. This secondary index
+  // prevents a different order or group size from bypassing it.
+  const claims=ordered?.map(id=>path.join(folder,'record-'+digest(['row',identity.id,identity.workflow.origin,id])+'.json'));
+  function claimed(i){
+   if(!claims)return false;
+   const name=claims[i];
+   let stat;
+   try{stat=fs.lstatSync(name);}catch(e){if(e.code==='ENOENT')return false;throw e;}
+   if(!stat.isFile()||stat.uid!==process.getuid()||stat.size>256||(stat.mode&0o077))throw Error('Unsafe record checkpoint');
+   const saved=JSON.parse(fs.readFileSync(name,'utf8'));
+   if(saved.tag!==tag||saved.position!==i)
+    throw new CommandError('BATCH_OVERLAP','Record '+(i+1)+' overlaps another batch. Restore the original workflow and record order.');
+   return true;
+  }
+  function reserve(i){
+   if(claims&&!claimed(i))write(claims[i],{tag,position:i});
+  }
+  const missing=[];
+  if(claims)for(let i=0;i<claims.length;i++){
+   const exists=claimed(i);
+   if(exists&&(!entry||i>=entry.next+Number(entry.pending)))throw Error('Missing matching batch progress');
+   if(!exists&&entry&&i<entry.next+Number(entry.pending))missing.push(i);
+  }
   const prefix=n=>ordered?digest(rows.slice(0,n)):undefined;
   let retry=false;
   if(entry){
    if(ordered&&(entry.next>total||entry.pending&&entry.next===total||entry.prefix&&entry.prefix!==prefix(entry.next)))
     throw Error('Restore previously confirmed rows before correcting remaining records');
+   for(const i of missing)reserve(i);
    const decision=await review(entry.next,entry.pending);
    retry=entry.pending&&decision==='retry';
    if(!retry&&decision!==true)throw Error('Resume declined');
@@ -88,7 +113,11 @@ function create(dir){
   report(start,entry.pending);
   return {
    start,
-   before(i){if(i!==entry.next||entry.pending&&!retry)throw Error('Unresolved row');retry=false;report(i,true);commit(i,true);},
+   before(i){
+    if(i!==entry.next||entry.pending&&!retry||claims&&i>=claims.length)throw Error('Unresolved row');
+    if(claims&&!retry&&claimed(i))throw Error('Record already started');
+    retry=false;report(i,true);commit(i,true);reserve(i);
+   },
    after(i){if(i!==entry.next||!entry.pending||retry)throw Error('Unresolved row');report(i+1,false);try{commit(i+1,false);}catch(error){report(i,true);throw error;}}
   };
  }
