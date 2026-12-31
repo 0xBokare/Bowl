@@ -23,7 +23,7 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
   if(c.expires<=time){end(c,'SESSION_EXPIRED');continue;}
   try{adapter.validate(c.scope,false);}catch(e){const code=publicError(e).code;if(code==='DOCUMENT_CHANGED')event(c,'page.documentChanged');end(c,code,!!(c.operation?.navigation&&c.scope.navigationDispatched&&code==='DOCUMENT_CHANGED'));}}
  }
- function status(){sweep();return {enabled:!!server&&!transition,instance,version:1,socketPath:server?socketPath:null,pairExpires:pair?.expires??null,resources:{connections:sockets.size,pending:[...connections].filter(c=>c.pending).length,active:[...connections].filter(c=>c.operation).length+draining.size,draining:draining.size,queuedBytes:[...sockets].reduce((n,s)=>n+s.writableLength,0)},pending:[...connections].filter(c=>c.pending).map(c=>({id:c.pending.id,label:c.label,capabilities:[...c.caps],target:scopeInfo(c.scope),expires:c.deadline,sessionMs:c.scope.sessionMs})),clients:[...connections].filter(c=>c.session).map(info),activity:[...activity]};}
+ function status(){sweep();return {enabled:!!server&&!transition,instance,version:1,socketPath:server?socketPath:null,pairExpires:pair?.expires??null,resources:{connections:sockets.size,pending:[...connections].filter(c=>c.pending).length,active:[...connections].filter(c=>c.operation).length+draining.size,draining:draining.size,queuedBytes:[...sockets].reduce((n,s)=>n+s.writableLength,0)},pending:[...connections].filter(c=>c.pending).map(c=>({id:c.pending.id,label:c.label,capabilities:[...c.caps],target:scopeInfo(c.scope),...(c.scope.pairedAddress?{pairedAddress:c.scope.pairedAddress}:{}),expires:c.deadline,sessionMs:c.scope.sessionMs})),clients:[...connections].filter(c=>c.session).map(info),activity:[...activity]};}
  function issue(requested){
   const duration=requested??limits.sessionMs;
   if(!Number.isInteger(duration)||duration<100||duration>7800000)throw error('INVALID_REQUEST');
@@ -43,7 +43,11 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
   const scope=adapter.capture();
   if(scope.tab!==previous.tab||scope.origin!==previous.origin||batch!==(scope.documentId===previous.documentId))throw error('TARGET_NOT_AUTHORIZED');
   adapter.validate(scope,true);
-  if(!await allow({...scopeInfo(scope),batch}))throw error('USER_DENIED');
+  const pairedAddress=previous.pairDestination;
+  if(pairedAddress){
+   if(batch||!previous.navigationDispatched||!expectedPath||scope.origin+expectedPath!==pairedAddress||
+      scope.tab.contents.getURL()!==pairedAddress)throw error('TARGET_NOT_AUTHORIZED');
+  }else if(!await allow({...scopeInfo(scope),batch}))throw error('USER_DENIED');
   adapter.validate(scope,true);
   const remaining=Math.floor(previous.runDeadline-now());
   if(previous.revoked||previous!==launches.get(ticket)||previous.launchEpoch!==launchEpoch||remaining<1000||pair)throw error('SESSION_EXPIRED');
@@ -51,6 +55,7 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
   finishLaunch(ticket);
   const next=issue(remaining);
   if(expectedPath)launches.get(next).expectedPath=expectedPath;
+  if(pairedAddress)launches.get(next).pairedAddress=pairedAddress;
   return next;
  }
  function finishLaunch(ticket){

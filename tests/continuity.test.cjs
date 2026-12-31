@@ -339,12 +339,12 @@ test('a changed pending row cannot be skipped, a new attempt replaces its digest
  await assert.rejects(create(d).checkpoint(copy),{code:'BATCH_OVERLAP'});
 });
 test('an unchanged dropdown label cannot conceal a changed value or a duplicate',async t=>{
- const e=require('../src/core/elements.cjs'),{verifyFields,optionValue}=require('../src/main/permissions/batch.cjs');
+ const e=require('../src/core/elements.cjs'),{verifyFields,optionValue,invalidControl}=require('../src/main/permissions/batch.cjs');
  const opt={label:'Arts',value:'ART',matches:()=>false};
  const select={isConnected:true,options:[opt]};
  const row={tag:'select',inputType:'',connected:true,enabled:true,visible:true};
  t.mock.method(e,'withNode',async(a,b,c,d,fn)=>fn(1));
- t.mock.method(e,'call',async(a,b,c,d,fn)=>fn===e.inspect?row:fn===optionValue.toString()?optionValue.call(select,'Arts'):true);
+ t.mock.method(e,'call',async(a,b,c,d,fn)=>fn===e.inspect?row:fn===invalidControl.toString()?false:fn===optionValue.toString()?optionValue.call(select,'Arts'):true);
  const verify=()=>verifyFields({refs:{document:'d'}},new AbortController().signal,[{row,verb:'select',value:'Arts',option:'ART'}],()=>true);
  await verify();opt.value='SCI';
  await assert.rejects(verify(),{code:'FIELD_CHANGED'});
@@ -422,4 +422,34 @@ test('website rejection requires an exact record identifier and a distinct succe
  for(const text of ['Rejected','{id}','Rejected {id} {id}','Accepted {id}','No {id}\n','{receipt}']){
   loop.rejectionText=text;assert.throws(()=>compile(plan));
  }
+});
+test('disk indexing partitions rows without leaving a database or publishing partial input',async t=>{
+ const {partition}=require('../src/main/local/large-records.cjs');
+ const root=dir(t),input=path.join(root,'large.csv');
+ fs.writeFileSync(input,'id,text\n'+Array.from({length:10003},(_,i)=>'P'+i+',मराठी\n').join('')+'p0,other');
+ const opts={sort:'id',unique:'id',search:'मराठी',descending:true,delimiter:','};
+ const go=(signal=new AbortController().signal)=>partition(input,root,opts,()=>{},signal);
+ const result=await go(),folder=path.join(root,result.folder);
+ assert.deepEqual([result.total,result.excluded,result.kept,result.parts],[10004,2,10002,2]);
+ const files=fs.readdirSync(folder).sort();assert.equal(files.length,2);
+ const rows=files.flatMap(f=>fs.readFileSync(path.join(folder,f),'utf8').trim().split('\n').map(JSON.parse));
+ assert.equal(rows[0].id,'P10002');assert.equal(rows.at(-1).id,'P1');
+ const before=fs.readdirSync(root).sort();
+ fs.appendFileSync(input,'\ninvalid-column-count');
+ await assert.rejects(go());assert.deepEqual(fs.readdirSync(root).sort(),before);
+ const c=new AbortController(),task=go(c.signal);c.abort();await assert.rejects(task);
+ assert.deepEqual(fs.readdirSync(root).sort(),before);
+});
+test('custom validity, ARIA and rejected POST signals require no message template',()=>{
+ const {invalidControl}=require('../src/main/permissions/batch.cjs'),{confirmedPost}=require('../src/core/locators.cjs');
+ const old=global.document;global.document={};
+ try{
+  const field={isConnected:true,ownerDocument:document,getAttribute:()=>null,validity:{valueMissing:true}};
+  assert.equal(invalidControl.call(field),false);
+  assert.equal(invalidControl.call({...field,getAttribute:()=> 'true'}),true);
+  assert.equal(invalidControl.call({...field,validity:{customError:true}}),true);
+ }finally{if(old===undefined)delete global.document;else global.document=old;}
+ const frame={loaderId:'d',frameId:'frame'},origin='https://example.com';
+ const rows=[{...frame,id:1,origin,documentOrigin:origin,state:'finished',method:'POST',type:'Fetch',status:422}];
+ assert.throws(()=>confirmedPost({rows,mode:'capturing'},{responseRows:rows,responseStart:1,origin,postStatus:200},frame),{code:'POST_REJECTED'});
 });

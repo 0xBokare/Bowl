@@ -140,6 +140,8 @@ async function test(t,c,s,doc){
   return kind==='ready'?document.readyState===value:kind==='url'?location.href===value:(document.body?.innerText||'').includes(value)!==(kind==='noText');};
  const result=await elements.send(t,doc,s,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:fn.toString(),arguments:[{value:t.workflowScope?.receiptLines&&c.is==='text'?'receiptLine':c.is},{value:c.value},{value:t.workflowScope?.submitted?t.workflowScope.confirmationPath||'':''},{value:t.workflowScope?.receiptElement||''},{value:t.workflowScope?.rejection||''}],returnByValue:true});
  if(result.result?.value?.rejected===true)throw new CommandError(t.workflowScope?.submitted?'SITE_REJECTED':'PRIOR_REJECTION','Check the visible rejection and reconcile before retrying');
+ if(t.workflowScope?.submitted&&c.is==='text'&&result.result?.value===false)
+  await t.workflowScope.checkInvalid?.();
  if(t.workflowScope?.submitted&&t.workflowScope.postStatus&&c.is==='text'&&!confirmedPost(t.network,t.workflowScope,frame))return false;
  if(t.workflowScope?.receiptLines&&c.is==='text'&&typeof result.result?.value==='string'){
   return verifyReceipt(t.workflowScope,c.value,result.result.value);
@@ -177,6 +179,8 @@ function confirmedPost(network,scope,frame){
  if(matches.length>1)throw new CommandError('ASSERTION_FAILED','Ambiguous POST activity');
  const row=matches[0];
  if(!row||row.state==='pending')return false;
+ if(row.state==='finished'&&row.status>=400&&row.status<500)
+  throw new CommandError('POST_REJECTED','POST confirmation failed. Review the destination before retrying.');
  if(row.state!=='finished'||row.status!==scope.postStatus)throw new CommandError('ASSERTION_FAILED','POST confirmation failed');
  return true;
 }

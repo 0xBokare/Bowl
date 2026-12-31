@@ -17,6 +17,8 @@ export function OperationsPanel({status,dataset,stop,command,compact=false}:{sta
   {status.batch.current>status.batch.confirmed&&['failed','cancelled','revoked','timed out'].includes(status.status)&&<strong>Check record {status.batch.current} at the destination before resuming.</strong>}
  </div>}
  <div className="settings-group"><strong>{status.workflowName}</strong><span>Type: {status.executionType||'workflow'}</span><span>Capabilities: {status.capabilities?.join(', ')||'See approval'}</span><span className="muted">{status.origin} · tab {status.tabId}</span>{status.workflowId&&<code>Workflow {status.workflowId}</code>}<code>Run {status.operationId}</code><div className={status.status==='completed'?'accent':status.status==='running'?'busy':''}>{status.status.toUpperCase()}</div><progress max={Math.max(1,status.totalSteps)} value={status.completedSteps}/><p>{status.completedSteps} / {status.totalSteps} steps · current {status.currentStep} · {status.operations} operations · {(status.elapsedMs/1000).toFixed(1)}s</p>{status.errorCode&&<p role="alert">Error: {status.errorCode}
+  {status.errorCode==="FORM_INVALID"&&" · A mapped control was marked invalid. Check the form and verify any submission before retrying."}
+  {status.errorCode==="POST_REJECTED"&&" · The monitored request returned HTTP 4xx. Check the pending row on the website."}
   {status.errorCode==="SITE_REJECTED"&&" · Website displayed the configured rejection. Check the row before retrying."}
   {status.errorCode==="PRIOR_REJECTION"&&" · Rejection already visible before submission. Reconcile this row."}
   {status.errorCode==="FIELD_CHANGED"&&" · A field changed or failed validation. Check the current row and its receipt before retrying."}

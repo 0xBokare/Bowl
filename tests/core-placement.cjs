@@ -54,6 +54,18 @@ async function measure(){
  await mode('docked');
  assert.equal(await call('project',draft),null);
  console.log('WORKFLOW_TRANSFER_PASS');
+ const sample=path.join(__dirname,'../examples/registration/hundred.csv');
+ const folder=fs.mkdtempSync(path.join(os.tmpdir(),'bowl-disk-'));
+ const {dialog}=require('electron'),original=dialog.showOpenDialog;
+ try{
+  dialog.showOpenDialog=async(_,opts)=>({canceled:false,filePaths:[opts.properties.includes('openFile')?sample:folder]});
+  const result=await call('project',{action:'partition',unique:'roll_number',sort:'score',descending:true,search:'',delimiter:','});
+  assert.equal(result.kept,100);
+  assert.equal(result.parts,1);
+  const first=fs.readFileSync(path.join(folder,result.folder,'part-00000001.jsonl'),'utf8').split('\n')[0];
+  assert.equal(JSON.parse(first).score,'100');
+  console.log('NATIVE_DISK_PASS');
+ }finally{dialog.showOpenDialog=original;fs.rmSync(folder,{recursive:true,force:true});}
  const elapsedMs=Math.round(performance.now()-start);
  await wait(3000);
  assert.equal((await call('getState')).tabs.length,base.tabs.length);

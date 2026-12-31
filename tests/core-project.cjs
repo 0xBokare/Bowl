@@ -9,8 +9,14 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
   await focus();assert((await call('command','open '+url)).ok);
   return until(()=>w.contentView.children.find(v=>v.webContents&&!v.webContents.isDestroyed()&&v.webContents.getURL()===url&&v.webContents.getTitle()===(name.startsWith('enrol.')?'Practice enrolment':'Practice registration'))?.webContents,'batch target');
  };
- let reviews=0,replacements=0;
+ let reviews=0,replacements=0,combine=false;
  dialog.showMessageBox=async(_,q)=>{
+  if(combine&&q.title==='Bowl automation navigation'){
+   assert(q.detail.includes(origin+'/registration/stage-two'));
+   assert.equal(q.buttons[2],'Allow and request pairing');
+   return {response:2};
+  }
+  if(combine&&q.title==='Bowl next document')throw Error('Unexpected repeated pairing prompt');
   if(q.title==='Review replacement dropdown'&&q.detail.includes(origin)&&q.detail.includes('Subject')){replacements++;return {response:1};}
   if(q.title==='Review receipt batch'&&q.detail.includes(origin)){reviews++;return {response:1};}
   if(['Review mapped uploads','Run saved script?','Bowl reviewed records','Bowl document operation','Bowl automation navigation','Bowl next document'].includes(q.title)&&
@@ -25,6 +31,7 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
   const exited=new Promise(resolve=>child.once('close',code=>{closed=true;resolve(code);}));
   for(let i=0;i<stages;i++){
    const approval=await until(async()=>{assert(!closed,output);return (await call('automationServer',{action:'status'})).pending[0];},'project approval '+file);
+   if(combine&&i===1)assert.equal(approval.pairedAddress,origin+'/registration/stage-two');
    assert.equal(approval.target.origin,origin);await focus();await call('automationServer',{action:'approve',id:approval.id,allow:true});
   }
   assert.equal(await exited,0,output);
@@ -119,6 +126,13 @@ module.exports=async function({root,origin,launcher,main,call,dialog,w,focus,unt
    assert.equal(await rejected.executeJavaScript('document.querySelector("section").textContent'),'Rejected S8');
    assert.equal((await call('command','workflow status')).data.errorCode,'SITE_REJECTED');
    console.log('REJECTION_STOP_PASS');
+   const invalid=await open('enrol.invalid');
+   await invalid.executeJavaScript(`document.querySelector('form').onsubmit=e=>{e.preventDefault();document.querySelector('[name=student]').setAttribute('aria-invalid','true');};void 0`);
+   fs.writeFileSync(path.join(root,'invalid.mjs'),fs.readFileSync(path.join(root,'changed.mjs'),'utf8').replace("student:'S5'","student:'S9'"));
+   await launch('invalid.mjs',[]);
+   assert.equal(await invalid.executeJavaScript('document.querySelector("[name=student]").getAttribute("aria-invalid")'),'true');
+   assert.equal((await call('command','workflow status')).data.errorCode,'FORM_INVALID');
+   console.log('FORM_INVALID_PASS');
   }
  }
  for(const ext of ['py','mjs']){
@@ -204,7 +218,9 @@ const p=await b.navigateStage('/registration/stage-two',['metadata']);
 try{if(await p.authorizedTab().title()!=='Practice registration')throw Error('Wrong page');}
 finally{await p.disconnect();}
 `);
+  combine=ext==='mjs';
   await launch(script,[],2);
+  combine=false;
   assert.equal(guest.getURL(),origin+'/registration/stage-two');
   console.log('REVIEWED_TRANSITION_PASS',ext);
  }

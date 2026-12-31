@@ -108,3 +108,15 @@ In a receipt mapping, enter an optional rejection line such as `Rejected {id}`. 
 Recovery checks compare column names and values regardless of column order for newly written checkpoints. Keep original column order when opening older checkpoints. Row order still matters. Cancelling a review does not claim records on a new path. Radio and checkbox values are verified in addition to their checked state before uploads and submission.
 
 For authorized multi-page projects, call `browser.navigate_stage("/step-two", capabilities=["metadata"])` or `await browser.navigateStage("/step-two", ["metadata"])` with metadata and navigation granted on the first stage. The browser verifies the destination path, requests a separate approval and disconnects the old client. Close the new client after use. A navigation error never means a previous submission can safely be repeated.
+
+## Prepare files larger than the in-memory index
+
+Under **Workflows → Data → Prepare larger files on disk**, choose optional unique and sort columns, a substring and a direction. Choose a local CSV, TSV, TXT or JSONL source and a private output directory. This Linux path uses system Python 3 and SQLite. It does not use the 256 MiB, two-million-row or in-memory key limits. It retains the field validation rules. Allow space for the index, temporary sort files and results. Desktop preparation stops after one hour or if the active document changes. A forced shutdown can leave temporary data in the selected directory. Only process public practice data.
+
+Open the numbered JSONL parts in order. Each holds at most 10,000 rows and 2 MiB. The index excludes all occurrences of duplicate keys before filtering. Disk sorting lowercases text and treats ASCII digit runs numerically. Locale-dependent punctuation and accents can sort differently from the in-memory tool. No form is submitted during preparation. The internal kit also supports this command from its root.
+
+```sh
+python3 -I bin/large_records.py --data examples/registration/hundred.csv --unique roll_number --sort score --descending --out .
+```
+
+Bowl checks mapped controls for explicit ARIA invalid states and browser custom validity errors even without a rejection template. If POST verification is enabled, a matching HTTP 4xx response stops the batch. Treat these signals as reasons to check the destination. They never authorize a retry. Keep using a rejection template for site-specific text without structured error signals.

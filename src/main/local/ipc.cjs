@@ -6,7 +6,10 @@ const id=z.string().uuid(),rel=z.string().max(4096),profile=z.enum(['default','b
 const terminalAction=z.strictObject({action:z.enum(['state','stop','clear','resume','into','over','out'])});
 const rowProcess=require('./process-rows.cjs');
 const outcomeRows=z.array(z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/).refine(k=>!/(password|token|secret|cookie|credential|constructor|prototype|authorization)/i.test(k)),z.string().max(200)).refine(row=>Object.keys(row).length<=20)).max(100);
-const projectAction=z.discriminatedUnion('action',[rowProcess.request,z.strictObject({action:z.literal('split-decisions'),confirmed:outcomeRows,failed:outcomeRows,unresolved:outcomeRows}),z.strictObject({action:z.literal('workflow-draft'),automatic:z.boolean().optional(),tabId:z.int().positive(),documentId:z.string().max(128),text:z.string().max(131072).optional()}),z.strictObject({action:z.literal('split-report'),id}),z.strictObject({action:z.literal('setup'),id,kind:z.enum(['venv','wheels','node'])}),z.strictObject({action:z.literal('data-draft'),tabId:z.int().positive(),documentId:z.string().max(128),data:z.string().max(12582912).optional()}),z.strictObject({action:z.literal('export-data'),format:z.enum(['csv','tsv','json','jsonl','txt','xlsx']),data:z.string().max(4194304)}),z.strictObject({action:z.literal('choose-data'),id,details:z.boolean().optional()}),z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
+const projectAction=z.discriminatedUnion('action',[rowProcess.request,
+ z.strictObject({action:z.literal('partition-stop')}),
+ z.strictObject({action:z.literal('partition'),unique:z.string().max(40),sort:z.string().max(40),search:z.string().max(200).regex(/^[^\x00-\x1f]*$/),descending:z.boolean(),delimiter:z.enum([',',';','\t'])}),
+ z.strictObject({action:z.literal('split-decisions'),confirmed:outcomeRows,failed:outcomeRows,unresolved:outcomeRows}),z.strictObject({action:z.literal('workflow-draft'),automatic:z.boolean().optional(),tabId:z.int().positive(),documentId:z.string().max(128),text:z.string().max(131072).optional()}),z.strictObject({action:z.literal('split-report'),id}),z.strictObject({action:z.literal('setup'),id,kind:z.enum(['venv','wheels','node'])}),z.strictObject({action:z.literal('data-draft'),tabId:z.int().positive(),documentId:z.string().max(128),data:z.string().max(12582912).optional()}),z.strictObject({action:z.literal('export-data'),format:z.enum(['csv','tsv','json','jsonl','txt','xlsx']),data:z.string().max(4194304)}),z.strictObject({action:z.literal('choose-data'),id,details:z.boolean().optional()}),z.strictObject({action:z.literal('runs')}),z.strictObject({action:z.literal('workbook'),bytes:z.instanceof(Uint8Array).refine(b=>b.byteLength<=2097152)}),
  z.strictObject({action:z.literal('state')}),z.strictObject({action:z.literal('open')}),z.strictObject({action:z.literal('profiles')}),z.strictObject({action:z.literal('recent'),index:z.number().int().min(0).max(9)}),z.strictObject({action:z.literal('close'),id}),
  z.strictObject({action:z.literal('trust'),id,value:z.boolean()}),z.strictObject({action:z.literal('dirty'),id,value:z.boolean()}),
  z.strictObject({action:z.literal('list'),id,path:rel,query:z.string().max(200).optional()}),z.strictObject({action:z.literal('search'),id,token:id,query:z.string().trim().min(1).max(200),includeDependencies:z.boolean(),content:z.boolean().optional()}),z.strictObject({action:z.literal('search-cancel'),id,token:id}),z.strictObject({action:z.literal('watch'),id,paths:z.array(rel).max(64)}),z.strictObject({action:z.literal('read'),id,path:rel}),z.strictObject({action:z.literal('create'),id,path:rel,kind:z.enum(['file','directory'])}),
@@ -32,7 +35,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
  const project=createProject({profileDir,changed:()=>{send(win,'zero:project-changed');send(windowForTerminal(),'zero:local-terminal-changed');},invalidated:()=>{schedule.reset();void terminal.closeAll().catch(()=>console.error('Terminal cleanup after project root replacement was not confirmed'));}});
  function validLocal(e){try{return e.senderFrame===e.sender.mainFrame&&path.resolve(fileURLToPath(e.senderFrame.url))===path.resolve(html);}catch{return false;}}
  function checkTerminal(e,focus=false){const owner=windowForTerminal();if(isClosing()||!owner||owner.isDestroyed()||!owner.isVisible()||owner.isMinimized()||!isTrustedSender(owner.webContents,e)||!validLocal(e))throw Error('Visible local terminal owner required');if(focus&&!hasClipboardFocus(owner,e.sender))throw Error('Focused local terminal required');return owner;}
- let savedData,workflowDraft,autoDraft;
+ let savedData,workflowDraft,autoDraft,partitionJob;
  function dataDraft(e,a){
   const target=current(),role=layout.role(e),view=layout.snapshot();
   if(isClosing()||target.private||target.retiring||target.settingsPage||target.id!==a.tabId||
@@ -153,7 +156,28 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   checkMain(e,a.action==='unschedule',true);
   if(current().private)throw Error('Unavailable on private tabs');
   return a.action==='scheduled'?schedule.list():schedule.cancel(a.job);
- }if(a.action==='data-draft')return dataDraft(e,a);if(a.action==='workflow-draft'){
+ }if(a.action==='data-draft')return dataDraft(e,a);if(a.action==='partition-stop'){
+  checkData(e);
+  if(partitionJob?.sender===e.sender)partitionJob.controller.abort();
+  return true;
+ }
+ if(a.action==='partition')return exclusive(async()=>{
+  checkData(e);
+  const tab=current(),doc=tab.refs.document;
+  const verify=()=>{checkData(e);if(current()!==tab||tab.refs.document!==doc||tab.retiring||layout.snapshot().tool!=='workflows')throw Error('Document changed');};
+  verify();
+  const input=await dialog.showOpenDialog(win,{title:'Prepare public records on disk',properties:['openFile'],filters:[{name:'Tables',extensions:['csv','tsv','txt','jsonl']}]});
+  if(input.canceled)return false;
+  verify();
+  const dest=await dialog.showOpenDialog(win,{title:'Choose a private folder for the temporary index and new JSONL parts',properties:['openDirectory']});
+  if(dest.canceled)return false;
+  verify();
+  const controller=new AbortController();
+  partitionJob={controller,sender:e.sender};
+  try{return await require('./large-records.cjs').partition(input.filePaths[0],dest.filePaths[0],a,verify,controller.signal);}
+  finally{partitionJob=null;}
+ });
+ if(a.action==='workflow-draft'){
   checkData(e);
   const tab=current();
   if(layout.snapshot().tool!=='workflows'||tab.retiring||tab.id!==a.tabId||tab.refs.document!==a.documentId)throw Error('Draft target changed');
@@ -228,6 +252,6 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
  });
  switch(a.action){case 'list':return project.list(a.id,a.path,a.query);case 'search':return project.search(a.id,a.token,a.query,a.includeDependencies,a.content);case 'search-cancel':return project.cancelSearch(a.id,a.token);case 'watch':return project.watch(a.id,a.paths);case 'read':return project.read(a.id,a.path);case 'create':return project.create(a.id,a.path,a.kind);case 'save':return project.save(a.id,a.path,a.text,a.revision);case 'save-as':return project.saveAs(a.id,a.path,a.text);case 'move':return project.move(a.id,a.path,a.to);case 'delete':return exclusive(async()=>{const expected=project.inspect(a.id,a.path);if(!await confirm('Delete project item?','Permanently delete '+a.path+'?','Only empty directories can be deleted. This operation cannot be undone here.','Delete'))return false;await afterDialog(e,win,true);return project.remove(a.id,a.path,expected);});case 'reveal':{const absolute=a.kind==='directory'?project.absoluteDir(a.id,a.path):project.absoluteFile(a.id,a.path);shell.showItemInFolder(absolute);return true;}case 'run':if(a.at)return schedule.add(a);return exclusive(()=>run(a,e,{lines:a.lines,args:a.args||[],timeout:a.timeout,data:a.data}));}
  });
- return {external,cancelSchedule:schedule.reset,stop:()=>{schedule.reset();return terminal.closeAll();},workflowStep:(file,rows,signal)=>processRows(null,rowProcess.request.parse({action:'process',path:file,rows}),signal),terminalCount:terminal.count,shutdown:async()=>{schedule.reset();await terminal.closeAll();project.close();},hasDirty:()=>project.state().dirty,allowDiscard};
+ return {external,cancelSchedule:schedule.reset,stop:()=>{schedule.reset();return terminal.closeAll();},workflowStep:(file,rows,signal)=>processRows(null,rowProcess.request.parse({action:'process',path:file,rows}),signal),terminalCount:terminal.count,shutdown:async()=>{partitionJob?.controller.abort();schedule.reset();await terminal.closeAll();project.close();},hasDirty:()=>project.state().dirty,allowDiscard};
 }
 module.exports={registerLocal,terminalAction,projectAction};

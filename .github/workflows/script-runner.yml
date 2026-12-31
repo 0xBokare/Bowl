@@ -90,6 +90,7 @@ jobs:
           grep -qx 'REVIEWED_TRANSITION_PASS py' /tmp/runner.log
           grep -qx 'REVIEWED_TRANSITION_PASS mjs' /tmp/runner.log
           grep -qx CHANGED_CHECK_STOP_PASS /tmp/runner.log
+          grep -qx FORM_INVALID_PASS /tmp/runner.log
           grep -qx REJECTION_STOP_PASS /tmp/runner.log
           grep -qx CHANGED_OPTION_STOP_PASS /tmp/runner.log
           grep -qx 'SDK_HUNDRED_PASS py' /tmp/runner.log
@@ -165,5 +166,6 @@ jobs:
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
           xvfb-run -a timeout 600s ./node_modules/.bin/electron tests/core-placement.cjs | tee /tmp/placement.log
+          grep -qx NATIVE_DISK_PASS /tmp/placement.log
           grep -qx WORKFLOW_TRANSFER_PASS /tmp/placement.log
           grep -q ^CORE_PLACEMENT_PASS /tmp/placement.log

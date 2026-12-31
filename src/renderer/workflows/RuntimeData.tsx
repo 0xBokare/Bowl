@@ -12,6 +12,16 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
  const [delimiter,separator]=useState<","|"\t"|";">(",");
  const [message,say]=useState(""),[show,reveal]=useState(false),[path,script]=useState("");
  const [busy,working]=useState(false),[excluded,exclude]=useState<number[]>([]);
+ const [disk,setDisk]=useState({unique:"",sort:"",search:"",descending:false});
+ const [partitioning,setPartitioning]=useState(false);
+ async function partition(){
+  working(true);setPartitioning(true);say("");unbind();
+  try{
+   const result=await window.zero.project({action:"partition",...disk,delimiter}) as false|{folder:string;total:number;kept:number;excluded:number;parts:number};
+   say(result?`Prepared ${result.kept} of ${result.total} records. Excluded ${result.excluded} blank or duplicate keys. Open the ${result.parts} JSONL parts from ${result.folder} below.`:"Preparation cancelled.");
+  }catch{say("Stopped. Check column names, file format, free space and Python 3. Keep Workflows open on this document.");}
+  finally{working(false);setPartitioning(false);}
+ }
  const [size,resize]=useState(20);
  const [offset,page]=useState(0);
  const [sourceStart,viewSource]=useState(0);
@@ -95,6 +105,14 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
    <label>CSV delimiter<select value={delimiter} onChange={e=>{separator(e.target.value as typeof delimiter);reset();}}>
     <option value=",">Comma</option><option value=";">Semicolon</option><option value={"\t"}>Tab</option>
    </select></label>
+   <details><summary>Prepare larger files on disk</summary>
+    <p>Uses Python 3 and temporary disk space in your chosen folder. Enter optional column names before choosing a file. Open the prepared parts one at a time.</p>
+    <label>Unique column<input value={disk.unique} maxLength={40} onChange={e=>setDisk({...disk,unique:e.target.value})}/></label>
+    <label>Sort column<input value={disk.sort} maxLength={40} onChange={e=>setDisk({...disk,sort:e.target.value})}/></label>
+    <label>Contains<input value={disk.search} maxLength={200} onChange={e=>setDisk({...disk,search:e.target.value})}/></label>
+    <label><input type="checkbox" checked={disk.descending} onChange={e=>setDisk({...disk,descending:e.target.checked})}/>Descending</label>
+    <button type="button" onClick={()=>void partition()}>Choose file and prepare parts</button>
+   </details>
    <input type="file" aria-label="Local CSV or JSON" accept=".csv,.tsv,.json,.jsonl,.txt,.xlsx" onChange={async e=>{
     const f=e.target.files?.[0];e.target.value="";const id=reset();if(!f)return;
     try{
@@ -168,6 +186,7 @@ export function RuntimeData({bind,context,origin,create}:{context:ExpectedContex
     <button type="button" onClick={reset}>Clear rows</button>
    </>}
   </fieldset>
+  {partitioning&&<button type="button" onClick={()=>void window.zero.project({action:"partition-stop"}).catch(()=>say("Check the active workspace."))}>Stop preparation</button>}
   {busy&&scan.current&&<button type="button" onClick={()=>scan.current?.abort()}>Cancel scan</button>}
   <p role="status">{busy?"Processing…":message}</p>
  </details>;

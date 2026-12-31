@@ -11,6 +11,7 @@ function createAdapter({requestDownload,workflowStore,gateway,tabs,current,isAct
   if(!t||t!==scope.tab||isClosing()||t.retiring||t.contents.isDestroyed()||t.contents.isCrashed()||executor.recoveries.has(t.id))throw error('BROWSER_UNAVAILABLE');
   if(t.private)throw error('PRIVATE_TAB_DENIED');
   if(t.refs.document!==scope.documentId)throw error('DOCUMENT_CHANGED');
+  if(scope.pairedAddress&&t.contents.getURL()!==scope.pairedAddress)throw error('DOCUMENT_CHANGED');
   if(scope.expectedPath&&new URL(t.contents.getURL()).pathname!==scope.expectedPath)throw error('DOCUMENT_CHANGED');
   if(originOf(t)!==scope.origin)throw error('ORIGIN_CHANGED');
   if(!isActive(t.id)||t.frameSelection||t.watch||(t.workflowScope&&t.workflowClient!==scope)||t.recorder?.status==='recording')throw error('TARGET_NOT_AUTHORIZED');
@@ -138,8 +139,11 @@ function createAdapter({requestDownload,workflowStore,gateway,tabs,current,isAct
    const command=typeof spec.command==='function'?spec.command(p):spec.command;
    if(spec.kind==='navigation'){
     if(method==='page.navigate'){let u;try{u=new URL(p.url);safeURL(p.url);}catch{throw error('INVALID_REQUEST');}if(u.origin!==scope.origin||u.username||u.password)throw error('ORIGIN_CHANGED');}
-    const choice=await dialog.showMessageBox(window(),{signal,type:'warning',title:'Bowl automation navigation',message:'Allow external application navigation?',detail:'Unverified client: '+label+'\nTab '+scope.tabId+' · '+scope.origin+'\n'+(p.url||'Reload current document')+'\nDocument authorization ends when navigation begins.',buttons:['Deny','Allow once'],defaultId:0,cancelId:0});
-    check();if(choice.response!==1)throw error('USER_DENIED');
+    const destination=method==='page.navigate'&&scope.runDeadline?new URL(p.url):null;
+    const offer=destination&&/^\/(?!\/)[A-Za-z0-9_./~-]{0,159}$/.test(destination.pathname)&&destination.href===scope.origin+destination.pathname;
+    const choice=await dialog.showMessageBox(window(),{signal,type:'warning',title:'Bowl automation navigation',message:'Allow external application navigation?',detail:'Unverified client: '+label+'\nTab '+scope.tabId+' · '+scope.origin+'\n'+(p.url||'Reload current document')+'\nDocument authorization ends when navigation begins.'+(offer?'\nYou can also let this script request pairing once at this exact address. Review the new document and capabilities in Automation Server.':''),buttons:offer?['Deny','Allow once','Allow and request pairing']:['Deny','Allow once'],defaultId:0,cancelId:0});
+    check();if(choice.response!==1&&!(offer&&choice.response===2))throw error('USER_DENIED');
+    if(offer&&choice.response===2)scope.pairDestination=destination.href;
     job.name=command;scope.navigationDispatched=true;t.protocolNavigationOrigin=scope.origin;
     if(method==='page.reload'){
      const w=t.contents;let stopped=false,gone=false;const stop=()=>{stopped=true;},crash=()=>{gone=true;};
