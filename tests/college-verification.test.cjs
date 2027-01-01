@@ -25,7 +25,7 @@ export const Browser={
  scan:()=>({elements:['ID','Save'].map(name=>({name,visible:true,enabled:true}))}),
  locator:()=>Browser,one:()=>Browser,fill(){},click(){sent=true;},extractText:()=>'',waitForText(){},
  domFind(query){if(query!=='visible:#receipts>li&text~=101')throw Error('Wrong selector');
- return sent?JSON.parse(fs.readFileSync('response.json')):{rows:[],more:false};}
+ return sent?JSON.parse(fs.readFileSync('response.json')):{rows:[{text:'Registered [1010]',visible:true,children:1}],more:false};}
 };`);
  write('bowl_sdk.py',`
 from types import SimpleNamespace
@@ -51,14 +51,14 @@ class Browser:
     def wait_for_text(self,val):pass
     def dom_find(self,query):
         assert query=='visible:#receipts>li&text~=101'
-        return json.load(open('response.json')) if self.sent else {'rows':[], 'more':False}
+        return json.load(open('response.json')) if self.sent else {'rows':[dict(text='Registered [1010]',visible=True,children=1)], 'more':False}
 `);
  const ok={text:'Registered [101]',visible:true,children:1};
  for(const [rows,more,pass] of [
    [[{...ok,text:'Error: Registered [101] was rejected.'}],false,false],
    [[ok,{...ok,text:'Registration cancelled [101]'}],false,false],
    [[ok,ok],false,false],[[ok],true,false],[[{...ok,visible:false}],false,false],
-   [[{...ok,children:2}],false,false],[[],false,false],[[ok],false,true]
+   [[{...ok,children:2}],false,false],[[],false,false],[[ok],false,true],[[ok,{...ok,text:'Registered [1010]'}],false,true]
  ]){
   write('response.json',JSON.stringify({rows,more}));
   const result=spawnSync(script.endsWith('.py')?'python3':process.execPath,[script,'--data','class.csv','--submit'],{cwd:root,encoding:'utf8',timeout:10000});

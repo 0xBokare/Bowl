@@ -130,3 +130,35 @@ test('scheduled runs check the clock after validation and again after review',as
   assert.equal(launches,expected==='launched'?1:0);
  }
 });
+
+test('publisher compares outgoing JSON and detects loss of whole journal pairs',t=>{
+ const cwd=folder(t),file=n=>path.join(cwd,n);
+ const entry=path.resolve(__dirname,'../examples/project/articles/main.mjs');
+ fs.writeFileSync(file('one.md'),'# First\nHello\n');
+ fs.writeFileSync(file('two.md'),'# First\r\nHello\r\n');
+ const runner=`
+  const fs=require('node:fs'),hash=require('node:crypto').createHash;
+  global.fetch=async(_,request)=>{
+   if(hash('sha256').update(request.body).digest('hex')!==request.headers['Idempotency-Key'])throw Error('Wrong key');
+   fs.appendFileSync('requests',request.body+'\\n');
+   return new Response(null,{status:201,headers:{'X-Article-Id':JSON.parse(request.body).title}});
+  };
+  import(${JSON.stringify(entry)});
+ `;
+ const run=(...args)=>spawnSync(process.execPath,['-e',runner,'--','--folder','.','--run','edition',
+   '--publish','http://127.0.0.1/','--minutes','0.02',...args],{cwd,encoding:'utf8',timeout:10000});
+ assert.match(run().stderr,/Duplicate content/);
+ assert(!fs.existsSync(file('requests')));
+ fs.writeFileSync(file('two.md'),'# Second\nHello');
+ const result=run();
+ assert.equal(result.status,0,result.stderr);
+ const sent=fs.readFileSync(file('requests'),'utf8');
+ assert.equal(sent.trim().split('\n').length,2);
+ assert.equal(run('--resume').status,0);
+ const log=file('edition.jsonl');
+ fs.writeFileSync(log,fs.readFileSync(log,'utf8').split('\n').slice(0,2).join('\n')+'\n');
+ assert.match(run('--resume').stderr,/Attempt history mismatch/);
+ fs.unlinkSync(log);
+ assert.match(run().stderr,/Previous attempt/);
+ assert.equal(fs.readFileSync(file('requests'),'utf8'),sent);
+});

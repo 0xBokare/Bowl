@@ -14,7 +14,7 @@ export function prepare(folder) {
     const [first,...lines]=text.split(/\r?\n/);
     const title=first.replace(/^# +/,"").trim(), body=lines.join("\n").trim();
     if(!title||!body)throw Error("Missing title or text in "+file);
-    const hash=createHash("sha256").update(text).digest("hex");
+    const hash=createHash("sha256").update(JSON.stringify({title,body})).digest("hex");
     return {file,hash,title,body,words:body.split(/\s+/u).length};
   });
 }

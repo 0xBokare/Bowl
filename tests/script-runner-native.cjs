@@ -804,10 +804,23 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
  };
  await press('Choose data');
  await until(()=>ui(`!!document.querySelector('[aria-label="Alias for pets.txt"]')`),"pet attachment");
+ await press('Preview');
+ await press('Read first page');
+ await press('Edit page as copy');
+ await until(()=>ui(`!!document.querySelector('[aria-label="Page text"]')`),'page draft');
+ await ui(`(()=>{
+  const el=document.querySelector('[aria-label="Page text"]');
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,'unsaved page');
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+ })()`);
  await press("Edit file");
  await until(()=>ui('document.querySelector(".project-editors .cm-content")?.getAttribute("aria-label")==="Code editor pets.txt"'),"attached text");
  await sleep(1200);await ui('document.querySelector(`.editor-tab button[title="main.py"]`).click()');
  await until(()=>ui(`!!document.querySelector('[aria-label="Alias for pets.txt"]')`),"retained attachment");
+ assert.equal(await ui(`document.querySelector('[aria-label="Page text"]')?.value`),'unsaved page');
+ await press('Discard page edit');await press('Confirm discard');
+ await until(()=>ui(`!document.querySelector('[aria-label="Page text"]')`),'discard page');
+ console.log('PAGE_DRAFT_PASS');
  await ui(`(()=>{
   const controls=document.querySelector(".editor-controls");
   const el=controls.querySelector("textarea");el.closest("details").open=true;

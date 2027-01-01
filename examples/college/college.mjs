@@ -41,7 +41,13 @@ if(typeof selector!=="string"||!/^#[A-Za-z_][A-Za-z0-9_-]{0,47}(?:>[A-Za-z][A-Za
 async function verifyReceipt(page,roll,expected,submitted){
   const result=await page.domFind("visible:"+selector+"&text~="+roll);
   if(result.more)throw Error("Incomplete receipt search. Review the portal before continuing.");
-  const hits=result.rows; // Keep conflicting messages for the same roll.
+  // Ignore only exact receipts for a different ID, never conflicting messages.
+  const [prefix,suffix]=cfg.receipt.split("{roll}");
+  const hits=result.rows.filter(({text,visible,children})=>{
+    if(!visible||children!==1||!text.startsWith(prefix)||!text.endsWith(suffix))return true;
+    const other=text.slice(prefix.length,text.length-suffix.length);
+    return !/^[A-Za-z0-9_-]{1,32}$/.test(other)||other.toLowerCase()===roll.toLowerCase();
+  });
   if(!submitted&&hits.length)throw Error("Existing receipt. Review before continuing.");
   if(submitted&&!(hits.length===1&&hits[0].visible&&hits[0].children===1&&hits[0].text===expected))
     throw Error("Unconfirmed submission. Check the portal before continuing.");

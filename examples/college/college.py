@@ -56,13 +56,23 @@ def calculate(data):
     return rows
 
 
-def verify_receipt(page, selector, roll, expected, submitted):
+def verify_receipt(page, selector, roll, template, submitted):
+    prefix, suffix = template.split("{roll}")
+    expected = prefix + roll + suffix
     # Filter on the validated ID, never interpolate arbitrary receipt text as a query.
     result = page.dom_find(f"visible:{selector}&text~={roll}")
     if result["more"]:
         raise RuntimeError("Incomplete receipt search. Review the portal before continuing.")
-    # The query already scopes results to the roll. Do not discard cancellations.
-    hits = result["rows"]
+    # Substring searches also find 1010 for roll 101. Ignore only complete
+    # success messages for a different valid ID. Unknown messages still block.
+    def unrelated(row):
+        text = row["text"]
+        if not (row["visible"] and row["children"] == 1 and text.startswith(prefix) and text.endswith(suffix)):
+            return False
+        other = text[len(prefix):len(text) - len(suffix)]
+        return other.lower() != roll.lower() and re.fullmatch(r"[A-Za-z0-9_-]{1,32}", other)
+
+    hits = [row for row in result["rows"] if not unrelated(row)]
     if not submitted and hits:
         raise RuntimeError("Existing receipt. Review before continuing.")
     if submitted and not (len(hits) == 1 and hits[0]["visible"]
@@ -157,7 +167,7 @@ def main():
                 if page.origin() != cfg["origin"] or page.title() != cfg["title"]:
                     raise ValueError("Wrong page. Check the original destination.")
                 roll = rows[i - 1]["roll"]
-                verify_receipt(page, selector, roll, cfg["receipt"].replace("{roll}", roll), True)
+                verify_receipt(page, selector, roll, cfg["receipt"], True)
             if not matches(log, started):
                 raise ValueError("Journal changed during verification")
             with os.fdopen(os.open(proof, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
@@ -187,7 +197,7 @@ def main():
         for i in range(args.start, last + 1):
             row = rows[i - 1]
             receipt = cfg["receipt"].replace("{roll}", row["roll"])
-            verify_receipt(page, selector, row["roll"], receipt, False)
+            verify_receipt(page, selector, row["roll"], cfg["receipt"], False)
             if receipt in page.extract_text():
                 raise RuntimeError(f"Existing receipt for record {i}. Review before continuing.")
             # Check the whole mapping in one scan, then resolve again before each action.
@@ -214,7 +224,7 @@ def main():
                     page.locator(label).one().fill(row[key])
                 page.locator(cfg["button"]).one().click()
                 page.wait_for_text(receipt)
-                verify_receipt(page, selector, row["roll"], receipt, True)
+                verify_receipt(page, selector, row["roll"], cfg["receipt"], True)
                 f.write(f"{i},confirmed,{digest}\n")
                 f.flush()
                 os.fsync(fd)

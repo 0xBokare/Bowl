@@ -67,6 +67,8 @@ Use **Save all** to save edited project tabs in sequence. A conflict stops the o
 
 ## Resume a publication
 
+Keep the JSONL journal and every `<run>.attempt-<number>.sha256` file together. The example hashes the actual JSON payload, so equivalent Markdown line endings share an idempotency key. Require server-side idempotency for reliable recovery. Missing state cannot be reconstructed locally. Journals from the earlier raw-file hash format require manual reconciliation. Never switch run names or delete history to force a retry.
+
 Verify the journal against the target first. To continue a clean confirmed prefix, supply the same arguments plus --resume. Bowl compares the destination, filenames, order and content hashes. It skips completed pairs and stops on an uncertain outcome. The remaining articles start a fresh time window at the chosen pace. A crash can leave edition01.lock. Only after confirming the process has ended and reconciling the receipts, remove the empty lock directory with rmdir edition01.lock. Keep the journal intact. Never use a new run name to bypass a pending receipt. This example trusts local files. Protect the project directory.
 
 To delay the first publication add --start-at and a future timestamp such as 2030-01-01T10:30:00+05:30 with the actual date, time and offset you need. Choose a start within two hours and include the wait in the launch timeout. Leave the app running. A missed start by over 30 seconds or changed files stop the run. A repeated publication ID is recorded as unresolved and blocks the next request.
