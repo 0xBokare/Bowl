@@ -63,7 +63,7 @@ async function main(){
    if(candidate&&candidate.getURL().replace(/#.*$/,'')===url)guest=candidate;
    else throw Error('FIXTURE_UNAVAILABLE');
   }
-  if(['practice.expandtesting.com','demo.playwright.dev'].includes(new URL(url).hostname))
+  if(['practice.expandtesting.com','demo.playwright.dev','www.w3schools.com'].includes(new URL(url).hostname))
    await require('./field-settle.cjs')(guest,new URL(url).hostname);
   if(!observed.has(guest))guest.on('did-start-navigation',(event,_url,_same,main)=>{
    if(inFlight)console.log('DURING_FIELD_NAVIGATION',(event.isMainFrame??main)===false?'subframe':'main');
