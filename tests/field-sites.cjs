@@ -64,7 +64,7 @@ async function main(){
    else throw Error('FIXTURE_UNAVAILABLE');
   }
   if(['practice.expandtesting.com','demo.playwright.dev','www.w3schools.com'].includes(new URL(url).hostname))
-   await require('./field-settle.cjs')(guest,new URL(url).hostname);
+   await require('./field-settle.cjs')(guest,new URL(url).hostname,new URL(url).hostname==='www.w3schools.com');
   if(!observed.has(guest))guest.on('did-start-navigation',(event,_url,_same,main)=>{
    if(inFlight)console.log('DURING_FIELD_NAVIGATION',(event.isMainFrame??main)===false?'subframe':'main');
   });

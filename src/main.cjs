@@ -69,7 +69,7 @@ const {createScriptStore}=require('./main/settings/script-store.cjs');
 const {registerScriptLibrary}=require('./main/ipc/script-library.cjs');
 const recorder=require('./core/recorder.cjs');
 const {createWorkflowStore}=require('./main/settings/workflow-store.cjs');
-const {childNavigation,childDetached,retainMain}=require('./main/browser/frame-events.cjs');
+const {childNavigation,childDetached,retainMain,refreshRoot}=require('./main/browser/frame-events.cjs');
 const {createGateway}=require('./main/permissions/workflow-gateway.cjs');
 const {registerWorkflowLibrary}=require('./main/ipc/workflow-library.cjs');
 const {isTrustedSender}=require('./main/ipc/handlers.cjs');
@@ -117,7 +117,7 @@ w.on('page-favicon-updated',async(_event,urls)=>{if(t.retiring||closing||t.priva
 w.on('did-start-navigation',(e,_url,_same,isMain)=>{if((e.isMainFrame??isMain)!==false&&!(e.isInPlace??_same)){t.settingsPage=null;t.downloadPage=false;t.connection='pending';t.faviconFetch?.abort();t.faviconSource=null;t.favicon=undefined;}});
 w.on('did-finish-load',()=>{if(t.retiring||closing||t.connection==='failed')return;try{const p=new URL(w.getURL()).protocol;t.connection=p==='https:'?'https':p==='http:'?'http':'none';}catch{t.connection='none';}try{store.updateHistoryTitle({private:t.private,url:w.getURL(),title:w.getTitle()});}catch{console.warn('Browsing history title update failed');}state();});
 w.on('did-fail-load',(_e,code,_description,_url,isMain)=>{if(isMain&&code!==-3&&!t.retiring&&!closing){t.connection='failed';state();}});
-w.on('did-navigate',(_event,url)=>{if(t.retiring||closing)return;recorder.navigation(t,url);try{if(t.restoreInitial)t.restoreInitial=false;else store.record({private:t.private,url,title:w.getTitle()});}catch{console.warn('Browsing history write failed');}});
+w.on('did-navigate',(_event,url)=>{if(t.retiring||closing)return;if(active===id)void refreshRoot(t,w.debugger);recorder.navigation(t,url);try{if(t.restoreInitial)t.restoreInitial=false;else store.record({private:t.private,url,title:w.getTitle()});}catch{console.warn('Browsing history write failed');}});
 w.setWindowOpenHandler(()=>({action:'deny'}));const navigationGuard=(e,url)=>{const destination=e.url||url;try{safeURL(destination);if(t.protocolNavigationOrigin&&e.isMainFrame!==false&&new URL(destination).origin!==t.protocolNavigationOrigin){e.preventDefault();executor.abort(t);return;}if(gateway&&!gateway.navigationAllowed(t,destination,e.isMainFrame!==false)){e.preventDefault();executor.abort(t);}}catch{e.preventDefault();if(t.workflowScope)executor.abort(t);}};
 w.on('will-navigate',navigationGuard);w.on('will-redirect',navigationGuard);
 w.on('did-start-navigation',(e,url,_same,isMain)=>{
