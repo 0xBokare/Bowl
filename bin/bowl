@@ -52,13 +52,21 @@ async function queue([action,...params]){
   if(!st.isFile()||fs.realpathSync(p)!==p||st.size>32*1024*1024)throw Error('Use regular files up to 32 MiB');
   return createHash('sha256').update(fs.readFileSync(p)).digest('hex');
  }
+ function validateLaunch(files){
+  const [script,...inputs]=files.map(file=>file.path);
+  const spec={script,timeout:7800000,args:[]};
+  if(inputs.length)spec.data=inputs.length===1?inputs[0]:inputs;
+  if(new Set(inputs).size!==inputs.length)throw Error('Duplicate input file');
+  if(Buffer.byteLength(JSON.stringify(spec))>16000)throw Error('Queued launch exceeds 16000 bytes');
+ }
  function load(name){
   const p=path.join(dir,name),st=owned(p);
-  if(!st.isFile()||st.size>16384)throw Error('Invalid job');
+  if(!st.isFile()||st.size>32768)throw Error('Invalid job');
   const job=JSON.parse(fs.readFileSync(p,'utf8'));
-  if(!Number.isSafeInteger(job.at)||!Array.isArray(job.files)||!job.files.length||job.files.length>17||
+  if(!Number.isSafeInteger(job.at)||!Array.isArray(job.files)||!job.files.length||job.files.length>101||
      !job.files.every(f=>typeof f.path==='string'&&path.isAbsolute(f.path)&&typeof f.hash==='string')||
      !/\.(py|m?js|cjs)$/i.test(job.files[0].path))throw Error('Invalid job');
+  if(name.endsWith('.pending'))validateLaunch(job.files);
   return {at:job.at,files:job.files};
  }
  if(action==='add'){
@@ -67,12 +75,12 @@ async function queue([action,...params]){
   const iso=/^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.exec(when);
   if(!iso||!Number.isFinite(at)||new Date(iso[1]+'T00:00:00Z').toISOString().slice(0,10)!==iso[1])
    throw Error('Use an ISO timestamp with Z or a numeric time zone offset');
-  if(!Number.isFinite(at)||at<=Date.now()||!params.length||params.length>17||!/\.(py|m?js|cjs)$/i.test(params[0]))throw Error('Use a future ISO date, script and up to 16 data files');
+  if(!Number.isFinite(at)||at<=Date.now()||!params.length||params.length>101||!/\.(py|m?js|cjs)$/i.test(params[0]))throw Error('Use a future ISO date, script and up to 100 data files');
   if(names().length>=500)throw Error('Archive old jobs first');
   const files=params.map(value=>{const p=path.resolve(value);return {path:p,hash:fingerprint(p)};});
-  if(new Set(files.slice(1).map(f=>f.path)).size!==files.length-1)throw Error('Duplicate input file');
+  validateLaunch(files);
   const id=randomUUID(),tmp=path.join(dir,id+'.tmp'),raw=JSON.stringify({at,files});
-  if(Buffer.byteLength(raw)>16384)throw Error('Job too large');
+  if(Buffer.byteLength(raw)>32768)throw Error('Job too large');
   fs.writeFileSync(tmp,raw,{mode:0o600,flag:'wx',flush:true});
   fs.renameSync(tmp,path.join(dir,id+'.pending'));
   return print({id,at,state:'pending'});
@@ -104,6 +112,10 @@ async function queue([action,...params]){
   let state='changed';
   if(Date.now()-job.at>30000)state='missed';
   else if(job.files.every(f=>{try{return fingerprint(f.path)===f.hash;}catch{return false;}})){
+   if(Date.now()-job.at>30000){
+    fs.renameSync(p+'.claimed',p+'.missed');
+    print({id:job.id,state:'missed'});process.exitCode=1;return;
+   }
    const [script,...data]=job.files;
    const command=[__filename,...(selected?['--profile',selected]:[]),'-a','-s',script.path,'--timeout','7800000','--json',...data.flatMap(f=>['-d',f.path])];
    const code=await new Promise(resolve=>{

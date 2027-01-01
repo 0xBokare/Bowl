@@ -460,3 +460,14 @@ test('queue rejects dates normalized into a different day and ambiguous time zon
  for(const when of ['2099-02-30T10:00:00Z','2099-01-01T10:00'])assert.throws(()=>call(when),/ISO timestamp/);
  assert.throws(()=>call('2099-01-01T10:00:00Z',file,file),/Duplicate input/);
 });
+
+test('persistent jobs accept 100 distinct inputs and reject oversized launch specs before enqueue',t=>{
+ const home=dir(t),file=path.join(home,'script.py');fs.writeFileSync(file,'pass');
+ const inputs=Array.from({length:101},(_,i)=>{const f=path.join(home,i+'.txt');fs.writeFileSync(f,'data');return f;});
+ const call=(...files)=>execFileSync(process.execPath,[path.resolve(__dirname,'../bin/bowl'),'queue','add','2099-01-01T10:00:00Z',file,...files],{env:{...process.env,HOME:home},stdio:'pipe'});
+ assert.match(String(call(...inputs.slice(0,100))),/pending/);
+ assert.throws(()=>call(...inputs),/100 data files/);
+ const long=inputs.slice(0,100).map(f=>{const n=f+'x'.repeat(160);fs.renameSync(f,n);return n;});
+ assert.throws(()=>call(...long),/16000 bytes/);
+ assert.equal(fs.readdirSync(path.join(home,'.bowl-jobs-default')).length,1);
+});

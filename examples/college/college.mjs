@@ -16,7 +16,7 @@ for(const [i,row] of rows.entries()){
   const {roll,dob,marks,maximum,email}=row;
   const date=new Date(dob+"T00:00:00Z");
   if(Object.keys(row).join()!=="roll,name,dob,subject,marks,maximum,email" ||
-     Object.values(row).some(v=>!v||v.trim()!==v||/\p{C}/u.test(v)) ||
+     Object.values(row).some(v=>!v||v.trim()!==v||/(?! )[\p{C}\p{Z}]/u.test(v)) ||
      !/^[A-Za-z0-9_-]{1,32}$/.test(roll)||seen.has(roll)||
      !/^[^@\s]+@[^@.\s]+\.[^@\s]+$/.test(email)||
      !/^\d{4}-\d{2}-\d{2}$/.test(dob)||!Number.isFinite(+date)||date.getUTCFullYear()<1||
@@ -36,7 +36,7 @@ if(!Object.hasOwn(cfg.fields,"roll")||fields.some(([key])=>!Object.hasOwn(rows[0
   throw Error("Review form.json and include a delimited receipt");
 const selector=cfg.receiptSelector===undefined?"#receipts>li":cfg.receiptSelector;
 if(typeof selector!=="string"||!/^#[A-Za-z_][A-Za-z0-9_-]{0,47}(?:>[A-Za-z][A-Za-z0-9-]{0,19})?$/.test(selector)||
-   cfg.receipt.length>100||cfg.receipt.trim()!==cfg.receipt||/[\p{C}\p{Zl}\p{Zp}]/u.test(cfg.receipt))
+   cfg.receipt.length>100||cfg.receipt.trim()!==cfg.receipt||/(?! )[\p{C}\p{Z}]/u.test(cfg.receipt))
   throw Error("Use a short single-line receipt and #id or #id>tag receiptSelector");
 async function verifyReceipt(page,roll,expected,submitted){
   const result=await page.domFind("visible:"+selector+"&text~="+roll);

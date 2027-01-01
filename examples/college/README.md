@@ -73,3 +73,8 @@ node college.mjs --data class.csv --audit
 ```
 
 After comparing the journal with the portal, use **Run on active tab** with `--submit` and `--resume` on separate argument lines to continue one reviewed group. For the CLI pass both after the argument separator, for example `bowl -a -s college.py -d class.csv -- --submit --resume`. The original mapping and file must match. Missing, changed, incomplete or conflicting journals block continuation. A fully confirmed roster exits without connecting. Offline checks do not verify the website or detect removal of the last journal. Never delete a journal to retry. Use [reviewed batches](../../docs/batch-processing.md) for larger groups.
+
+
+### CSV consistency
+
+Both examples accept printable Unicode names, including Marathi, with a limit of 200 UTF-16 code units per field. Use ordinary spaces. Nonbreaking spaces and Unicode line or paragraph separators fail validation. The date-of-birth check uses the current UTC day in both runtimes.

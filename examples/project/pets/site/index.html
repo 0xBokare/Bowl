@@ -7,7 +7,7 @@
 <label>Age<input required name="age" pattern="[0-9]+"></label>
 <label>Animal<input required name="kind"></label>
 <button>Save pet</button>
-</form><ol aria-live="polite"></ol>
+</form><ol id="receipts" aria-live="polite"></ol>
 <script>
 const seen=new Set();
 document.forms[0].onsubmit=e=>{

@@ -24,7 +24,17 @@ Open http://127.0.0.1:8768/ in Bowl. In Project open pets, inspect helpers.py an
 bowl -a -s main.py --interpreter "$PWD/.venv/bin/python" -d pets.txt -- --submit
 ```
 
-The example is restricted to the two synthetic IDs and the loopback practice page. It calculates completed years as of today and uses March 1 for a leap-day birthday in non-leap years. The script reads each new receipt before writing a confirmed record. Inspect receipt-P01.jsonl and receipt-P02.jsonl. A started-only journal means reconcile manually. Never remove a journal to force a retry. Rehearse again in a fresh copy on a fresh practice page. Different websites require their own fields, rules and receipts.
+The example is restricted to the two synthetic IDs and the loopback practice page. It calculates completed years as of today and uses March 1 for a leap-day birthday in non-leap years. The script reads each new receipt before writing a confirmed record. Inspect receipt-P01.jsonl and receipt-P02.jsonl. A started-only journal blocks further submissions. Never remove a journal to force a retry. Rehearse again in a fresh copy on a fresh practice page. Different websites require their own fields, rules and receipts.
+
+### Recover an interrupted practice run
+
+Use the same working directory, port, input and practice tab. The journal fingerprint covers the origin, ordered records and calculated ages. Earlier journal versions, changed data and damaged logs require manual review. Check the destination before reusing any earlier confirmations.
+
+1. Run `python3 main.py --audit` offline. An unresolved record returns a nonzero exit code. Pending means no local journal was found. It cannot detect deleted files.
+2. Verify the original receipt in the practice tab. For an interrupted P01, run `bowl -a -s main.py --interpreter "$PWD/.venv/bin/python" -d pets.txt -- --reconcile P01`. This requests read-only browser access and updates the local journal only for one exact visible receipt under `#receipts`. A missing, conflicting or incomplete result stays unresolved.
+3. Check the audit again. Use `--submit --resume` to skip confirmed rows and submit pending rows. In Project, put each argument on a separate line. A fully confirmed run exits without pairing.
+
+The local practice site keeps receipts in memory. If the original page is gone, stop and check independently. A reopened page cannot prove the earlier outcome.
 
 ## Articles • JavaScript
 

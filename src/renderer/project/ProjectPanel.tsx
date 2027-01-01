@@ -1,3 +1,4 @@
+import {localSchedule} from './scheduleTime';
 import {AttachmentPreview} from './AttachmentPreview';
 import {Icon} from "../components/Icon";
 import {replacement,searchOpen,type Hit} from './open-search';
@@ -180,14 +181,16 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
  const [preview,showPreview]=useState('');
  useEffect(()=>{showPreview('');setDate('');setUseTab(false);},[active,rootId,root?.trusted]);
  const [date,setDate]=useState(''),[useTab,setUseTab]=useState(false);
+ const scheduledTime=localSchedule(date);
+ const [drafts,setDrafts]=useState<string[]>([]);
  const [draftName,nameDraft]=useState('next-run'),[draftStatus,tellDraft]=useState('');
  useEffect(()=>{tellDraft('');nameDraft('next-run');},[active,rootId]);
  async function scheduleDraft(save:boolean){
-  if(!root?.trusted||!selectedFile||dirty)return;
+  if(!root?.trusted||!selectedFile||dirty||(save&&!scheduledTime.at))return;
   const result=await action({action:'schedule-draft',id:root.id,path:active,name:draftName,
-   save:save?{at:new Date(date).getTime(),seconds,files:dataFile}:undefined},save);
+   save:save?{at:scheduledTime.at!,seconds,files:dataFile}:undefined},save);
   if(!result||current.current.active!==active||current.current.rootId!==root.id)return;
-  if(save){tellDraft('Saved '+draftName+'.schedule.json. No run scheduled.');return;}
+  if(save){setDrafts(names=>Array.from(new Set([...names,draftName])).sort());tellDraft('Saved '+draftName+'.schedule.json. No run scheduled.');return;}
   const restored=result as {at:number;seconds:number;files:Input[]};
   const when=new Date(restored.at);
   setDate(new Date(when.getTime()-when.getTimezoneOffset()*60000).toISOString().slice(0,16));
@@ -204,6 +207,18 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
   refresh();const timer=setInterval(refresh,2000);
   return ()=>{live=false;clearInterval(timer);};
  },[visibleJobs,rootId]);
+ useEffect(()=>{
+  setDrafts([]);
+  if(!visibleJobs||!rootId||!root?.trusted)return;
+  let live=true;
+  void window.zero.project({action:'list',id:rootId,path:'',query:'.schedule.json'}).then(result=>{
+   if(!live)return;
+   const rows=result as ProjectListing;
+   setDrafts(rows.entries.filter(e=>e.kind==='file'&&/^[a-zA-Z0-9_-]{1,48}\.schedule\.json$/.test(e.name))
+    .map(e=>e.name.slice(0,-14)));
+  }).catch(()=>{if(live)tellDraft('Could not list drafts. Enter the name manually.');});
+  return ()=>{live=false;};
+ },[visibleJobs,rootId,root?.trusted,treeEpoch]);
  const [focusEditor,focus]=useState(false);
  useEffect(()=>{if(!selectedFile)focus(false);},[selectedFile?.path,rootId]);
  const openFolder = <button className={!root?'project-primary':undefined} disabled={busy} onClick={()=>void action({action:'open'})}><Icon name="folder" size={15}/>Open folder</button>;
@@ -251,16 +266,21 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
  <button disabled={busy} onClick={()=>{setCustomRun(true);setCustomInterpreter(root.path+'/.venv/bin/python');}}>Select .venv Python</button>
 </details>
 <details onToggle={e=>viewJobs(e.currentTarget.open)}><summary>Schedule a run</summary>
+ {drafts.length>0&&<label>Saved schedules<select value={drafts.includes(draftName)?draftName:''} onChange={e=>{nameDraft(e.target.value);tellDraft('');}}>
+  <option value="">Choose a draft</option>{drafts.map(name=><option key={name} value={name}>{name}</option>)}
+ </select></label>}
  <label>Draft name<input value={draftName} maxLength={48} onChange={e=>{nameDraft(e.target.value);tellDraft('');}}/></label>
  <small>Save timing, script and input paths in a new project file. No arguments, aliases, interpreter, working directory or approvals are saved. Loading resets these options.</small>
- <button type="button" disabled={busy||dirty||!date||!root.trusted||!draftName} onClick={()=>void scheduleDraft(true)}>Save schedule draft</button>
+ <button type="button" disabled={busy||dirty||!scheduledTime.at||!root.trusted||!draftName} onClick={()=>void scheduleDraft(true)}>Save schedule draft</button>
  <button type="button" disabled={busy||dirty||!root.trusted||!draftName} onClick={()=>void scheduleDraft(false)}>Load schedule draft</button>
  <span role="status">{draftStatus}</span>
  <label>Local date and time<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)}/></label>
+ {date&&scheduledTime.error&&<small role="alert">{scheduledTime.error}</small>}
+ {scheduledTime.at&&<small>Scheduled instant · {new Date(scheduledTime.at).toISOString()}</small>}
  <label><input type="checkbox" checked={useTab} onChange={e=>setUseTab(e.target.checked)}/>Use this active document</label>
  <small>Keep Bowl and this trusted project open. Review at launch. Closing the project cancels scheduled runs. Breakpoints apply to immediate runs only.</small>
- <button type="button" disabled={!date||busy||dirty||!root.trusted||!interpreter||invalidNames||!!selectedFile.external||!Number.isInteger(seconds)||seconds<1||seconds>(useTab?7800:10800)}
-  onClick={async()=>{if(!interpreter)return;const job=await action({action:'run',at:new Date(date).getTime(),active:useTab,id:root.id,path:active,data:dataFile.length?dataFile:undefined,cwd:runCwd,args:[...aliases,...(argv?argv.split("\n"):[])],timeout:seconds*1000,profile:interpreter,interpreter:customRun?customInterpreter:undefined});if(job)setDate('');}}>Schedule saved script</button>
+ <button type="button" disabled={!scheduledTime.at||busy||dirty||!root.trusted||!interpreter||invalidNames||!!selectedFile.external||!Number.isInteger(seconds)||seconds<1||seconds>(useTab?7800:10800)}
+  onClick={async()=>{if(!interpreter)return;const job=await action({action:'run',at:scheduledTime.at!,active:useTab,id:root.id,path:active,data:dataFile.length?dataFile:undefined,cwd:runCwd,args:[...aliases,...(argv?argv.split("\n"):[])],timeout:seconds*1000,profile:interpreter,interpreter:customRun?customInterpreter:undefined});if(job)setDate('');}}>Schedule saved script</button>
  <ul>{jobs.map(j=><li key={j.id}>{j.path} · {new Date(j.at).toLocaleString()} · {j.active?'active tab':'local'} · {j.status}
  <button type="button" onClick={()=>void action({action:'unschedule',job:j.id})}>{['waiting','review'].includes(j.status)?'Cancel':'Dismiss'}</button></li>)}</ul>
 </details>

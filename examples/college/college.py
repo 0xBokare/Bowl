@@ -7,7 +7,7 @@ import json
 import os
 import re
 import time
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 COLUMNS = "roll name dob subject marks maximum email".split()
@@ -22,7 +22,7 @@ def calculate(data):
     rows, seen = [], set()
     for i, row in enumerate(reader, 1):
         if (i > 10000 or None in row or any(not v or not v.isprintable() or v.strip() != v
-                                          or len(v) > 200 for v in row.values())
+                                          or len(v.encode("utf-16-le")) > 400 for v in row.values())
                 or not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", row["roll"])
                 or row["roll"] in seen
                 or not re.fullmatch(r"[^@\s]+@[^@.\s]+\.[^@\s]+", row["email"])
@@ -30,7 +30,7 @@ def calculate(data):
             raise ValueError(f"Check missing, invalid or duplicate data in record {i}")
         birth = date.fromisoformat(row["dob"])
         earned, maximum = int(row["marks"]), int(row["maximum"])
-        if birth.isoformat() != row["dob"] or birth > date.today() or not 0 <= earned <= maximum or not maximum:
+        if birth.isoformat() != row["dob"] or birth > datetime.now(timezone.utc).date() or not 0 <= earned <= maximum or not maximum:
             raise ValueError(f"Check DOB or marks in record {i}")
         seen.add(row["roll"])
         hundredths = (earned * 10000 + maximum // 2) // maximum

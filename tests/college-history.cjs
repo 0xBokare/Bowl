@@ -45,6 +45,12 @@ try {
     reject(/Unconfirmed or changed batch/);
     write("form.json", form);
     fs.unlinkSync(path.join(root,"submission-1.csv"));
+    for(const [name,ok] of [["आरव",true],["A\u00a0B",false],["A\u2028B",false],["A\u2029B",false],["😀".repeat(101),false]]){
+      write("class.csv",data.replace("Aarav",name));
+      const check=run("--audit");
+      assert.equal(check.status,ok?0:1,script+" "+JSON.stringify(name)+" "+check.stderr);
+    }
+    write("class.csv",data);
     console.log("HISTORY_PASS", script);
   }
 } finally {

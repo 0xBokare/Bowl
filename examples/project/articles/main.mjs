@@ -13,7 +13,10 @@ const articles=prepare(args.folder);
 const scheduled=args["start-at"];
 if(scheduled!==undefined){
   const at=Date.parse(scheduled);
-  if(!Number.isFinite(at)||!/(Z|[+-]\d\d:\d\d)$/.test(scheduled)||at<Date.now()||at-Date.now()>7200000)
+  const iso=/^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(scheduled);
+  const now=Date.now();
+  if(!iso||!Number.isFinite(at)||new Date(iso[1]+"T00:00:00Z").toISOString().slice(0,10)!==iso[1]||
+     at<=now||at-now>7200000)
     throw Error("Use a future ISO timestamp with timezone within two hours");
   console.log("Planned start",new Date(at).toISOString());
   if(args.publish){
