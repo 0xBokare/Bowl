@@ -121,7 +121,8 @@ function createProject({profileDir,changed=()=>{},invalidated=()=>{}}={}){
  function read(id,relative){return parent(id,relative,(fd,name)=>{const v=readAt(fd,name);return {path:relative,text:v.text,revision:v.revision};});}
  function create(id,relative,kind){return parent(id,relative,(fd,name,r)=>{validateDir(fd,r);const p=path.join(fdPath(fd),name);if(kind==='directory')fs.mkdirSync(p,{mode:0o700});else{const out=fs.openSync(p,C.O_WRONLY|C.O_CREAT|C.O_EXCL|C.O_NOFOLLOW,0o600);fs.closeSync(out);}changed();return true;});}
  function save(id,relative,text,revision){if(typeof text!=='string'||Buffer.byteLength(text)>MAX_FILE||text.includes('\0'))throw Error('Invalid or oversized text');return parent(id,relative,(fd,name,r)=>{const original=readAt(fd,name);if(!(original.mode&0o222))throw Error('File is read-only');fs.accessSync(path.join(fdPath(fd),name),C.W_OK);if(original.revision!==revision)throw Error('File changed outside Bowl; reload or Save As');const temp='.0xowl-'+randomUUID()+'.tmp',tempPath=path.join(fdPath(fd),temp),target=path.join(fdPath(fd),name);try{const out=fs.openSync(tempPath,C.O_WRONLY|C.O_CREAT|C.O_EXCL|C.O_NOFOLLOW,original.mode);try{fs.writeFileSync(out,text,'utf8');fs.fchmodSync(out,original.mode);fs.fsyncSync(out);}finally{fs.closeSync(out);}assertRoot(id);validateDir(fd,r);if(readAt(fd,name).revision!==revision)throw Error('File changed outside Bowl; reload or Save As');fs.renameSync(tempPath,target);return read(id,relative);}finally{try{fs.unlinkSync(tempPath);}catch{}}});}
- function saveAs(id,relative,text){if(typeof text!=='string'||Buffer.byteLength(text)>MAX_FILE||text.includes('\0'))throw Error('Invalid or oversized text');return parent(id,relative,(fd,name,r)=>{validateDir(fd,r);const target=path.join(fdPath(fd),name),temp=path.join(fdPath(fd),'.0xowl-'+randomUUID()+'.tmp');try{const out=fs.openSync(temp,C.O_WRONLY|C.O_CREAT|C.O_EXCL|C.O_NOFOLLOW,0o600);try{fs.writeFileSync(out,text,'utf8');fs.fsyncSync(out);}finally{fs.closeSync(out);}assertRoot(id);validateDir(fd,r);fs.linkSync(temp,target);}finally{try{fs.unlinkSync(temp);}catch{}}return read(id,relative);});}
+ function saveAs(id,relative,text){if(typeof text!=='string'||Buffer.byteLength(text)>MAX_FILE||text.includes('\0'))throw Error('Invalid or oversized text');return writeCopy(id,relative,out=>fs.writeFileSync(out,text,'utf8'),true);}
+ function writeCopy(id,relative,write,readBack){return parent(id,relative,(fd,name,r)=>{validateDir(fd,r);const target=path.join(fdPath(fd),name),temp=path.join(fdPath(fd),'.0xowl-'+randomUUID()+'.tmp');try{const out=fs.openSync(temp,C.O_WRONLY|C.O_CREAT|C.O_EXCL|C.O_NOFOLLOW,0o600);try{write(out);fs.fsyncSync(out);}finally{fs.closeSync(out);}assertRoot(id);validateDir(fd,r);fs.linkSync(temp,target);}finally{try{fs.unlinkSync(temp);}catch{}}return readBack?read(id,relative):true;});}
  function move(id,from,to){return parent(id,from,(a,source,r)=>parent(id,to,(b,dest)=>{const old=entry(a,source);validateDir(a,r);validateDir(b,r);if(!same(old.s,fs.lstatSync(old.p)))throw Error('Source changed');const res=spawnSync('/usr/bin/python3',['-I','-c',noReplaceCode,source,dest],{stdio:['ignore','pipe','pipe',a,b],timeout:3000,encoding:'utf8'});if(res.error||res.status!==0)throw Error('Move failed: destination exists, source changed or operation unavailable');changed();return true;}));}
  function inspect(id,relative){return parent(id,relative,(fd,name)=>{const {s}=entry(fd,name);return {kind:s.isDirectory()?'directory':'file',identity:identity(s),version:s.ctimeMs};});}
  function remove(id,relative,expected){return parent(id,relative,(fd,name,r)=>{const {p,s}=entry(fd,name);if(identity(s)!==expected.identity||s.ctimeMs!==expected.version)throw Error('Item changed before deletion');validateDir(fd,r);if(s.isDirectory())fs.rmdirSync(p);else fs.unlinkSync(p);changed();return true;});}
@@ -161,6 +162,26 @@ function createProject({profileDir,changed=()=>{},invalidated=()=>{}}={}){
    }finally{fs.closeSync(handle);}
   });
  }
+ // Walk the same verified UTF-8 boundaries as Preview. Never overwrite a source or destination.
+ function editCopy(id,relative,offset,revision,text,to){
+  requireTrust(id);
+  if(!revision||typeof text!=='string'||!text.isWellFormed()||text.includes('\0')||Buffer.byteLength(text)>65536)
+   throw Error('Use valid UTF-8 text up to 64 KiB');
+  const first=preview(id,relative,0,revision);
+  if(first.size>8388608)throw Error('Use a script for attachments over 8 MiB');
+  return writeCopy(id,to,out=>{
+   let part=first,edited=false;
+   for(;;){
+    const here=part.offset===offset;
+    if(here)edited=true;
+    fs.writeFileSync(out,here?text:part.text,'utf8');
+    if(part.next===part.size)break;
+    part=preview(id,relative,part.next,revision);
+   }
+   if(!edited)throw Error('Choose a preview page');
+   preview(id,relative,0,revision);
+  },false);
+ }
  function attachment(id,relative){
   requireTrust(id);
   return parent(id,relative,(fd,name,r)=>{
@@ -178,6 +199,6 @@ function createProject({profileDir,changed=()=>{},invalidated=()=>{}}={}){
   });
  }
  function absoluteFile(id,relative){return parent(id,relative,(fd,name,r)=>{entry(fd,name);readAt(fd,name);validateDir(fd,r);return path.join(fs.realpathSync(fdPath(fd)),name);});}
- return {state,open,close,trust,setDirty,assertRoot,requireTrust,list,search,cancelSearch,watch,read,create,save,saveAs,move,inspect,remove,absoluteDir,absoluteFile,attachment,preview};
+ return {state,open,close,trust,setDirty,assertRoot,requireTrust,list,search,cancelSearch,watch,read,create,save,saveAs,move,inspect,remove,absoluteDir,absoluteFile,attachment,preview,editCopy};
 }
 module.exports={createProject,parts,MAX_FILE};

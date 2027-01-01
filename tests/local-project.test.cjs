@@ -44,7 +44,19 @@ test('large attachment pages preserve UTF-8 boundaries and reject changed or unt
   result+=part.text;
  }
  assert.equal(result,input);
+ const second=p.preview(id,'notes.txt',first.next,first.revision);
+ const copy=(offset,to='new.txt',text='Hello 🌏')=>p.editCopy(id,'notes.txt',offset,first.revision,text,to);
+ assert.throws(()=>copy(1),/page/);
+ assert.throws(()=>copy(0,'notes.txt'),/EEXIST/);
+ assert.throws(()=>copy(0,'../escape'));
+ assert.throws(()=>copy(0,'new.txt','ब'.repeat(30000)),/UTF-8/);
+ assert.equal(copy(second.offset),true);
+ assert.equal(fs.readFileSync(path.join(root,'new.txt'),'utf8'),first.text+'Hello 🌏'+Buffer.from(input).subarray(second.next).toString());
+ assert.equal(fs.readFileSync(file,'utf8'),input);
+ assert.throws(()=>copy(0),/EEXIST/);
+ assert.deepEqual(fs.readdirSync(root).sort(),['new.txt','notes.txt']);
  fs.appendFileSync(file,'!');
+ assert.throws(()=>copy(0,'stale.txt'),/changed/);
  assert.throws(()=>p.preview(id,'notes.txt',first.next,first.revision),/changed/);
  fs.symlinkSync(file,file+'.link');
  assert.throws(()=>p.preview(id,'notes.txt.link',0));

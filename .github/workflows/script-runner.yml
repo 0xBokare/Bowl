@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
-          ref: a0a5eb46db1d8323e390cef1dd12072e556fc3ad
+          ref: bc83cde3dc69380ccae4e478bcbee1a7092331b8
           path: sdk
           persist-credentials: false
       - name: Exercise Python and JavaScript through active-tab launches
@@ -72,6 +72,7 @@ jobs:
           JS
           )
           node tests/college-history.cjs
+          node tests/registration-safety.cjs
           cp sdk/examples/python/active.py sdk/examples/javascript/active.mjs "$BOWL_FIXTURE_PROJECT/"
           export RUN_LIMIT=850s
           if [[ "$BOWL_COMBINED" == 30 ]]; then export RUN_LIMIT=2800s; fi

@@ -1,4 +1,5 @@
 import {localSchedule} from './scheduleTime';
+import {RunHistory} from './RunHistory';
 import {AttachmentPreview} from './AttachmentPreview';
 import {Icon} from "../components/Icon";
 import {replacement,searchOpen,type Hit} from './open-search';
@@ -209,7 +210,7 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
  },[visibleJobs,rootId]);
  useEffect(()=>{
   setDrafts([]);
-  if(!visibleJobs||!rootId||!root?.trusted)return;
+  if(!rootId||!root?.trusted)return;
   let live=true;
   void window.zero.project({action:'list',id:rootId,path:'',query:'.schedule.json'}).then(result=>{
    if(!live)return;
@@ -234,7 +235,7 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
 {inputs.map(({file,size,alias},i)=><div key={file} style={{display:"flex",alignItems:"center",gap:4,flexWrap:"wrap",width:"100%"}}>
  <span style={{overflowWrap:"anywhere"}}>{i+1}. {file} · {size.toLocaleString()} B · {/[.](csv|jsonl?|txt|xlsx|tsv)$/i.test(file)?"Studio or script":"Script"}</span>
  <button disabled={busy||!root.trusted} onClick={()=>showPreview(file)}>Preview</button>
- {preview===file&&root.trusted&&<AttachmentPreview key={root.id+file} id={root.id} file={file} close={()=>showPreview('')}/>}
+ {preview===file&&root.trusted&&<AttachmentPreview key={root.id+file} id={root.id} file={file} saved={()=>setTreeEpoch(n=>n+1)} close={()=>showPreview('')}/>}
  <button disabled={busy||size>1048576} title="Open this attachment as text" onClick={()=>void openFile(file)}>Edit file</button>
  <input disabled={busy} aria-label={"Alias for "+file} placeholder="Alias (optional)" maxLength={32} value={alias||""} onChange={e=>updateInputs(inputs.map((x,j)=>j===i?{...x,alias:e.target.value}:x))}/>
  <button disabled={busy||!i} onClick={()=>{const next=inputs.slice();[next[i-1],next[i]]=[next[i],next[i-1]];updateInputs(next);}}>Move up</button>
@@ -260,12 +261,14 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
  {proposal.map(p=><div key={p.path}>{p.path} · {p.count} replacements</div>)}
  {!!proposal.length&&<button disabled={busy} onClick={applyReplacement}>Apply to unsaved buffers</button>}
 </details>
+ {root.trusted&&page&&<RunHistory key={root.id+':'+page.tabId+':'+page.documentId}/>}
 <details><summary>Project environment</summary>
+ {['requirements.lock','package.json','package-lock.json'].map(file=><button key={file} disabled={busy||!root.trusted} onClick={()=>void openFile(file)}>Review {file}</button>)}
  <small>Use the project root. Review dependencies before installing. The output panel shows progress.</small>
  {(['venv','wheels','node'] as const).map(kind=><button key={kind} disabled={busy||dirty||!root.trusted} onClick={()=>void action({action:'setup',kind,id:root.id},true)}>{kind==='venv'?'Create .venv':kind==='wheels'?'Install requirements.lock':'Install package-lock.json'}</button>)}
  <button disabled={busy} onClick={()=>{setCustomRun(true);setCustomInterpreter(root.path+'/.venv/bin/python');}}>Select .venv Python</button>
 </details>
-<details onToggle={e=>viewJobs(e.currentTarget.open)}><summary>Schedule a run</summary>
+<details onToggle={e=>viewJobs(e.currentTarget.open)}><summary>Schedule a run{drafts.length>0&&` · ${drafts.length} saved`}</summary>
  {drafts.length>0&&<label>Saved schedules<select value={drafts.includes(draftName)?draftName:''} onChange={e=>{nameDraft(e.target.value);tellDraft('');}}>
   <option value="">Choose a draft</option>{drafts.map(name=><option key={name} value={name}>{name}</option>)}
  </select></label>}
