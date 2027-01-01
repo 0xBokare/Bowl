@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
-          ref: bc83cde3dc69380ccae4e478bcbee1a7092331b8
+          ref: 00350fa5e3f3a861a1eab92cd79e45d05b795787
           path: sdk
           persist-credentials: false
       - name: Exercise Python and JavaScript through active-tab launches

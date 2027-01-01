@@ -91,6 +91,15 @@ async function check(){
  assert.equal(restoredTime.files[0].file,'debug.py');
  assert.equal((await call('project',{action:'scheduled'})).length,0);
  assert.equal((await call('project',{action:'preview',id,path:'debug.py',offset:0})).text,fs.readFileSync(path.join(root,'debug.py'),'utf8'));
+ const source=await call('project',{action:'preview',id,path:'debug.py',offset:0});
+ const change={action:'edit-copy',id,path:'debug.py',to:'edited.txt',offset:0,revision:source.revision,text:'परीक्षा'};
+ assert.equal(await call('project',change),true);
+ assert.equal(fs.readFileSync(path.join(root,'edited.txt'),'utf8'),change.text);
+ assert.equal(fs.readFileSync(path.join(root,'debug.py'),'utf8'),source.text);
+ await assert.rejects(call('project',change));
+ await assert.rejects(call('project',{...change,to:'invalid.txt',revision:'stale'}));
+ assert(!fs.existsSync(path.join(root,'invalid.txt')));
+ console.log('PAGE_COPY_PASS');
  console.log('DRAFT_PREVIEW_PASS');
  const scheduled=await call('project',{action:'run',id,path:'scheduled.py',profile:'python',at:Date.now()+1500});
  await until(async()=> (await call('project',{action:'scheduled'})).some(j=>j.id===scheduled&&j.status==='launched'),'scheduled run');
