@@ -127,6 +127,40 @@ function createProject({profileDir,changed=()=>{},invalidated=()=>{}}={}){
  function remove(id,relative,expected){return parent(id,relative,(fd,name,r)=>{const {p,s}=entry(fd,name);if(identity(s)!==expected.identity||s.ctimeMs!==expected.version)throw Error('Item changed before deletion');validateDir(fd,r);if(s.isDirectory())fs.rmdirSync(p);else fs.unlinkSync(p);changed();return true;});}
  function absoluteDir(id,relative){return dir(id,relative,(fd,r)=>{validateDir(fd,r);return fs.realpathSync(fdPath(fd));});}
  // Pass paths to trusted local interpreters. Never decode attachments in the editor.
+ // Read a bounded UTF-8 slice without loading a large attachment into the editor.
+ function preview(id,relative,offset,expected){
+  requireTrust(id);
+  if(!Number.isSafeInteger(offset)||offset<0)throw Error('Invalid preview position');
+  return parent(id,relative,(fd,name,r)=>{
+   const {p,s}=entry(fd,name);
+   regular(s);
+   const handle=fs.openSync(p,C.O_RDONLY|C.O_NOFOLLOW|C.O_NONBLOCK);
+   try{
+    const stat=()=>fs.fstatSync(handle,{bigint:true});
+    const stamp=a=>[a.dev,a.ino,a.size,a.mtimeNs,a.ctimeNs,a.nlink].join(':');
+    const first=stat(),revision=stamp(first),size=Number(first.size);
+    if(!first.isFile()||first.nlink!==1n||!same(s,first)||!Number.isSafeInteger(size)||
+       offset>size||(offset&&!expected)||(expected&&revision!==expected))
+     throw Error('Attachment changed. Reopen the preview.');
+    const buf=Buffer.alloc(Math.min(65536,size-offset));
+    let bytes=0;
+    while(bytes<buf.length){
+     const n=fs.readSync(handle,buf,bytes,buf.length-bytes,offset+bytes);
+     if(!n)throw Error('Attachment changed during preview');
+     bytes+=n;
+    }
+    if(stamp(stat())!==revision||!same(entry(fd,name).s,first))throw Error('Attachment changed during preview');
+    validateDir(fd,r);
+    if(buf.includes(0))throw Error('Binary file. Use a script to process this attachment.');
+    // Do not advance past an incomplete multibyte character at a page boundary.
+    const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+    const text=decoder.decode(buf,{stream:offset+bytes<size});
+    const next=offset+Buffer.byteLength(text);
+    if(next===offset&&offset<size)throw Error('Invalid UTF-8 attachment');
+    return {text,revision,offset,next,size};
+   }finally{fs.closeSync(handle);}
+  });
+ }
  function attachment(id,relative){
   requireTrust(id);
   return parent(id,relative,(fd,name,r)=>{
@@ -144,6 +178,6 @@ function createProject({profileDir,changed=()=>{},invalidated=()=>{}}={}){
   });
  }
  function absoluteFile(id,relative){return parent(id,relative,(fd,name,r)=>{entry(fd,name);readAt(fd,name);validateDir(fd,r);return path.join(fs.realpathSync(fdPath(fd)),name);});}
- return {state,open,close,trust,setDirty,assertRoot,requireTrust,list,search,cancelSearch,watch,read,create,save,saveAs,move,inspect,remove,absoluteDir,absoluteFile,attachment};
+ return {state,open,close,trust,setDirty,assertRoot,requireTrust,list,search,cancelSearch,watch,read,create,save,saveAs,move,inspect,remove,absoluteDir,absoluteFile,attachment,preview};
 }
 module.exports={createProject,parts,MAX_FILE};

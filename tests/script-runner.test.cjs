@@ -98,3 +98,28 @@ test('distinct inputs scale to 100 within the serialized path budget',()=>{
  assert(!validate(['x','x']));
  assert(!validate(files.map(x=>'a'.repeat(170)+x)));
 });
+
+test('schedule drafts survive reopening without storing grants or rearming a run',t=>{
+ const root=temp(t),p=require('../src/main/local/project.cjs').createProject();
+ t.after(()=>p.close());
+ const {draft}=require('../src/main/local/schedule-draft.cjs');
+ fs.writeFileSync(path.join(root,'main.py'),'pass');
+ fs.writeFileSync(path.join(root,'sample.txt'),'private data');
+ const req={action:'schedule-draft',name:'run',path:'main.py',id:p.open(root).root.id};
+ const save={at:Date.now()+60000,seconds:300,files:['sample.txt']};
+ assert.throws(()=>draft(p,{...req,save}));
+ p.trust(req.id,true);
+ assert.throws(()=>draft(p,{...req,save:{...save,args:['token']}}));
+ assert.throws(()=>draft(p,{...req,save,name:'../hidden'}));
+ draft(p,{...req,save});
+ assert.throws(()=>draft(p,{...req,save}));
+ assert(!fs.readFileSync(path.join(root,'run.schedule.json'),'utf8').includes('private data'));
+ p.close();req.id=p.open(root).root.id;
+ assert.throws(()=>draft(p,req));
+ p.trust(req.id,true);
+ assert.deepEqual(draft(p,req),{at:save.at,seconds:300,files:[{file:'sample.txt',size:12}]});
+ fs.writeFileSync(path.join(root,'sample.txt'),'changed');
+ assert.throws(()=>draft(p,req),/changed/);
+ fs.writeFileSync(path.join(root,'main.py'),'print(2)');
+ assert.throws(()=>draft(p,req),/original/);
+});

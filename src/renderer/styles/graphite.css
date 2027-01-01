@@ -113,3 +113,5 @@
 @container (max-width:530px) {
   .home-tools:has(button:nth-child(4)) {display:grid;grid-template-columns:repeat(2,auto)}
 }
+.attachment-preview {width:100%;overflow-wrap:anywhere}
+.attachment-preview pre {max-height:180px;overflow:auto;white-space:pre-wrap;padding:6px;background:var(--bg)}

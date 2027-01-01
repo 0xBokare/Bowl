@@ -239,3 +239,9 @@ For project navigation to a simple same-origin path, **Allow and request pairing
 ## Multi-file launch budgets
 
 Choose up to 100 distinct project paths for immediate GUI and CLI runs. The serialized path list must fit 16,000 bytes. The CLI also limits the complete launch specification to 16,000 bytes. Each alias consumes two of the 32 argument entries. Use a directory reader in trusted code for larger collections. The separate persistent CLI queue accepts up to 16 data files and requires an ISO timestamp with an explicit time zone. A queued run still requires approval. A completed process is not proof of a successful submission.
+
+### Preview large text files and save a schedule
+
+In a trusted project, select **Choose data → Preview → Read first page** on a UTF-8 attachment. Next and Previous read up to 64 KiB per page without splitting characters. The viewer keeps 64 previous positions. The original file stays read-only here. Use a local script for binary files, larger edits or streaming output. If the file changes, close and reopen the preview.
+
+Under **Schedule a run**, set the time, enter a unique draft name and click **Save schedule draft**. This creates a private file named NAME.schedule.json in the project root. Keep it out of version control if filenames are confidential. To restore it after restarting, open the same trusted project and saved script, enter the name and click **Load schedule draft**. The browser checks the script and inputs for changes. Check the time, runtime, arguments, working directory, aliases and target again. Choose **Schedule saved script** explicitly. Loading never queues a job, renews approval or replays an interrupted submission.

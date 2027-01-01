@@ -62,3 +62,14 @@ In the GUI, choose the data file before entering arguments. Selecting or removin
 ## Exact confirmation in updated examples
 
 The Python and JavaScript examples request read-only DOM access to verify the receipt after the text wait. Set `receiptSelector` in form.json to the site's receipt element, such as `#result`, or a container and direct child tag such as `#receipts>li` (default). Use a short success message with one direct text node, a delimited roll number and no nested markup. Check the selector on a synthetic record first. A generic banner or a rejection containing the expected text cannot confirm a row. Incomplete searches, duplicate matches and hidden or changed receipts leave the journal unconfirmed. Verify the portal independently before continuing. Do not carry old confirmations into a new batch without checking them.
+
+## Check progress and continue
+
+Run either command in the original working directory. This checks local journals offline without submitting data or overwriting grades.csv.
+
+```sh
+.venv/bin/python college.py --data class.csv --audit
+node college.mjs --data class.csv --audit
+```
+
+After comparing the journal with the portal, use **Run on active tab** with `--submit` and `--resume` on separate argument lines to continue one reviewed group. For the CLI pass both after the argument separator, for example `bowl -a -s college.py -d class.csv -- --submit --resume`. The original mapping and file must match. Missing, changed, incomplete or conflicting journals block continuation. A fully confirmed roster exits without connecting. Offline checks do not verify the website or detect removal of the last journal. Never delete a journal to retry. Use [reviewed batches](../../docs/batch-processing.md) for larger groups.

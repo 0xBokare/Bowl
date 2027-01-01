@@ -194,10 +194,10 @@ export function prepare(rows: Row[], rules: Rules, bulk=false) {
 }
 
 export function namedInputs(paths:string[], aliases:string[]){
-  if(paths.length>16)throw Error("Choose up to 16 files");
+  if(paths.length>100)throw Error("Choose up to 100 files");
   const result:Record<string,string>=Object.create(null);
   for(const pair of aliases){
-    const m=/^([A-Za-z][A-Za-z0-9_]{0,31})=([1-9][0-9]?)$/.exec(pair);
+    const m=/^([A-Za-z][A-Za-z0-9_]{0,31})=([1-9][0-9]?|100)$/.exec(pair);
     if(!m||Object.hasOwn(result,m[1])||+m[2]>paths.length)
       throw Error("Use distinct aliases with valid one-based positions");
     result[m[1]]=paths[+m[2]-1];

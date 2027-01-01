@@ -83,6 +83,15 @@ async function check(){
  console.log('EDITOR_DEBUG_PASS');
  await focus();
  assert(await ui("[...document.querySelectorAll('summary')].some(s=>s.textContent==='Schedule a run')"));
+ const savedTime={action:'schedule-draft',name:'tomorrow',id,path:'scheduled.py'};
+ const timing={at:Date.now()+60000,seconds:300,files:['debug.py']};
+ await call('project',{...savedTime,save:timing});
+ const restoredTime=await call('project',savedTime);
+ assert.equal(restoredTime.at,timing.at);
+ assert.equal(restoredTime.files[0].file,'debug.py');
+ assert.equal((await call('project',{action:'scheduled'})).length,0);
+ assert.equal((await call('project',{action:'preview',id,path:'debug.py',offset:0})).text,fs.readFileSync(path.join(root,'debug.py'),'utf8'));
+ console.log('DRAFT_PREVIEW_PASS');
  const scheduled=await call('project',{action:'run',id,path:'scheduled.py',profile:'python',at:Date.now()+1500});
  await until(async()=> (await call('project',{action:'scheduled'})).some(j=>j.id===scheduled&&j.status==='launched'),'scheduled run');
  await until(async()=>{const s=await call('localTerminal',{action:'state'});return !s.running&&s.status==='Exit 0'&&s.output.trim()==='scheduled output';},'scheduler result');

@@ -6,7 +6,7 @@ import {setTimeout as wait} from "node:timers/promises";
 import {records} from "@bowl/sdk/records";
 
 const {values:args} = parseArgs({options:{
-  data:{type:"string"}, start:{type:"string",default:"1"}, submit:{type:"boolean"}
+  data:{type:"string"}, start:{type:"string"}, audit:{type:"boolean"}, resume:{type:"boolean"}, submit:{type:"boolean"}
 }});
 if (!args.data || fs.statSync(args.data).size > 1048576) throw Error("Choose a CSV up to 1 MiB");
 const data=fs.readFileSync(args.data);
@@ -46,10 +46,13 @@ async function verifyReceipt(page,roll,expected,submitted){
   if(submitted&&!(hits.length===1&&hits[0].visible&&hits[0].children===1&&hits[0].text===expected))
     throw Error("Unconfirmed submission. Check the portal before continuing.");
 }
-const size=Math.floor(12/labels.length), start=Number(args.start);
+if((args.audit&&args.submit)||(args.resume&&!args.submit)||((args.resume||args.audit)&&args.start!==undefined))
+  throw Error("Choose --audit alone or --submit with either --resume or --start");
+const size=Math.floor(12/labels.length);
+let start=Number(args.start??"1");
 if(!Number.isInteger(start)||start<1||start>rows.length)throw Error("Check --start");
 console.log(rows.length,"records, up to",size,"per session");
-if(!args.submit){
+if(!args.submit&&!args.audit){
   const lines=rows.map((r,i)=>[i+1,r.percentage,r.result].join(","));
   console.log(lines.slice(0,20).join("\n"));
   fs.writeFileSync("grades.csv","record,percentage,result\n"+lines.join("\n")+"\n",{flag:"wx",mode:0o600});
@@ -58,6 +61,10 @@ if(!args.submit){
   const digest=createHash("sha256").update(data).update("\0").update(form).digest("hex");
   const header="record,status,batch\n";
   const logs=new Set(fs.readdirSync(".").filter(name=>/^submission-[0-9]+\.csv$/.test(name)));
+  if(args.resume||args.audit){
+    if(logs.size>rows.length)throw Error("Check submission history against the roster");
+    start=logs.size+1;
+  }
   if(logs.size!==start-1)throw Error("Check submission history and --start before continuing");
   for(let i=1;i<start;i++){
     const file="submission-"+i+".csv";
@@ -66,6 +73,11 @@ if(!args.submit){
     if(!stat||!stat.isFile()||stat.size!==expected.length||fs.readFileSync(file,"utf8")!==expected)
       throw Error("Unconfirmed or changed batch at record "+i+". Review portal receipts.");
   }
+  if(args.audit||start>rows.length){
+    console.log("Journal confirmed "+logs.size+" of "+rows.length+".",start>rows.length?"Complete.":"Next --start "+start);
+  }else await submitGroup(start,digest,header);
+}
+async function submitGroup(start,digest,header){
   const {Browser}=await import("@bowl/sdk");
   const client=await Browser.current(["metadata","discover","interact","extract","dom"]);
   try{

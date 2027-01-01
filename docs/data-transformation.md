@@ -34,7 +34,7 @@ Run `bowl-session data --help`. With the matching bin directory on PATH, `bowl d
 
 | Operation | Studio / Project | CLI | Python | JS / TS |
 | --- | --- | --- | --- | --- |
-| Mixed files | Picker up to 16 | Repeat -d | argparse + named_inputs | parseArgs + namedInputs |
+| Mixed files | Picker up to 100 | Repeat -d | argparse + named_inputs | parseArgs + namedInputs |
 | Join and calculation | Plan builder | data transform | Invoke installed CLI or use libraries | @bowl/sdk/records |
 | Discovery | Inspector and field refresh | inspect, find | Authorized browser | Authorized browser |
 | Mapping | Single-row draft, step editor | Run saved workflow | Script locators | Script locators |

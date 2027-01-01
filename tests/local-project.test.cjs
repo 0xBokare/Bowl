@@ -26,3 +26,28 @@ test('project text search excludes links and dependencies, setup rejects replace
  assert.throws(()=>plan(p,id,'venv'));assert.throws(()=>plan(p,id,'wheels'),/one package/);
  assert.throws(()=>plan(p,id,'node'),/Already exists/);
 });
+
+test('large attachment pages preserve UTF-8 boundaries and reject changed or untrusted files',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'bowl-pages-')),p=createProject();
+ t.after(()=>{p.close();fs.rmSync(root,{recursive:true,force:true});});
+ const id=p.open(root).root.id,file=path.join(root,'notes.txt');
+ const input='A'.repeat(65535)+'ब'+'🌏'.repeat(300000);
+ fs.writeFileSync(file,input);
+ assert.throws(()=>p.preview(id,'notes.txt',0));
+ p.trust(id,true);
+ const first=p.preview(id,'notes.txt',0);
+ assert.equal(first.next,65535);
+ let result=first.text,part=first;
+ while(part.next<part.size){
+  part=p.preview(id,'notes.txt',part.next,part.revision);
+  assert(Buffer.byteLength(part.text)<=65536);
+  result+=part.text;
+ }
+ assert.equal(result,input);
+ fs.appendFileSync(file,'!');
+ assert.throws(()=>p.preview(id,'notes.txt',first.next,first.revision),/changed/);
+ fs.symlinkSync(file,file+'.link');
+ assert.throws(()=>p.preview(id,'notes.txt.link',0));
+ fs.writeFileSync(file,Buffer.from([0,1,2]));
+ assert.throws(()=>p.preview(id,'notes.txt',0),/Binary/);
+});

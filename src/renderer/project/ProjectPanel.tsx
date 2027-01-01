@@ -1,3 +1,4 @@
+import {AttachmentPreview} from './AttachmentPreview';
 import {Icon} from "../components/Icon";
 import {replacement,searchOpen,type Hit} from './open-search';
 import {ProjectFields,type ProjectPage} from "./ProjectFields";
@@ -176,7 +177,24 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
  function deleteSelected(){if(!rootId||!selected)return;if(files.some(f=>f.path===selected.path||f.path.startsWith(selected.path+'/'))){setError('Close affected editor tabs before deleting.');return;}void action({action:'delete',id:rootId,path:selected.path},true).then(v=>{if(v)setSelected(null);});}
  const extension=active.split('.').pop()?.toLowerCase();const compatible:Exclude<LocalProfile,'default'>[]=extension==='py'?['python']:['mjs','cjs','js'].includes(extension||'')?['node']:[];const interpreter=compatible.find(p=>p===runProfile)||compatible[0];
  useEffect(()=>{attach(new Map());setSeconds(300);setRunCwd('');setRunProfile('python');setCustomRun(false);setCustomInterpreter('');},[rootId]);
+ const [preview,showPreview]=useState('');
+ useEffect(()=>{showPreview('');setDate('');setUseTab(false);},[active,rootId,root?.trusted]);
  const [date,setDate]=useState(''),[useTab,setUseTab]=useState(false);
+ const [draftName,nameDraft]=useState('next-run'),[draftStatus,tellDraft]=useState('');
+ useEffect(()=>{tellDraft('');nameDraft('next-run');},[active,rootId]);
+ async function scheduleDraft(save:boolean){
+  if(!root?.trusted||!selectedFile||dirty)return;
+  const result=await action({action:'schedule-draft',id:root.id,path:active,name:draftName,
+   save:save?{at:new Date(date).getTime(),seconds,files:dataFile}:undefined},save);
+  if(!result||current.current.active!==active||current.current.rootId!==root.id)return;
+  if(save){tellDraft('Saved '+draftName+'.schedule.json. No run scheduled.');return;}
+  const restored=result as {at:number;seconds:number;files:Input[]};
+  const when=new Date(restored.at);
+  setDate(new Date(when.getTime()-when.getTimezoneOffset()*60000).toISOString().slice(0,16));
+  setUseTab(false);setSeconds(restored.seconds);setDataFile(restored.files);
+  setArgv('');setRunCwd('');setCustomRun(false);setCustomInterpreter('');
+  tellDraft('Draft loaded. Check the local time and inputs. Re-enter any arguments and select the target before scheduling.');
+ }
  type Scheduled={id:string;path:string;at:number;active:boolean;status:string};
  const [jobs,setJobs]=useState<Scheduled[]>([]),[visibleJobs,viewJobs]=useState(false);
  useEffect(()=>{
@@ -200,7 +218,9 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
 <button onClick={()=>void reload()}>Reload</button>{selectedFile.text!==selectedFile.saved&&<button onClick={()=>{if(error==='Click Discard changes again to confirm')void reload(true);else setError('Click Discard changes again to confirm');}}>Discard changes</button>}{compatible.length>0&&<><select aria-label="Run interpreter" value={interpreter||''} onChange={e=>setRunProfile(e.target.value as LocalProfile)}>{compatible.map(p=><option key={p} value={p} disabled={!customRun&&!installed.profiles.includes(p)}>{p}{installed.profiles.includes(p)?'':' (not installed)'}</option>)}</select><input aria-label="Run working directory" placeholder="Project root (default)" value={runCwd} maxLength={4096} onChange={e=>setRunCwd(e.target.value)}/><button onClick={()=>setRunCwd(parent(active))}>File folder</button><button disabled={!root.trusted||busy||!interpreter} title="Choose up to 100 project files of any format. Each path is passed with --data." onClick={()=>void choose()}>{inputs.length?"Add files":"Choose data"}</button>
 {inputs.map(({file,size,alias},i)=><div key={file} style={{display:"flex",alignItems:"center",gap:4,flexWrap:"wrap",width:"100%"}}>
  <span style={{overflowWrap:"anywhere"}}>{i+1}. {file} · {size.toLocaleString()} B · {/[.](csv|jsonl?|txt|xlsx|tsv)$/i.test(file)?"Studio or script":"Script"}</span>
- <button disabled={busy} title="Open this attachment as text" onClick={()=>void openFile(file)}>Edit file</button>
+ <button disabled={busy||!root.trusted} onClick={()=>showPreview(file)}>Preview</button>
+ {preview===file&&root.trusted&&<AttachmentPreview key={root.id+file} id={root.id} file={file} close={()=>showPreview('')}/>}
+ <button disabled={busy||size>1048576} title="Open this attachment as text" onClick={()=>void openFile(file)}>Edit file</button>
  <input disabled={busy} aria-label={"Alias for "+file} placeholder="Alias (optional)" maxLength={32} value={alias||""} onChange={e=>updateInputs(inputs.map((x,j)=>j===i?{...x,alias:e.target.value}:x))}/>
  <button disabled={busy||!i} onClick={()=>{const next=inputs.slice();[next[i-1],next[i]]=[next[i],next[i-1]];updateInputs(next);}}>Move up</button>
  <button disabled={busy} onClick={()=>void choose(i)}>Replace</button>
@@ -231,6 +251,11 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
  <button disabled={busy} onClick={()=>{setCustomRun(true);setCustomInterpreter(root.path+'/.venv/bin/python');}}>Select .venv Python</button>
 </details>
 <details onToggle={e=>viewJobs(e.currentTarget.open)}><summary>Schedule a run</summary>
+ <label>Draft name<input value={draftName} maxLength={48} onChange={e=>{nameDraft(e.target.value);tellDraft('');}}/></label>
+ <small>Save timing, script and input paths in a new project file. No arguments, aliases, interpreter, working directory or approvals are saved. Loading resets these options.</small>
+ <button type="button" disabled={busy||dirty||!date||!root.trusted||!draftName} onClick={()=>void scheduleDraft(true)}>Save schedule draft</button>
+ <button type="button" disabled={busy||dirty||!root.trusted||!draftName} onClick={()=>void scheduleDraft(false)}>Load schedule draft</button>
+ <span role="status">{draftStatus}</span>
  <label>Local date and time<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)}/></label>
  <label><input type="checkbox" checked={useTab} onChange={e=>setUseTab(e.target.checked)}/>Use this active document</label>
  <small>Keep Bowl and this trusted project open. Review at launch. Closing the project cancels scheduled runs. Breakpoints apply to immediate runs only.</small>

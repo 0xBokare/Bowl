@@ -2,7 +2,11 @@
 
 Preserve both paths on Linux. A user can transform selected files into inputs for reviewed browser actions. A user can also select permitted web fields, transform them and save results. Test both paths before changing Studio, the CLI, either SDK or the browser gateway. A successful command or click does not establish registration. Require matching receipts and reconcile uncertain writes before resuming.
 
-## Starting audit
+## Current behavior
+
+See [project inputs, schedules and preview](script-runner.md), [reviewed groups](batch-processing.md), [receipt recovery](../examples/college/README.md) and [the Settings tab](settings.md). Immediate projects accept 100 distinct paths within the byte budget. Active authorization and batch limits remain enforced. The following audit predates these changes.
+
+## Historical starting audit
 
 Browser b497aa73 and SDK 3b128e94. PARTIAL means that the API, available test or interface covers only part of the workflow. TypeScript uses the JavaScript runtime with declarations.
 

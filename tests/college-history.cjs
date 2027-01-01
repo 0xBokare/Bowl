@@ -32,7 +32,12 @@ try {
     reject(/Check submission history/);
     write("submission-1.csv", partial);
     reject(/Unconfirmed or changed batch/);
+    assert.match(run("--audit").stderr,/Unconfirmed or changed batch/);
+    assert.match(run("--submit","--resume").stderr,/Unconfirmed or changed batch/);
     write("submission-1.csv", full);
+    assert.match(run("--audit").stdout,/Journal confirmed 1 of 3. Next --start 2/);
+    assert.match(run("--submit","--audit").stderr,/Choose --audit/);
+    assert.equal(fs.existsSync(grades),false);
     write("class.csv", data.replace("150,200", "151,200"));
     reject(/Unconfirmed or changed batch/);
     write("class.csv", data);

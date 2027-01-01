@@ -58,9 +58,16 @@ def verify_receipt(page, selector, roll, expected, submitted):
 def main():
     ap = argparse.ArgumentParser(allow_abbrev=False)
     ap.add_argument("--data", required=True, type=Path)
-    ap.add_argument("--start", type=int, default=1)
+    ap.add_argument("--start", type=int)
+    ap.add_argument("--audit", action="store_true")
+    ap.add_argument("--resume", action="store_true")
     ap.add_argument("--submit", action="store_true")
     args = ap.parse_args()
+    if ((args.audit and args.submit) or (args.resume and not args.submit)
+            or ((args.resume or args.audit) and args.start is not None)):
+        ap.error("Choose --audit alone or --submit with either --resume or --start")
+    if args.start is None:
+        args.start = 1
     with args.data.open("rb") as f:
         data = f.read(1048577)
     rows = calculate(data)
@@ -82,7 +89,7 @@ def main():
     if not 1 <= args.start <= len(rows):
         raise ValueError("Check --start")
     print(f"{len(rows)} records, up to {size} per session")
-    if not args.submit:
+    if not args.submit and not args.audit:
         for i, row in enumerate(rows[:20], 1):
             print(i, row["percentage"], row["result"])
         with os.fdopen(os.open("grades.csv", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
@@ -95,6 +102,10 @@ def main():
     digest = hashlib.sha256(data + b"\0" + form).hexdigest()
     header = "record,status,batch\n"
     logs = {p.name for p in Path.cwd().glob("submission-*.csv") if re.fullmatch(r"submission-[0-9]+\.csv", p.name)}
+    if args.resume or args.audit:
+        if len(logs) > len(rows):
+            raise ValueError("Check submission history against the roster")
+        args.start = len(logs) + 1
     if logs != {f"submission-{i}.csv" for i in range(1, args.start)}:
         raise ValueError("Check submission history and --start before continuing")
     for i in range(1, args.start):
@@ -102,6 +113,10 @@ def main():
         expected = header + f"{i},started,{digest}\n{i},confirmed,{digest}\n"
         if log.is_symlink() or not log.is_file() or log.stat().st_size != len(expected) or log.read_bytes() != expected.encode():
             raise ValueError(f"Unconfirmed or changed batch at record {i}. Review portal receipts.")
+    if args.audit or args.start > len(rows):
+        print(f"Journal confirmed {len(logs)} of {len(rows)}.",
+              "Complete." if args.start > len(rows) else f"Next --start {args.start}")
+        return
     from bowl_sdk import Browser
     with Browser.current(capabilities=["metadata", "discover", "interact", "extract", "dom"]) as browser:
         page = browser.authorized_tab()
