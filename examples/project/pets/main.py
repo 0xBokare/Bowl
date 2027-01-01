@@ -79,6 +79,17 @@ if not (args.submit or args.audit or args.reconcile):
 origin = f"http://127.0.0.1:{args.port}"
 batch = hashlib.sha256(json.dumps([origin, pets], sort_keys=True).encode()).hexdigest()
 states = {row["id"]: history(row["id"]) for row in pets}
+# A missing journal (including the last one) must never authorize another click.
+attempts = {p.name for p in Path.cwd().glob("pet-attempt-*.sha256")}
+recorded = [key for key, state in states.items() if state != "pending"]
+if recorded != list(states)[:len(recorded)] or attempts != {f"pet-attempt-{key}.sha256" for key in recorded}:
+    raise ValueError("Missing journal or attempt marker. Review the original destination.")
+for key in recorded:
+    marker = Path(f"pet-attempt-{key}.sha256")
+    expected = f"{key},{batch}\n".encode()
+    if (marker.is_symlink() or not marker.is_file() or marker.stat().st_size != len(expected)
+            or marker.read_bytes() != expected):
+        raise ValueError("Changed attempt marker. Review the original destination.")
 for token, state in states.items():
     print(token, state, flush=True)
 if args.audit:
@@ -111,6 +122,11 @@ with Browser.current(capabilities=caps) as browser:
         token = row["id"]
         receipt = f"Saved [{token}]"
         check_receipt(page, token, False)
+        marker = os.open(f"pet-attempt-{token}.sha256", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(marker, "wb") as out:
+            out.write(f"{token},{batch}\n".encode())
+            out.flush()
+            os.fsync(out.fileno())
         journal = Path(f"receipt-{token}.jsonl")
         fd = os.open(journal, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "wb") as log:

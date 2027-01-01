@@ -614,6 +614,12 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
    for(const temp of [first,second,proof])fs.renameSync(temp,temp+'.recovery.'+profile);
    console.log('RECONCILIATION_PASS',profile);
   }
+  for(const i of [1,2]){
+   const marker=path.join(root,'college-attempt-'+i+'.sha256');
+   const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,input))).update('\0').update(fs.readFileSync(path.join(root,'form.json'))).digest('hex');
+   assert.equal(fs.readFileSync(marker,'utf8'),i+','+hash+'\n');
+   fs.renameSync(marker,marker+'.'+profile+(mixed?'.mixed':''));
+  }
   if(endPython)await endPython();
   console.log(mixed?'MIXED_REGISTRATION_PASS':'COLLEGE_PASS',profile);
   }

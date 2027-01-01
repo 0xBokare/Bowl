@@ -79,6 +79,15 @@ class Browser:
  run(true,'--submit','--resume');
  run(true,'--submit','--resume');
  assert.equal(fs.readFileSync(file('clicks'),'utf8'),'P01\nP02\n');
+ for(const missing of ['receipt-P01.jsonl','receipt-P02.jsonl','pet-attempt-P02.sha256']){
+  const original=fs.readFileSync(file(missing));
+  fs.unlinkSync(file(missing));
+  run(false,'--audit');
+  run(false,'--submit','--resume');
+  assert.equal(fs.existsSync(file(missing)),false);
+  assert.equal(fs.readFileSync(file('clicks'),'utf8'),'P01\nP02\n');
+  fs.writeFileSync(file(missing),original);
+ }
  fs.appendFileSync(file('receipt-P02.jsonl'),'extra');
  run(false,'--submit','--resume');
 });
@@ -94,5 +103,30 @@ test('GUI calendar rejects normalized days, spring gaps and ambiguous fall times
   assert.equal(localSchedule('2027-03-14T02:30').at,Date.parse('2027-03-13T21:00Z'));
  }finally{
   if(previous===undefined)delete process.env.TZ;else process.env.TZ=previous;
+ }
+});
+
+test('scheduled runs check the clock after validation and again after review',async()=>{
+ const {createSchedule}=require('../src/main/local/schedule.cjs');
+ for(const [delay,review,expected] of [[32000,0,'missed'],[0,30001,'missed'],[15000,15000,'launched'],[-1000,0,'missed']]){
+  let now=0,tick,launches=0,reviews=0;
+  const schedule=createSchedule({
+   now:()=>now,set:fn=>{tick=fn;},
+   snapshot(){if(now)now+=delay;return 'unchanged';},
+   launch(spec,signal,checkWindow){
+    reviews++;
+    now+=review;
+    checkWindow();
+    launches++;
+    return true;
+   }
+  });
+  schedule.add({path:'job.py',at:10000});
+  now=10000;
+  await tick();
+  await tick();
+  assert.equal(schedule.list()[0].status,expected);
+  assert.equal(reviews,delay>30000||delay<0?0:1);
+  assert.equal(launches,expected==='launched'?1:0);
  }
 });

@@ -41,7 +41,7 @@ if(typeof selector!=="string"||!/^#[A-Za-z_][A-Za-z0-9_-]{0,47}(?:>[A-Za-z][A-Za
 async function verifyReceipt(page,roll,expected,submitted){
   const result=await page.domFind("visible:"+selector+"&text~="+roll);
   if(result.more)throw Error("Incomplete receipt search. Review the portal before continuing.");
-  const hits=result.rows.filter(r=>r.text.includes(expected));
+  const hits=result.rows; // Keep conflicting messages for the same roll.
   if(!submitted&&hits.length)throw Error("Existing receipt. Review before continuing.");
   if(submitted&&!(hits.length===1&&hits[0].visible&&hits[0].children===1&&hits[0].text===expected))
     throw Error("Unconfirmed submission. Check the portal before continuing.");
@@ -63,8 +63,11 @@ if(!args.submit&&!args.audit&&!reconcile){
 }else{
   const digest=createHash("sha256").update(data).update("\0").update(form).digest("hex");
   const header="record,status,batch\n";
-  const logs=new Set(fs.readdirSync(".").filter(name=>/^submission-[0-9]+\.csv$/.test(name)));
-  const proofs=new Set(fs.readdirSync(".").filter(name=>/^reconciliation-[0-9]+\.csv$/.test(name)));
+  const files=fs.readdirSync(".");
+  const logs=new Set(files.filter(name=>/^submission-[0-9]+\.csv$/.test(name)));
+  const attempts=new Set(files.filter(name=>name.startsWith("college-attempt-")&&name.endsWith(".sha256")));
+  if(attempts.size!==logs.size)throw Error("Missing journal or attempt marker. Check submission history manually.");
+  const proofs=new Set(files.filter(name=>/^reconciliation-[0-9]+\.csv$/.test(name)));
   if(reconcile&&Number(args.reconcile)!==logs.size)throw Error("Only the last started row can be reconciled");
   if(args.resume||args.audit||reconcile){
     if(logs.size>rows.length)throw Error("Check submission history against the roster");
@@ -78,6 +81,8 @@ if(!args.submit&&!args.audit&&!reconcile){
     return stat?.isFile()&&stat.size===expected.length&&fs.readFileSync(file,"utf8")===expected;
   };
   for(let i=1;i<start;i++){
+    if(!matches("college-attempt-"+i+".sha256",i+","+digest+"\n"))
+      throw Error("Unconfirmed or changed batch at record "+i+". Review portal receipts.");
     const file="submission-"+i+".csv",proof="reconciliation-"+i+".csv";
     const started=header+i+",started,"+digest+"\n";
     const complete=started+i+",confirmed,"+digest+"\n";
@@ -126,6 +131,7 @@ async function submitGroup(start,digest,header){
         if(hits.length!==1||!hits[0].visible||!hits[0].enabled)
           throw Error("A control is missing, ambiguous or unavailable.");
       }
+      fs.writeFileSync("college-attempt-"+i+".sha256",i+","+digest+"\n",{flag:"wx",mode:0o600,flush:true});
       const fd=fs.openSync("submission-"+i+".csv","wx",0o600);
       try{
         fs.writeSync(fd,header+i+",started,"+digest+"\n");fs.fsyncSync(fd);

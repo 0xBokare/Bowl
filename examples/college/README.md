@@ -53,6 +53,12 @@ Choose one implementation per batch. Approval is limited to 12 mutations. Each f
 
 Each submission-N.csv in the project records started before the first edit and confirmed after a matching visible receipt. These files are shared between languages. Keep the file order and working directory fixed. A pre-existing receipt or journal stops execution. If you see only started, a timeout, a duplicate or navigation, check the portal independently before any further action. Never assume a missing confirmation means a failed submission. Do not delete journals to force retries. Use a new private project for another roster.
 
+### Attempt markers
+
+Before editing the form, Bowl’s example creates a private college-attempt-N.sha256 file containing the row position and batch fingerprint. Keep it beside submission-N.csv and any reconciliation file. Python and JavaScript use the same format. Either file missing from a pair blocks execution, even for the last row. Legacy journals without markers need independent review. Do not manufacture markers. Start a new project containing only records independently verified as outstanding.
+
+A successful confirmation requires a complete result with exactly one visible candidate and the exact expected message. A cancellation alongside a success blocks confirmation and reconciliation. The search uses a partial roll match, so overlapping IDs can also stop a run. Review the portal in those cases.
+
 ### Continuing a batch
 
 Both scripts check the entire sequence of journals before connecting. Each journal includes a SHA-256 fingerprint of the exact CSV and form.json bytes. A missing, skipped, incomplete or older journal, a reordered roster or even a change in line endings blocks continuation. Preserve the original files and journals together in a private folder. The fingerprint detects mismatches, it cannot prove a portal accepted anything. Reconcile interrupted or legacy batches against the portal before preparing a separate roster of independently verified outstanding records.
@@ -72,12 +78,12 @@ Run either command in the original working directory. This checks local journals
 node college.mjs --data class.csv --audit
 ```
 
-After comparing the journal with the portal, use **Run on active tab** with `--submit` and `--resume` on separate argument lines to continue one reviewed group. For the CLI pass both after the argument separator, for example `bowl -a -s college.py -d class.csv -- --submit --resume`. The original mapping and file must match. Missing, changed, incomplete or conflicting journals block continuation. A fully confirmed roster exits without connecting. Offline checks do not verify the website or detect removal of the last journal. Never delete a journal to retry. Use [reviewed batches](../../docs/batch-processing.md) for larger groups.
+After comparing the journal with the portal, use **Run on active tab** with `--submit` and `--resume` on separate argument lines to continue one reviewed group. For the CLI pass both after the argument separator, for example `bowl -a -s college.py -d class.csv -- --submit --resume`. The original mapping and file must match. Missing, changed, incomplete or conflicting journals block continuation. A fully confirmed roster exits without connecting. Offline checks detect a missing journal when its attempt marker survives. They cannot verify the website or recover deleted history. Never delete a journal to retry. Use [reviewed batches](../../docs/batch-processing.md) for larger groups.
 
 
 ### CSV consistency
 
-Both examples accept printable Unicode names, including Marathi, with a limit of 200 UTF-16 code units per field. Use ordinary spaces. Nonbreaking spaces and Unicode line or paragraph separators fail validation. The date-of-birth check uses the current UTC day in both runtimes.
+Use one record per line. Remove blank rows. Quote fields containing commas and double any literal quotation marks within a quoted field. Both examples accept printable Unicode names, including Marathi, with a limit of 200 UTF-16 code units per field. Use ordinary spaces. Nonbreaking spaces and Unicode line or paragraph separators fail validation. The date-of-birth check uses the current UTC day in both runtimes.
 
 ### Verify an interrupted row without submitting it again
 

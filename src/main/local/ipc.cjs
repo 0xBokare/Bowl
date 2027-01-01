@@ -30,7 +30,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
     project.read(a.id,a.path).revision,inspectInterpreter(a.interpreter||profiles()[a.profile]).identity,
     project.absoluteDir(a.id,a.cwd||''),[].concat(a.data||[]).map(file=>project.attachment(a.id,file).revision)]);
   },
-  launch:(a,signal)=>exclusive(()=>run(a,null,{signal,args:a.args||[],timeout:a.timeout,data:a.data}))
+  launch:(a,signal,checkWindow)=>exclusive(()=>run(a,null,{signal,checkWindow,args:a.args||[],timeout:a.timeout,data:a.data}))
  });
  const project=createProject({profileDir,changed:()=>{send(win,'zero:project-changed');send(windowForTerminal(),'zero:local-terminal-changed');},invalidated:()=>{schedule.reset();void terminal.closeAll().catch(()=>console.error('Terminal cleanup after project root replacement was not confirmed'));}});
  function validLocal(e){try{return e.senderFrame===e.sender.mainFrame&&path.resolve(fileURLToPath(e.senderFrame.url))===path.resolve(html);}catch{return false;}}
@@ -95,6 +95,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   if(terminal.count())throw Error('Stop the current script first');
   const studio=()=>layout.snapshot().workspace==='docked'&&layout.snapshot().tool==='workflows';
   if(opts.payload&&!opts.inPlan&&!studio())throw Error('Dock Workflows to process records');
+  opts.checkWindow?.();
   if(!await confirm('Run saved script?',a.active?'Run on '+target+'?':'Run local script?',
    (opts.lines?.length?'Debug at lines '+opts.lines.join(', ')+'\n':'')+'File: '+JSON.stringify(script)+'\nDirectory: '+JSON.stringify(cwd)+'\nInterpreter: '+JSON.stringify(exe.resolved)+
    (opts.payload?'\nProcess '+opts.records+' records via stdin. No SDK ticket. Limit 30 seconds.':opts.send?'\nReturn stdout and stderr to the requesting local program.\nArguments: '+JSON.stringify(opts.args)+'\nDataset: '+JSON.stringify(data)+'\nTime limit: '+opts.timeout+' ms':'\nDataset: '+JSON.stringify(data)+'\nArguments: '+JSON.stringify(opts.args||[])+'\nTime limit: '+(opts.timeout??300000)+' ms')+
@@ -107,6 +108,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
      project.absoluteDir(a.id,relative)!==cwd||(relative&&project.inspect(a.id,relative).identity!==identity)||
      inspectInterpreter(exe.path).identity!==exe.identity)throw Error('Script, project or target changed');
   if(a.active&&new URL(tab.contents.getURL()).origin!==target)throw Error('Target changed');
+  opts.checkWindow?.();
   let ticket=a.active?automation.issue(opts.timeout??300000):null;
   const nextStage=async expectedPath=>{
    if(!ticket||current()!==tab||opts.signal?.aborted||isClosing())throw Error('Launch ended');
@@ -116,7 +118,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   };
   const finish=runs?.begin(opts.payload?'processor':a.profile);
   const send=(code,...rest)=>{if(ticket)automation.finishLaunch?.(ticket);finish?.(code===0?'completed':code===124?'timeout':code===130?'cancelled':'failed');opts.send?.(code,...rest);};
-  try{terminal.start(exe.path,script,cwd,ticket,{...opts,nextStage,send,args:[...data.flatMap(p=>['--data',p]),...(opts.args||[])]});}
+  try{opts.checkWindow?.();terminal.start(exe.path,script,cwd,ticket,{...opts,nextStage,send,args:[...data.flatMap(p=>['--data',p]),...(opts.args||[])]});}
   catch(error){if(ticket)automation.finishLaunch?.(ticket);finish?.('failed');throw error;}
   if(!opts.payload)showTerminal();
   return true;

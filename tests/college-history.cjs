@@ -30,6 +30,7 @@ try {
     assert.equal(fs.readFileSync(grades,"utf8").replaceAll("\r",""),"record,percentage,result\n1,75,Pass\n2,82,Pass\n3,38,Fail\n");
     fs.unlinkSync(grades);
     reject(/Check submission history/);
+    write("college-attempt-1.sha256","1,"+digest+"\n");
     write("submission-1.csv", partial);
     reject(/Unconfirmed or changed batch/);
     assert.match(run("--audit").stderr,/Unconfirmed or changed batch/);
@@ -45,6 +46,14 @@ try {
     reject(/Unconfirmed or changed batch/);
     write("form.json", form);
     fs.unlinkSync(path.join(root,"submission-1.csv"));
+    assert.match(run("--audit").stderr,/Missing journal/);
+    fs.unlinkSync(path.join(root,"college-attempt-1.sha256"));
+    for(const [replacement,accepted] of [['Aa"rav',false],['"Aa""rav"',true],['"Aarav, K"',true],['"Aarav',false]]){
+      write("class.csv",data.replace("Aarav",replacement));
+      assert.equal(run("--audit").status,accepted?0:1,script+" "+replacement);
+    }
+    write("class.csv",data.replace("102,","\n102,"));
+    assert.equal(run("--audit").status,1,script+" blank row");
     for(const [name,ok] of [["आरव",true],["A\u00a0B",false],["A\u2028B",false],["A\u2029B",false],["😀".repeat(101),false]]){
       write("class.csv",data.replace("Aarav",name));
       const check=run("--audit");

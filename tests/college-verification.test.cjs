@@ -56,6 +56,7 @@ class Browser:
  const ok={text:'Registered [101]',visible:true,children:1};
  for(const [rows,more,pass] of [
    [[{...ok,text:'Error: Registered [101] was rejected.'}],false,false],
+   [[ok,{...ok,text:'Registration cancelled [101]'}],false,false],
    [[ok,ok],false,false],[[ok],true,false],[[{...ok,visible:false}],false,false],
    [[{...ok,children:2}],false,false],[[],false,false],[[ok],false,true]
  ]){
@@ -84,5 +85,10 @@ class Browser:
    fs.unlinkSync(proof);
   }
   fs.unlinkSync(journal);
+  const resume=spawnSync(script.endsWith('.py')?'python3':process.execPath,[script,'--data','class.csv','--submit','--resume'],{cwd:root,encoding:'utf8'});
+  assert.equal(resume.status,1);
+  assert.match(resume.stderr,/Missing journal/);
+  assert(!fs.existsSync(journal));
+  fs.unlinkSync(path.join(root,'college-attempt-1.sha256'));
  }
 });

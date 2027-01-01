@@ -30,7 +30,7 @@ The example is restricted to the two synthetic IDs and the loopback practice pag
 
 Use the same working directory, port, input and practice tab. The journal fingerprint covers the origin, ordered records and calculated ages. Earlier journal versions, changed data and damaged logs require manual review. Check the destination before reusing any earlier confirmations.
 
-1. Run `python3 main.py --audit` offline. An unresolved record returns a nonzero exit code. Pending means no local journal was found. It cannot detect deleted files.
+1. Run `python3 main.py --audit` offline. An unresolved record returns a nonzero exit code. Pending means neither file was found. Keep each private pet-attempt-ID.sha256 marker alongside its receipt-ID.jsonl journal. A missing half of a pair or a gap in the submitted sequence blocks continuation. If both files are lost, verify the original destination independently. Earlier journals with no markers require manual review.
 2. Verify the original receipt in the practice tab. For an interrupted P01, run `bowl -a -s main.py --interpreter "$PWD/.venv/bin/python" -d pets.txt -- --reconcile P01`. This requests read-only browser access and updates the local journal only for one exact visible receipt under `#receipts`. A missing, conflicting or incomplete result stays unresolved.
 3. Check the audit again. Use `--submit --resume` to skip confirmed rows and submit pending rows. In Project, put each argument on a separate line. A fully confirmed run exits without pairing.
 

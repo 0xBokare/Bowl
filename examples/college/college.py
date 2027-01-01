@@ -16,7 +16,21 @@ COLUMNS = "roll name dob subject marks maximum email".split()
 def calculate(data):
     if not 0 < len(data) <= 1048576:
         raise ValueError("Choose a CSV up to 1 MiB")
-    reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
+    text = data.decode("utf-8-sig")
+    # The JS reader rejects blank records and quotes inside unquoted fields.
+    # Embedded line breaks are invalid in every field of this roster.
+    for line in io.StringIO(text, newline=None):
+        if line == "\n":
+            raise ValueError("Blank CSV record")
+        quoted = False
+        for pos, char in enumerate(line):
+            if char == '"':
+                if not quoted and pos and line[pos - 1] not in ',"':
+                    raise ValueError("Malformed CSV quoting")
+                quoted = not quoted
+        if quoted:
+            raise ValueError("Unclosed CSV quote or multiline field")
+    reader = csv.DictReader(io.StringIO(text, newline=""), strict=True)
     if reader.fieldnames != COLUMNS:
         raise ValueError("Check the CSV headers and order against class.csv")
     rows, seen = [], set()
@@ -47,7 +61,8 @@ def verify_receipt(page, selector, roll, expected, submitted):
     result = page.dom_find(f"visible:{selector}&text~={roll}")
     if result["more"]:
         raise RuntimeError("Incomplete receipt search. Review the portal before continuing.")
-    hits = [r for r in result["rows"] if expected in r["text"]]
+    # The query already scopes results to the roll. Do not discard cancellations.
+    hits = result["rows"]
     if not submitted and hits:
         raise RuntimeError("Existing receipt. Review before continuing.")
     if submitted and not (len(hits) == 1 and hits[0]["visible"]
@@ -114,6 +129,9 @@ def main():
               if re.fullmatch(r"reconciliation-[0-9]+\.csv", p.name)}
     if args.reconcile is not None and not 1 <= args.reconcile == len(logs):
         raise ValueError("Only the last started row can be reconciled")
+    attempts = {p.name for p in Path.cwd().glob("college-attempt-*.sha256")}
+    if attempts != {f"college-attempt-{i}.sha256" for i in range(1, len(logs) + 1)}:
+        raise ValueError("Missing journal or attempt marker. Check submission history manually.")
     if args.resume or args.audit or args.reconcile is not None:
         if len(logs) > len(rows):
             raise ValueError("Check submission history against the roster")
@@ -123,6 +141,8 @@ def main():
     if not proofs <= {f"reconciliation-{i}.csv" for i in range(1, args.start)}:
         raise ValueError("Orphan reconciliation. Check submission history")
     for i in range(1, args.start):
+        if not matches(Path(f"college-attempt-{i}.sha256"), f"{i},{digest}\n"):
+            raise ValueError(f"Unconfirmed or changed batch at record {i}. Review portal receipts.")
         log = Path(f"submission-{i}.csv")
         proof = Path(f"reconciliation-{i}.csv")
         started = header + f"{i},started,{digest}\n"
@@ -178,6 +198,12 @@ def main():
                 hits = [e for e in scan.elements if e.name == label]
                 if len(hits) != 1 or not hits[0].visible or not hits[0].enabled:
                     raise RuntimeError("A control is missing, ambiguous or unavailable.")
+            # Reserve this position independently of its receipt before any page write.
+            marker = os.open(f"college-attempt-{i}.sha256", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(marker, "wb") as out:
+                out.write(f"{i},{digest}\n".encode())
+                out.flush()
+                os.fsync(out.fileno())
             fd = os.open(f"submission-{i}.csv", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w") as f:
                 f.write(header + f"{i},started,{digest}\n")
