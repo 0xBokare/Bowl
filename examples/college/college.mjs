@@ -6,7 +6,7 @@ import {setTimeout as wait} from "node:timers/promises";
 import {records} from "@bowl/sdk/records";
 
 const {values:args} = parseArgs({options:{
-  data:{type:"string"}, start:{type:"string"}, audit:{type:"boolean"}, resume:{type:"boolean"}, submit:{type:"boolean"}
+  data:{type:"string"}, start:{type:"string"}, reconcile:{type:"string"}, audit:{type:"boolean"}, resume:{type:"boolean"}, submit:{type:"boolean"}
 }});
 if (!args.data || fs.statSync(args.data).size > 1048576) throw Error("Choose a CSV up to 1 MiB");
 const data=fs.readFileSync(args.data);
@@ -48,11 +48,14 @@ async function verifyReceipt(page,roll,expected,submitted){
 }
 if((args.audit&&args.submit)||(args.resume&&!args.submit)||((args.resume||args.audit)&&args.start!==undefined))
   throw Error("Choose --audit alone or --submit with either --resume or --start");
+const reconcile=args.reconcile!==undefined;
+if(reconcile&&(args.audit||args.submit||args.resume||args.start!==undefined||!/^[1-9]\d{0,4}$/.test(args.reconcile)))
+  throw Error("Use --reconcile N alone");
 const size=Math.floor(12/labels.length);
 let start=Number(args.start??"1");
 if(!Number.isInteger(start)||start<1||start>rows.length)throw Error("Check --start");
 console.log(rows.length,"records, up to",size,"per session");
-if(!args.submit&&!args.audit){
+if(!args.submit&&!args.audit&&!reconcile){
   const lines=rows.map((r,i)=>[i+1,r.percentage,r.result].join(","));
   console.log(lines.slice(0,20).join("\n"));
   fs.writeFileSync("grades.csv","record,percentage,result\n"+lines.join("\n")+"\n",{flag:"wx",mode:0o600});
@@ -61,21 +64,47 @@ if(!args.submit&&!args.audit){
   const digest=createHash("sha256").update(data).update("\0").update(form).digest("hex");
   const header="record,status,batch\n";
   const logs=new Set(fs.readdirSync(".").filter(name=>/^submission-[0-9]+\.csv$/.test(name)));
-  if(args.resume||args.audit){
+  const proofs=new Set(fs.readdirSync(".").filter(name=>/^reconciliation-[0-9]+\.csv$/.test(name)));
+  if(reconcile&&Number(args.reconcile)!==logs.size)throw Error("Only the last started row can be reconciled");
+  if(args.resume||args.audit||reconcile){
     if(logs.size>rows.length)throw Error("Check submission history against the roster");
     start=logs.size+1;
   }
   if(logs.size!==start-1)throw Error("Check submission history and --start before continuing");
+  for(const name of proofs)if(!logs.has(name.replace("reconciliation-","submission-")))
+    throw Error("Orphan reconciliation. Check submission history");
+  const matches=(file,expected)=>{
+    const stat=fs.lstatSync(file,{throwIfNoEntry:false});
+    return stat?.isFile()&&stat.size===expected.length&&fs.readFileSync(file,"utf8")===expected;
+  };
   for(let i=1;i<start;i++){
-    const file="submission-"+i+".csv";
-    const expected=header+i+",started,"+digest+"\n"+i+",confirmed,"+digest+"\n";
-    const stat=logs.has(file)&&fs.lstatSync(file);
-    if(!stat||!stat.isFile()||stat.size!==expected.length||fs.readFileSync(file,"utf8")!==expected)
-      throw Error("Unconfirmed or changed batch at record "+i+". Review portal receipts.");
+    const file="submission-"+i+".csv",proof="reconciliation-"+i+".csv";
+    const started=header+i+",started,"+digest+"\n";
+    const complete=started+i+",confirmed,"+digest+"\n";
+    const verified=header+i+",reconciled,"+digest+"\n";
+    const requested=reconcile&&Number(args.reconcile)===i;
+    if(requested&&!proofs.has(proof)&&matches(file,started)){
+      const {Browser}=await import("@bowl/sdk");
+      const client=await Browser.current(["metadata","dom"]);
+      try{
+        const page=client.authorizedTab();
+        if(await page.origin()!==cfg.origin||await page.title()!==cfg.title)
+          throw Error("Wrong page. Check the original destination.");
+        const roll=rows[i-1].roll;
+        await verifyReceipt(page,roll,cfg.receipt.replace("{roll}",roll),true);
+      }finally{await client.disconnect();}
+      if(!matches(file,started))throw Error("Journal changed during verification");
+      fs.writeFileSync(proof,verified,{flag:"wx",mode:0o600,flush:true});
+      console.log("Reconciled record "+i+". No submission sent.");
+      break;
+    }
+    const valid=proofs.has(proof)?matches(file,started)&&matches(proof,verified):matches(file,complete);
+    if(!valid)throw Error("Unconfirmed or changed batch at record "+i+". Review portal receipts.");
+    if(requested)throw Error("Record already confirmed");
   }
-  if(args.audit||start>rows.length){
+  if(!reconcile&&(args.audit||start>rows.length)){
     console.log("Journal confirmed "+logs.size+" of "+rows.length+".",start>rows.length?"Complete.":"Next --start "+start);
-  }else await submitGroup(start,digest,header);
+  }else if(!reconcile)await submitGroup(start,digest,header);
 }
 async function submitGroup(start,digest,header){
   const {Browser}=await import("@bowl/sdk");

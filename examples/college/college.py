@@ -55,10 +55,16 @@ def verify_receipt(page, selector, roll, expected, submitted):
         raise RuntimeError("Unconfirmed submission. Check the portal before continuing.")
 
 
+def matches(path, expected):
+    return (not path.is_symlink() and path.is_file() and path.stat().st_size == len(expected)
+            and path.read_bytes() == expected.encode())
+
+
 def main():
     ap = argparse.ArgumentParser(allow_abbrev=False)
     ap.add_argument("--data", required=True, type=Path)
     ap.add_argument("--start", type=int)
+    ap.add_argument("--reconcile", type=int)
     ap.add_argument("--audit", action="store_true")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--submit", action="store_true")
@@ -66,6 +72,8 @@ def main():
     if ((args.audit and args.submit) or (args.resume and not args.submit)
             or ((args.resume or args.audit) and args.start is not None)):
         ap.error("Choose --audit alone or --submit with either --resume or --start")
+    if args.reconcile is not None and (args.start is not None or args.submit or args.audit or args.resume):
+        ap.error("Use --reconcile N alone")
     if args.start is None:
         args.start = 1
     with args.data.open("rb") as f:
@@ -89,7 +97,7 @@ def main():
     if not 1 <= args.start <= len(rows):
         raise ValueError("Check --start")
     print(f"{len(rows)} records, up to {size} per session")
-    if not args.submit and not args.audit:
+    if not args.submit and not args.audit and args.reconcile is None:
         for i, row in enumerate(rows[:20], 1):
             print(i, row["percentage"], row["result"])
         with os.fdopen(os.open("grades.csv", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
@@ -102,17 +110,48 @@ def main():
     digest = hashlib.sha256(data + b"\0" + form).hexdigest()
     header = "record,status,batch\n"
     logs = {p.name for p in Path.cwd().glob("submission-*.csv") if re.fullmatch(r"submission-[0-9]+\.csv", p.name)}
-    if args.resume or args.audit:
+    proofs = {p.name for p in Path.cwd().glob("reconciliation-*.csv")
+              if re.fullmatch(r"reconciliation-[0-9]+\.csv", p.name)}
+    if args.reconcile is not None and not 1 <= args.reconcile == len(logs):
+        raise ValueError("Only the last started row can be reconciled")
+    if args.resume or args.audit or args.reconcile is not None:
         if len(logs) > len(rows):
             raise ValueError("Check submission history against the roster")
         args.start = len(logs) + 1
     if logs != {f"submission-{i}.csv" for i in range(1, args.start)}:
         raise ValueError("Check submission history and --start before continuing")
+    if not proofs <= {f"reconciliation-{i}.csv" for i in range(1, args.start)}:
+        raise ValueError("Orphan reconciliation. Check submission history")
     for i in range(1, args.start):
         log = Path(f"submission-{i}.csv")
-        expected = header + f"{i},started,{digest}\n{i},confirmed,{digest}\n"
-        if log.is_symlink() or not log.is_file() or log.stat().st_size != len(expected) or log.read_bytes() != expected.encode():
+        proof = Path(f"reconciliation-{i}.csv")
+        started = header + f"{i},started,{digest}\n"
+        complete = started + f"{i},confirmed,{digest}\n"
+        verified = header + f"{i},reconciled,{digest}\n"
+        if proof.name in proofs:
+            valid = matches(log, started) and matches(proof, verified)
+        elif args.reconcile == i and matches(log, started):
+            from bowl_sdk import Browser
+            with Browser.current(capabilities=["metadata", "dom"]) as browser:
+                page = browser.authorized_tab()
+                if page.origin() != cfg["origin"] or page.title() != cfg["title"]:
+                    raise ValueError("Wrong page. Check the original destination.")
+                roll = rows[i - 1]["roll"]
+                verify_receipt(page, selector, roll, cfg["receipt"].replace("{roll}", roll), True)
+            if not matches(log, started):
+                raise ValueError("Journal changed during verification")
+            with os.fdopen(os.open(proof, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
+                out.write(verified.encode())
+                out.flush()
+                os.fsync(out.fileno())
+            print(f"Reconciled record {i}. No submission sent.")
+            return
+        else:
+            valid = matches(log, complete)
+        if not valid:
             raise ValueError(f"Unconfirmed or changed batch at record {i}. Review portal receipts.")
+        if args.reconcile == i:
+            raise ValueError("Record already confirmed")
     if args.audit or args.start > len(rows):
         print(f"Journal confirmed {len(logs)} of {len(rows)}.",
               "Complete." if args.start > len(rows) else f"Next --start {args.start}")

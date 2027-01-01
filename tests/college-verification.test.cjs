@@ -21,7 +21,7 @@ import fs from 'node:fs';
 export const records=text=>[Object.fromEntries(text.split('\\n')[0].split(',').map((key,i)=>[key,text.split('\\n')[1].split(',')[i]]))];
 let sent=false;
 export const Browser={
- current:()=>Browser,authorizedTab:()=>Browser,disconnect(){},origin:()=>'https://college.invalid',title:()=>'Registration',
+ current:caps=>{sent=!caps.includes("interact");return Browser;},authorizedTab:()=>Browser,disconnect(){},origin:()=>'https://college.invalid',title:()=>'Registration',
  scan:()=>({elements:['ID','Save'].map(name=>({name,visible:true,enabled:true}))}),
  locator:()=>Browser,one:()=>Browser,fill(){},click(){sent=true;},extractText:()=>'',waitForText(){},
  domFind(query){if(query!=='visible:#receipts>li&text~=101')throw Error('Wrong selector');
@@ -33,7 +33,10 @@ import json
 class Browser:
     sent=False
     @classmethod
-    def current(cls,**kwargs):return cls()
+    def current(cls,**kwargs):
+        page=cls()
+        page.sent="interact" not in kwargs["capabilities"]
+        return page
     def __enter__(self):return self
     def __exit__(self,*args):pass
     def authorized_tab(self):return self
@@ -64,6 +67,22 @@ class Browser:
   const log=fs.readFileSync(journal,'utf8');
   assert.match(log,/1,started,/);
   assert.equal(log.includes('1,confirmed,'),pass);
+  if(!pass){
+   const reconcile=(...args)=>spawnSync(script.endsWith('.py')?'python3':process.execPath,[script,'--data','class.csv',...args],{cwd:root,encoding:'utf8',timeout:10000});
+   const proof=path.join(root,'reconciliation-1.csv');
+   assert.equal(reconcile('--reconcile','1').status,1);
+   assert(!fs.existsSync(proof));
+   write('response.json',JSON.stringify({rows:[ok],more:false}));
+   const verified=reconcile('--reconcile','1');
+   assert.equal(verified.status,0,verified.stderr);
+   assert.equal(fs.readFileSync(journal,'utf8'),log);
+   assert.equal(fs.readFileSync(proof,'utf8'),log.replace(',started,',',reconciled,'));
+   assert.match(reconcile('--audit').stdout,/Complete/);
+   assert.match(reconcile('--submit','--resume').stdout,/Complete/);
+   fs.appendFileSync(proof,'corrupted');
+   assert.equal(reconcile('--audit').status,1);
+   fs.unlinkSync(proof);
+  }
   fs.unlinkSync(journal);
  }
 });

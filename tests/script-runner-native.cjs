@@ -596,6 +596,24 @@ sys.stdout.buffer.write(b.getvalue())`],{input:csv}):Buffer.from(csv);
    assert.equal(fs.readFileSync(log,'utf8'),'record,status,batch\n'+i+',started,'+hash+'\n'+i+',confirmed,'+hash+'\n');
    fs.renameSync(log,log+'.'+profile+(mixed?'.mixed':''));
   }
+  if(!mixed){
+   // Synthetic crash point after receipt 102, before the second journal flush.
+   const first=path.join(root,'submission-1.csv'),second=path.join(root,'submission-2.csv');
+   const proof=path.join(root,'reconciliation-2.csv');
+   fs.copyFileSync(first+'.'+profile,first,fs.constants.COPYFILE_EXCL);
+   const partial=fs.readFileSync(second+'.'+profile,'utf8').split('\n').slice(0,2).join('\n')+'\n';
+   fs.writeFileSync(second,partial,{flag:'wx'});
+   await focus();await call('project',{...opts,active:true,args:['--reconcile','2']});
+   const check=await until(async()=> (await call('automationServer',{action:'status'})).pending[0],'receipt review');
+   assert.equal(check.target.origin,origin);
+   await focus();await call('automationServer',{action:'approve',id:check.id,allow:true});
+   await completed();
+   assert.equal(fs.readFileSync(second,'utf8'),partial);
+   assert.equal(fs.readFileSync(proof,'utf8'),partial.replace(',started,',',reconciled,'));
+   assert.deepEqual(await page.executeJavaScript('Array.from(document.querySelectorAll("li"),e=>e.textContent)'),['Registered [106]','Registered [101]','Registered [102]']);
+   for(const temp of [first,second,proof])fs.renameSync(temp,temp+'.recovery.'+profile);
+   console.log('RECONCILIATION_PASS',profile);
+  }
   if(endPython)await endPython();
   console.log(mixed?'MIXED_REGISTRATION_PASS':'COLLEGE_PASS',profile);
   }

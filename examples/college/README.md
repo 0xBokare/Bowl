@@ -78,3 +78,16 @@ After comparing the journal with the portal, use **Run on active tab** with `--s
 ### CSV consistency
 
 Both examples accept printable Unicode names, including Marathi, with a limit of 200 UTF-16 code units per field. Use ordinary spaces. Nonbreaking spaces and Unicode line or paragraph separators fail validation. The date-of-birth check uses the current UTC day in both runtimes.
+
+### Verify an interrupted row without submitting it again
+
+Stop the original run. Check the original portal and local history before proceeding. Only the last started row can be reconciled. For example, if record 2 has a started entry and its receipt is still visible, run one of these commands in the original working directory.
+
+```sh
+bowl -a -s college.py -d class.csv -- --reconcile 2
+bowl -a -s college.mjs -d class.csv -- --reconcile 2
+```
+
+In Project, attach class.csv and enter --reconcile and 2 on separate argument lines. Choose **Run on active tab**. Use the one-based CSV record position, excluding the header. The script requests metadata and read-only DOM access. It checks the original origin, title, roster fingerprint, prior journals and exact visible receipt. It creates reconciliation-2.csv alongside the unchanged submission-2.csv. Preserve both files. Run --audit and check the destination before choosing --submit --resume in a separate run.
+
+An exact receipt identifies a roll number only. If the portal reuses numbers, the original document changed, or the displayed data conflicts with the intended record, stop and verify independently. Never infer that a missing receipt means a failed write.
