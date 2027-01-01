@@ -58,3 +58,7 @@ Each submission-N.csv in the project records started before the first edit and c
 Both scripts check the entire sequence of journals before connecting. Each journal includes a SHA-256 fingerprint of the exact CSV and form.json bytes. A missing, skipped, incomplete or older journal, a reordered roster or even a change in line endings blocks continuation. Preserve the original files and journals together in a private folder. The fingerprint detects mismatches, it cannot prove a portal accepted anything. Reconcile interrupted or legacy batches against the portal before preparing a separate roster of independently verified outstanding records.
 
 In the GUI, choose the data file before entering arguments. Selecting or removing a file clears the arguments, including --submit and --start.
+
+## Exact confirmation in updated examples
+
+The Python and JavaScript examples request read-only DOM access to verify the receipt after the text wait. Set `receiptSelector` in form.json to the site's receipt element, such as `#result`, or a container and direct child tag such as `#receipts>li` (default). Use a short success message with one direct text node, a delimited roll number and no nested markup. Check the selector on a synthetic record first. A generic banner or a rejection containing the expected text cannot confirm a row. Incomplete searches, duplicate matches and hidden or changed receipts leave the journal unconfirmed. Verify the portal independently before continuing. Do not carry old confirmations into a new batch without checking them.

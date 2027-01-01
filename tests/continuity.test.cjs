@@ -453,3 +453,10 @@ test('custom validity, ARIA and rejected POST signals require no message templat
  const rows=[{...frame,id:1,origin,documentOrigin:origin,state:'finished',method:'POST',type:'Fetch',status:422}];
  assert.throws(()=>confirmedPost({rows,mode:'capturing'},{responseRows:rows,responseStart:1,origin,postStatus:200},frame),{code:'POST_REJECTED'});
 });
+
+test('queue rejects dates normalized into a different day and ambiguous time zones',t=>{
+ const home=dir(t),file=path.join(home,'script.py');fs.writeFileSync(file,'pass');
+ const call=(when,...data)=>execFileSync(process.execPath,[path.resolve(__dirname,'../bin/bowl'),'queue','add',when,file,...data],{env:{...process.env,HOME:home},stdio:'pipe'});
+ for(const when of ['2099-02-30T10:00:00Z','2099-01-01T10:00'])assert.throws(()=>call(when),/ISO timestamp/);
+ assert.throws(()=>call('2099-01-01T10:00:00Z',file,file),/Duplicate input/);
+});

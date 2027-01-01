@@ -34,6 +34,18 @@ if(!Object.hasOwn(cfg.fields,"roll")||fields.some(([key])=>!Object.hasOwn(rows[0
    labels.some(s=>typeof s!=="string"||!s.trim())||new Set(labels).size!==labels.length||
    cfg.receipt.split("{roll}").length!==2||cfg.receipt.endsWith("{roll}")||!cfg.title.trim())
   throw Error("Review form.json and include a delimited receipt");
+const selector=cfg.receiptSelector===undefined?"#receipts>li":cfg.receiptSelector;
+if(typeof selector!=="string"||!/^#[A-Za-z_][A-Za-z0-9_-]{0,47}(?:>[A-Za-z][A-Za-z0-9-]{0,19})?$/.test(selector)||
+   cfg.receipt.length>100||cfg.receipt.trim()!==cfg.receipt||/[\p{C}\p{Zl}\p{Zp}]/u.test(cfg.receipt))
+  throw Error("Use a short single-line receipt and #id or #id>tag receiptSelector");
+async function verifyReceipt(page,roll,expected,submitted){
+  const result=await page.domFind("visible:"+selector+"&text~="+roll);
+  if(result.more)throw Error("Incomplete receipt search. Review the portal before continuing.");
+  const hits=result.rows.filter(r=>r.text.includes(expected));
+  if(!submitted&&hits.length)throw Error("Existing receipt. Review before continuing.");
+  if(submitted&&!(hits.length===1&&hits[0].visible&&hits[0].children===1&&hits[0].text===expected))
+    throw Error("Unconfirmed submission. Check the portal before continuing.");
+}
 const size=Math.floor(12/labels.length), start=Number(args.start);
 if(!Number.isInteger(start)||start<1||start>rows.length)throw Error("Check --start");
 console.log(rows.length,"records, up to",size,"per session");
@@ -55,7 +67,7 @@ if(!args.submit){
       throw Error("Unconfirmed or changed batch at record "+i+". Review portal receipts.");
   }
   const {Browser}=await import("@bowl/sdk");
-  const client=await Browser.current(["metadata","discover","interact","extract"]);
+  const client=await Browser.current(["metadata","discover","interact","extract","dom"]);
   try{
     const page=client.authorizedTab();
     if(await page.origin()!==cfg.origin||await page.title()!==cfg.title)
@@ -64,6 +76,7 @@ if(!args.submit){
     const last=Math.min(rows.length,start+size-1);
     for(let i=start;i<=last;i++){
       const row=rows[i-1], receipt=cfg.receipt.replace("{roll}",row.roll);
+      await verifyReceipt(page,row.roll,receipt,false);
       if((await page.extractText()).includes(receipt))throw Error("Existing receipt for record "+i);
       const scan=await page.scan(100);
       if(scan.possiblyTruncated)throw Error("Incomplete scan. Inspect the form before continuing.");
@@ -81,6 +94,7 @@ if(!args.submit){
         }
         await (await page.locator(cfg.button).one()).click();
         await page.waitForText(receipt);
+        await verifyReceipt(page,row.roll,receipt,true);
         fs.writeSync(fd,i+",confirmed,"+digest+"\n");fs.fsyncSync(fd);
       }finally{fs.closeSync(fd);}
       console.log("Confirmed record",i);

@@ -15,7 +15,7 @@ const projectAction=z.discriminatedUnion('action',[rowProcess.request,
  z.strictObject({action:z.literal('list'),id,path:rel,query:z.string().max(200).optional()}),z.strictObject({action:z.literal('search'),id,token:id,query:z.string().trim().min(1).max(200),includeDependencies:z.boolean(),content:z.boolean().optional()}),z.strictObject({action:z.literal('search-cancel'),id,token:id}),z.strictObject({action:z.literal('watch'),id,paths:z.array(rel).max(64)}),z.strictObject({action:z.literal('read'),id,path:rel}),z.strictObject({action:z.literal('create'),id,path:rel,kind:z.enum(['file','directory'])}),
  z.strictObject({action:z.literal('save'),id,path:rel,text,revision}),z.strictObject({action:z.literal('save-as'),id,path:rel,text}),z.strictObject({action:z.literal('move'),id,path:rel,to:rel}),z.strictObject({action:z.literal('delete'),id,path:rel}),
  z.strictObject({action:z.literal('reveal'),id,path:rel,kind:z.enum(['file','directory'])}),z.strictObject({action:z.literal('scheduled')}),z.strictObject({action:z.literal('unschedule'),job:id}),
- z.strictObject({action:z.literal('run'),at:z.int().positive().optional(),id,path:rel,lines:z.array(z.int().min(1).max(1048576)).max(64).optional(),data:z.union([rel.min(1),z.array(rel.min(1)).min(1).max(16)]).optional(),cwd:rel.optional(),interpreter:rel.optional(),active:z.boolean().optional(),timeout:z.number().int().min(100).max(10800000).optional(),args:z.array(z.string().max(1024).regex(/^[^\p{C}]*$/u)).max(32).optional(),profile:z.enum(['python','node'])})]).refine(a=>a.action!=='run'||!a.active||(a.timeout??0)<=7800000);
+ z.strictObject({action:z.literal('run'),at:z.int().positive().optional(),id,path:rel,lines:z.array(z.int().min(1).max(1048576)).max(64).optional(),data:z.union([rel.min(1),z.array(rel.min(1)).min(1).max(100).refine(items=>new Set(items).size===items.length&&Buffer.byteLength(JSON.stringify(items))<=16000)]).optional(),cwd:rel.optional(),interpreter:rel.optional(),active:z.boolean().optional(),timeout:z.number().int().min(100).max(10800000).optional(),args:z.array(z.string().max(1024).regex(/^[^\p{C}]*$/u)).max(32).optional(),profile:z.enum(['python','node'])})]).refine(a=>a.action!=='run'||!a.active||(a.timeout??0)<=7800000);
 function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,html,profileDir,isClosing}){
  let busy=false,homeConsent=false;
  const windowForTerminal=()=>{const m=layout.snapshot().terminal;return m==='docked'?win:['floating','overlay'].includes(m)?layout.windows.get('terminal'):null;};
@@ -86,6 +86,7 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   const paths=[].concat(opts.data||[]);
   const files=paths.map(p=>project.attachment(a.id,p));
   const data=files.map(f=>f.path);
+  if(Buffer.byteLength(JSON.stringify(data))>16000)throw Error('Input paths exceed 16,000 bytes. Select fewer files');
   if(new Set(data).size!==data.length)throw Error('Duplicate input file');
   const changed=()=>files.some((file,i)=>{
    const now=project.attachment(a.id,paths[i]);
@@ -241,7 +242,8 @@ function registerLocal({runs,automation,current,ipcMain,win,layout,dialog,shell,
   await afterDialog(e,win,true);
   project.requireTrust(a.id);
   if(selected.canceled||!selected.filePaths.length)return null;
-  if(selected.filePaths.length>16)throw Error('Choose up to 16 project files');
+  if(selected.filePaths.length>100)throw Error('Choose up to 100 project files');
+  if(Buffer.byteLength(JSON.stringify(selected.filePaths))>16000)throw Error('Input paths exceed 16,000 bytes. Select fewer files');
   const paths=selected.filePaths.map(file=>{
    const relative=path.relative(root.path,file);
    if(project.attachment(a.id,relative).path!==file)throw Error('Choose project files');

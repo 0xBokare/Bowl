@@ -21,7 +21,7 @@ Press Ctrl+L to search or open a URL. Fresh profiles use Yandex. Choose **Custom
 On a regular New Tab choose **Project**, **Workflows** or **Datasets**. Private tabs omit these shortcuts. Use the workspace icon beside the address bar to return to the active tool. On narrow docks use the placement selector for left, right, top or bottom. Project stays in the main window. The Output panel shows script results. Use your operating system terminal for commands.
 
 1. Choose **Project → Open folder**. Inspect the code and dependencies before trusting the folder. Trusted scripts run with your Linux account's file and network permissions.
-2. Open a saved Python or JavaScript file. Use **Choose data** for up to 16 project files. Your script supplies the file readers, calculations and output format.
+2. Open a saved Python or JavaScript file. Use **Choose data** for up to 100 project files. Your script supplies the file readers, calculations and output format.
 3. Try the [college CSV preview](../examples/college/README.md) with **Run File** under **Run options**. Verify grades.csv before considering any website interaction.
 4. On an authorized web page, expand **Insert page fields** to insert a chosen control into your code. Check the locator, save, then use **Run on active tab**. Review the target and requested access. Stop and check the site's receipt before repeating any uncertain submission.
 5. For reusable steps use [Workflows](batch-processing.md). For offline transformations see [data preparation](data-transformation.md).

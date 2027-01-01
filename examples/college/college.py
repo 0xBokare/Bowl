@@ -42,6 +42,19 @@ def calculate(data):
     return rows
 
 
+def verify_receipt(page, selector, roll, expected, submitted):
+    # Filter on the validated ID, never interpolate arbitrary receipt text as a query.
+    result = page.dom_find(f"visible:{selector}&text~={roll}")
+    if result["more"]:
+        raise RuntimeError("Incomplete receipt search. Review the portal before continuing.")
+    hits = [r for r in result["rows"] if expected in r["text"]]
+    if not submitted and hits:
+        raise RuntimeError("Existing receipt. Review before continuing.")
+    if submitted and not (len(hits) == 1 and hits[0]["visible"]
+                          and hits[0]["children"] == 1 and hits[0]["text"] == expected):
+        raise RuntimeError("Unconfirmed submission. Check the portal before continuing.")
+
+
 def main():
     ap = argparse.ArgumentParser(allow_abbrev=False)
     ap.add_argument("--data", required=True, type=Path)
@@ -60,6 +73,11 @@ def main():
             or len(set(labels)) != len(labels) or cfg["receipt"].count("{roll}") != 1
             or cfg["receipt"].endswith("{roll}") or not cfg["title"].strip()):
         raise ValueError("Review form.json and include a delimited receipt")
+    selector = cfg.get("receiptSelector", "#receipts>li")
+    if (not re.fullmatch(r"#[A-Za-z_][A-Za-z0-9_-]{0,47}(?:>[A-Za-z][A-Za-z0-9-]{0,19})?", selector)
+            or len(cfg["receipt"].encode("utf-16-le")) > 200
+            or cfg["receipt"].strip() != cfg["receipt"] or not cfg["receipt"].isprintable()):
+        raise ValueError("Use a short single-line receipt and #id or #id>tag receiptSelector")
     size = 12 // len(labels)
     if not 1 <= args.start <= len(rows):
         raise ValueError("Check --start")
@@ -85,7 +103,7 @@ def main():
         if log.is_symlink() or not log.is_file() or log.stat().st_size != len(expected) or log.read_bytes() != expected.encode():
             raise ValueError(f"Unconfirmed or changed batch at record {i}. Review portal receipts.")
     from bowl_sdk import Browser
-    with Browser.current(capabilities=["metadata", "discover", "interact", "extract"]) as browser:
+    with Browser.current(capabilities=["metadata", "discover", "interact", "extract", "dom"]) as browser:
         page = browser.authorized_tab()
         if page.origin() != cfg["origin"] or page.title() != cfg["title"]:
             raise ValueError("Wrong page. No submission started.")
@@ -95,6 +113,7 @@ def main():
         for i in range(args.start, last + 1):
             row = rows[i - 1]
             receipt = cfg["receipt"].replace("{roll}", row["roll"])
+            verify_receipt(page, selector, row["roll"], receipt, False)
             if receipt in page.extract_text():
                 raise RuntimeError(f"Existing receipt for record {i}. Review before continuing.")
             # Check the whole mapping in one scan, then resolve again before each action.
@@ -115,6 +134,7 @@ def main():
                     page.locator(label).one().fill(row[key])
                 page.locator(cfg["button"]).one().click()
                 page.wait_for_text(receipt)
+                verify_receipt(page, selector, row["roll"], receipt, True)
                 f.write(f"{i},confirmed,{digest}\n")
                 f.flush()
                 os.fsync(fd)

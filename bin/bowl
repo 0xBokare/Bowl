@@ -59,13 +59,18 @@ async function queue([action,...params]){
   if(!Number.isSafeInteger(job.at)||!Array.isArray(job.files)||!job.files.length||job.files.length>17||
      !job.files.every(f=>typeof f.path==='string'&&path.isAbsolute(f.path)&&typeof f.hash==='string')||
      !/\.(py|m?js|cjs)$/i.test(job.files[0].path))throw Error('Invalid job');
-  return job;
+  return {at:job.at,files:job.files};
  }
  if(action==='add'){
-  const at=Date.parse(params.shift()||'');
+  const when=params.shift()||'';
+  const at=Date.parse(when);
+  const iso=/^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.exec(when);
+  if(!iso||!Number.isFinite(at)||new Date(iso[1]+'T00:00:00Z').toISOString().slice(0,10)!==iso[1])
+   throw Error('Use an ISO timestamp with Z or a numeric time zone offset');
   if(!Number.isFinite(at)||at<=Date.now()||!params.length||params.length>17||!/\.(py|m?js|cjs)$/i.test(params[0]))throw Error('Use a future ISO date, script and up to 16 data files');
   if(names().length>=500)throw Error('Archive old jobs first');
   const files=params.map(value=>{const p=path.resolve(value);return {path:p,hash:fingerprint(p)};});
+  if(new Set(files.slice(1).map(f=>f.path)).size!==files.length-1)throw Error('Duplicate input file');
   const id=randomUUID(),tmp=path.join(dir,id+'.tmp'),raw=JSON.stringify({at,files});
   if(Buffer.byteLength(raw)>16384)throw Error('Job too large');
   fs.writeFileSync(tmp,raw,{mode:0o600,flag:'wx',flush:true});
@@ -162,8 +167,9 @@ async function main(){
   spec.lines=points.map(Number);
  }
  if(values.data){
-  if(values.data.length>16||values.data.some(p=>!p))throw Error('Choose up to 16 project files');
+  if(values.data.length>100||values.data.some(p=>!p))throw Error('Choose up to 100 project files');
   const files=values.data.map(p=>path.resolve(p));
+  if(new Set(files).size!==files.length)throw Error("Duplicate input file");
   spec.data=files.length===1?files[0]:files;
  }
  for(const key of ['cwd','interpreter'])if(values[key])spec[key]=path.resolve(values[key]);

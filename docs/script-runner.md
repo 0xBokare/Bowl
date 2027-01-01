@@ -2,7 +2,7 @@
 
 [Alpha 2 installation, Graphite navigation and CLI setup](alpha-2.md)
 
-[Choose a data file and run the student example](../examples/college/README.md). For a script, **Project → Choose data** accepts 1–16 ordinary files of any format inside the trusted project. Select multiple files together. Each is passed as a separate `--data` and absolute path pair. Repeat `-d` on the command line. Check the displayed paths before running. Scripts that accept one file, including the college example, still need exactly one. [Read two inputs, filter the active page and write CSV and compressed JSON](../examples/file-reports/README.md).
+[Choose a data file and run the student example](../examples/college/README.md). For a script, **Project → Choose data** accepts 1–100 ordinary files of any format inside the trusted project. Select multiple files together. Each is passed as a separate `--data` and absolute path pair. Repeat `-d` on the command line. Check the displayed paths before running. Scripts that accept one file, including the college example, still need exactly one. [Read two inputs, filter the active page and write CSV and compressed JSON](../examples/file-reports/README.md).
 
 The editor still opens UTF-8 text up to 1 MiB. Attachments use paths and can be larger. Bowl checks file identity, size and timestamps around approval and hashes files up to 1 MiB. Paths can change after launch. Validate data in your script and work from a private, stable copy when processing important records. Links and special files are rejected. The CLI also limits the serialized launch request to 16,000 bytes. The Studio importer below has its own format and size limits.
 
@@ -235,3 +235,7 @@ Keep Bowl and this project open. This session holds up to 20 entries for up to s
 For a same-origin redirect use a fresh SDK stage. The optional Python keyword expected_path and Node second argument restrict the new stage to a named pathname such as /registration/stage-two. Confirm the new document and check the receipt before continuing. Query strings and fragments are excluded.
 
 For project navigation to a simple same-origin path, **Allow and request pairing** combines the navigation and next pairing request. Use the exact same expected path in the SDK. A redirect to a different URL, added query or fragment, changed origin or changed tab cannot use this choice. Check the new URL and capabilities in Automation Server and approve the new client there. **Allow once** keeps the separate pairing dialog. The previous document grant always ends.
+
+## Multi-file launch budgets
+
+Choose up to 100 distinct project paths for immediate GUI and CLI runs. The serialized path list must fit 16,000 bytes. The CLI also limits the complete launch specification to 16,000 bytes. Each alias consumes two of the 32 argument entries. Use a directory reader in trusted code for larger collections. The separate persistent CLI queue accepts up to 16 data files and requires an ISO timestamp with an explicit time zone. A queued run still requires approval. A completed process is not proof of a successful submission.

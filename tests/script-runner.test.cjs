@@ -88,3 +88,13 @@ test('multi-input launches bound both GUI and CLI and preserve single paths',()=
   assert.throws(()=>cli(data));assert.throws(()=>gui(data));
  }
 });
+
+test('distinct inputs scale to 100 within the serialized path budget',()=>{
+ const id=require('node:crypto').randomUUID();
+ const validate=data=>projectAction.safeParse({action:'run',id,path:'report.py',profile:'python',data}).success;
+ const files=Array.from({length:100},(_,i)=>i+'.txt');
+ assert(validate(files));
+ assert(!validate([...files,'extra.txt']));
+ assert(!validate(['x','x']));
+ assert(!validate(files.map(x=>'a'.repeat(170)+x)));
+});

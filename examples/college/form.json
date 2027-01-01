@@ -11,5 +11,6 @@
     "result": "Result"
   },
   "button": "Register student",
+  "receiptSelector": "#receipts>li",
   "receipt": "Registered [{roll}]"
 }
