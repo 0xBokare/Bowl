@@ -13,6 +13,11 @@ from pathlib import Path
 COLUMNS = "roll name dob subject marks maximum email".split()
 
 
+def millionths(value):
+    whole, _, fraction = value.partition(".")
+    return int(whole) * 1_000_000 + int(fraction.ljust(6, "0"))
+
+
 def calculate(data):
     if not 0 < len(data) <= 1048576:
         raise ValueError("Choose a CSV up to 1 MiB")
@@ -40,10 +45,10 @@ def calculate(data):
                 or not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", row["roll"])
                 or row["roll"] in seen
                 or not re.fullmatch(r"[^@\s]+@[^@.\s]+\.[^@\s]+", row["email"])
-                or not all(re.fullmatch("[0-9]{1,6}", row[k]) for k in ("marks", "maximum"))):
+                or not all(re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,6})?", row[k]) for k in ("marks", "maximum"))):
             raise ValueError(f"Check missing, invalid or duplicate data in record {i}")
         birth = date.fromisoformat(row["dob"])
-        earned, maximum = int(row["marks"]), int(row["maximum"])
+        earned, maximum = millionths(row["marks"]), millionths(row["maximum"])
         if birth.isoformat() != row["dob"] or birth > datetime.now(timezone.utc).date() or not 0 <= earned <= maximum or not maximum:
             raise ValueError(f"Check DOB or marks in record {i}")
         seen.add(row["roll"])
@@ -87,13 +92,16 @@ def matches(path, expected):
 
 def main():
     ap = argparse.ArgumentParser(allow_abbrev=False)
-    ap.add_argument("--data", required=True, type=Path)
+    ap.add_argument("--data", required=True, type=Path, action="append")
     ap.add_argument("--start", type=int)
     ap.add_argument("--reconcile", type=int)
     ap.add_argument("--audit", action="store_true")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--submit", action="store_true")
     args = ap.parse_args()
+    if len(args.data) != 1:
+        ap.error("Choose exactly one roster with --data")
+    args.data = args.data[0]
     if ((args.audit and args.submit) or (args.resume and not args.submit)
             or ((args.resume or args.audit) and args.start is not None)):
         ap.error("Choose --audit alone or --submit with either --resume or --start")

@@ -2,9 +2,9 @@
   "version":1,
   "key":"student_id",
   "calculate":[
-    {"as":"total","op":"sum","fields":["mathematics","science","english"],"digits":0},
+    {"as":"total","op":"sum","fields":["mathematics","science","english"],"digits":6},
     {"as":"percentage","op":"percentage","fields":["total"],"constant":"300","digits":2},
-    {"as":"result","op":"if","fields":["percentage"],"when":{"field":"percentage","op":"ge","value":"40"},"yes":"Pass","no":"Fail"},
+    {"as":"result","op":"if","fields":["total"],"when":{"field":"total","op":"ge","value":"120"},"yes":"Pass","no":"Fail"},
     {"as":"eligible","op":"if","fields":["attendance"],"when":{"field":"attendance","op":"ge","value":"75"},"yes":"Yes","no":"No"}
   ],
   "filters":[
@@ -12,7 +12,7 @@
     {"field":"science","op":"between","value":"0","high":"100"},
     {"field":"english","op":"between","value":"0","high":"100"},
     {"field":"attendance","op":"between","value":"75","high":"100"},
-    {"field":"percentage","op":"ge","value":"40"},
+    {"field":"total","op":"ge","value":"120"},
     {"field":"roll_number","op":"present"}
   ],
   "columns":["student_id","name","roll_number","total","percentage","result","eligible"],

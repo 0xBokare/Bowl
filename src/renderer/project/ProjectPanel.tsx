@@ -1,4 +1,5 @@
 import {localSchedule} from './scheduleTime';
+import {DependencyList} from './DependencyList';
 import {RunHistory} from './RunHistory';
 import {AttachmentPreview,PageEditor,type PageDraft} from './AttachmentPreview';
 import {Icon} from "../components/Icon";
@@ -263,6 +264,8 @@ export function ProjectPanel({theme,page}:{page?:ProjectPage;theme:'dark'|'light
  {!!proposal.length&&<button disabled={busy} onClick={applyReplacement}>Apply to unsaved buffers</button>}
 </details>
  {root.trusted&&page&&<RunHistory key={root.id+':'+page.tabId+':'+page.documentId}/>}
+ {root.trusted&&['requirements.lock','package.json','package-lock.json'].includes(selectedFile.path)&&
+  <DependencyList key={selectedFile.path} file={selectedFile.path} text={selectedFile.text}/>}
 <details><summary>Project environment</summary>
  {['requirements.lock','package.json','package-lock.json'].map(file=><button key={file} disabled={busy||!root.trusted} onClick={()=>void openFile(file)}>Review {file}</button>)}
  <small>Use the project root. Review dependencies before installing. The output panel shows progress.</small>

@@ -72,6 +72,7 @@ jobs:
           JS
           )
           node tests/college-history.cjs
+          node tests/grade-boundaries.cjs
           node tests/registration-safety.cjs
           cp sdk/examples/python/active.py sdk/examples/javascript/active.mjs "$BOWL_FIXTURE_PROJECT/"
           export RUN_LIMIT=850s

@@ -71,9 +71,17 @@ await import('./registration.js');
   }
   run({more:true,expected:1});reset();
   run({success:true,expected:1});
+  function audit(success){
+   const original=fs.readFileSync(report);
+   const result=spawnSync(exe,[script,'--audit'],{cwd:root,encoding:'utf8',timeout:15000});
+   assert.equal(result.status,success?0:1,result.stderr);
+   if(success)assert.match(result.stdout,/1\/1 resolved/);
+   assert.deepEqual(fs.readFileSync(report),original);
+  }
+  audit(true);
   run({resume:true,before:[ok],success:true});
   run({resume:true});
-  fs.truncateSync(report);
+  fs.truncateSync(report);audit(false);
   run({resume:true});
   fs.unlinkSync(report);run();reset();
   console.log('REGISTRATION_SAFETY_PASS',prefix);

@@ -394,7 +394,7 @@ async function check(){
    await focus();await gridButton('Export view');
    await until(()=>ui('document.querySelector(".dataset-grid").textContent.includes("Saved a new file")'),'export');
    dialog.showSaveDialog=original;
-   assert(fs.readFileSync(dest,'utf8').includes('"0001","Aarav","101","225","75.00"'));
+   assert(fs.readFileSync(dest,'utf8').includes('"0001","Aarav","101","225.000000","75.00"'));
    await gridButton('Use prepared output');
    await until(()=>ui('document.querySelector(".runtime-data").textContent.includes("2 records")'),'apply output');
    for(const size of [1,20]){

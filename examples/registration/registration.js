@@ -4,8 +4,9 @@ async function main() {
   const {parseArgs} = await import("node:util");
   const {Browser} = await import("@bowl/sdk");
   const {confirmedPrefix, hasReceipt, readSubmissionCsv} = await import("@bowl/sdk/submissions");
-  const {values} = parseArgs({options:{resume:{type:"boolean"}, data:{type:"string"}}});
-  const data = values.data || "students.csv";
+  const {values} = parseArgs({options:{audit:{type:"boolean"},resume:{type:"boolean"}, data:{type:"string",multiple:true}}});
+  if(values.data?.length>1)throw Error("Choose exactly one roster with --data");
+  const data = values.data?.[0] ?? "students.csv";
   if (fs.statSync(data).size > 16384) throw Error("File too large");
   const fields = {name:"Student name",email:"Contact address",roll_number:"Roll number",course:"Course code",marks:"Exam marks"};
   const raw = fs.readFileSync(data);
@@ -25,13 +26,14 @@ async function main() {
   });
   if(rows.filter(r=>r.state==="eligible").length>2) throw Error("Use at most two eligible students");
   const c=fs.constants;
-  const fd=fs.openSync("node-report.jsonl",c.O_RDWR|c.O_NOFOLLOW|c.O_NONBLOCK|c.O_APPEND|
-    (values.resume?0:c.O_CREAT|c.O_EXCL),0o600);
+  if(values.audit&&values.resume)throw Error("Use --audit or --resume separately");
+  const mode=values.audit?c.O_RDONLY:c.O_RDWR|c.O_APPEND|(values.resume?0:c.O_CREAT|c.O_EXCL);
+  const fd=fs.openSync("node-report.jsonl",mode|c.O_NOFOLLOW|c.O_NONBLOCK,0o600);
   try {
     const info=fs.fstatSync(fd);
     if(!info.isFile()||info.size>65536||info.nlink!==1)throw Error("Unsafe report");
     const previous=fs.readFileSync(fd,"utf8");
-    const count=values.resume?confirmedPrefix(previous,batch,rows.map(r=>r.state)):0;
+    const count=(values.audit||values.resume)?confirmedPrefix(previous,batch,rows.map(r=>r.state)):0;
     const attempts=new Set(previous.split("\n").filter(Boolean).map(line=>JSON.parse(line))
       .filter(event=>event.status==="started").map(event=>event.row));
     for(let i=1;i<=20;i++){
@@ -40,6 +42,10 @@ async function main() {
       if(Boolean(stat)!==attempts.has(i) || (stat&&(!stat.isFile()||stat.size!==65||
           fs.readFileSync(marker,"utf8")!==batch+"\n")))
         throw Error("Report and attempt markers disagree. Review this batch.");
+    }
+    if(values.audit){
+      console.log("Local history verified: "+count+"/"+rows.length+" resolved, including skipped rows");
+      return;
     }
     const record=(row,status)=>{
       fs.writeFileSync(fd,JSON.stringify({row,status,batch})+"\n");

@@ -16,7 +16,7 @@ For the same preview in the operating system terminal, run one of these in the p
 node college.mjs --data "$PWD/class.csv"
 ```
 
-Use UTF-8 CSV with the sample headers in order. The examples accept up to 10,000 records within 1 MiB. A record represents one unique roll number. Use ISO dates such as 2005-04-17 and whole marks. The example uses earned marks divided by maximum marks, rounds percentages to two decimals and applies a 40% cutoff before rounding. Both passing and failing students are included. Adjust your institution’s rules in the script before submitting.
+Use UTF-8 CSV with the sample headers in order. The examples accept up to 10,000 records within 1 MiB. A record represents one unique roll number. Use ISO dates such as 2005-04-17 and nonnegative marks with up to six fractional digits. Attach exactly one CSV per run. Repeated --data arguments are rejected. The example uses earned marks divided by maximum marks, rounds percentages to two decimals and applies a 40% cutoff before rounding. Both passing and failing students are included. Adjust your institution’s rules in the script before submitting.
 
 ## Identify the controls
 

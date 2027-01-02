@@ -42,6 +42,8 @@ bowl data export students.xlsx marks.csv attendance.json --plan rules.json --rej
 node process.mjs
 ```
 
+Supply three distinct source files. Each mark can have up to six decimal places. The shared plan compares the unrounded total against 120 out of 300. The displayed percentage can round up to 40.00 even when the actual score falls short. Use the result column for eligibility. Both CSV exports retain their headers when no records qualify.
+
 Both scripts create private prepared- folders. Python invokes the project-local bowl-session executable for shared calculations. Node imports @bowl/sdk/records and @bowl/sdk/workbook. The worksheet has seven students. ID 0001 scores 225/300 (75.00%) and 0002 scores 246/300 (82.00%). Both meet the attendance threshold. Inspect failed.json for ten source-row exceptions, including duplicates and unmatched keys. A source exception is not a failed website submission. Summary counts and eligible rows should match. class.csv adapts the two accepted records for the practice form with synthetic dates and addresses.
 
 ## Automation Studio

@@ -57,7 +57,7 @@ def history(token, repair=False):
 
 
 parser = argparse.ArgumentParser(allow_abbrev=False)
-parser.add_argument("--data", default="pets.txt")
+parser.add_argument("--data", action="append")
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--submit", action="store_true")
 mode.add_argument("--audit", action="store_true")
@@ -68,6 +68,9 @@ parser.add_argument("--evidence", action="store_true")
 args = parser.parse_args()
 if (args.resume or args.evidence) and not args.submit:
     parser.error("--resume and --evidence require --submit")
+if args.data and len(args.data) != 1:
+    parser.error("Choose exactly one roster with --data")
+args.data = args.data[0] if args.data else "pets.txt"
 pets = read_pets(args.data)
 if args.submit or not (args.audit or args.reconcile):
     for pet in pets:

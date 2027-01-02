@@ -34,10 +34,15 @@ def check_marker(index, batch, attempted):
 
 def main():
     parser = argparse.ArgumentParser(allow_abbrev=False)
-    parser.add_argument("--data", type=Path, default=Path(__file__).with_name("students.csv"))
-    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--data", type=Path, action="append")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--resume", action="store_true")
+    mode.add_argument("--audit", action="store_true")
     args = parser.parse_args()
-    with args.data.open("rb") as source:
+    if args.data and len(args.data) != 1:
+        parser.error("Choose exactly one roster with --data")
+    data = args.data[0] if args.data else Path(__file__).with_name("students.csv")
+    with data.open("rb") as source:
         raw = source.read(16385)
     batch = hashlib.sha256(raw).hexdigest()
     rows = list(classify(read_submission_csv(raw, list(FIELDS))))
@@ -45,19 +50,23 @@ def main():
     if states.count("eligible") > 2:
         raise ValueError("Use at most two eligible students")
 
-    flags = os.O_RDWR | os.O_NOFOLLOW | os.O_APPEND | os.O_NONBLOCK
-    if not args.resume:
+    flags = os.O_NOFOLLOW | os.O_NONBLOCK | (os.O_RDONLY if args.audit else os.O_RDWR | os.O_APPEND)
+    if not (args.resume or args.audit):
         flags |= os.O_CREAT | os.O_EXCL
-    with os.fdopen(os.open(REPORT, flags, 0o600), "r+", encoding="utf8") as report:
+    with os.fdopen(os.open(REPORT, flags, 0o600), "r" if args.audit else "r+", encoding="utf8") as report:
         info = os.fstat(report.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_size > 65536 or info.st_nlink != 1:
             raise ValueError("Unsafe report")
         previous = report.read()
-        count = confirmed_prefix(previous, batch, states) if args.resume else 0
+        count = confirmed_prefix(previous, batch, states) if args.resume or args.audit else 0
         events = [json.loads(line) for line in previous.splitlines()]
         attempts = {event["row"] for event in events if event["status"] == "started"}
         for index in range(1, 21):
             check_marker(index, batch, index in attempts)
+
+        if args.audit:
+            print(f"Local history verified: {count}/{len(rows)} resolved, including skipped rows")
+            return
 
         def record(index, status):
             print(json.dumps({"row": index, "status": status, "batch": batch}), file=report, flush=True)

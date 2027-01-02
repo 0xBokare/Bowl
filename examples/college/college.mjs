@@ -6,8 +6,14 @@ import {setTimeout as wait} from "node:timers/promises";
 import {records} from "@bowl/sdk/records";
 
 const {values:args} = parseArgs({options:{
-  data:{type:"string"}, start:{type:"string"}, reconcile:{type:"string"}, audit:{type:"boolean"}, resume:{type:"boolean"}, submit:{type:"boolean"}
+  data:{type:"string",multiple:true}, start:{type:"string"}, reconcile:{type:"string"}, audit:{type:"boolean"}, resume:{type:"boolean"}, submit:{type:"boolean"}
 }});
+if(args.data?.length!==1)throw Error("Choose exactly one roster with --data");
+args.data=args.data[0];
+function millionths(value){
+  const [whole,fraction=""]=value.split(".");
+  return BigInt(whole)*1000000n+BigInt(fraction.padEnd(6,"0"));
+}
 if (!args.data || fs.statSync(args.data).size > 1048576) throw Error("Choose a CSV up to 1 MiB");
 const data=fs.readFileSync(args.data);
 const rows = records(new TextDecoder("utf8",{fatal:true}).decode(data),false,",",true);
@@ -21,11 +27,13 @@ for(const [i,row] of rows.entries()){
      !/^[^@\s]+@[^@.\s]+\.[^@\s]+$/.test(email)||
      !/^\d{4}-\d{2}-\d{2}$/.test(dob)||!Number.isFinite(+date)||date.getUTCFullYear()<1||
      date.toISOString().slice(0,10)!==dob||+date>Date.now()||
-     ![marks,maximum].every(n=>/^\d{1,6}$/.test(n))||!+maximum||+marks>+maximum)
+     ![marks,maximum].every(n=>/^\d{1,6}(?:\.\d{1,6})?$/.test(n)))
     throw Error("Check missing, invalid or duplicate data in record "+(i+1));
   seen.add(roll);
-  row.percentage=String(Math.floor((+marks*10000+Math.floor(+maximum/2))/+maximum)/100);
-  row.result=+marks*100>=+maximum*40?"Pass":"Fail";
+  const earned=millionths(marks),limit=millionths(maximum);
+  if(!limit||earned>limit)throw Error("Check marks in record "+(i+1));
+  row.percentage=String(Number((earned*10000n+limit/2n)/limit)/100);
+  row.result=earned*100n>=limit*40n?"Pass":"Fail";
 }
 const form=fs.readFileSync(new URL("./form.json",import.meta.url));
 const cfg=JSON.parse(new TextDecoder("utf8",{fatal:true}).decode(form));
