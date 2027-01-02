@@ -6,7 +6,6 @@ export function HelpPanel({about,navigate,commands,prefill,busy,privateTab}:{abo
  return <section className="settings-workspace help-workspace"><div className="eyebrow">START HERE · VERSION {about?.version||'…'}</div><h1>Welcome to Bowl</h1><p>Use Project to open a folder you trust. Save a Python or JavaScript file before choosing Run File. Enable Automation Server for Run on active tab. Use Ctrl+` to toggle output.</p>
  <h2>System terminal</h2><p>With Bowl already open, run <code>bowl -a -s automation.py</code> or <code>bowl -a -s automation.js</code> from your project in Linux. Review the request in Bowl. Scripts run with your account permissions.</p>
  <h2>About Bowl</h2><p>Experimental version {about?.version} · MIT license · 0xBokare</p><p>Electron {about?.electron} · Chromium {about?.chromium}</p>
- <h2>Local exercise</h2><button disabled={busy||privateTab} onClick={()=>navigate('http://127.0.0.1:8765/')}>Open local demo</button>
  <ol className="help-steps"><li>Open Project and choose a trusted folder.</li><li>Save the script and select Run on active tab.</li><li>Review access and check Output.</li></ol>
  <h2>Browser operations reference</h2><p>These internal names describe operations used by Bowl. They are not Linux commands.</p>
  <input type="search" id="command-search" aria-label="Search operations" value={query} onChange={e=>setQuery(e.target.value)}/>

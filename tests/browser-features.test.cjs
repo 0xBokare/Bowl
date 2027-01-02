@@ -9,7 +9,7 @@ test('download staging publishes actual bytes without replacing an existing dest
 test('destination parent symlink is refused and staged size must match',t=>{const root=temp(t),dir=path.join(root,'real');fs.mkdirSync(dir);fs.symlinkSync(dir,path.join(root,'link'));assert.throws(()=>stage(path.join(root,'link','a.txt')));const s=stage(path.join(dir,'a.txt'));fs.writeFileSync(s.file,'abc');assert.throws(()=>publish(s,2));cleanup(s);assert(!fs.existsSync(s.destination));});
 function downloadFixture(t,opened=[]){const root=temp(t),ses={},frame={},contents={mainFrame:frame,isDestroyed:()=>false,getURL:()=> 'https://example.com/'},tab={id:1,private:false,session:ses,contents,refs:{document:'doc'}};
  let destination=path.join(root,'one.txt'),enabled=true,focus=true,prompts=0,time=5000;
- const manager=createDownloads({dialog:{showMessageBoxSync:()=>1,showSaveDialog:async()=>{prompts++;return {canceled:!destination,filePath:destination};},showMessageBox:async()=>({response:1})},shell:{openPath:async file=>{opened.push(file);return '';}},window:()=>null,lookup:c=>c===contents?tab:null,eligible:()=>enabled,focused:()=>focus,gesture:()=>true,changed:()=>{},downloadDir:()=>root,now:()=>time});
+ const manager=createDownloads({approvedJob:()=>true,dialog:{showMessageBoxSync:()=>1,showSaveDialog:async()=>{prompts++;return {canceled:!destination,filePath:destination};},showMessageBox:async()=>({response:1})},shell:{openPath:async file=>{opened.push(file);return '';}},window:()=>null,lookup:c=>c===contents?tab:null,eligible:()=>enabled,focused:()=>focus,gesture:()=>true,changed:()=>{},downloadDir:()=>root,now:()=>time});
  function item(chain=['https://example.com/file']){const e=new EventEmitter();Object.assign(e,{getURLChain:()=>chain,getFilename:()=> 'fixture.txt',getInitiatorOrigin:()=> 'https://example.com',getTotalBytes:()=>7,getReceivedBytes:()=>e.bytes||0,getMimeType:()=> 'text/plain',setSavePath:p=>e.path=p,isPaused:()=>false,canResume:()=>true,pause:()=>{},resume:()=>{},cancel:()=>e.emit('done',null,'cancelled')});return e;}
  const start=async(i,s=ses,f=frame)=>{let denied=false;await manager.begin({preventDefault:()=>denied=true},i,contents,s,f);return denied;};
  return {root,tab,manager,item,start,advance:()=>time+=2000,destination:p=>destination=p,hide:()=>focus=false,prompts:()=>prompts};
@@ -60,5 +60,24 @@ test('toolbar panel remains inside small windows at either viewport edge',()=>{
    const r=rectangle([width,height],x,y);
    assert(r.x>=0&&r.y>=0&&r.x+r.width<=width&&r.y+r.height<=height);
   }
+ }
+});
+test('verified downloads report bytes only after publication and stop on cancellation or changed scope',async t=>{
+ for(const outcome of ['complete','cancel','stale','redirect','short']){
+  const f=downloadFixture(t),ctrl=new AbortController(),url='https://example.com/file',i=f.item();
+  f.tab.contents.downloadURL=u=>assert.equal(u,url);
+  const receipt=f.manager.verified(f.tab,url,ctrl.signal,()=>{});
+  assert.equal(await f.start(i),false);
+  if(outcome==='cancel')ctrl.abort();
+  else{
+   if(outcome==='stale')f.tab.refs.document='next';
+   if(outcome==='redirect')i.getURLChain=()=>[url,'https://external.test/file'];
+   const data=outcome==='short'?'bad':'example';i.bytes=data.length;fs.writeFileSync(i.path,data);
+   i.emit('done',null,'completed');
+  }
+  if(outcome==='complete')assert.deepEqual(await receipt,{suggestedName:'fixture.txt',bytes:7,saved:true});
+  else await assert.rejects(receipt);
+  await waitDone(f.manager,f.tab);
+  assert.equal(fs.existsSync(path.join(f.root,'one.txt')),outcome==='complete');
  }
 });

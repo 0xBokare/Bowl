@@ -45,7 +45,7 @@ async function main(){
  await w.webContents.debugger.sendCommand('Emulation.setEmulatedMedia',{features:[]});w.webContents.debugger.detach();
  // Change theme through visible settings controls, not through a fabricated CSS state.
  await ui('window.zero.layout({action:"mode",kind:"workspace",mode:"docked"})');await until(()=>ui('Boolean(document.querySelector(".phase8-tool-tabs"))'));
- await ui('window.zero.layout({action:"tool",tool:"settings"})');
+ await ui('window.zero.getState().then(s=>window.zero.settingsPage("profile",{tabId:s.active,documentId:s.tabs.find(t=>t.id===s.active).document}))');
  await until(()=>ui('Boolean(document.querySelector("select[aria-label=Theme]"))'));
  const colors=async()=>ui('(()=>{const s=getComputedStyle(document.documentElement);return Object.fromEntries(["--bg","--surface","--raised","--text","--muted","--accent","--focus"].map(k=>[k,s.getPropertyValue(k).trim()]));})()');
  await ui('(()=>{const el=document.querySelector("select[aria-label=Theme]");el.value="dark";el.dispatchEvent(new Event("change",{bubbles:true}));})()');await until(()=>ui('document.documentElement.dataset.theme==="dark"'));
@@ -54,6 +54,7 @@ async function main(){
  await ui('Array.from(document.querySelectorAll(".settings-workspace button")).find(b=>b.textContent==="Save settings").click()');
  await until(()=>ui('document.documentElement.dataset.theme==="light"'));const light=await colors();contrast.light={text:ratio(light['--text'],light['--surface']),muted:ratio(light['--muted'],light['--surface']),focus:ratio(light['--focus'],light['--surface'])};capture('phase102-a11y-light-theme');
  console.log('PHASE102_CONTRAST '+JSON.stringify({dark,light,contrast}));for(const c of Object.values(contrast)){assert(c.text>=4.5);assert(c.muted>=4.5);assert(c.focus>=3);}
+ await ui('window.zero.getState().then(s=>window.zero.command("tab close "+s.active))');
  // Phase 11: exercise real tab selection and the Chromium accessibility tree.
  await ui('window.zero.layout({action:"reset"})');
  await ui('window.zero.layout({action:"group-add",tool:"network",side:"left"})');

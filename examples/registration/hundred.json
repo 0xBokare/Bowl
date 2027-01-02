@@ -1,0 +1,65 @@
+{
+  "version": 2,
+  "name": "Hundred roster receipts",
+  "origin": "http://127.0.0.1:8766",
+  "inputs": [
+    "records"
+  ],
+  "inputTypes": {
+    "records": "array"
+  },
+  "limits": {
+    "steps": 401,
+    "iterations": 100,
+    "ms": 600000
+  },
+  "steps": [
+    {
+      "action": "forEach",
+      "as": "row",
+      "value": {
+        "from": "records"
+      },
+      "count": 100,
+      "steps": [
+        {
+          "action": "fill",
+          "target": {
+            "name": "Roster number"
+          },
+          "value": {
+            "from": "row",
+            "field": "roll_number"
+          }
+        },
+        {
+          "action": "fill",
+          "target": {
+            "name": "Roster score"
+          },
+          "value": {
+            "field": "score",
+            "from": "row"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "name": "Register from roster"
+          }
+        },
+        {
+          "action": "wait",
+          "when": {
+            "is": "text",
+            "value": "Registered"
+          },
+          "timeoutMs": 3000
+        }
+      ],
+      "checkpoint": true,
+      "reviewBatch": true,
+      "receiptKey": "roll_number"
+    }
+  ]
+}

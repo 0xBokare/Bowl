@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef } from "react";
-import { blank, decode, problems, templates, type Plan } from "./studio";
+import { pageOrigin, blank, decode, problems, templates, type Plan } from "./studio";
 import { RuntimeData } from "./RuntimeData";
 import { OperationsPanel } from "./OperationsPanel";
 import type { WorkflowStatus } from "../../shared/contracts";
@@ -25,23 +25,8 @@ const rowSchema = z.object({
   }),
 });
 type Row = z.infer<typeof rowSchema>;
-const starter = blank();
-const legacy = {
-  version: 1,
-  name: "Local form test",
-  origin: "http://127.0.0.1:8000",
-  steps: [
-    { action: "open", url: "http://127.0.0.1:8000/" },
-    {
-      action: "fill",
-      target: { role: "textbox", name: "Name" },
-      value: "Example User",
-    },
-    { action: "click", target: { role: "button", name: "Submit" } },
-    { action: "waitText", value: "Submitted" },
-  ],
-};
 export function WorkflowPanel({
+  url,
   privateTab,
   context,
   onPrepare,
@@ -50,6 +35,7 @@ export function WorkflowPanel({
   command,
   onPick,
 }: {
+  url: string;
   status?: WorkflowStatus | null;
   command: (s: string) => void;
   onPick: () => void;
@@ -58,6 +44,9 @@ export function WorkflowPanel({
   onPrepare: (id: string, params: Record<string, string>) => void;
   onRecord: () => void;
 }) {
+  const origin = privateTab ? "" : pageOrigin(url);
+  const starter = {...blank(), origin};
+  const legacy = {version:1,name:"Page links",origin,steps:[{action:"extract",kind:"links"}]};
   const [rows, setRows] = useState<Row[]>([]),
     [selected, setSelected] = useState<string | null>(null),
     [draft, setDraft] = useState(JSON.stringify(starter, null, 2)),
@@ -75,6 +64,8 @@ export function WorkflowPanel({
     [forward, redoStack] = useState<string[]>([]);
   const [sort, sortBy] = useState(false),
     [favorites, favorite] = useState<string[]>([]);
+  const latestDraft = useRef(draft);
+  latestDraft.current = draft;
   const fileInput = useRef<HTMLTextAreaElement>(null);
   const [pending, replace] = useState<Plan | null>(null);
   const [modified, stamp] = useState<Record<string, number>>({});
@@ -105,7 +96,15 @@ export function WorkflowPanel({
       setLogs((old) => [item, ...old.filter((x) => x !== item)].slice(0, 20));
     }
   }, [status?.status, status?.operationId, privateTab]);
+  const revision=useRef(0);
+  function cacheText(text:string){
+    revision.current++;
+    if(privateTab)return;
+    void window.zero.project({action:"workflow-draft",automatic:true,tabId:context.tabId,documentId:context.documentId,text})
+     .catch(()=>setNotice("Draft stays in this window. Check the size and active tab."));
+  }
   function change(text: string, history = true) {
+    cacheText(text);
     if (text === draft) return;
     if (history) {
       undoStack((old) => [...old.slice(-29), draft]);
@@ -181,6 +180,21 @@ export function WorkflowPanel({
       if (scope.current(token)) setBusy(false);
     }
   }
+  async function transfer(text?:string){
+    const before=latestDraft.current,token=scope.begin();
+    setBusy(true);
+    try{
+      const value=await scope.run(token,()=>window.zero.project({action:"workflow-draft",tabId:context.tabId,documentId:context.documentId,text}));
+      if(!scope.current(token))return;
+      if(text!==undefined){setNotice(text?"Draft available in other placements on this document.":"Shared draft cleared.");return;}
+      if(typeof value!=="string"){setNotice("No shared draft for this document.");return;}
+      if(before!==latestDraft.current){setNotice("Draft changed. Try restoring again.");return;}
+      if(before===value){setNotice("Already showing this draft.");return;}
+      remember();setSelected(null);change(value);mode(false);
+      setNotice("Restored as an unsaved copy. Check the draft and prepare a new review.");
+    }catch{if(scope.current(token))setNotice("Keep this document and Workflows active. Draft limit 131,072 characters.");}
+    finally{if(scope.current(token))setBusy(false);}
+  }
   async function reload() {
     await operation(
       async (call) =>
@@ -214,9 +228,17 @@ export function WorkflowPanel({
     try{favorite(privateTab?[]:z.array(z.string().uuid()).max(50).parse(JSON.parse(localStorage.getItem("bowl.workflow.favorites")||"[]")))}catch{favorite([])}
     stamp({});
     restore();
+    let live=true;
+    const version=revision.current,cached=draftFor(context);
+    if(!cached?.undo)void window.zero.project({action:"workflow-draft",automatic:true,tabId:context.tabId,documentId:context.documentId}).then(text=>{
+      if(!live||version!==revision.current||!text||typeof text!=="string"||text===cached?.text||draftFor(context)?.undo)return;
+      if(cached)keep({id:cached.id,text:cached.text});
+      setSelected(null);setPrevious(undefined);setParams({});setDraft(text);undoStack([]);redoStack([]);
+      setNotice("Recovered draft for this document. Save and prepare a new review.");
+    }).catch(()=>{});
     void reload();
     window.addEventListener("bowl-insert", restore);
-    return () => window.removeEventListener("bowl-insert", restore);
+    return () => {live=false;window.removeEventListener("bowl-insert", restore);};
   }, [context.tabId, context.documentId, privateTab]);
   useEffect(() => {
     if (privateTab) return;
@@ -256,6 +278,7 @@ export function WorkflowPanel({
     setPrevious(undefined);
     setParams({});
     setSelected(row.id);
+    cacheText("");
     setDraft(JSON.stringify(row.workflow, null, 2));
     setNotice("Loaded saved workflow");
     setConfirmDelete(false);
@@ -403,7 +426,7 @@ export function WorkflowPanel({
         and unencrypted. Never include credentials or secret values.
       </p>
       <div className="workflow-actions">
-        <button className="primary" onClick={() => replace(blank())}>
+        <button className="primary" onClick={() => replace(starter)}>
           Blank workflow
         </button>
         <button
@@ -461,7 +484,7 @@ export function WorkflowPanel({
           aria-label="Workflow templates"
           value=""
           onChange={(e) => {
-            if (e.target.value) replace(templates()[Number(e.target.value)]);
+            if (e.target.value) replace({...templates()[Number(e.target.value)],origin});
           }}
         >
           <option value="">Templates…</option>
@@ -486,6 +509,12 @@ export function WorkflowPanel({
         </section>
       )}
       <p role="status">{notice}</p>
+      <details><summary>Move draft between windows</summary>
+       <p>Edits follow this document in memory. Share an extra snapshot to restore manually. Runtime inputs and approvals stay behind.</p>
+       <button type="button" disabled={busy||!draft} onClick={()=>void transfer(draft)}>Share draft</button>
+       <button type="button" disabled={busy} onClick={()=>void transfer()}>Restore shared draft</button>
+       <button type="button" disabled={busy} onClick={()=>void transfer("")}>Clear shared draft</button>
+      </details>
       {recovery && (
         <button
           disabled={busy}
@@ -547,6 +576,7 @@ export function WorkflowPanel({
           ))}
         </details>
       )}
+      <RunHistory/>
       <details open={!editable}>
         <summary>Library and recorder</summary>
         <button onClick={() => sortBy(!sort)}>
@@ -588,7 +618,7 @@ export function WorkflowPanel({
                   {
                     version: 2,
                     name: "Reviewed example",
-                    origin: "http://127.0.0.1:8765",
+                    origin,
                     limits: { steps: 30, iterations: 10, ms: 30000 },
                     steps: [
                       {
@@ -718,6 +748,7 @@ export function WorkflowPanel({
               <button
                 onClick={() => {
                   setSelected(previous.id);
+                  cacheText(previous.text);
                   setDraft(previous.text);
                   setParams({});
                   setPrevious(undefined);
@@ -755,23 +786,32 @@ export function WorkflowPanel({
         <div className="settings-group">
           <h2>Runtime parameters (not saved)</h2>
           {parameterNames.map((name) => (
-            <label key={name}>
+            <div key={name}>
               {name}
               {types[name] === "array" && (
                 <RuntimeData
+                  key={JSON.stringify([context.tabId,context.documentId,selected])}
+                  context={context}
+                  origin={origin}
+                  create={mapped=>{
+                    if(latestDraft.current!==draft){setNotice("Draft changed during validation. Review your edits before mapping again.");return;}
+                    remember();setSelected(null);change(JSON.stringify(mapped,null,2));
+                    setNotice("Review the mapped draft, save and bind the reviewed batch before execution.");
+                  }}
                   bind={(v) => setParams((old) => ({ ...old, [name]: v }))}
                 />
               )}
               <input
                 type="password"
                 autoComplete="off"
-                maxLength={512}
+                aria-label={name}
+                maxLength={name==="records"?32768:512}
                 value={params[name] || ""}
                 onChange={(e) =>
                   setParams((old) => ({ ...old, [name]: e.target.value }))
                 }
               />
-            </label>
+            </div>
           ))}
         </div>
       )}
@@ -894,12 +934,11 @@ export function WorkflowPanel({
         <details>
           <summary>Paired SDK snippets</summary>
           <p>
-            Use an explicitly paired browser. Only eligible saved plans without
-            runtime inputs are supported.
+            Use an explicitly paired browser. Use the matching development SDK. Supply each declared input as a string, encoding arrays and objects as JSON.
           </p>
           {[
-            'job = browser.run_workflow("' + selected + '")',
-            'const job = await browser.runWorkflow("' + selected + '");',
+            'job = browser.run_workflow("' + selected + '"' + (parameterNames.length ? ', inputs=inputs' : '') + ')',
+            'const job = await browser.runWorkflow("' + selected + '"' + (parameterNames.length ? ', { inputs }' : '') + ');',
           ].map((line) => (
             <p key={line}>
               <code>{line}</code>{" "}
@@ -964,4 +1003,55 @@ function JsonReview({ text }: { text: string }) {
       </pre>
     </details>
   );
+}
+
+const historyRow=z.object({
+ id:z.string().uuid(),kind:z.string(),state:z.string(),started:z.number(),ms:z.number(),
+ batch:z.object({total:z.number().int().min(1).max(100),start:z.number(),confirmed:z.number(),pending:z.boolean()}).optional()
+});
+type HistoryItem=z.infer<typeof historyRow>;
+function RunHistory(){
+ const [items,setItems]=useState<HistoryItem[]>([]);
+ const [note,say]=useState("");
+ async function refresh(){
+  try{
+   say("");
+   setItems(z.array(historyRow).max(200).parse(await window.zero.project({action:"runs"})));
+  }catch{setItems([]);say("History unavailable here");}
+ }
+ async function combined(format:"csv"|"json"){
+  const runs=items.filter(r=>r.state!=="running").map(r=>({
+   id:r.id,started:new Date(r.started).toISOString(),kind:r.kind,state:r.state,ms:r.ms,
+   total:r.batch?.total??"",previous:r.batch?.start??"",confirmed:r.batch?r.batch.confirmed-r.batch.start:"",
+   unresolved:r.batch?.pending?r.batch.confirmed+1:""
+  }));
+  if(!runs.length)return;
+  const data=format==="json"?JSON.stringify(runs,null,2):[Object.keys(runs[0]).join(","),...runs.map(row=>Object.values(row).join(","))].join("\n")+"\n";
+  try{say(await window.zero.project({action:"export-data",format,data})?"History saved":"Export cancelled");}
+  catch{say("Choose a new destination and keep Workflows active.");}
+ }
+ async function split(id:string){
+  try{const folder=await window.zero.project({action:"split-report",id});
+   say(folder?"Saved separate CSV reports in "+String(folder):"Export cancelled");
+  }catch{say("Choose a writable folder and keep the same document active.");}
+ }
+ async function report(run:HistoryItem,format:"json"|"csv"){
+  const b=run.batch;
+  if(!b)return;
+  const records=Array.from({length:b.total},(_,i)=>({row:i+1,outcome:i<b.start?"previously reviewed":i<b.confirmed?"confirmed":b.pending&&i===b.confirmed?"unresolved":"not started"}));
+  const data=format==="json"?JSON.stringify({...run,records},null,2):"row,outcome\n"+records.map(r=>r.row+","+r.outcome).join("\n")+"\n";
+  try{say(await window.zero.project({action:"export-data",format,data})?"Report saved":"Export cancelled");}
+  catch{say("Choose a new file in a writable folder while Workflows is active.");}
+ }
+ return <details onToggle={e=>{if(e.currentTarget.open)void refresh();else setItems([]);}}><summary>Run history</summary>
+  <button type="button" onClick={()=>void refresh()}>Refresh history</button>
+  {items.some(r=>r.state!=="running")&&(["csv","json"] as const).map(f=><button key={f} type="button" onClick={()=>void combined(f)}>Export history {f.toUpperCase()}</button>)}
+  <small role="status">{note}</small>
+  <ol style={{maxHeight:180,overflow:"auto"}}>{items.map(r=><li key={r.id}>
+    {new Date(r.started).toLocaleString()} · {r.kind} · {r.state} · {r.ms} ms
+    {r.batch&&<div>{r.batch.confirmed} of {r.batch.total} reviewed or confirmed{r.batch.pending?" · reconcile row "+(r.batch.confirmed+1):""}
+      {r.state!=="running"&&<button type="button" onClick={()=>void split(r.id)}>Split outcome reports</button>}
+      {r.state!=="running"&&(["csv","json"] as const).map(f=><button key={f} type="button" onClick={()=>void report(r,f)}>Export {f.toUpperCase()}</button>)}
+    </div>}
+  </li>)}</ol></details>;
 }

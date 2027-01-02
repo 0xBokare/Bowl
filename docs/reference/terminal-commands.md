@@ -1,5 +1,7 @@
 # Terminal command reference
 
+> Historical instructions. On the current branch use [Project, Output and the external CLI](../script-runner.md). The embedded console and shell have been removed.
+
 The console script commands refer to JavaScript drafts. For prompt-free form operations use [Scripts → Field script](../field-scripts.md) in the development workspace.
 
 Source: [main registration](../../src/main.cjs), [extension registration](../../src/main/extensions/manager.cjs) and [registry/executor](../../src/core/commands.cjs), with Phase 20 validation. **204 registered command names**, including disabled script commands. The argument ranges are extracted from source; syntax and behavior are annotated. The registered capability column is extracted from the actual source registration defaults and overrides. The live `help` command is authoritative for runtime metadata. A capability label alone is not a grant: target, role, private state, manifest, document and native approval rules still apply. For example, element highlight has page.read metadata but follows the action approval path; workflow run has page.read metadata but the validated plan has its own required capability set.
@@ -230,8 +232,8 @@ Read-only discovery operates in the active document/selected supported same-orig
 | `security transport` | 0–0 | `security transport` | `security.read` | Transport observations |
 | `security findings` | 0–0 | `security findings` | `security.read` | Current-origin findings |
 | `security delete` | 1–1 | `security delete <id>` | `security.read` | Remove a finding by ID |
-| `security scope` | 0–0 | `security scope` | `security.test` | Prepare one-use scope for fixed local lab |
-| `security test` | 1–1 | `security test <approval-token>` | `security.test` | Run approved inert local checks; never submit |
+| `security scope` | 0–0 | `security scope` | `security.test` | Desktop regression harness only |
+| `security test` | 1–1 | `security test <approval-token>` | `security.test` | Desktop regression harness only |
 | `security report` | 1–1 | `security report <format>` | `security.read, data.export` | Reviewed native report; json, md or html |
 
 ## Declarative extensions
@@ -284,7 +286,7 @@ Use a returned target with `element info`, or inspect it in the UI. Review any n
 - **Interaction:** use real scanned references, or exact supported role/name descriptions; e.g. `wait visible "role=button;name=Submit" 5000` on the synthetic registration fixture. select accepts an exact option label, press an allowed key, fill a quoted value. Do not use real credentials. Review native prompts; DENIED, STALE, UNAVAILABLE or DISCOVERY_LIMIT are possible, not reasons to bypass approval.
 - **Data:** use column names returned by preview; `data sort column1 asc` applies only when column1 exists. Offset/limit defaults are 0/20 for previews. Extraction excludes known sensitive editable controls where supported; exports can be canceled and require valid producer ownership. CSV/JSON formats only for dataset export.
 - **Workflow/script:** use actual saved library IDs, quoted runtime JSON only where accepted (default {}), and the returned approved command before expiry. Unsupported or invalid plans reject, private library paths deny, script prepare/run return UNAVAILABLE. Do not infer execution from draft validation.
-- **Network/security:** start before navigation on a controlled normal tab. `network filter method=GET sort=newest` uses documented filters; sort also supports duration/size. Request/finding IDs come from list/findings. `security report json` requests native save; md/html also supported. Local active check requires the returned security scope token, never a guessed value. Private or unavailable targets deny.
+- **Network/security:** start before navigation on a controlled normal tab. `network filter method=GET sort=newest` uses documented filters; sort also supports duration/size. Request/finding IDs come from list/findings. `security report json` requests native save; md/html also supported. Local lab commands are absent in regular Bowl sessions. Private or unavailable targets deny.
 - **Extensions:** `extension info zero.table-exporter` requires that bundled ID actually be installed. `extension install zero.table-exporter` requests review; no ID opens native chooser. Update accepts a bundled ID or chooser; compatibility/version/review may reject. Confirm/run require returned tokens and exact scope. `extension preview zero.table-exporter 0 20` requires owned current result; transforms/export reject stale producer/revision or missing capability. Never auto-run a returned token command.
 
 For each command, type `help "command name"` with its actual name to inspect runtime metadata (e.g. `help "extension export"`). For no-argument rows the syntax itself is the valid command; for argument rows replace placeholders with actual fixture values. The examples are illustrative, not a script to run unattended.

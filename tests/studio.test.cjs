@@ -191,3 +191,12 @@ test("executor reports skipped branches, repetitions and failed node paths", asy
   );
   assert.equal(status.events.at(-1).action, "assert");
 });
+
+test("new page drafts retain only the current web origin", () => {
+  const {pageOrigin} = require("../src/renderer/workflows/studio.ts");
+  const selected = pageOrigin("https://www.python.org/downloads/?q=test#item");
+  assert.equal(selected, "https://www.python.org");
+  assert.equal(create("open", selected).url, selected + "/");
+  for (const url of ["bowl://newtab", "file:///tmp/example", "about:blank", ""])
+    assert.equal(pageOrigin(url), "");
+});

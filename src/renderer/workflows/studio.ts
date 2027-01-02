@@ -14,10 +14,11 @@ export const groups = {
   Control: "wait assert return stop log",
   Elements:
     "locate read scan click fill clear select check uncheck focus scroll open",
-  Data: "set extract",
+  Data: "set extract process delay",
   Logic: "if repeat forEach forMatches while break continue",
 };
 export const labels: Record<string, string> = {
+  process:"Local Python or JavaScript", delay:"Delay",
   extension:"Reviewed extension",
   wait: "Wait for condition",
   assert: "Assert condition",
@@ -46,7 +47,14 @@ export const labels: Record<string, string> = {
   break: "Break",
   continue: "Continue",
 };
-export const origin = "http://127.0.0.1:8765";
+export const origin = "https://example.invalid";
+export function pageOrigin(url:string) {
+  try {
+    const u = new URL(url);
+    if (u.protocol === "https:" || u.protocol === "http:") return u.origin;
+  } catch { /* A blank tab has no origin. */ }
+  return "";
+}
 export function blank(): Plan {
   return {
     version: 2,
@@ -56,9 +64,9 @@ export function blank(): Plan {
     steps: [],
   };
 }
-const target = { role: "button", name: "Run fixture" };
-const field = { role: "textbox", name: "Search fixture" };
-export function create(action: string): NodeSpec {
+const target = { role: "button", name: "Choose a button" };
+const field = { role: "textbox", name: "Choose a field" };
+export function create(action: string, destination = origin): NodeSpec {
   if (!Object.hasOwn(labels, action)) throw Error("Unknown operation");
   const binding = { from: "sample" },
     when = { is: "visible", target: { ...target } },
@@ -69,7 +77,7 @@ export function create(action: string): NodeSpec {
     if: { when, then: body, otherwise: [{ action: "stop" }] },
     locate: { target, as: "matches" },
     read: { target, as: "result", property: "text" },
-    open: { url: origin + "/" },
+    open: { url: destination + "/" },
     scroll: { direction: "bottom" },
     fill: { target: field, value: binding },
     select: { target: { role: "combobox" }, value: binding },
@@ -77,6 +85,8 @@ export function create(action: string): NodeSpec {
     return: { value: { literal: true } },
     extract: { kind: "table" },
     repeat: { count: 2, steps: body },
+    process:{path:"prepare.py",value:{from:"sample"},as:"processed"},
+    delay:{ms:10000},
     while: { when, count: 2, steps: body },
     forEach: {
       as: "row",
@@ -224,9 +234,9 @@ export function problems(plan: Plan) {
         out.push(prefix + "requires a loop");
       if (
         s.count !== undefined &&
-        (!Number.isInteger(s.count) || s.count < 1 || s.count > 20)
+        (!Number.isInteger(s.count) || s.count < 1 || s.count > (s.receiptKey ? 100 : 20))
       )
-        out.push(prefix + "use 1–20 iterations");
+        out.push(prefix + (s.receiptKey ? "use 1–100 records" : "use 1–20 iterations"));
       function refs(x: any) {
         if (!x || typeof x !== "object") return;
         if (Object.hasOwn(x, "literal")) return;
@@ -288,10 +298,10 @@ export function templates() {
     sample("Discover controls", "Refresh the permitted control scan.", [
       create("scan"),
     ]),
-    sample("Local links", "Create a links dataset for reviewed export.", [
+    sample("Page links", "Create a links dataset for reviewed export.", [
       { action: "extract", kind: "links" },
     ]),
-    sample("Local table", "Read the processed samples into Datasets.", [
+    sample("Page table", "Read the selected table into Datasets.", [
       create("extract"),
     ]),
     sample(
@@ -316,7 +326,7 @@ export function templates() {
       ],
     ),
     sample("Wait for results", "Submit a sample within five seconds.", [wait]),
-    sample("Check the form", "Assert that the Run fixture button is visible.", [
+    sample("Check the form", "Assert that the Choose a button button is visible.", [
       create("assert"),
     ]),
     sample(

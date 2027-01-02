@@ -6,6 +6,8 @@ const digest=s=>createHash('sha256').update(s).digest();
 const token=()=>randomBytes(32).toString('hex');
 function equal(value,hash){return typeof value==='string'&&/^[a-f0-9]{64}$/.test(value)&&!!hash&&timingSafeEqual(digest(value),hash);}
 function createServer({adapter,now=Date.now,changed=()=>{}}){
+ let launchEpoch=0;
+ const launches=new WeakMap();
  const instance=randomUUID(),connections=new Set(),sockets=new Set(),activity=[],draining=new Set();let server=null,dir=null,socketPath=null,socketIdentity=null,dirIdentity=null,dirFd=null,bindPath=null,pair=null,transition=false,timer=null,enableDone=null,disableDone=null;
  function notify(){try{changed();}catch{}}
  function record(c,method,id,status,start){activity.push({client:c.label||'Unpaired',method,id:createHash('sha256').update(id).digest('hex').slice(0,16),tabId:c.scope?.tabId??null,status,durationMs:Math.max(0,now()-start)});if(activity.length>100)activity.shift();}
@@ -21,12 +23,54 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
   if(c.expires<=time){end(c,'SESSION_EXPIRED');continue;}
   try{adapter.validate(c.scope,false);}catch(e){const code=publicError(e).code;if(code==='DOCUMENT_CHANGED')event(c,'page.documentChanged');end(c,code,!!(c.operation?.navigation&&c.scope.navigationDispatched&&code==='DOCUMENT_CHANGED'));}}
  }
- function status(){sweep();return {enabled:!!server&&!transition,instance,version:1,socketPath:server?socketPath:null,pairExpires:pair?.expires??null,resources:{connections:sockets.size,pending:[...connections].filter(c=>c.pending).length,active:[...connections].filter(c=>c.operation).length+draining.size,draining:draining.size,queuedBytes:[...sockets].reduce((n,s)=>n+s.writableLength,0)},pending:[...connections].filter(c=>c.pending).map(c=>({id:c.pending.id,label:c.label,capabilities:[...c.caps],target:scopeInfo(c.scope),expires:c.deadline})),clients:[...connections].filter(c=>c.session).map(info),activity:[...activity]};}
- function issue(){if(!server||transition||!socketValid())throw error('BROWSER_UNAVAILABLE');sweep();const scope=adapter.capture();const value=token();pair={hash:digest(value),scope,expires:now()+limits.pairMs};notify();return {code:value,socketPath,instance,expires:pair.expires,target:scopeInfo(scope)};}
+ function status(){sweep();return {enabled:!!server&&!transition,instance,version:1,socketPath:server?socketPath:null,pairExpires:pair?.expires??null,resources:{connections:sockets.size,pending:[...connections].filter(c=>c.pending).length,active:[...connections].filter(c=>c.operation).length+draining.size,draining:draining.size,queuedBytes:[...sockets].reduce((n,s)=>n+s.writableLength,0)},pending:[...connections].filter(c=>c.pending).map(c=>({id:c.pending.id,label:c.label,capabilities:[...c.caps],target:scopeInfo(c.scope),...(c.scope.pairedAddress?{pairedAddress:c.scope.pairedAddress}:{}),expires:c.deadline,sessionMs:c.scope.sessionMs})),clients:[...connections].filter(c=>c.session).map(info),activity:[...activity]};}
+ function issue(requested){
+  const duration=requested??limits.sessionMs;
+  if(!Number.isInteger(duration)||duration<100||duration>7800000)throw error('INVALID_REQUEST');
+  if(!server||transition||!socketValid())throw error('BROWSER_UNAVAILABLE');sweep();const scope=adapter.capture();const value=token();scope.launchEpoch=launchEpoch;scope.runDeadline=now()+duration;scope.sessionMs=duration;pair={hash:digest(value),scope,expires:now()+limits.pairMs};notify();const ticket={code:value,socketPath,instance,expires:pair.expires,target:scopeInfo(scope)};
+  if(requested!==undefined){ticket.sessionMs=duration;launches.set(ticket,scope);}
+  return ticket;
+ }
+ async function nextStage(ticket,allow,expectedPath){
+  const previous=launches.get(ticket);
+  const batch=!!previous?.batchCompleted&&!previous.navigationDispatched;
+  const click=previous?.reviewedClickUntil>now();
+  if(!(batch||click||previous?.navigationDispatched)||previous.revoked||previous.launchEpoch!==launchEpoch||previous.runDeadline<=now()||pair)throw error('TARGET_NOT_AUTHORIZED');
+  const until=now()+10000;
+  for(let i=0;!batch&&i<100&&now()<until&&previous.tab?.contents&&!previous.tab.contents.isDestroyed()&&
+    (previous.tab.contents.isLoading()||previous.tab.refs.document===previous.documentId);i++)await new Promise(r=>setTimeout(r,100));
+  if(launches.get(ticket)!==previous||previous.launchEpoch!==launchEpoch)throw error('SESSION_REVOKED');
+  const scope=adapter.capture();
+  if(scope.tab!==previous.tab||scope.origin!==previous.origin||batch!==(scope.documentId===previous.documentId))throw error('TARGET_NOT_AUTHORIZED');
+  adapter.validate(scope,true);
+  const pairedAddress=previous.pairDestination;
+  if(pairedAddress){
+   if(batch||!previous.navigationDispatched||!expectedPath||scope.origin+expectedPath!==pairedAddress||
+      scope.tab.contents.getURL()!==pairedAddress)throw error('TARGET_NOT_AUTHORIZED');
+  }else if(!await allow({...scopeInfo(scope),batch}))throw error('USER_DENIED');
+  adapter.validate(scope,true);
+  const remaining=Math.floor(previous.runDeadline-now());
+  if(previous.revoked||previous!==launches.get(ticket)||previous.launchEpoch!==launchEpoch||remaining<1000||pair)throw error('SESSION_EXPIRED');
+  if(expectedPath&&new URL(scope.tab.contents.getURL()).pathname!==expectedPath)throw error('TARGET_NOT_AUTHORIZED');
+  finishLaunch(ticket);
+  const next=issue(remaining);
+  if(expectedPath)launches.get(next).expectedPath=expectedPath;
+  if(pairedAddress)launches.get(next).pairedAddress=pairedAddress;
+  return next;
+ }
+ function finishLaunch(ticket){
+  const scope=launches.get(ticket);if(!scope)return;
+  launches.delete(ticket);
+  if(pair?.scope===scope)pair=null;
+  for(const c of [...connections])if(c.scope===scope)end(c);
+  notify();
+ }
  function approve(id,allow){sweep();const c=[...connections].find(x=>x.pending?.id===id);if(!c)throw error('SESSION_EXPIRED');const pending=c.pending;c.pending=null;if(!allow){fail(c,pending.requestId,error('USER_DENIED'));end(c,'USER_DENIED');return false;}
-  try{adapter.validate(c.scope,false);if([...connections].filter(x=>x.session).length>=limits.clients)throw error('RATE_LIMITED');const value=token();c.session=randomUUID();c.hash=digest(value);c.expires=now()+limits.sessionMs;c.ids=new Set([pending.requestId]);c.mutations=0;c.subscribed=false;c.scope.references=new Set();c.scope.authority=()=>{if(c.closed||!socketValid())throw error('SESSION_REVOKED');if(c.expires<=now())throw error('SESSION_EXPIRED');};const established={session:c.session,token:value,instance,...info(c)};if(!contracts.connect.safeParse(established).success)throw error('INTERNAL_ERROR');reply(c,pending.requestId,established);notify();return true;}catch(e){fail(c,pending.requestId,e);end(c,publicError(e).code);return false;}}
- function revoke(id){for(const c of [...connections])if(c.session===id||c.pending?.id===id)end(c);}
- function stopAll(){pair=null;for(const c of [...connections])end(c);for(const controller of draining)controller.abort();notify();}
+  try{adapter.validate(c.scope,false);if([...connections].filter(x=>x.session).length>=limits.clients)throw error('RATE_LIMITED');const value=token();c.session=randomUUID();c.hash=digest(value);c.expires=c.scope.sessionMs>limits.sessionMs?c.scope.runDeadline:now()+limits.sessionMs;
+  c.scope.networkStart=c.scope.tab?.network?.next;
+  c.ids=new Set([pending.requestId]);c.mutations=0;c.subscribed=false;c.scope.references=new Set();c.scope.authority=()=>{if(c.closed||!socketValid())throw error('SESSION_REVOKED');if(c.expires<=now())throw error('SESSION_EXPIRED');};const established={session:c.session,token:value,instance,...info(c)};if(!contracts.connect.safeParse(established).success)throw error('INTERNAL_ERROR');reply(c,pending.requestId,established);notify();return true;}catch(e){fail(c,pending.requestId,e);end(c,publicError(e).code);return false;}}
+ function revoke(id){for(const c of [...connections])if(c.session===id||c.pending?.id===id){if(c.scope)c.scope.revoked=true;end(c);}}
+ function stopAll(){launchEpoch++;pair=null;for(const c of [...connections])end(c);for(const controller of draining)controller.abort();notify();}
  async function handle(c,raw){if(c.closed)return;if(!socketValid()){end(c,'BROWSER_UNAVAILABLE');return;}sweep();if(c.closed)return;let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));}catch{fail(c,null,error('INVALID_REQUEST'));end(c,'INVALID_REQUEST');return;}
   const id=typeof input?.id==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(input.id)?input.id:null;
   if(!input||typeof input!=='object'||Array.isArray(input)){fail(c,id,error('INVALID_REQUEST'));end(c,'INVALID_REQUEST');return;}
@@ -42,6 +86,7 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
   const spec=methods[q.method];if(!spec){fail(c,id,error('UNSUPPORTED_METHOD'));return;}
   const params=spec.params.safeParse(q.params);if(!params.success){fail(c,id,error('INVALID_REQUEST'));return;}
   if(["dom.data","dom.style","dom.highlight","dom.accessibility"].includes(q.method)&&!c.caps.has("dom")){fail(c,id,error("CAPABILITY_DENIED"));return;}
+  if(q.method==='page.attach'&&!c.caps.has('discover')||['page.download','page.downloadVerified'].includes(q.method)&&!c.caps.has('navigate')){fail(c,id,error('CAPABILITY_DENIED'));return;}
   if(spec.capability&&!c.caps.has(spec.capability)){fail(c,id,error('CAPABILITY_DENIED'));record(c,q.method,id,'CAPABILITY_DENIED',start);return;}
   if(q.method==='session.disconnect'){reply(c,id,{disconnected:true});end(c,'SESSION_DISCONNECTED');return;}
   if(q.method==='request.cancel'){const op=c.operation;const requested=op?.id===params.data.id;if(requested)op.controller.abort();reply(c,id,{requested,priorEffectsMayRemain:!!requested});return;}
@@ -51,7 +96,7 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
   if(q.method==='events.subscribe'||q.method==='events.unsubscribe'){c.subscribed=q.method==='events.subscribe';reply(c,id,{subscribed:c.subscribed});return;}
   if(['workflow.status','workflow.pause','workflow.resume'].includes(q.method)){
    const op=c.operation,t=c.scope.tab;
-   if(!op||op.controller.signal.aborted||op.method!=='workflow.run'||op.id!==params.data.id||!t?.programControl){fail(c,id,error('OPERATION_BUSY'));return;}
+   if(!op||op.controller.signal.aborted||!['workflow.run','workflow.batch'].includes(op.method)||op.id!==params.data.id||!t?.programControl){fail(c,id,error('OPERATION_BUSY'));return;}
    try{c.scope.authority();adapter.validate(c.scope,true);}catch(e){fail(c,id,e);return;}
    const st=t.workflowStatus;
    if(q.method==='workflow.pause')t.programControl.pause=true;
@@ -62,12 +107,13 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
    reply(c,id,{status:st.status,step:st.currentStep});return;
   }
   if(c.operation){fail(c,id,error('OPERATION_BUSY'));return;}
-  if(q.method==='workflow.run'||q.method==='workflow.validate'){
+  const program=q.method==='workflow.run'||q.method==='workflow.batch';
+  if(program||q.method==='workflow.validate'){
    if(!['metadata','discover','extract','interact'].every(k=>c.caps.has(k))){fail(c,id,error('CAPABILITY_DENIED'));return;}
-   if(q.method==='workflow.run'&&c.mutations){fail(c,id,error('RATE_LIMITED'));return;}
+   if(program&&c.mutations){fail(c,id,error('RATE_LIMITED'));return;}
   }
   if(spec.kind!=='read'&&c.mutations>=limits.mutations){fail(c,id,error('RATE_LIMITED'));return;}
-  if(spec.kind!=='read')c.mutations+=q.method==='workflow.run'?limits.mutations:1;
+  if(spec.kind!=='read')c.mutations+=program?limits.mutations:1;
   // The adapter publishes the actual job transitions. Transport operation
   // details are read via status(), never part of the shell's tab snapshot.
   const controller=new AbortController(),operation={id,method:q.method,controller,navigation:spec.kind==='navigation'};c.operation=operation;event(c,'operation.started',{id,method:q.method});let resultStatus='completed';
@@ -82,6 +128,6 @@ function createServer({adapter,now=Date.now,changed=()=>{}}){
  async function enableInner(){if(server||transition)throw error('OPERATION_BUSY');if(process.platform!=='linux'||process.getuid()===0)throw error('BROWSER_UNAVAILABLE');transition=true;try{dir=fs.mkdtempSync('/tmp/0xowl-');fs.chmodSync(dir,0o700);const st=fs.lstatSync(dir);dirIdentity=st;if(!st.isDirectory()||st.uid!==process.getuid()||(st.mode&0o777)!==0o700)throw error('BROWSER_UNAVAILABLE');socketPath=path.join(dir,'automation.sock');dirFd=fs.openSync(dir,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY|fs.constants.O_NOFOLLOW);const pinned=fs.fstatSync(dirFd);if(pinned.dev!==st.dev||pinned.ino!==st.ino)throw error('BROWSER_UNAVAILABLE');bindPath='/proc/self/fd/'+dirFd+'/automation.sock';server=net.createServer(accept);server.on('error',()=>{if(!transition)void disable().catch(()=>{});});await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(bindPath,()=>{server.removeListener('error',reject);resolve();});});fs.chmodSync(bindPath,0o600);socketIdentity=fs.lstatSync(bindPath);if(!socketIdentity.isSocket()||socketIdentity.uid!==process.getuid()||(socketIdentity.mode&0o777)!==0o600)throw error('BROWSER_UNAVAILABLE');if(!socketValid())throw error('BROWSER_UNAVAILABLE');timer=setInterval(()=>{if(!socketValid()){void disable().catch(()=>{});return;}sweep();},500);timer.unref();}catch(e){if(server){const failed=server;server=null;try{await new Promise(resolve=>failed.close(()=>resolve()));}catch{}}cleanup();throw error('BROWSER_UNAVAILABLE');}finally{transition=false;notify();}return status();}
  function disable(){if(disableDone)return disableDone;const work=disableInner();disableDone=work;work.finally(()=>{if(disableDone===work)disableDone=null;}).catch(()=>{});return work;}
  async function disableInner(){if(enableDone){try{await enableDone;}catch{}}if(transition)throw error('OPERATION_BUSY');transition=true;try{stopAll();clearInterval(timer);timer=null;const previous=server;server=null;if(previous)await new Promise(resolve=>previous.close(()=>resolve()));cleanup();}finally{transition=false;notify();}return status();}
- return {enable,disable,status,issue,approve,revoke,stopAll,sweep,targetEvent:(id,name)=>{if(name==='page.loaded')sweep();for(const c of connections)if(c.session&&c.scope.tabId===id)event(c,name);},clientCount:id=>[...connections].filter(c=>c.session&&c.scope.tabId===id).length,clear:()=>{activity.length=0;notify();}};
+ return {enable,disable,status,issue,finishLaunch,nextStage,approve,revoke,stopAll,sweep,targetEvent:(id,name)=>{if(name==='page.loaded')sweep();for(const c of connections)if(c.session&&c.scope.tabId===id)event(c,name);},clientCount:id=>[...connections].filter(c=>c.session&&c.scope.tabId===id).length,clear:()=>{activity.length=0;notify();}};
 }
 module.exports={createServer};

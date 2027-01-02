@@ -1,0 +1,60 @@
+{
+  "version": 2,
+  "name": "Prepare and register",
+  "origin": "http://127.0.0.1:8766",
+  "inputs": [
+    "records"
+  ],
+  "inputTypes": {
+    "records": "array"
+  },
+  "limits": {
+    "steps": 20,
+    "iterations": 2,
+    "ms": 60000
+  },
+  "steps": [
+    {
+      "action": "process",
+      "path": "prepare.py",
+      "as": "eligible",
+      "value": {
+        "from": "records"
+      }
+    },
+    {
+      "action": "forEach",
+      "as": "row",
+      "value": {
+        "from": "eligible"
+      },
+      "count": 2,
+      "steps": [
+        {
+          "action": "fill",
+          "target": {
+            "label": "Roster number"
+          },
+          "value": {
+            "from": "row",
+            "field": "roll_number"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "name": "Register from roster"
+          }
+        },
+        {
+          "action": "wait",
+          "when": {
+            "is": "text",
+            "value": "Registration confirmed"
+          },
+          "timeoutMs": 3000
+        }
+      ]
+    }
+  ]
+}

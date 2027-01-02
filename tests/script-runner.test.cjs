@@ -50,3 +50,76 @@ test('bounded output, exit status, stop and reuse',async t=>{
  assert.equal((await finished(r)).status,'Exit 9');
  assert.equal(r.state().output.length,65536);
 });
+test('binary data paths stay independent from UTF-8 editing and detect replacements',t=>{
+ const root=temp(t),project=require('../src/main/local/project.cjs').createProject();
+ const id=project.open(root).root.id;
+ t.after(()=>project.close());
+ const name='grade sheet 📝.bin',file=path.join(root,name);
+ fs.writeFileSync(file,Buffer.from([0,255,13]));
+ assert.throws(()=>project.attachment(id,name));
+ project.trust(id,true);
+ assert.throws(()=>project.read(id,name));
+ const first=project.attachment(id,name);
+ assert.equal(first.path,file);
+ fs.writeFileSync(file,Buffer.from([0,254,13]));
+ assert.notEqual(first.revision,project.attachment(id,name).revision);
+ fs.truncateSync(file,8*1024*1024);
+ const large=project.attachment(id,name);
+ fs.truncateSync(file,9*1024*1024);
+ assert.notEqual(large.revision,project.attachment(id,name).revision);
+ fs.symlinkSync(file,path.join(root,'alias'));
+ for(const bad of ['../file',root,'alias',''])assert.throws(()=>project.attachment(id,bad));
+ fs.linkSync(file,path.join(root,'copy'));
+ assert.throws(()=>project.attachment(id,name));
+});
+test('multi-input launches bound both GUI and CLI and preserve single paths',()=>{
+ const id=require('node:crypto').randomUUID();
+ const gui=data=>projectAction.parse({action:'run',id,path:'report.py',profile:'python',data});
+ const cli=data=>require('../src/main/local/launch.cjs').parse('--bowl-request='+Buffer.from(JSON.stringify({
+  script:'/project/report.py',args:[],reply:'/tmp/bowl-result-a3Dk32/reply',timeout:5000,data
+ })).toString('base64url'));
+ for(const data of ['x.pdf',['x.pdf','y.db']]){
+  assert.deepEqual(gui(data).data,data);
+  const paths=[].concat(data).map(p=>'/project/'+p);
+  assert.deepEqual(cli(paths).data,paths);
+  assert.equal(cli(paths[0]).data,paths[0]);
+ }
+ for(const data of [[],[''],Array(17).fill('/project/file'),[5]]){
+  assert.throws(()=>cli(data));assert.throws(()=>gui(data));
+ }
+});
+
+test('distinct inputs scale to 100 within the serialized path budget',()=>{
+ const id=require('node:crypto').randomUUID();
+ const validate=data=>projectAction.safeParse({action:'run',id,path:'report.py',profile:'python',data}).success;
+ const files=Array.from({length:100},(_,i)=>i+'.txt');
+ assert(validate(files));
+ assert(!validate([...files,'extra.txt']));
+ assert(!validate(['x','x']));
+ assert(!validate(files.map(x=>'a'.repeat(170)+x)));
+});
+
+test('schedule drafts survive reopening without storing grants or rearming a run',t=>{
+ const root=temp(t),p=require('../src/main/local/project.cjs').createProject();
+ t.after(()=>p.close());
+ const {draft}=require('../src/main/local/schedule-draft.cjs');
+ fs.writeFileSync(path.join(root,'main.py'),'pass');
+ fs.writeFileSync(path.join(root,'sample.txt'),'private data');
+ const req={action:'schedule-draft',name:'run',path:'main.py',id:p.open(root).root.id};
+ const save={at:Date.now()+60000,seconds:300,files:['sample.txt']};
+ assert.throws(()=>draft(p,{...req,save}));
+ p.trust(req.id,true);
+ assert.throws(()=>draft(p,{...req,save:{...save,args:['token']}}));
+ assert.throws(()=>draft(p,{...req,save,name:'../hidden'}));
+ draft(p,{...req,save});
+ assert.throws(()=>draft(p,{...req,save}));
+ assert(!fs.readFileSync(path.join(root,'run.schedule.json'),'utf8').includes('private data'));
+ p.close();req.id=p.open(root).root.id;
+ assert.throws(()=>draft(p,req));
+ p.trust(req.id,true);
+ assert.deepEqual(draft(p,req),{at:save.at,seconds:300,files:[{file:'sample.txt',size:12}]});
+ fs.writeFileSync(path.join(root,'sample.txt'),'changed');
+ assert.throws(()=>draft(p,req),/changed/);
+ fs.writeFileSync(path.join(root,'main.py'),'print(2)');
+ assert.throws(()=>draft(p,req),/original/);
+});

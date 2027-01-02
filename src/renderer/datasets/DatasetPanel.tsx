@@ -1,10 +1,11 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
+import {DataTable} from "../workflows/DataTable";
 import {z} from 'zod';
 import {resultSchema} from '../../shared/contracts';
 const viewSchema=z.object({kind:z.string().nullable(),origin:z.string().nullable(),columns:z.array(z.string()),rowCount:z.number().int(),offset:z.number().int(),rows:z.array(z.record(z.string(),z.string())),datasetId:z.string().nullable(),producer:z.enum(['manual','workflow','extension']).nullable(),revision:z.number().nullable(),status:z.enum(['empty','committed']),extensionId:z.string().nullable(),exportAvailable:z.boolean()});
 type View=z.infer<typeof viewSchema>;
 const PAGE=20;
-export function DatasetPanel({tabId,documentId,datasetId,revision,busy,collecting}:{tabId:number;documentId:string;datasetId:string|null;revision:number|null;busy:boolean;collecting:boolean}){
+export function DatasetPanel({allowFiles,tabId,documentId,datasetId,revision,busy,collecting}:{allowFiles?:boolean;tabId:number;documentId:string;datasetId:string|null;revision:number|null;busy:boolean;collecting:boolean}){
  const [view,setView]=useState<View|null>(null),[notice,setNotice]=useState('Loading committed dataset…'),[column,setColumn]=useState(''),[filter,setFilter]=useState(''),[direction,setDirection]=useState('asc'),[columns,setColumns]=useState<string[]>([]),[clearReview,setClearReview]=useState(false),[working,setWorking]=useState(false);
  const reads=useRef(0),actions=useRef(0);
  useEffect(()=>()=>{reads.current++;actions.current++;},[]);
@@ -15,7 +16,8 @@ export function DatasetPanel({tabId,documentId,datasetId,revision,busy,collectin
  const blocked=busy||working,available=!!view?.kind&&view.datasetId===datasetId&&view.revision===revision;
  const exportLine=(format:'csv'|'json')=>view?.extensionId?'extension export '+view.extensionId+' '+format:'export '+format;
  return <section className="settings-workspace dataset-workspace" aria-label="Dataset workspace">
-  <h1 className="workspace-heading">Datasets</h1>
+  <h1 className="workspace-heading">Data</h1>
+  {allowFiles&&<DataTable scope={{tabId,documentId}}/>}
   <p className="muted">Inspect committed extraction results. Rows are held in memory, not saved automatically. Review sensitive content before exporting.</p>
   <div className="workflow-actions"><button disabled={working} onClick={()=>void refresh(view?.offset||0)}>Refresh</button></div>
   {collecting&&<p role="status" className="busy">Operation in progress. Only previously committed data is shown.</p>}

@@ -1,6 +1,8 @@
 # Start browsing
 
-Bowl is a Linux x64 browser for people who sometimes need a terminal or a repeatable page task. Alpha 1 is an unsigned public prerelease. Start with a local sample site. Avoid personal accounts and production systems.
+[Alpha 2 installation, Graphite navigation and CLI setup](../alpha-2.md)
+
+This guide covers Alpha 1 on Linux x64. For the development build, see [Project, Output and the external CLI](../script-runner.md). Alpha 1 is an unsigned public prerelease. Start with a local sample site. Avoid personal accounts and production systems.
 
 ## Your first tab
 
@@ -8,7 +10,7 @@ Follow [Install on Linux](install.md). The tab strip switches pages. The address
 
 ![Dark new tab with address bar and local shortcuts, Phase 20](home.png)
 
-The released Alpha 1 starts with Yandex. New development builds default to DuckDuckGo. Open the menu → Settings → Search engine and select Yandex, Google, DuckDuckGo or Bing. Supported saved choices survive upgrades. Local matches can include browsing records. Search submission sends the query to the chosen provider. Private tabs limit local suggestions.
+The released Alpha 1 starts with Yandex. New development builds default to Yandex. Open the menu → Settings → Search engine and select Yandex, Google, DuckDuckGo or Bing. Supported saved choices survive upgrades. Local matches can include browsing records. Search submission sends the query to the chosen provider. Private tabs limit local suggestions.
 
 ## Move around
 

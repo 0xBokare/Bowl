@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: 0xBokare/Bowl-SDK
-          ref: bf65bb307a57d0f5c1543355eaaf3ccd6c0dbab2
+          ref: 00350fa5e3f3a861a1eab92cd79e45d05b795787
           path: sdk
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020

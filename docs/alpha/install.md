@@ -1,5 +1,7 @@
 # Install on Linux
 
+[Alpha 2 installation, Graphite navigation and CLI setup](../alpha-2.md)
+
 Use a graphical Linux x64 session as a regular user. Kali Linux is the primary target. The reference machine has a Core i3-4130, 8 GB RAM and an SSD. These are test specifications, not guaranteed minimums. ARM builds and other operating systems are outside this candidate.
 
 ## Verify and launch

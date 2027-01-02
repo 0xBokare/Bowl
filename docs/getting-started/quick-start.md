@@ -1,28 +1,18 @@
-# Quick start
+# First run on Linux
 
-Launch a verified build with a disposable profile. The browser initially opens a new tab on a fresh profile. Open the terminal using Ctrl+backtick or its UI control.
+These steps cover the development branch. The published Alpha 1 build predates the field editor and external launcher. Use an ordinary Linux account, a disposable profile and a verified build.
 
-## Practice on your own local page
+## Edit a practice form
 
-Start a server you control with a small HTML table and synthetic records. Substitute its address below.
+1. Open the [public Selenium form](https://www.selenium.dev/selenium/web/web-form.html) in a normal tab.
+2. Toggle the workspace beside the address bar. Select **Scripts → Field script → Find fields**.
+3. Choose **fill · Text input**, type Hello Bowl between the empty quotes and check the origin. Select **Run**. The input should show Hello Bowl. Do not submit.
+4. Follow the [five-action walkthrough](../field-scripts.md) to try checkboxes, a dropdown and cleanup.
 
-```text
-bowl > open http://127.0.0.1:8000/
-bowl > help
-bowl > page info
-bowl > page scan 100
-bowl > element list 0 10
-```
+The field editor runs the displayed actions on this document. Use synthetic values. Page events can transmit edits immediately. Reloading or switching documents invalidates old references.
 
-Use the actual returned reference with `element info` to inspect metadata; never reuse old references after navigation/rescan. Review labels and target ambiguity before interacting. The prompt is not typed.
+## Run a Python or Node file
 
-```text
-bowl > extract table
-bowl > data list
-bowl > dataset view 0 20
-bowl > export csv
-```
+Follow [the public site exercise](../authorized-testing.md) for the Project panel, Output and Linux commands. The system terminal runs outside Bowl. Project programs have your account’s file and network privileges. Review source before trusting a folder.
 
-Review the preview before choosing a destination in the native dialog. Cancel safely if unsure. Close terminal with its header or Ctrl+backtick. To browse a harmless public information site, enter `open https://example.com` in the terminal or use the address bar. Do not use real credentials in fixtures.
-
-[Commands](../reference/terminal-commands.md) · [Automation](../user-guide/automation.md) · [Data extraction](../user-guide/data-extraction.md).
+See [workflow editing](../user-guide/workflows.md) and [automation limits](../user-guide/automation.md).

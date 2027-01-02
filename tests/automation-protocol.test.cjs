@@ -81,7 +81,7 @@ test('socket mode changes fail closed and new enable never reuses the old path',
 test('complete deterministic request/result/event contract export and invalid field matrix',()=>{const c=require('../src/core/protocol/contracts.cjs'),{execFileSync}=require('node:child_process');const first=execFileSync(process.execPath,['scripts/protocol-schema.cjs']);assert(first.equals(execFileSync(process.execPath,['scripts/protocol-schema.cjs'])));const data=JSON.parse(first);assert.deepEqual(Object.keys(data.methods),Object.keys(methods));assert.deepEqual(Object.keys(data.events),Object.keys(c.events));for(const [name,spec] of Object.entries(methods)){assert(c.results[name]);assert.equal(spec.params.safeParse({unexpected:true}).success,false,name);assert.equal(c.results[name].safeParse(null).success,false,name);}assert.equal(c.event.safeParse({version:1,event:'operation.completed',sequence:0,data:{id:'x'}}).success,false);assert.equal(c.event.safeParse({version:1,event:'operation.completed',sequence:1,data:{id:'x',token:'secret'}}).success,false);assert.equal(c.failure.safeParse({version:1,id:null,error:{code:'UNKNOWN',message:'x'}}).success,false);});
 
 test('every capability-protected method rejects missing grants without side effects',{skip},async()=>{const f=fixture(),s=f.server;await s.enable();try{
- const {client}=await approved(s,['events']);try{const ref='@0123456789abcdef-1';for(const [name,spec] of Object.entries(methods)){if(!spec.capability||spec.capability==='events')continue;let p={};if(name==='dom.read')p={op:'inspect'};else if(name.startsWith('dom.')&&name!=='dom.support')p={ref:'fixture'};else if(['workflow.run','workflow.validate'].includes(name))p={workflowId:'be65e8ba-6836-437c-8de3-3df608f59ce8'};else if(['workflow.pause','workflow.resume','workflow.status'].includes(name))p={id:'req'};else if(name==='element.find')p={name:'fixture'};else if(name.startsWith('element.')&&!['element.list','element.find'].includes(name))p={ref,...(['element.fill','element.select','element.press'].includes(name)?{value:'Enter'}:{})};else if(name==='page.scroll')p={direction:'down'};else if(name==='page.navigate')p={url:'http://127.0.0.1:3000/'};else if(name==='wait.text')p={text:'fixture'};else if(name.startsWith('wait.'))p={ref};assert(spec.params.safeParse(p).success,name);await assert.rejects(client.request(name,p),{code:'CAPABILITY_DENIED'});f.advance(1000);}assert.equal(f.effects(),0);await client.disconnect();}finally{client.closePending();}
+ const {client}=await approved(s,['events']);try{const ref='@0123456789abcdef-1';for(const [name,spec] of Object.entries(methods)){if(!spec.capability||spec.capability==='events')continue;let p={};if(name==='dom.read')p={op:'inspect'};else if(name.startsWith('dom.')&&name!=='dom.support')p={ref:'fixture'};else if(name==='page.save')p={format:'pdf'};else if(['page.download','page.downloadVerified'].includes(name))p={url:'https://example.org/receipt'};else if(name==='page.attach')p={fieldId:'file'};else if(name==='workflow.batch')p={workflowId:'be65e8ba-6836-437c-8de3-3df608f59ce8',records:'[]'};else if(['workflow.run','workflow.validate'].includes(name))p={workflowId:'be65e8ba-6836-437c-8de3-3df608f59ce8'};else if(['workflow.pause','workflow.resume','workflow.status'].includes(name))p={id:'req'};else if(name==='element.find')p={name:'fixture'};else if(name.startsWith('element.')&&!['element.list','element.find'].includes(name))p={ref,...(['element.fill','element.select','element.press'].includes(name)?{value:'Enter'}:{})};else if(name==='page.scroll')p={direction:'down'};else if(name==='page.navigate')p={url:'http://127.0.0.1:3000/'};else if(name==='wait.text')p={text:'fixture'};else if(name.startsWith('wait.'))p={ref};assert(spec.params.safeParse(p).success,name);await assert.rejects(client.request(name,p),{code:'CAPABILITY_DENIED'});f.advance(1000);}assert.equal(f.effects(),0);await client.disconnect();}finally{client.closePending();}
  }finally{await s.disable();}});
 test('Node reference client rejects malformed and mis-correlated responses',{skip},async()=>{const dir=fs.mkdtempSync('/tmp/owl-client-'),socketPath=require('node:path').join(dir,'peer.sock');let scenario=0;const server=net.createServer(socket=>{let buf='';socket.on('data',data=>{buf+=data.toString();if(!buf.includes('\n'))return;const request=JSON.parse(buf.split('\n')[0]);buf='';if(scenario===0)socket.write(frame({version:1,id:'wrong-id',result:{title:'wrong'}}));else if(scenario===1)socket.write(frame({version:1,id:request.id,result:{title:42}}));else socket.write(frame({version:1,event:'operation.completed',sequence:0,data:{id:'x'}}));});});await new Promise(r=>server.listen(socketPath,r));try{for(scenario=0;scenario<3;scenario++){const c=new Client(socketPath,randomUUID());c.session=randomUUID();c.token='0'.repeat(64);try{await assert.rejects(c.request('page.title'),{code:'INVALID_RESPONSE'});assert(c.closed);assert.equal(c.token,null);}finally{c.closePending();}}}finally{await new Promise(r=>server.close(r));fs.rmSync(dir,{recursive:true,force:true});}});
 
@@ -127,4 +127,31 @@ test('transport metadata reads leave shell notifications to the adapter',{skip},
   await until(()=>client.closed);
   assert(count>before);
  }finally{await s.disable();}
+});
+
+test('reviewed launch lasts past five minutes but expires at the requested deadline',{skip},async()=>{
+ const f=fixture(),s=f.server;await s.enable();
+ try{
+  assert.throws(()=>s.issue(7800001));
+  const pair=s.issue(7800000),client=new Client(pair.socketPath,pair.instance);
+  try{
+   const opened=client.connect(pair.code,'Scheduled',['metadata']);
+   const req=await until(()=>s.status().pending[0]);
+   assert.equal(req.sessionMs,7800000);
+   s.approve(req.id,true);await opened;
+   f.advance(300001);s.sweep();assert.equal((await client.request('page.title')).title,'Fixture');
+   f.advance(7499999);s.sweep();assert.equal(s.status().clients.length,0);
+  }finally{client.closePending();}
+ }finally{await s.disable();}
+});
+test('response evidence filters earlier grants, unrelated frames and confidential fields',()=>{
+ const {responses}=require('../src/main/automation/evidence.cjs');
+ const frame={loaderId:'doc',frameId:'main'},origin='https://example.org';
+ const row={...frame,id:3,origin,documentOrigin:origin,method:'GET',type:'Fetch',state:'finished',status:200,url:'secret',headers:{token:'secret'}};
+ const network={mode:'capturing',rows:[row,{...row,id:1},{...row,frameId:'nested'},{...row,loaderId:'old'},{...row,origin:'https://other.example'}]};
+ const r=responses(network,2,frame,origin);
+ assert.deepEqual(JSON.parse(r.data),[{id:3,method:'GET',status:200,state:'finished',type:'Fetch'}]);
+ assert.equal(r.incomplete,false);
+ assert.throws(()=>responses({...network,mode:'paused'},2,frame,origin));
+ assert(!methods['page.evidence'].params.safeParse({format:'body'}).success);
 });

@@ -35,6 +35,7 @@ export function FieldEditor({url,context}:{url:string;context:ExpectedContext}){
  }
  return <section aria-label="Field script" style={{display:'grid',gap:10,minWidth:0}}>
   <strong>Field script</strong>
+  <small>For loops and files, open Project → a Python or JavaScript file → Insert page fields.</small>
   <code style={{overflowWrap:'anywhere'}}>{origin}</code>
   <div className="workflow-actions"><button disabled={busy} onClick={()=>void request(false)}>Find fields</button>
    <label><input type="checkbox" style={{width:'auto'}} checked={slow} disabled={busy} onChange={e=>pace(e.target.checked)}/> Show each step</label></div>

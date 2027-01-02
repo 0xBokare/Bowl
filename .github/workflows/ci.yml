@@ -76,7 +76,7 @@ jobs:
           xvfb-run -a bash -e -c 'openbox > /tmp/zero-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; wmctrl -m; timeout --signal=TERM --kill-after=10s 330s npm run test:desktop'
       - name: Phase 19.1 browser interface and provider migration
         if: ${{ !cancelled() }}
-        run: xvfb-run -a -s '-screen 0 2048x1200x24' bash -e -c 'openbox >/tmp/bowl-ui-wm.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1;then break;fi;sleep .1;done; timeout -k 5s 130s ./node_modules/.bin/electron tests/phase191-ui.cjs'
+        run: xvfb-run -a -s '-screen 0 2048x1200x24' bash -e -c 'openbox >/tmp/bowl-ui-wm.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1;then break;fi;sleep .1;done; BOWL_CORE_CAPTURE=1 timeout -k 5s 130s ./node_modules/.bin/electron tests/phase191-ui.cjs'
       - name: Phase 8 native layout and editing qualification
         id: phase8
         if: ${{ !cancelled() }}
@@ -96,7 +96,7 @@ jobs:
           persist-credentials: false
       - name: Build pinned Phase 8 renderer
         run: |
-          ln -s "$PWD/node_modules" phase8-baseline/node_modules
+          npm ci --prefix phase8-baseline --ignore-scripts --no-audit --no-fund
           (cd phase8-baseline && npm run renderer:build)
       - name: Check out withdrawn Phase 9 identity for migration verification
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -106,7 +106,7 @@ jobs:
           persist-credentials: false
       - name: Build withdrawn identity renderer
         run: |
-          ln -s "$PWD/node_modules" phase9-withdrawn/node_modules
+          npm ci --prefix phase9-withdrawn --ignore-scripts --no-audit --no-fund
           (cd phase9-withdrawn && npm run renderer:build)
       - name: Check out approved Phase 9 identity
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -116,7 +116,7 @@ jobs:
           persist-credentials: false
       - name: Build approved Phase 9 renderer
         run: |
-          ln -s "$PWD/node_modules" phase9-approved/node_modules
+          npm ci --prefix phase9-approved --ignore-scripts --no-audit --no-fund
           (cd phase9-approved && npm run renderer:build)
       - name: Native Phase 8 profile upgrade and rollback
         run: xvfb-run -a bash -e -c 'openbox > /tmp/zero-phase9-upgrade-openbox.log 2>&1 & for i in $(seq 1 50); do if wmctrl -m >/dev/null 2>&1; then break; fi; sleep 0.1; done; bash tests/phase9-profile-upgrade.sh'
@@ -128,7 +128,7 @@ jobs:
           persist-credentials: false
       - name: Build pinned 0xOwl renderer
         run: |
-          ln -s "$PWD/node_modules" phase13-baseline/node_modules
+          npm ci --prefix phase13-baseline --ignore-scripts --no-audit --no-fund
           (cd phase13-baseline && npm run renderer:build)
       - name: Native exact 0xOwl to Bowl profile upgrade and offline rollback
         run: xvfb-run -a bash -e -c 'openbox >/tmp/bowl-profile-wm.log 2>&1 & for i in $(seq 1 50); do wmctrl -m >/dev/null 2>&1 && break; sleep .1; done; wmctrl -m; bash tests/bowl-profile-upgrade.sh'
@@ -189,7 +189,7 @@ jobs:
           sudo chown root:root squashfs-root/chrome-sandbox
           sudo chmod 4755 squashfs-root/chrome-sandbox
           xvfb-run -a bash tests/packaged-smoke.sh "$PWD/squashfs-root/AppRun"
-      - name: Phase 12 extracted AppImage native PTY execution
+      - name: Extracted AppImage read-only Output and shell exclusion
         if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
         run: xvfb-run -a -s '-screen 0 1600x1000x24' bash tests/phase12-packaged-smoke.sh "$PWD/squashfs-root/AppRun"
       - name: Phase 13 extracted AppImage automation protocol via actual desktop accessibility
@@ -208,7 +208,7 @@ jobs:
       - name: Build exact 0xOwl unpacked baseline for packaged profile verification
         if: ${{ !cancelled() && steps.extracted.outcome == 'success' }}
         run: |
-          (cd phase13-baseline && node scripts/package-linux.cjs dir)
+          (cd phase13-baseline && node node_modules/electron/install.js && node scripts/package-linux.cjs dir)
           sudo chown root:root phase13-baseline/dist/linux-unpacked/chrome-sandbox
           sudo chmod 4755 phase13-baseline/dist/linux-unpacked/chrome-sandbox
       - name: Verify 0xOwl and Bowl packaged default profile continuity

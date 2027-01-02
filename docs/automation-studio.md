@@ -1,6 +1,10 @@
 # Automation Studio
 
-Open Workflows or enter `studio` in Bowl Console on a normal tab. Hide the workspace to browse. Use a panel group for a second view. Save before moving between windows. Unsaved drafts belong to the current renderer and document.
+Open Workflows on a normal tab. Hide the workspace to browse. Use a panel group for a second view. Save before moving between windows. Unsaved drafts belong to the current renderer and document.
+
+## Process local records
+
+Use a declared array input and open Data under Runtime parameters. Check the filtered rows and batch size. Process records before binding or add a process step with a saved Python or Node file. Both routes require separate host-code review. [Try registration and recovery](script-runner.md) or [record a draft](action-recorder.md).
 
 ## Build a local form routine without code
 

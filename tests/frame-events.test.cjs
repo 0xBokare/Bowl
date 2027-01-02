@@ -24,3 +24,32 @@ test('child activity expires frame lists and never preserves selected-frame work
  assert.equal(retainMain(t,false),false);
  t.frameSelection={frameId:'chosen'};assert.equal(retainMain(t,true),false);
 });
+const {refreshRoot}=require('../src/main/browser/frame-events.cjs');
+test('a previously inspected tab binds the new root before the next field scan',async()=>{
+ const t={refs:{document:'B'},inspectionRoot:{document:'A',id:'old'}};
+ const d={isAttached:()=>true,sendCommand:async method=>{
+  assert.equal(method,'Page.getFrameTree');
+  return {frameTree:{frame:{id:'current'}}};
+ }};
+ await refreshRoot(t,d);
+ assert.equal(childDetached(t,'child'),true);
+ assert.equal(childDetached(t,'current'),false);
+ t.frameSelection={frameId:'child'};
+ assert.equal(retainMain(t,childDetached(t,'child')),false);
+});
+test('late frame replies, uninspected tabs and closed sessions never establish a root',async()=>{
+ for(const mode of ['changed','new','private','closed','failed','invalid','newer']){
+  const t={refs:{document:'B'},private:mode==='private'};
+  if(mode!=='new')t.inspectionRoot={document:'A',id:'old'};
+  let calls=0;
+  await refreshRoot(t,{isAttached:()=>mode!=='closed',sendCommand:async()=>{
+   calls++;
+   if(mode==='changed')t.refs.document='C';
+   if(mode==='newer')t.inspectionRoot={document:'B',id:'newer'};
+   if(mode==='failed')throw Error('gone');
+   return {frameTree:{frame:{id:'unexpected',parentId:mode==='invalid'?'parent':undefined}}};
+  }});
+  assert.equal(calls,['new','private','closed'].includes(mode)?0:1);
+  assert.notEqual(t.inspectionRoot?.id,'unexpected');
+ }
+});

@@ -1,0 +1,80 @@
+name: Record public site walkthrough
+on:
+  push:
+    branches: [phase-17/automation-first]
+    paths:
+      - 'tests/core-terminal.sh'
+      - 'tests/workspace-demo.cjs'
+      - 'tests/record-public.cjs'
+      - '.github/workflows/record-public.yml'
+permissions:
+  contents: read
+jobs:
+  capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [workspace, scripts]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: |
+          node scripts/verify-lock.cjs
+          npm ci
+          npm run renderer:build
+          node node_modules/electron/install.js
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - name: Install window manager
+        run: |
+          opts=(-o "Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources" -o "Dir::Etc::sourceparts=-" -o "Acquire::Retries=3")
+          sudo apt-get "${opts[@]}" update
+          sudo apt-get "${opts[@]}" install -y openbox wmctrl xdotool ffmpeg fonts-dejavu-core xterm
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: 0xBokare/Bowl-SDK
+          ref: a0a5eb46db1d8323e390cef1dd12072e556fc3ad
+          path: sdk
+          persist-credentials: false
+      - name: Capture a disposable Linux session
+        env:
+          SCENE: ${{ matrix.scene }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/video
+          if [ "$SCENE" = workspace ]; then
+            xvfb-run -a -s '-screen 0 1700x1100x24' bash -e -c 'openbox >/tmp/wm.log 2>&1 & sleep 1; timeout 150s ./node_modules/.bin/electron tests/workspace-demo.cjs' | tee /tmp/steps.log
+            grep -qx WORKSPACE_PASS /tmp/steps.log
+            mv /tmp/Bowl-Workspace.mp4 /tmp/video/workspace.mp4
+          else
+            export BOWL_FIXTURE_PROJECT=$(mktemp -d /tmp/bowl-script-XXXXXXXX)
+            export BOWL_TEST_PROFILE=$(mktemp -d)
+            export BOWL_RECORD_PUBLIC=1
+            python3 -m venv "$BOWL_FIXTURE_PROJECT/.venv"
+            "$BOWL_FIXTURE_PROJECT/.venv/bin/pip" install ./sdk/packages/python
+            npm ci --prefix sdk/packages/javascript
+            npm run build --prefix sdk/packages/javascript
+            npm pack ./sdk/packages/javascript --pack-destination "$BOWL_FIXTURE_PROJECT"
+            npm install --prefix "$BOWL_FIXTURE_PROJECT" --ignore-scripts "$BOWL_FIXTURE_PROJECT"/*.tgz
+            cp tests/public/active.* "$BOWL_FIXTURE_PROJECT/"
+            xvfb-run -a -s '-screen 0 1700x1100x24' bash -e -c 'openbox >/tmp/wm.log 2>&1 & sleep 1; timeout 160s ./node_modules/.bin/electron tests/public-cli.cjs' | tee /tmp/steps.log
+            test "$(grep -c ^PUBLIC_CLI_PASS /tmp/steps.log)" = 2
+            mv /tmp/scripts.mp4 /tmp/video/scripts.mp4
+            cp -r examples/data-automation "$BOWL_FIXTURE_PROJECT/mixed"
+            ln -s ../node_modules "$BOWL_FIXTURE_PROJECT/mixed/node_modules"
+            "$BOWL_FIXTURE_PROJECT/.venv/bin/pip" install -r examples/data-automation/requirements.txt
+            (cd "$BOWL_FIXTURE_PROJECT/mixed" && ../.venv/bin/python fixtures.py)
+            xvfb-run -a -s '-screen 0 1440x800x24' timeout 60s bash tests/core-terminal.sh "$PWD/tests/core-terminal.sh"
+          fi
+          ffmpeg -v error -xerror -i "/tmp/video/$SCENE.mp4" -f null -
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: live-${{ matrix.scene }}
+          path: /tmp/video/
+          if-no-files-found: error

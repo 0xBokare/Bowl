@@ -4,14 +4,13 @@ import {z} from 'zod';
 import type {TerminalHandle} from './TerminalPanel';
 import type {Settings} from '../../shared/contracts';
 
-const schema=z.object({running:z.boolean(),status:z.string(),output:z.string().max(65536)});
+const schema=z.object({debug:z.boolean().optional(),running:z.boolean(),status:z.string(),output:z.string().max(65536)});
 type Props={context?:{tabId:number;documentId:string};busy:boolean;apiRef:RefObject<TerminalHandle|null>;titleContent?:ReactNode;headerActions?:ReactNode;privateTab:boolean;settings:Settings;[key:string]:unknown;run:(line:string)=>Promise<void>};
 export function TerminalWorkspace(props:Props){
- const [state,update]=useState({running:false,status:'Idle',output:''});
+ const [state,update]=useState<z.infer<typeof schema>>({running:false,status:'Idle',output:''});
  const view=useRef<HTMLPreElement>(null);
  useImperativeHandle(props.apiRef,()=>({
   focus(){view.current?.focus();},report(){},message(){},prefill(){},
-  async snapshotForLayout(id,expected){await window.zero.terminalSnapshotReply(id,null,expected);},
   async transfer(mode){await window.zero.layout({action:'mode',kind:'terminal',mode});}
  }),[]);
  useEffect(()=>{
@@ -28,7 +27,7 @@ export function TerminalWorkspace(props:Props){
   void refresh();return()=>{alive=false;off();};
  },[props.privateTab]);
  const [error,setError]=useState('');
- async function control(action:'clear'|'stop'){
+ async function control(action:'clear'|'stop'|'resume'|'into'|'over'|'out'){
   try{setError('');await window.zero.localTerminal({action});}catch{setError('Focus this panel and try again.');}
  }
  function stop(){
@@ -39,6 +38,8 @@ export function TerminalWorkspace(props:Props){
  return <section className="terminal-panel" aria-label="Script output">
   <div className="tool-title terminal-title"><strong>{props.titleContent??'Output'}</strong>
    {!props.privateTab&&<><span role="status">{error||state.status}</span>
+   {state.status==='Paused'&&<button onClick={()=>void control('resume')}>Continue script</button>}
+   {state.debug&&state.status==='Paused'&&<><button onClick={()=>void control('into')}>Step into</button><button onClick={()=>void control('over')}>Step over</button><button onClick={()=>void control('out')}>Step out</button></>}
    <button disabled={props.privateTab||(!state.running&&!props.busy)} onClick={stop}>Stop</button>
    <button onClick={()=>void control('clear')}>Clear</button></>}{props.headerActions}</div>
   <pre id="terminal" key={props.context?.tabId} ref={view} onKeyDown={e=>{

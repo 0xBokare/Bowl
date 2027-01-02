@@ -1,0 +1,6 @@
+[
+ {"student":"S1","subject":"Science","bus":"true","slot":"Morning"},
+ {"student":"","subject":"Arts","bus":"true","slot":"Afternoon"},
+ {"student":"S3","subject":"Arts","bus":"false","slot":"Afternoon"},
+ {"student":"S4","subject":"Science","bus":"true","slot":"Morning"}
+]

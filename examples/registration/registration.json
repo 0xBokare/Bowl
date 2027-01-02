@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "workflowId": "00000000-0000-0000-0000-000000000000",
+  "input": "records",
+  "rules": {"required":"name","email":"email","unique":"roll_number","numeric":"marks","minimum":"40"}
+}

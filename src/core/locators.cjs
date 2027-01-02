@@ -107,8 +107,45 @@ async function test(t,c,s,doc){
   return {exists:!!r,missing:!r,visible:!!r?.visible,hidden:!r?.visible,enabled:!!r?.enabled,disabled:!!r&&!r.enabled}[c.is];
  }
  const frame=await elements.world(t,doc,s);
- const fn=function(kind,value){return kind==='ready'?document.readyState===value:kind==='url'?location.href===value:(document.body?.innerText||'').includes(value)!==(kind==='noText');};
- const result=await elements.send(t,doc,s,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:fn.toString(),arguments:[{value:c.is},{value:c.value}],returnByValue:true});
+ const fn=function(kind,value,expectedPath,elementId,rejection){
+  if(kind==='receiptLine'){
+   let root=document.body;
+   if(elementId){
+    const hits=document.querySelectorAll('#'+CSS.escape(elementId));
+    if(hits.length>1)return null;
+    root=hits[0];
+    if(!root||!root.getClientRects().length||!root.checkVisibility({opacityProperty:true,visibilityProperty:true}))return false;
+   }
+   const text=root?.innerText||'';
+   if(text.length>1000000)return null;
+   const lines=text.split('\n');
+   if(rejection&&lines.some(line=>line.trim()===rejection))return {rejected:true};
+   if(expectedPath&&location.pathname!==expectedPath)return false;
+   if(!value.includes('{receipt}')){
+    const matches=lines.filter(line=>line.trim()===value);
+    return matches.length>1?null:matches.length===1;
+   }
+   const [prefix,suffix]=value.split('{receipt}');
+   let match=false;
+   for(const source of lines){
+    const line=source.trim();
+    if(!line.startsWith(prefix)||!line.endsWith(suffix))continue;
+    const code=line.slice(prefix.length,line.length-suffix.length);
+    if(!/^[\p{L}\p{N}_-][\p{L}\p{N}\p{M}_.:/-]{0,63}$/u.test(code))continue;
+    if(match!==false)return null;
+    match=code;
+   }
+   return match;
+  }
+  return kind==='ready'?document.readyState===value:kind==='url'?location.href===value:(document.body?.innerText||'').includes(value)!==(kind==='noText');};
+ const result=await elements.send(t,doc,s,'Runtime.callFunctionOn',{executionContextId:frame.contextId,functionDeclaration:fn.toString(),arguments:[{value:t.workflowScope?.receiptLines&&c.is==='text'?'receiptLine':c.is},{value:c.value},{value:t.workflowScope?.submitted?t.workflowScope.confirmationPath||'':''},{value:t.workflowScope?.receiptElement||''},{value:t.workflowScope?.rejection||''}],returnByValue:true});
+ if(result.result?.value?.rejected===true)throw new CommandError(t.workflowScope?.submitted?'SITE_REJECTED':'PRIOR_REJECTION','Check the visible rejection and reconcile before retrying');
+ if(t.workflowScope?.submitted&&c.is==='text'&&result.result?.value===false)
+  await t.workflowScope.checkInvalid?.();
+ if(t.workflowScope?.submitted&&t.workflowScope.postStatus&&c.is==='text'&&!confirmedPost(t.network,t.workflowScope,frame))return false;
+ if(t.workflowScope?.receiptLines&&c.is==='text'&&typeof result.result?.value==='string'){
+  return verifyReceipt(t.workflowScope,c.value,result.result.value);
+ }
  if(typeof result.result?.value!=='boolean')throw new CommandError('STALE','Condition unavailable');
  return result.result.value;
 }
@@ -122,4 +159,44 @@ async function wait(t,input,ms,s){
  }
  throw new CommandError('TIMEOUT','Condition '+(c.is||'group')+' unmet after '+ms+' ms');
 }
-module.exports={read,locator,condition,select,preview,wait,resolve,test,attribute};
+function verifyReceipt(scope,pattern,code){
+ if(!scope.submitted)return true;
+ const codes=scope.codes??=new Map();
+ if(codes.has(pattern)){
+  if(codes.get(pattern)!==code)throw new CommandError('ASSERTION_FAILED','Receipt changed during recheck');
+  return true;
+ }
+ if(codes.size>=100||[...codes.values()].includes(code))throw new CommandError('ASSERTION_FAILED','Duplicate receipt. Reconcile with the site.');
+ codes.set(pattern,code);
+ return true;
+}
+function confirmedPost(network,scope,frame){
+ if(network?.mode!=='capturing'||scope.responseRows!==network.rows||!frame.loaderId||!frame.frameId||
+    !scope.responseStart||network.rows[0]?.id>scope.responseStart)
+  throw new CommandError('STALE','Network history unavailable. Reconcile before continuing.');
+ const matches=network.rows.filter(r=>r.id>=scope.responseStart&&r.method==='POST'&&['XHR','Fetch'].includes(r.type)&&
+  r.origin===scope.origin&&r.documentOrigin===scope.origin&&r.frameId===frame.frameId&&r.loaderId===frame.loaderId);
+ if(matches.length>1)throw new CommandError('ASSERTION_FAILED','Ambiguous POST activity');
+ const row=matches[0];
+ if(!row||row.state==='pending')return false;
+ if(row.state==='finished'&&row.status>=400&&row.status<500)
+  throw new CommandError('POST_REJECTED','POST confirmation failed. Review the destination before retrying.');
+ if(row.state!=='finished'||row.status!==scope.postStatus)throw new CommandError('ASSERTION_FAILED','POST confirmation failed');
+ return true;
+}
+async function waitOption(tab,target,value,signal,document,check){
+ const end=Date.now()+5000;
+ while(Date.now()<end){
+  check();guard(signal);
+  const rows=await resolve(tab,target,signal);
+  if(rows.length>1)throw new CommandError('AMBIGUOUS','Multiple dependent controls');
+  const row=rows[0];
+  if(row&&row.frameDepth===0&&row.visible&&row.enabled&&row.tag==='select'&&
+     await elements.withNode(tab,row,document,signal,id=>elements.call(tab,document,signal,id,elements.optionPlan,[value]))){
+   check();return;
+  }
+  await require('./waiting.cjs').pause(signal,150);
+ }
+ throw new CommandError('TIMEOUT','Dependent option unavailable');
+}
+module.exports={waitOption,confirmedPost,verifyReceipt,read,locator,condition,select,preview,wait,resolve,test,attribute};

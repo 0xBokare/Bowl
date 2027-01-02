@@ -1,8 +1,15 @@
-import { categories, section, type Section } from "./sections";
+import { categories as sections, section, type Section } from "./sections";
 import { providers, defaultProvider } from "../../shared/navigation.mjs";
 import type { Tool, About } from "../../shared/contracts";
 import icon from "../assets/icon.svg";
 import { Icon } from "../components/Icon";
+const categoryIcons = {
+  profile: "user", passwords: "lock", privacy: "shield", performance: "gauge",
+  appearance: "theme", search: "search", default: "globe", startup: "home",
+  languages: "globe", downloads: "download", accessibility: "access", system: "sliders",
+  developer: "code", terminal: "terminal", automation: "workflow", extensions: "extension",
+  reset: "reload", about: "info",
+} as const;
 import { useEffect, useState } from "react";
 import { AutomationPanel } from "../automation/AutomationPanel";
 import type { ProjectState } from "../../shared/local-contracts";
@@ -14,6 +21,7 @@ import type {
 } from "../../shared/contracts";
 import { Identity } from './Identity';
 export function SettingsPanel({
+  page,
   currentIdentity,
   open,
   expanded,
@@ -29,6 +37,7 @@ export function SettingsPanel({
   setPreset,
   context,
 }: {
+  page?: {go:(key:string)=>void;back:boolean;forward:boolean};
   currentIdentity?: import('../../shared/contracts').BrowserTab['identity'];
   open: (tool: Tool) => void;
   expanded: boolean;
@@ -44,6 +53,7 @@ export function SettingsPanel({
   setTerminalSide: (side: Layout["terminalSide"]) => void;
   setPreset: (preset: Exclude<Layout["preset"], "custom">) => void;
 }) {
+  const categories=sections.filter(([id])=>["developer","automation","terminal"].includes(id)===!page);
   const [site, setSite] = useState<SiteInfo | null>(null);
   useEffect(() => {
     let live = true;
@@ -92,6 +102,7 @@ export function SettingsPanel({
   function go(key: Section) {
     search("");
     reset(false);
+    if(page){page.go(key);return;}
     move((h) => ({
       items: [...h.items.slice(0, h.i + 1), key].slice(-40),
       i: Math.min(h.i + 1, 39),
@@ -111,6 +122,7 @@ export function SettingsPanel({
       if (e.altKey && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
         e.preventDefault();
         e.stopPropagation();
+        if(page){page.go(e.key==="ArrowLeft"?"back":"forward");return;}
         const i = history.i + (e.key === "ArrowLeft" ? -1 : 1);
         if (i >= 0 && i < history.items.length) {
           move({ ...history, i });
@@ -615,7 +627,7 @@ export function SettingsPanel({
     <section className="settings-workspace preferences">
       <header>
         <img src={icon} width="28" alt="Bowl" />
-        <h1>Settings</h1>
+        <h1>{page?"Settings":"Toolbox preferences"}</h1>
         <label>
           <Icon name="search" />
           <input
@@ -639,9 +651,10 @@ export function SettingsPanel({
               aria-current={current === id && !query ? "page" : undefined}
               onClick={() => go(id)}
             >
-              {name}
+              <Icon name={categoryIcons[id]} size={16} />{name}
             </button>
           ))}
+          {page&&<button onClick={dock}><Icon name="workspace" size={16} />Toolbox preferences ↗</button>}
         </nav>
         <main key={current}>
           <select
@@ -675,21 +688,21 @@ export function SettingsPanel({
           <div hidden={!!query}>
             <div className="pref-heading">
               <button
-                disabled={!history.i}
+                disabled={page?!page.back:!history.i}
                 aria-label="Previous settings category"
                 onClick={() => {
                   reset(false);
-                  move({ ...history, i: history.i - 1 });
+                  if(page)page.go("back");else move({ ...history, i: history.i - 1 });
                 }}
               >
                 <Icon name="back" />
               </button>
               <button
-                disabled={history.i === history.items.length - 1}
+                disabled={page?!page.forward:history.i === history.items.length - 1}
                 aria-label="Next settings category"
                 onClick={() => {
                   reset(false);
-                  move({ ...history, i: history.i + 1 });
+                  if(page)page.go("forward");else move({ ...history, i: history.i + 1 });
                 }}
               >
                 <Icon name="forward" />

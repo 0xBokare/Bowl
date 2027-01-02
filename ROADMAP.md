@@ -1,5 +1,7 @@
 # Roadmap
 
+The [post-alpha development branch](docs/post-alpha-17.md) focuses on Project, Studio, data preparation and external CLI execution. Outstanding work includes safe restart after an interrupted submission, cross-mode run history, broader dataset formats and physical performance testing.
+
 [Alpha 1](docs/alpha/notes.md) is available for Linux x86_64. Current priorities include compatibility, user feedback and independent assessment.
 
 

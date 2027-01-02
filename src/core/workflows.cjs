@@ -47,9 +47,10 @@ function parameterNames(workflow){
 }
 function bindParameters(definition,input={}){
  const names=parameterNames(definition);
- const parsed=z.record(paramName,bounded(512)).safeParse(input);
- if(!parsed.success||Object.keys(parsed.data).length!==names.length||names.some(n=>!Object.hasOwn(parsed.data,n))||Buffer.byteLength(JSON.stringify(parsed.data))>2048)
-   throw new CommandError('INVALID_ARGUMENTS','Supply exactly the required runtime parameters (maximum 2048 bytes total)');
+ const bulk=definition.version===2&&definition.steps?.[0]?.receiptKey;
+ const parsed=z.record(paramName,bounded(bulk?32768:512)).safeParse(input);
+ if(!parsed.success||Object.keys(parsed.data).length!==names.length||names.some(n=>!Object.hasOwn(parsed.data,n))||Buffer.byteLength(JSON.stringify(parsed.data))>(bulk?65536:2048))
+   throw new CommandError('INVALID_ARGUMENTS','Supply exactly the required runtime parameters (within the input budget)');
  if(definition.version===2){
   const inputs=parsed.data;
   for(const [name,type] of Object.entries(definition.inputTypes||{})){
@@ -131,6 +132,7 @@ function pause(signal,ms){guard(signal);return new Promise((resolve,reject)=>{co
 async function execute(p,tab,signal,host){
  if(allSteps(p.workflow.steps).some(s=>s.valueFrom))throw new CommandError('INVALID_ARGUMENTS','Runtime parameters not bound');
  const resolveOperations=host.operations||operations,deadline=p.workflow.limits?.ms||host.deadline||MAX_DURATION;
+ const bulk=p.workflow.version===2&&p.workflow.steps[0]?.receiptKey;
  const start=Date.now(),state={operationId:host.operationId||randomUUID(),workflowName:p.workflow.name,origin:p.workflow.origin,tabId:tab.id,executionType:host.executionType||'workflow',capabilities:p.capabilities,status:'running',currentStep:0,completedSteps:0,totalSteps:p.workflow.steps.length,operations:0,elapsedMs:0,events:[]};
  if(p.workflow.version===2)Object.assign(state,{totalSteps:p.expanded,iterations:0,deadlineMs:deadline,variables:[]});
  let document=tab.refs.document;
@@ -139,7 +141,7 @@ async function execute(p,tab,signal,host){
  publish();
  try{
    const invoke=async(op,allowInitialNavigation=false)=>{
-    checkpoint();if(state.operations>=MAX_OPERATIONS)throw new CommandError('LIMIT','Workflow operation limit exceeded');
+    checkpoint();if(state.operations>=(bulk?Math.min(p.operationCount,1601):MAX_OPERATIONS))throw new CommandError('LIMIT','Workflow operation limit exceeded');
     if(state.operations)await pause(signal,host.pace||100);
     checkpoint();host.check(tab,p.workflow.origin,document,Boolean(op.navigation)&&allowInitialNavigation);
     state.operations++;
@@ -159,7 +161,7 @@ async function execute(p,tab,signal,host){
     const scoped=()=>{checkpoint();host.check(tab,p.workflow.origin,document,false);};
     const set=(key,value)=>{
      vars.set(key,value);
-     if(vars.size>40||Buffer.byteLength(JSON.stringify([...vars]))>16384)throw new CommandError('LIMIT','Variable budget exceeded');
+     if(vars.size>40||Buffer.byteLength(JSON.stringify([...vars]))>(bulk?65536:16384))throw new CommandError('LIMIT','Variable budget exceeded');
      state.variables=[...vars].map(([name,v])=>({name,type:v===null?'null':Array.isArray(v)?'array':typeof v}));
     };
     const condition=async c=>{
@@ -169,7 +171,7 @@ async function execute(p,tab,signal,host){
       scoped();if(e.code==='TIMEOUT')return false;throw e;
      });
     };
-    const run=async (list,path='steps')=>{
+    const run=async (list,path='steps',receipt=null)=>{
      for(const [position,s] of list.entries()){
       const nodePath=path+'.'+position,began=Date.now();state.nodePath=nodePath;
       scoped();
@@ -186,6 +188,15 @@ async function execute(p,tab,signal,host){
       state.status='running';publish();
       let control,skippedBranch;
       switch(s.action){
+       case 'delay':await pause(signal,s.ms);scoped();break;
+       case 'process':{
+        if(!host.processRows)throw new CommandError('DENIED','Local processing unavailable');
+        const source=read(s.value,vars),single=!Array.isArray(source);
+        const result=await host.processRows(s.path,single?[source]:source);
+        scoped();
+        if(single&&result.length!==1)throw new CommandError('INVALID_ARGUMENTS','Expected one result row');
+        set(s.as,single?result[0]:result);break;
+       }
        case 'extension':{
         if(!host.extension)throw new CommandError('DENIED','Extension review unavailable');
         const op=await host.extension(s);
@@ -212,12 +223,28 @@ async function execute(p,tab,signal,host){
         const items=s.action==='forEach'?read(s.value,vars):s.action==='forMatches'?
           (await invoke({name:'locator preview',args:[JSON.stringify(s.target)],cap:'page.read'})).map(({role,visible,enabled})=>({role,visible,enabled})):null;
         if(['forEach','forMatches'].includes(s.action)&&(!Array.isArray(items)||items.length>s.count))throw new CommandError('LIMIT','Expected bounded array');
-        for(let i=0;i<(items?items.length:s.count);i++){
+        if(s.checkpoint&&!host.batch)throw new CommandError('DENIED','Row checkpoints unavailable');
+        const batch=s.checkpoint?await host.batch(s,items):null;
+        if(s.receiptKey){
+         state.batch={total:items.length,confirmed:batch.start,current:0,remaining:items.length-batch.start};
+         publish();
+        }
+        for(let i=batch?.start||0;i<(items?items.length:s.count);i++){
          scoped();
          if(s.when&&!await condition(s.when))break;
          if(++state.iterations>p.workflow.limits.iterations)throw new CommandError('LIMIT','Iteration budget');
          if(items)set(s.as,items[i]);
-         const result=await run(s.steps,nodePath+".steps");
+         if(s.receiptKey){state.batch.current=i+1;if(tab.workflowScope){
+          tab.workflowScope.submitted=false;
+          tab.workflowScope.rejection=s.rejectionText?.replace('{id}',items[i][s.receiptKey]);
+         }}
+         batch?.before(i);
+         const receipt=s.receiptKey?{is:'text',value:require('./program.cjs').receiptText(s.steps.at(-1).when.value,items[i][s.receiptKey])}:null;
+         const steps=receipt?require('./program.cjs').recordSteps(s,items[i]).map(x=>x.action==='wait'?{...x,when:receipt}:x):s.steps;
+         const result=await run(steps,nodePath+".steps",s.reviewBatch?steps.at(-1).when:null);
+         scoped();
+         batch?.after(i);
+         if(s.receiptKey){state.batch.confirmed=i+1;state.batch.remaining=items.length-i-1;publish();}
          if(result==='stop')control=result;
          if(control||result==='break')break;
         }
@@ -231,15 +258,41 @@ async function execute(p,tab,signal,host){
        case 'locate':set(s.as,await invoke({name:'locator count',args:[JSON.stringify(s.target)],cap:'page.read'}));break;
        default:
         if(s.target){
+         if(receipt&&s.action==='click'&&!bulk&&await condition(receipt))
+          throw new CommandError('ASSERTION_FAILED','Confirmation already visible before submission. Check the last receipt.');
+         if(bulk&&receipt&&s.action==='click'&&p.workflow.steps[0].attachmentId){
+          scoped();state.operations++;
+          if(await require('./locators.cjs').test(tab,receipt,signal,document))
+           throw new CommandError('ASSERTION_FAILED','Receipt already present before file transfer.');
+          scoped();
+          await invoke({name:'batch attach',args:[p.workflow.steps[0].attachmentId,state.batch.current,vars.get(p.workflow.steps[0].as)[bulk]],cap:'page.interact'});
+         }
+         if(bulk&&s.action==='select'&&p.workflow.steps[0].dependentOptions){
+          await require('./locators.cjs').waitOption(tab,s.target,read(s.value,vars),signal,document,scoped);
+         }
          const [hit]=await invoke({name:'locator find',args:[JSON.stringify(s.target)],cap:'page.read'});
+         if(bulk&&receipt&&s.action==='click'){
+          scoped();state.operations++;
+          if(await require('./locators.cjs').test(tab,receipt,signal,document))
+           throw new CommandError('ASSERTION_FAILED','Receipt already present. Reconcile before resuming.');
+          scoped();
+         }
          const args=[hit.id];
          if(s.value){
           const value=read(s.value,vars);
           if(typeof value!=='string'||!value.length||value.length>512||value==='REPLACE_WITH_NON_SECRET_VALUE')throw new CommandError('INVALID_ARGUMENTS','Expected non-empty string');
           args.push(value);
          }
-         tab.workflowTarget={id:hit.id,query:s.target};
-         try{await invoke({name:s.action,args,cap:'page.interact'});}finally{delete tab.workflowTarget;}
+         if(bulk&&s.action==='click'&&tab.workflowScope?.postStatus){
+          if(tab.network?.mode!=='capturing')throw new CommandError('DENIED','Network capture stopped');
+          tab.workflowScope.responseStart=tab.network.next;
+          tab.workflowScope.responseRows=tab.network.rows;
+         }
+         tab.workflowTarget={id:hit.id,query:s.target,radio:s.radio===true};
+         try{
+          await invoke({name:s.action,args,cap:'page.interact'});
+          if(bulk&&s.action==='click'&&tab.workflowScope)tab.workflowScope.submitted=true;
+         }finally{delete tab.workflowTarget;}
         }else for(const op of operations(s))await invoke(op);
       }
       scoped();state.completedSteps++;

@@ -8,7 +8,7 @@ function identity(file){try{const s=fs.lstatSync(file,{bigint:true});if(!s.isFil
 // recheck scope immediately before atomic publication. No promise of OS-level
 // cancellation once rename is dispatched; directory tampering is outside scope.
 async function safeExport(destination,payload,validate=()=>{}){
- if(typeof destination!=='string'||!path.isAbsolute(destination)||typeof payload!=='string'||Buffer.byteLength(payload)>MAX_EXPORT)throw new CommandError('LIMIT','Invalid or oversized export');
+ if(typeof destination!=='string'||!path.isAbsolute(destination)||(typeof payload!=='string'&&!Buffer.isBuffer(payload))||Buffer.byteLength(payload)>MAX_EXPORT)throw new CommandError('LIMIT','Invalid or oversized export');
  validate();const previous=identity(destination),temporary=path.join(path.dirname(destination),'.zero-export-'+randomUUID()+'.tmp');
  let owned=false;
  try{const fd=await fsp.open(temporary,'wx',0o600);owned=true;try{await fd.writeFile(payload,'utf8');await fd.sync();}finally{await fd.close();}

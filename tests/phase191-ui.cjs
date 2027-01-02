@@ -103,7 +103,7 @@ async function main() {
   await check('document.documentElement.dataset.theme==="light"');
   stats.startMs = performance.now() - started;
   stats.before = metrics();
-  assert.equal((await call("getSettings")).searchEngine, "duckduckgo");
+  assert.equal((await call("getSettings")).searchEngine, "yandex");
   await shot("fresh-light");
   for (const [width, height] of [
     [1024, 768],
@@ -126,6 +126,7 @@ async function main() {
   stats.themeMs = performance.now() - theme;
   await shot("home-dark");
 
+  const beforeSettings=await call("getState");
   await enter("bowl://settings/search");
   await visible('[aria-label="Search engine"]');
   stats.settingsMs = performance.now() - stats.submittedAt;
@@ -154,8 +155,8 @@ async function main() {
     "Privacy and security",
     "Appearance",
     "Performance",
-    "Output",
-    "Automation",
+    "System",
+    "Downloads",
     "About Bowl",
   ]) {
     await ui(
@@ -174,8 +175,19 @@ async function main() {
       w.setFullScreen(false);await until(()=>!w.isFullScreen(),"restore");w.unmaximize();await wait(450);
       await ui('document.querySelector(".pref-layout>main").scrollTop=0');
     }
-    await shot(title.replaceAll(" ", "-"));
+    await shot(title==="Downloads"?"settings-downloads":title.replaceAll(" ", "-"));
   }
+  const preferences=await call("getState");
+  assert.equal(preferences.tabs.length,beforeSettings.tabs.length+1);
+  assert.deepEqual(preferences.layout,beforeSettings.layout);
+  assert.equal(preferences.tabs.find(t=>t.id===preferences.active).url,"bowl://settings/about");
+  await click('[aria-label="Previous settings category"]');
+  await until(async()=>(await call("getState")).tabs.some(t=>t.url==="bowl://settings/downloads"),"settings back");
+  await click('[aria-label="Next settings category"]');
+  await until(async()=>(await call("getState")).tabs.some(t=>t.url==="bowl://settings/about"),"settings forward");
+  await assert.rejects(call("command","page scan"));
+  await ok("tab close "+preferences.active);
+  assert.equal((await call("getState")).active,beforeSettings.active);
   await hide();
   await wait(300);
   const server = require("node:http").createServer((req, res) => {
@@ -193,6 +205,47 @@ async function main() {
   const pageRect=()=>ui('document.querySelector("#viewport").getBoundingClientRect().toJSON()');
   await shot("normal");
   const page=w.contentView.children.find(v=>v.webContents?.getURL().startsWith("http://127.0.0.1:")).webContents;
+  await focus();
+  const finishRecording=await require("./core-record.cjs")(w,output,"core-settings","Bowl   /   Settings and floating Data   /   Isolated local example");
+  await layout({action:"tool",tool:"datasets"});
+  await layout({action:"mode",kind:"workspace",mode:"overlay"});
+  const floating=await until(()=>w.contentView.children.find(v=>v.webContents?.getURL().includes("toolWindow=workspace"))?.webContents,"native Data overlay");
+  const dataUI=code=>floating.executeJavaScript(code);
+  await until(()=>dataUI('!!document.querySelector(".dataset-grid")'),"floating preparation");
+  await dataUI(`(()=>{
+    const d=document.querySelector('.dataset-grid');d.open=true;
+    const picker=d.querySelector('input[type=file]'),files=new DataTransfer();
+    files.items.add(new File(['id,name\\n0001,सई\\n0002,Sam'],'roster.csv'));
+    picker.files=files.files;picker.dispatchEvent(new Event('change',{bubbles:true}));
+  })()`);
+  const preserved=()=>dataUI('document.querySelector(".dataset-grid").textContent.includes("2 accepted")');
+  await until(preserved,"roster imported");
+  await dataUI('[...document.querySelectorAll(".dataset-grid button")].find(b=>b.textContent==="Preview values").click()');
+  await shot("floating-data");
+  const initial=await call("getState");
+  await enter("bowl://settings/appearance");
+  await visible("#viewport .preferences");
+  const separate=await call("getState");
+  assert.notEqual(initial.active,separate.active);
+  assert.deepEqual(initial.layout,separate.layout);
+  assert(await preserved());
+  assert(await dataUI('document.querySelector(".dataset-grid table").textContent.includes("सई")'));
+  await shot("settings-with-data");
+  await ok("tab close "+separate.active);
+  assert.equal((await call("getState")).active,initial.active);
+  assert(await preserved());
+  await layout({action:"mode",kind:"workspace",mode:"floating"});
+  const detached=await until(()=>BrowserWindow.getAllWindows().find(b=>b!==w&&b.webContents.getURL().includes("toolWindow=workspace")&&b.isVisible()),"detached data");
+  await until(()=>detached.webContents.executeJavaScript('!!document.querySelector(".dataset-grid")'),"detached data controls");
+  await until(()=>detached.webContents.executeJavaScript('document.querySelector(".dataset-grid").textContent.includes("2 accepted")'),"detached data continuity");
+  await shot("detached-data",true);
+  await layout({action:"mode",kind:"workspace",mode:"docked"});
+  await until(()=>ui('document.querySelector(".dataset-grid")?.textContent.includes("2 accepted")'),"reattached data continuity");
+  await hide();
+  await layout({action:"tool",tool:"browser"});
+  await focus();
+  await finishRecording();
+  console.log("INDEPENDENT_SETTINGS_PASS");
   const geometry=()=>page.executeJavaScript('[innerWidth,innerHeight,scrollX,scrollY]');
   await until(()=>page.executeJavaScript('!!document.querySelector("section span")'),'nested fixture');
   for(const query of ['section > div span','section > div > span','section div > span']){
@@ -253,6 +306,11 @@ async function main() {
   await visible(".preferences");
   await click('[aria-label="Expand workspace"]');
   await visible("#viewport .preferences");
+  for(const title of ["Output","Automation"]){
+    await ui('[...document.querySelectorAll(".pref-layout nav button")].find(x=>x.textContent==='+JSON.stringify(title)+').click()');
+    await check('document.querySelector(".pref-heading h2").textContent==='+JSON.stringify(title));
+    await shot(title);
+  }
   await shot("expanded-automation");
   await click('[aria-label="Expand workspace"]');
   await hide();
@@ -351,10 +409,11 @@ async function main() {
   await ok("tab private");
   await visible(".tab-strip[data-private]");
   await shot("private");
+  const privateId=(await call("getState")).active;
   stats.switches = [];
   for (let i = 0; i < 10; i++) {
     const t = performance.now();
-    await ok("tab switch " + ((i % 2) + 1));
+    await ok("tab switch " + (i%2?privateId:initial.active));
     stats.switches.push(performance.now() - t);
   }
   await wait(1200);

@@ -1,0 +1,18 @@
+{
+ "name":"Practice enrolment",
+ "version":2,
+ "origin":"http://127.0.0.1:8766",
+ "inputs":["records"],
+ "inputTypes":{"records":"array"},
+ "limits":{"steps":1001,"iterations":100,"ms":1800000},
+ "steps":[{"action":"forEach","as":"row","value":{"from":"records"},"count":100,
+  "checkpoint":true,"reviewBatch":true,"receiptKey":"student","allowPartial":true,
+  "steps":[
+   {"action":"fill","target":{"name":"Student ID"},"value":{"from":"row","field":"student"}},
+   {"action":"select","target":{"name":"Subject"},"value":{"from":"row","field":"subject"}},
+   {"action":"check","target":{"name":"Bus pass"},"value":{"from":"row","field":"bus"}},
+   {"action":"check","target":{"name":"Morning"},"value":{"from":"row","field":"slot"},"choices":["Morning","Afternoon"]},
+   {"action":"click","target":{"name":"Enrol"}},
+   {"action":"wait","when":{"is":"text","value":"Accepted {id}"},"timeoutMs":3000}
+  ]}]
+}

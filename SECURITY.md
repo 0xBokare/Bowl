@@ -1,8 +1,12 @@
 # Security policy
 
-**Alpha 2 candidate · 0.1.0-alpha.2** (unpublished). The Linux build is `Bowl-0.1.0-alpha.2-linux-x86_64.AppImage`. It includes the field script editor, dropdown checks before editing, better session restoration and a terminal divider fix. Review extensions again before enabling them. Alpha 1 extension manifests need an exact version update. Verify candidate files with the SHA256SUMS provided alongside them. The published Alpha 1 checksums apply only to Alpha 1 downloads.
+**Alpha 2 candidate · 0.1.0-alpha.2** (unpublished). The Linux build is `Bowl-0.1.0-alpha.2-linux-x86_64.AppImage`. It includes the field script editor, dropdown checks before editing, better session restoration and a resizable Output panel. Review extensions again before enabling them. Alpha 1 extension manifests need an exact version update. Verify candidate files with the SHA256SUMS provided alongside them. The published Alpha 1 checksums apply only to Alpha 1 downloads.
 
 Bowl 0.1.0-alpha.1 is a public, unsigned Linux x86_64 alpha. Use synthetic data and disposable profiles. Independent security assessment remains pending. No bug bounty, stable support period or guaranteed response time is offered.
+
+## Local programs on the development branch
+
+Only trust a project whose scripts, dependencies and interpreters you have reviewed. Local programs run as your Linux account outside the page sandbox. They can access your files, environment and network. Do not place credentials in CLI arguments, workflow data, console output or bug reports. Pair only with the expected regular tab. Stop the program and revoke the client in Automation settings if the target changes. Review the last receipt before retrying. [Execution boundaries](docs/automation-permissions.md).
 
 ## Reporting a vulnerability
 

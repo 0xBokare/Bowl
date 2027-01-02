@@ -8,7 +8,7 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory demo
 
 ## 1 · Discover controls
 
-Type `studio` in Bowl Console. In Templates choose Discover controls to make an editable copy. Inspect each block, validate, save and review the plan. Verify the origin, tab, bounds and read scope. Run and look for Search fixture and Run fixture.
+On Alpha 1 type `studio` in Bowl Console. On the development branch open Workflows. In Templates choose Discover controls to make an editable copy. Inspect each block, validate, save and review the plan. Verify the origin, tab, bounds and read scope. Run and look for Search fixture and Run fixture.
 
 ![Structured branches in Automation Studio, Phase 20](studio.png)
 

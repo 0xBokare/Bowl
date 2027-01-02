@@ -18,7 +18,7 @@ The browser menu now offers layout presets and new panel groups. Detach creates 
 
 ## Bowl 19.1
 
-The fresh local new tab uses the selected provider and up to eight editable shortcuts. DuckDuckGo is the [fresh default](search-engines.md). Customize Bowl opens Appearance. Home and the bookmarks row are optional. Private tabs have a separate marker, suppress local suggestions and shortcuts and do not expose the extensions menu.
+The fresh local new tab uses the selected provider and up to eight editable shortcuts. Yandex is the [fresh default](search-engines.md). Customize Bowl opens Appearance. Home and the bookmarks row are optional. Private tabs have a separate marker, suppress local suggestions and shortcuts and do not expose the extensions menu.
 
 Right-click a tab for session pinning, deferred duplication and confirmed bulk closing. Open the extensions menu to review local packages, pin up to three session shortcuts or enter Extension Studio. Management and execution reviews remain separate. The connection button shows current origin, transport, supported site decisions and storage actions. A failed navigation offers recovery alongside Chromium's own error state.
 

@@ -23,4 +23,19 @@ function retainMain(tab,child){
  tab.frameCatalog=null;
  return true;
 }
-module.exports={childNavigation,childDetached,retainMain};
+// Page events may remain enabled after a previously inspected tab navigates.
+// Identify the new root at commit, before the next field scan. Never attach
+// a debugger here or carry an old document's frame ID into the new one.
+async function refreshRoot(tab,debuggerSession){
+ const previous=tab.inspectionRoot,document=tab.refs.document;
+ if(!previous||previous.document===document||tab.private||tab.retiring)return;
+ try{
+  if(!debuggerSession.isAttached())return;
+  const tree=await debuggerSession.sendCommand('Page.getFrameTree');
+  const root=tree?.frameTree?.frame;
+  if(!root||root.parentId!==undefined||typeof root.id!=='string'||!root.id)return;
+  if(tab.inspectionRoot===previous&&tab.refs.document===document&&!tab.retiring&&debuggerSession.isAttached())
+   tab.inspectionRoot={document,id:root.id};
+ }catch{/* Unidentified detach events still invalidate work. */}
+}
+module.exports={childNavigation,childDetached,retainMain,refreshRoot};
